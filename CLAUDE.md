@@ -33,8 +33,8 @@ Evidence-bound discovery product: Frame, Discover, Design and validate, Decide, 
 
 ## Commands (created in M0; update this section when they exist)
 - Install: `python -m venv .venv`, then `.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`; `npm install` in `frontend/`.
-- Run: `uvicorn app.main:app --host 127.0.0.1 --port 8000` (in `backend/`); `npm run dev` (in `frontend/`). A `--host` flag on the command line bypasses the APP_HOST check in the config loader (USR-05 is partial); M1 adds a launcher that closes that gap. Until then always pass `127.0.0.1`.
-- One gate for everything: `scripts/check.ps1` (ruff check, ruff format check, mypy, pytest, ESLint, tsc). The style check and `npm test` arrive in M1.
+- Run: `..\.venv\Scripts\python.exe -m app` (in `backend/`), the launcher; `npm run dev` (in `frontend/`). The launcher checks `APP_HOST`, then starts uvicorn itself on that host and `APP_PORT`, with one worker and proxy headers off. **Never start the app with `uvicorn --host` or `--workers`.** A loopback guard refuses any request whose client address or Host header is not this computer, but it does not stop the socket from binding: under a direct `uvicorn --host 0.0.0.0` start the port is open to the network and only the guard answers (USR-05 is partial).
+- One gate for everything: `scripts/check.ps1` (ruff check, ruff format check, mypy, pytest, ESLint, tsc). The style check and `npm test` arrive in M1b.
 - Individual (from the repo root, using the venv's Python, for example `.venv\Scripts\python.exe -m ruff check .`): `ruff check .`, `ruff format --check .`, `mypy`, `pytest`; in `frontend/`: `npm run lint`, `npm run typecheck`, `npm run build`.
 - API smoke test (one live call with synthetic input; not part of the gate): `scripts/smoke-api.ps1`. It needs `.env` with the key, the model names and `LIVE_AI_ENABLED=true`.
 
