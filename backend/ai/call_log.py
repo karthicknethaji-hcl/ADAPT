@@ -1,0 +1,93 @@
+"""The call log: one JSON line per model call (spec 02 AIS-20, AIS-22, section 4.5).
+
+Fields follow spec 02 section 4.5, plus status, error_type and request_id (agreed for failed calls).
+A value that is not known reads "Not recorded", never an invented value. The log holds hashes of
+the request and reply, never the prompt or reply text.
+"""
+
+import hashlib
+import json
+import threading
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final, Literal
+
+from pydantic import BaseModel, ConfigDict, JsonValue
+
+NOT_RECORDED: Final = "Not recorded"
+NotRecorded = Literal["Not recorded"]
+
+# The single implicit local user (spec 08 USR-03, USR-06). M1 defines the actor; the value is fixed.
+LOCAL_ACTOR: Final = "local"
+
+
+def canonical_json(value: JsonValue) -> str:
+    """Stable text for hashing and logging: sorted keys, no extra spaces, UTF-8 characters kept."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def canonical_hash(value: JsonValue) -> str:
+    """SHA-256, as hex, of the canonical JSON of a value."""
+    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+
+
+def utc_timestamp() -> str:
+    """UTC ISO-8601 with milliseconds and a Z suffix."""
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+class TokenUsage(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    input_tokens: int
+    output_tokens: int
+
+
+class OrgAndKeyAlias(BaseModel):
+    """Organisation label and key alias from configuration (AIS-22). Unset parts: Not recorded."""
+
+    model_config = ConfigDict(frozen=True)
+
+    org: str
+    key_alias: str
+
+
+class CallLogEntry(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    timestamp: str
+    user: str
+    stage: str
+    unit: str
+    model: str
+    prompt_id: str
+    prompt_version: int
+    input_hash: str
+    output_hash: str
+    tokens: TokenUsage | NotRecorded
+    cost: str  # "Not recorded" until a price table is configured (decision 4)
+    org_and_key_alias: OrgAndKeyAlias
+    # Read from configuration only. The code never sets it to true.
+    training_use_blocked_confirmed: bool | NotRecorded
+    status: Literal["ok", "error"]
+    error_type: str  # the gateway error kind, or "Not recorded" when status is ok
+    request_id: str
+
+
+class CallLog:
+    """Append-only JSONL file. Each entry is written to the file in one call."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+
+    @property
+    def path(self) -> Path:
+        return self._path
+
+    def append(self, entry: CallLogEntry) -> None:
+        line = canonical_json(entry.model_dump(mode="json")) + "\n"
+        with self._lock:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            with self._path.open("a", encoding="utf-8", newline="\n") as handle:
+                handle.write(line)
