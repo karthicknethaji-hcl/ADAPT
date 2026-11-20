@@ -1,5 +1,6 @@
 """Config tests. Stories: A1 (AIS-02, AIS-04) and U3 (USR-05, config layer only)."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -114,18 +115,93 @@ def test_A1_absolute_paths_are_kept(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     assert load_settings(env_file=None).llm_call_log == tmp_path / "calls.jsonl"
 
 
-def test_A1_the_env_file_wins_over_the_process_environment(
+def test_A1_a_shell_key_that_differs_from_the_file_key_is_refused_without_naming_either(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # Review finding M6: a key already set in the shell must not replace the key in the file
-    # while the org label still comes from the file.
+    # Review finding M6: a key already set in the shell must not silently replace the key in the
+    # file, nor be silently ignored. It fails loudly, and says nothing about either value.
     env_file = tmp_path / ".env"
     env_file.write_text("ANTHROPIC_API_KEY=FILE-KEY\nANTHROPIC_ORG_LABEL=file-org\n", "utf-8")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "AMBIENT-KEY")
+    with pytest.raises(ConfigError) as caught:
+        load_settings(env_file=env_file)
+    text = str(caught.value)
+    assert "ANTHROPIC_API_KEY" in text
+    assert "FILE-KEY" not in text
+    assert "AMBIENT-KEY" not in text
+
+
+def test_A1_the_same_key_in_the_shell_and_the_file_is_accepted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("ANTHROPIC_API_KEY=SAME-KEY\n", encoding="utf-8")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "SAME-KEY")
     settings = load_settings(env_file=env_file)
     assert settings.anthropic_api_key is not None
-    assert settings.anthropic_api_key.get_secret_value() == "FILE-KEY"
-    assert settings.anthropic_org_label == "file-org"
+    assert settings.anthropic_api_key.get_secret_value() == "SAME-KEY"
+
+
+def test_A1_for_every_other_variable_the_env_file_wins_over_the_shell(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("ANTHROPIC_ORG_LABEL=file-org\n", encoding="utf-8")
+    monkeypatch.setenv("ANTHROPIC_ORG_LABEL", "shell-org")
+    assert load_settings(env_file=env_file).anthropic_org_label == "file-org"
+
+
+def test_L5_the_real_env_file_cannot_be_read_while_the_tripwire_is_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The tripwire is set for every test by conftest. Review and probe sessions must set it too.
+    assert os.environ[config.FORBID_REAL_ENV_VARIABLE]
+    with pytest.raises(ConfigError) as caught:
+        load_settings(env_file=config.REAL_ENV_FILE)
+    assert "switched off" in str(caught.value)
+    settings = make_settings(
+        anthropic_api_key=SENTINEL_KEY
+    )  # with a key set, the file is consulted
+    with pytest.raises(ConfigError):
+        describe_key_source(settings, config.REAL_ENV_FILE)
+    monkeypatch.delenv(config.FORBID_REAL_ENV_VARIABLE)
+    # With the tripwire off a path that is not the real file is read as normal.
+    assert load_settings(env_file=config.ENV_FILE).app_host == "127.0.0.1"
+
+
+def test_A1_the_proxy_is_optional_secret_and_never_shows_its_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert load_settings(env_file=None).anthropic_proxy is None
+    monkeypatch.setenv("ANTHROPIC_PROXY", "http://user:proxy-password-123@proxy.invalid:3128")
+    settings = load_settings(env_file=None)
+    assert settings.anthropic_proxy is not None
+    for text in (repr(settings), str(settings), settings.model_dump_json()):
+        assert "proxy-password-123" not in text
+    assert (
+        config.proxy_host_port(settings.anthropic_proxy.get_secret_value()) == "proxy.invalid:3128"
+    )
+
+
+@pytest.mark.parametrize(
+    "bad", ["proxy.invalid:3128", "ftp://proxy.invalid:21", "http://:3128", "http://h:port"]
+)
+def test_A1_a_proxy_that_is_not_an_http_url_is_refused_without_echoing_it(
+    monkeypatch: pytest.MonkeyPatch, bad: str
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_PROXY", bad)
+    with pytest.raises(ConfigError) as caught:
+        load_settings(env_file=None)
+    assert "ANTHROPIC_PROXY" in str(caught.value)
+    assert bad not in str(caught.value)
+
+
+def test_A1_a_relative_ca_bundle_resolves_against_the_repo_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert load_settings(env_file=None).anthropic_ca_bundle is None
+    monkeypatch.setenv("ANTHROPIC_CA_BUNDLE", "certs/corp.pem")
+    assert load_settings(env_file=None).anthropic_ca_bundle == REPO_ROOT / "certs" / "corp.pem"
 
 
 def test_A1_the_process_environment_fills_in_what_the_file_lacks(
@@ -149,6 +225,7 @@ def test_A1_the_key_source_is_named_and_the_key_never_shown(
     from_env = describe_key_source(load_settings(env_file=env_file), env_file)
     assert from_env == "the process environment"
 
+    monkeypatch.delenv("ANTHROPIC_API_KEY")  # a different key in the shell would now be refused
     env_file.write_text("ANTHROPIC_API_KEY=FILE-KEY\n", encoding="utf-8")
     from_file = describe_key_source(load_settings(env_file=env_file), env_file)
     assert from_file == "the environment file"  # a name only: the helper never sees the key text

@@ -2,8 +2,9 @@
 
 Run (from backend/): uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-`app` is built on first access, not at import, so importing this module (for example in a test)
-never reads the real environment file. It is built once and reused. uvicorn reads it at start.
+`create_app()` with no settings reads the process environment only, never the real .env, so a test
+or a probe cannot load it by accident. The module attribute `app` is the entry point uvicorn
+imports: it is built on first access, once, and it is the one place that passes config.ENV_FILE.
 """
 
 import functools
@@ -24,9 +25,9 @@ class HealthResponse(BaseModel):
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the application. Invalid configuration raises ConfigError: the app does not start.
 
-    With no settings it reads the real .env (config.ENV_FILE, looked up at call time).
+    With no settings it reads the process environment only. It never opens the real .env.
     """
-    cfg = settings if settings is not None else load_settings(config.ENV_FILE)
+    cfg = settings if settings is not None else load_settings()
     application = FastAPI(title="Blueprint Studio")
     application.add_middleware(
         CORSMiddleware,
@@ -43,11 +44,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 @functools.cache
-def _default_app() -> FastAPI:
-    return create_app()
+def _entry_point_app() -> FastAPI:
+    # The only place in this module that reads the real .env (config.ENV_FILE, looked up now).
+    return create_app(load_settings(config.ENV_FILE))
 
 
 def __getattr__(name: str) -> FastAPI:
     if name == "app":
-        return _default_app()
+        return _entry_point_app()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -4,19 +4,26 @@ Rules this module enforces:
 - The API key is a SecretStr, so it never appears in a repr, a dump or an error message. It must be
   one line of printable characters: a key with a control character or a space inside is refused,
   because such text can reach an error message in a form that redaction does not recognise.
-- The environment file wins over the process environment. Otherwise a key already set in the shell
-  would silently replace the key in .env while the org label and training flag still came from .env.
-  A variable missing from the file still falls back to the process environment.
-- Nothing reads the real .env by accident: `Settings()` reads the process environment only, and
-  `load_settings()` reads a file only when it is given one (callers pass ENV_FILE).
+- Nothing reads the real .env by accident. `Settings()` and `load_settings()` read the process
+  environment only; a file is read only when a caller passes one, and only the entry points
+  (app.main's `app` and the smoke script) pass ENV_FILE. As a tripwire, setting
+  BLUEPRINT_FORBID_REAL_ENV makes any attempt to read the real .env a ConfigError. Tests set it,
+  and so must any review or probe session.
+- A key in the shell that differs from the key in the env file is a ConfigError, not a silent pick.
+  For every other variable the file wins over the shell, and a variable missing from the file falls
+  back to the shell.
+- The proxy and the CA bundle for the Anthropic connection are explicit settings (ANTHROPIC_PROXY,
+  ANTHROPIC_CA_BUNDLE). The gateway ignores ambient proxy and certificate variables.
 - APP_HOST must be 127.0.0.1 (FND-14, USR-05). This is the config-level check only. A --host flag
   or the UVICORN_HOST variable given to uvicorn bypasses it; M1 adds a launcher to close that gap.
 - Relative paths resolve against the repository root, not the working directory.
 - A missing model name or key is not invented. The gateway reports it when a call needs it.
 """
 
+import os
 from pathlib import Path
 from typing import Final, Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import (
@@ -29,7 +36,10 @@ from pydantic_settings import (
 TaskKind = Literal["generate", "extract", "chat"]
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
-ENV_FILE: Final[Path] = REPO_ROOT / ".env"
+REAL_ENV_FILE: Final[Path] = REPO_ROOT / ".env"
+# What the entry points read. A name, so tests can point it at a file that does not exist.
+ENV_FILE: Final[Path] = REAL_ENV_FILE
+FORBID_REAL_ENV_VARIABLE: Final = "BLUEPRINT_FORBID_REAL_ENV"
 LOOPBACK_HOST: Final = "127.0.0.1"
 # "utf-8-sig" reads UTF-8 with or without a byte-order mark. Windows PowerShell 5.1 adds the mark
 # when it writes with -Encoding utf8, and a file that starts with it would otherwise lose its
@@ -42,6 +52,19 @@ class ConfigError(Exception):
 
     The message names the variables at fault and never repeats a value, so it is safe to print.
     """
+
+
+def proxy_host_port(url: str) -> str:
+    """The host and port of a proxy URL, with any user:password dropped. Safe to print."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        port = parts.port
+    except ValueError:
+        return "(unreadable, withheld)"
+    if not host:
+        return "(no host, withheld)"
+    return f"{host}:{port}" if port else host
 
 
 class Settings(BaseSettings):
@@ -62,6 +85,10 @@ class Settings(BaseSettings):
     anthropic_timeout_seconds_extract: float = Field(default=180, gt=0)
     anthropic_timeout_seconds_chat: float = Field(default=60, gt=0)
     anthropic_max_retries: int = Field(default=2, ge=0, le=10)
+    # The connection to the Anthropic API. Unset means the default: a direct connection that
+    # trusts the operating system certificate store. The URL may carry credentials, so it is secret.
+    anthropic_proxy: SecretStr | None = None
+    anthropic_ca_bundle: Path | None = None
     # Optional call-log fields (AIS-22). None is logged as "Not recorded".
     anthropic_org_label: str | None = None
     anthropic_key_alias: str | None = None
@@ -104,6 +131,29 @@ class Settings(BaseSettings):
             )
         return SecretStr(text)
 
+    @field_validator("anthropic_proxy")
+    @classmethod
+    def _proxy_is_a_url(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        text = value.get_secret_value().strip()
+        try:
+            parts = urlsplit(text)
+            ok = parts.scheme in ("http", "https") and bool(parts.hostname)
+            _ = parts.port  # raises ValueError for a port that is not a number in range
+        except ValueError:
+            ok = False
+        if not ok:
+            raise ValueError("must be a URL such as http://host:port")
+        return SecretStr(text)
+
+    @field_validator("anthropic_ca_bundle")
+    @classmethod
+    def _ca_bundle_relative_to_repo_root(cls, value: Path | None) -> Path | None:
+        if value is None or value.is_absolute():
+            return value
+        return REPO_ROOT / value
+
     @field_validator("app_host")
     @classmethod
     def _loopback_only(cls, value: str) -> str:
@@ -120,6 +170,40 @@ class Settings(BaseSettings):
         return value if value.is_absolute() else REPO_ROOT / value
 
 
+def _refuse_the_real_env_file_if_forbidden(env_file: Path | None) -> None:
+    if env_file is None or not os.environ.get(FORBID_REAL_ENV_VARIABLE):
+        return
+    if env_file.resolve() == REAL_ENV_FILE.resolve():
+        raise ConfigError(
+            f"Reading the real .env is switched off in this process ({FORBID_REAL_ENV_VARIABLE} "
+            "is set)."
+        )
+
+
+def _file_values(env_file: Path) -> dict[str, object]:
+    """The variables the env file defines, keyed by setting name. Empty values are left out."""
+    source = DotEnvSettingsSource(
+        Settings,
+        env_file=env_file,
+        env_file_encoding=ENV_FILE_ENCODING,
+        env_ignore_empty=True,
+    )
+    return dict(source())
+
+
+def _refuse_a_key_that_disagrees(env_file: Path | None) -> None:
+    """A shell key that differs from the file's key is refused, never silently picked."""
+    if env_file is None or not env_file.is_file():
+        return
+    shell_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    file_key = _file_values(env_file).get("anthropic_api_key")
+    if shell_key and file_key is not None and str(file_key).strip() != shell_key:
+        raise ConfigError(
+            "ANTHROPIC_API_KEY is set in the shell and differs from the one in the environment "
+            "file. Unset the shell variable, or make the two match."
+        )
+
+
 def load_settings(env_file: Path | None = None) -> Settings:
     """Load settings from the process environment and, if one is given, an environment file.
 
@@ -128,6 +212,8 @@ def load_settings(env_file: Path | None = None) -> Settings:
     """
     problems: list[str]
     try:
+        _refuse_the_real_env_file_if_forbidden(env_file)
+        _refuse_a_key_that_disagrees(env_file)
         return Settings(_env_file=env_file)
     except UnicodeDecodeError:
         problems = [
@@ -148,13 +234,11 @@ def describe_key_source(settings: Settings, env_file: Path | None) -> str:
     """Where the API key came from, for display. Never the key itself."""
     if settings.anthropic_api_key is None:
         return "not set"
-    if env_file is not None and env_file.is_file():
-        file_values = DotEnvSettingsSource(
-            Settings,
-            env_file=env_file,
-            env_file_encoding=ENV_FILE_ENCODING,
-            env_ignore_empty=True,
-        )()
-        if "anthropic_api_key" in file_values:
-            return "the environment file"
+    _refuse_the_real_env_file_if_forbidden(env_file)
+    if (
+        env_file is not None
+        and env_file.is_file()
+        and "anthropic_api_key" in _file_values(env_file)
+    ):
+        return "the environment file"
     return "the process environment"
