@@ -75,7 +75,7 @@ describe("DataTable", () => {
     render(
       <DataTable caption="As-is sources" columns={COLUMNS} rows={ROWS} rowKey={(row) => row.id} />,
     );
-    const box = screen.getByRole("region", { name: "As-is sources" });
+    const box = screen.getByRole("group", { name: "As-is sources" });
     expect(box).toHaveAttribute("tabindex", "0");
     expect(within(box).getByRole("table", { name: "As-is sources" })).toBeInTheDocument();
   });

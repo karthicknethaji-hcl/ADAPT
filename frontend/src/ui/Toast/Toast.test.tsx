@@ -147,4 +147,18 @@ describe("Toast", () => {
     });
     expect(screen.getByText("Initiative renamed.")).toBeInTheDocument();
   });
+
+  it("WCAG 2.2.1: the pointer leaving a toast does not start the clock while focus is still inside it", async () => {
+    setup();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    const message = screen.getByText("Initiative renamed.");
+    await user.hover(message);
+    screen.getByRole("button", { name: "Dismiss" }).focus();
+    await user.unhover(message);
+    act(() => {
+      vi.advanceTimersByTime(60 * 1000);
+    });
+    expect(screen.getByText("Initiative renamed.")).toBeInTheDocument();
+  });
 });

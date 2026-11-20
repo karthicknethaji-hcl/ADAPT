@@ -397,7 +397,7 @@ function checkScript(file, source) {
     add(match.index, "raw-size", `${match[0]} in code: use a token through a CSS class`);
   }
   if (!file.startsWith("src/ui/layout/")) {
-    for (const match of clean.matchAll(/\bstyle\s*[=:]\s*[{"'\w]/g)) {
+    for (const match of clean.matchAll(/\bstyle\s*=\s*[{"']|\bstyle\s*:\s*\{/g)) {
       add(
         match.index,
         "inline-style",

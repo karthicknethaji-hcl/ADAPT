@@ -2,7 +2,8 @@
 // it already open (the catalogue previews).
 import { render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import { SidePanel } from "./SidePanel";
 
 describe("SidePanel", () => {
@@ -40,5 +41,32 @@ describe("SidePanel", () => {
       </>,
     );
     expect(opener).toHaveFocus();
+  });
+
+  it("FND-17: Escape closes it after a click in the page has taken focus out of the panel", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <SidePanel open mode="help" id="p" onClose={onClose} />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("an open dialog takes the Escape, and the panel stays", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <>
+        <SidePanel open mode="help" id="p" onClose={onClose} />
+        <div role="alertdialog" aria-label="Sure?" />
+      </>,
+    );
+    await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

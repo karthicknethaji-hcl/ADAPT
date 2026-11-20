@@ -79,8 +79,10 @@ def test_FND09_a_clock_that_returns_a_bad_time_cannot_corrupt_the_initiative_fil
     created = repository.create_initiative("x")
     path = _initiative_file(data_dir, created)
     before = path.read_bytes()
-    with pytest.raises(InvalidRecord):
+    with pytest.raises(WriteFailed) as caught:
         repository.put_unit(created.id, make_unit())
+    # The units were written first, so the message must not claim the previous file is intact.
+    assert "units were saved" in str(caught.value)
     assert path.read_bytes() == before
     assert repository.get_initiative(created.id) == created
 

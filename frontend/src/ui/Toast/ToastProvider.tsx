@@ -27,6 +27,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const startTimer = useCallback(
     (id: string) => {
+      const running = timers.current.get(id);
+      if (running !== undefined) clearTimeout(running); // never two timers for one toast
       timers.current.set(
         id,
         setTimeout(() => dismiss(id), TOAST_SECONDS * 1000),
@@ -73,10 +75,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={toast.id}
               className={styles.toast}
               onMouseEnter={() => pauseTimer(toast.id)}
-              onMouseLeave={() => !toast.undo && startTimer(toast.id)}
+              onMouseLeave={(event) => {
+                // Focus inside still holds the toast.
+                if (!toast.undo && !event.currentTarget.contains(document.activeElement)) {
+                  startTimer(toast.id);
+                }
+              }}
               onFocus={() => pauseTimer(toast.id)}
               onBlur={(event) => {
-                if (!toast.undo && !event.currentTarget.contains(event.relatedTarget)) {
+                // The pointer over it still holds the toast.
+                if (
+                  !toast.undo &&
+                  !event.currentTarget.contains(event.relatedTarget) &&
+                  !event.currentTarget.matches(":hover")
+                ) {
                   startTimer(toast.id);
                 }
               }}

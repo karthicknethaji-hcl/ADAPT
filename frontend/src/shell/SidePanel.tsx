@@ -1,7 +1,7 @@
 // The right-hand panel (spec 01 FND-04): one panel that serves one mode at a time and names it.
 // Only Help is built in M1. Refine with AI and Evidence arrive with the modules that need them
 // (M4 and M5); adding a mode means adding it to PanelMode and to MODE_LABELS.
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button, Heading, Text } from "../ui";
 import styles from "./SidePanel.module.css";
 
@@ -36,25 +36,22 @@ export function SidePanel({ open, mode, id, onClose, children }: SidePanelProps)
     return () => before?.focus();
   }, [open]);
 
+  // On the document, as for the dialog: after a click in the page, focus is outside the panel and
+  // Escape must still close it. An open dialog takes the Escape instead.
+  useEffect(() => {
+    if (!open) return;
+    function onDocumentKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape" && !document.querySelector('[role="alertdialog"]')) onClose();
+    }
+    document.addEventListener("keydown", onDocumentKeyDown);
+    return () => document.removeEventListener("keydown", onDocumentKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
   const label = MODE_LABELS[mode];
 
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onClose();
-    }
-  }
-
   return (
-    <aside
-      ref={panel}
-      id={id}
-      aria-label={label}
-      tabIndex={-1}
-      className={styles.side}
-      onKeyDown={onKeyDown}
-    >
+    <aside ref={panel} id={id} aria-label={label} tabIndex={-1} className={styles.side}>
       <div className={styles.head}>
         <Heading level={2}>{label}</Heading>
         <Button variant="tertiary" icon="close" onClick={onClose}>

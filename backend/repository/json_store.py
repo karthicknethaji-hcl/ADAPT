@@ -317,9 +317,14 @@ class JsonFileRepository:
         with _lock_for(path):
             current = self.get_initiative(initiative_id)
             try:
-                stored = _revalidated(
-                    current.model_copy(update={"updated_at": self._clock()}), "initiative"
-                )
+                try:
+                    stored = _revalidated(
+                        current.model_copy(update={"updated_at": self._clock()}), "initiative"
+                    )
+                except InvalidRecord as invalid:
+                    raise WriteFailed(
+                        self._layout.display(path), invalid.reason, retryable=False
+                    ) from None
                 self._write(path, stored.to_json())
             except WriteFailed as error:
                 # The units were already written, so "the previous file is intact" would mislead.

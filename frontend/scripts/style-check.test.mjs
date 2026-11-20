@@ -253,6 +253,11 @@ describe("S-F8 the forms a first version of the check let through (frontend revi
     ).toEqual(["raw-size"]);
   });
 
+  it("an identifier or a key that is merely called style is not an inline style", () => {
+    expect(script("const a = { style: 'danger' };")).toEqual([]);
+    expect(script("const style = pick(kind);")).toEqual([]);
+  });
+
   it("text that merely contains a # is not a colour", () => {
     for (const text of ["'QA#120'", "'Rule #404 failed'", "<p>Question #1001</p>", "`#${index}`"]) {
       expect(script(`const a = ${text};`), text).toEqual([]);

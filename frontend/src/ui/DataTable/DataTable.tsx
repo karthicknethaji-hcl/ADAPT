@@ -27,7 +27,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, empty }: DataTa
   return (
     // A wide table scrolls sideways inside its own box, which can take focus so a keyboard user can
     // scroll it (and the page never gains a horizontal scrollbar).
-    <div className={styles.scroll} role="region" aria-label={caption} tabIndex={0}>
+    <div className={styles.scroll} role="group" aria-label={caption} tabIndex={0}>
       <table className={styles.table}>
         <caption className="visually-hidden">{caption}</caption>
         <thead>

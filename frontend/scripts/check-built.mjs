@@ -8,7 +8,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
-const ADDRESS = /(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}[^"') ]*/gi;
+const ADDRESS =
+  /(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}[^"') ]*|https?:\/\/(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:]+\])[^"') ]*/gi;
 
 const assets = readdirSync(join(dist, "assets"));
 const checked = [
