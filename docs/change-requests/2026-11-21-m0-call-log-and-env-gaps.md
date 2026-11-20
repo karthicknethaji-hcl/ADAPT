@@ -34,7 +34,7 @@
 
 ## 3. Findings for the open items in spec 02 sections 0 and 8
 
-Checked against the installed `anthropic` 2.12.0 with a fake transport, then by a live smoke call run by the build session on 21 Nov 2026 (request id `req_011ChEmCVL88ooAAYWnFKLEC`). The call log holds a second identical call three minutes later (`req_011ChEmR5n9SNcPdrgYWsWXV`) that the build session did not make; its origin is not confirmed. The live call passed, with TLS verification on, from the network this laptop was on at the time.
+Checked against the installed `anthropic` 2.12.0 with a fake transport, then by a live smoke call run by the build session on 21 Nov 2026 (request id `req_011ChEmCVL88ooAAYWnFKLEC`). The call log holds a second identical call three minutes later (`req_011ChEmR5n9SNcPdrgYWsWXV`), which Nethaji ran himself. Both calls are accounted for: the first was run by the build session on his "go", the second by him. There is no unexplained call. The live call passed, with TLS verification on, from the network this laptop was on at the time.
 - `messages.create` accepts `output_config.effort` (low, medium, high, xhigh, max), a per-request `timeout` and `system`. `models.retrieve` returns `max_input_tokens`, `max_tokens` and `capabilities`.
 - The typed exceptions (400, 401, 403, 404, 429, 5xx, connection, timeout) exist and map as described in the gateway.
 - The SDK takes its credential from an explicit `api_key` over ambient `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_PROFILE` and federation variables. **This was incomplete.** Review found that `ANTHROPIC_CUSTOM_HEADERS` is merged after the credential and could replace it and add headers. The gateway now hides every `ANTHROPIC_*` variable while the SDK builds its client, and also fixes `base_url`.
