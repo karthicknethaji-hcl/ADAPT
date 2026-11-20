@@ -1,0 +1,11 @@
+# Development and check dependencies. Install this file; it includes the runtime set.
+# Why each one is here:
+#   pytest   tests (backend rules)
+#   ruff     lint and format check (backend rules)
+#   mypy     the type checker chosen in M0; run in strict mode (backend rules: choose and record one)
+#   httpx    needed by FastAPI's TestClient (the Anthropic SDK itself uses httpx2)
+-r requirements.txt
+httpx==0.28.1
+mypy==2.4.1
+pytest==9.2.0
+ruff==0.17.6
