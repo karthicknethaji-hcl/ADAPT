@@ -1,0 +1,79 @@
+{
+  "note": "Extracted facts from the prototype file on 20 Nov 2026. Raw values, not the normalised design tokens; see spec 01 section 5.7 for the proposed scales.",
+  "colours_in_stylesheet": {
+    "#D0D5E8": 44,
+    "#5F1EBE": 40,
+    "#F4F6FA": 32,
+    "#EEEDFE": 29,
+    "#3d3d3a": 19,
+    "#411482": 19,
+    "#6b6b68": 18,
+    "#003087": 10,
+    "#0F5FDC": 9,
+    "#A32D2D": 7,
+    "#C8870A": 7,
+    "#8C69F0": 7,
+    "#007873": 6,
+    "#FAEEDA": 6,
+    "#E1F5EE": 1
+  },
+  "colours_in_inline_styles": {
+    "#D0D5E8": 15,
+    "#A32D2D": 4,
+    "#F4F6FA": 2,
+    "#6b6b68": 1,
+    "#5F1EBE": 1
+  },
+  "font_family": [
+    "\"DM Sans\",system-ui,-apple-system,\"Segoe UI\",Arial,sans-serif",
+    "inherit"
+  ],
+  "font_sizes_px_stylesheet": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    22,
+    26
+  ],
+  "font_sizes_px_inline": [
+    13,
+    17,
+    18,
+    22,
+    26,
+    28
+  ],
+  "border_radii_px": [
+    3,
+    4,
+    6,
+    7,
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20,
+    31
+  ],
+  "layout_widths_px": {
+    "rail": 232,
+    "rail_collapsed": 56,
+    "side_panel": 380
+  },
+  "control_min_height_px": 44,
+  "counts": {
+    "css_classes_defined": 209,
+    "buttons": 149,
+    "inline_style_attributes": 440,
+    "inline_svgs": 28,
+    "table_elements": 0,
+    "css_variables_defined": 0
+  },
+  "focus_ring": "2px solid #5F1EBE, offset 2px",
+  "reduced_motion_media_query": "prefers-reduced-motion present"
+}
