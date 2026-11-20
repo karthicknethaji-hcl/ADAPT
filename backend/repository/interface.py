@@ -1,0 +1,61 @@
+"""The repository interface (spec 01 FND-14). Screens and services depend on this, not on files,
+so a database can replace the JSON store later without touching them (spec 08 section 5.3).
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Protocol
+
+from repository.models import InitiativeRecord, Unit
+
+
+@dataclass(frozen=True)
+class LoadedInitiative:
+    record: InitiativeRecord
+
+
+@dataclass(frozen=True)
+class UnreadableInitiative:
+    """An initiative folder that could not be used. `path` is relative to the data folder."""
+
+    folder: str
+    path: str
+    reason: str
+
+
+InitiativeLoad = LoadedInitiative | UnreadableInitiative
+
+
+class Repository(Protocol):
+    def create_initiative(self, name: str) -> InitiativeRecord:
+        """Create an initiative owned by the local actor. Raises WriteFailed."""
+        ...
+
+    def get_initiative(self, initiative_id: str) -> InitiativeRecord:
+        """Raises UnsafeIdentifier, RecordNotFound or RecordUnreadable."""
+        ...
+
+    def list_initiatives(self) -> list[InitiativeLoad]:
+        """Every initiative folder, by id. One that cannot be read is listed as unreadable and
+        never hides the others. Raises DataFolderUnreadable if the folder cannot be listed."""
+        ...
+
+    def save_initiative(self, record: InitiativeRecord) -> InitiativeRecord:
+        """Write the record with a fresh updated_at and return what was stored."""
+        ...
+
+    def list_units(self, initiative_id: str, kind: str) -> list[Unit]:
+        """The units of one kind in stored order. An initiative with none returns an empty list."""
+        ...
+
+    def get_unit(self, initiative_id: str, kind: str, unit_id: str) -> Unit:
+        """Raises RecordNotFound if the initiative has no such unit."""
+        ...
+
+    def put_unit(self, initiative_id: str, unit: Unit) -> None:
+        """Replace the unit with the same id in place, or append it. Touches updated_at."""
+        ...
+
+    def replace_units(self, initiative_id: str, kind: str, units: Sequence[Unit]) -> None:
+        """Replace every unit of one kind, in the order given. Touches updated_at."""
+        ...

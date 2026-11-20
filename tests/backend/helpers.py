@@ -1,11 +1,15 @@
 """Shared test helpers. Test data is synthetic: the key below is a fake sentinel, not a real key."""
 
+import itertools
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from repository.clock import Clock
+from repository.models import Unit
 
 SENTINEL_KEY = "sk-ant-test-SENTINEL-0123456789"
 
@@ -63,6 +67,50 @@ ENV_NAMES = (
 def make_settings(**overrides: Any) -> Settings:
     """Settings built from explicit values only. The real .env file is never read."""
     return Settings(_env_file=None, **overrides)
+
+
+def ticking_clock() -> Clock:
+    """A clock that returns 2026-11-21T12:00:00.001Z, then .002Z, and so on. Deterministic."""
+    ticks = itertools.count(1)
+
+    def clock() -> str:
+        tick = next(ticks)
+        return f"2026-11-21T12:{tick // 60000:02d}:{tick // 1000 % 60:02d}.{tick % 1000:03d}Z"
+
+    return clock
+
+
+def sequential_ids() -> Callable[[], str]:
+    """Initiative ids ini-00000001, ini-00000002, and so on."""
+    numbers = itertools.count(1)
+    return lambda: f"ini-{next(numbers):08x}"
+
+
+def make_unit(**overrides: Any) -> Unit:
+    """A synthetic unit. Nothing here is BASF text."""
+    data: dict[str, Any] = {
+        "id": "STEP-0001",
+        "kind": "process_step",
+        "label": "Synthetic step label",
+        "source_id": "S1",
+        "location": "p. 6",
+        "excerpt": "synthetic quoted text",
+        "basis": "Stated",
+        "confidence": "High",
+        "provenance": "Automated",
+        "verification": "verified",
+        "review": "not_reviewed",
+        "phase": "discover",
+        "version": 1,
+        "links": [],
+        "flags": [],
+        "created_by": "prompt:p03.extract_steps@v1",
+        "reviewed_by": None,
+        "reviewed_at": None,
+        "history": [],
+    }
+    data.update(overrides)
+    return Unit.from_json(data)
 
 
 def loopback_client(application: FastAPI) -> TestClient:

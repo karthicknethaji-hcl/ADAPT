@@ -1,0 +1,149 @@
+"""The stored record shapes: an initiative and a unit (spec 01 section 6; spec 03 section 6).
+
+The repository checks SHAPE only: the keys exist, hold the right JSON type, and the enumerated
+fields hold a listed value. It never decides whether a unit is VALID. That a quote appears on the
+cited page, that a source exists, that a link resolves, that a source or location is not empty:
+all of that belongs to the verifiers (spec 02). A unit with an empty source_id is stored as given.
+
+Both records pass unknown fields through untouched, at the top level and inside history entries,
+because later milestones add kind-specific fields (a disposition, a RACI letter, a stage) that
+this milestone does not know. A test proves they survive a read, a review action and a write.
+Change request 2026-11-21-m1-foundation-spec-gaps, item 1.
+
+Who is recorded where (change request item 2):
+- created_by holds the prompt reference and version for an Automated unit, and "local" for a
+  Manual one. The creators of units, from M5, set it.
+- reviewed_by, every history entry's actor, and an initiative's owner are "local" (USR-03, USR-04).
+"""
+
+import re
+from typing import Final, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, JsonValue, field_validator
+
+from repository.paths import initiative_id_problem, kind_problem, unit_id_problem
+
+Basis = Literal["Stated", "Inferred"]
+Confidence = Literal["High", "Medium", "Low"]
+Provenance = Literal["Automated", "Edited", "Manual"]
+Verification = Literal[
+    "proposed", "verified", "vision_spot_check_pending", "verified_by_human", "rejected"
+]
+Review = Literal["not_reviewed", "accepted", "edited", "rejected"]
+HistoryAction = Literal["accept", "edit", "reject", "reset", "comment"]
+
+TIMESTAMP_PATTERN: Final = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z")
+SCHEMA_VERSION: Final = 1
+
+
+def _timestamp(value: str) -> str:
+    if not TIMESTAMP_PATTERN.fullmatch(value):
+        raise ValueError("must be a UTC time such as 2026-11-21T12:00:00.000Z")
+    return value
+
+
+class HistoryEntry(BaseModel):
+    """One change to a unit. `before` and `after` hold the changed fields of an edit, else null.
+
+    For a field an edit adds, `before` holds null, the same as for a field that was null.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="allow", strict=True)
+
+    at: str
+    actor: str
+    action: HistoryAction
+    note: str | None
+    review_before: Review
+    review_after: Review
+    before: dict[str, JsonValue] | None
+    after: dict[str, JsonValue] | None
+
+    @field_validator("at")
+    @classmethod
+    def _at_is_a_utc_time(cls, value: str) -> str:
+        return _timestamp(value)
+
+
+class Unit(BaseModel):
+    """A unit as in spec 01 section 6. Every key is required; extra keys pass through."""
+
+    model_config = ConfigDict(frozen=True, extra="allow", strict=True)
+
+    id: str
+    kind: str
+    label: str
+    source_id: str
+    location: str
+    excerpt: str
+    basis: Basis
+    confidence: Confidence
+    provenance: Provenance
+    verification: Verification
+    review: Review
+    phase: str
+    version: int
+    links: list[JsonValue]
+    flags: list[JsonValue]
+    created_by: str
+    reviewed_by: str | None
+    reviewed_at: str | None
+    history: list[HistoryEntry]
+
+    @field_validator("id")
+    @classmethod
+    def _id_is_safe(cls, value: str) -> str:
+        problem = unit_id_problem(value)
+        if problem is not None:
+            raise ValueError(problem)
+        return value
+
+    @field_validator("kind")
+    @classmethod
+    def _kind_is_safe(cls, value: str) -> str:
+        problem = kind_problem(value)
+        if problem is not None:
+            raise ValueError(problem)
+        return value
+
+    @field_validator("reviewed_at")
+    @classmethod
+    def _reviewed_at_is_a_utc_time(cls, value: str | None) -> str | None:
+        return None if value is None else _timestamp(value)
+
+    def to_json(self) -> dict[str, JsonValue]:
+        """The record as JSON values, including any pass-through fields."""
+        return self.model_dump(mode="json")
+
+    @classmethod
+    def from_json(cls, data: JsonValue) -> Self:
+        return cls.model_validate(data)
+
+
+class InitiativeRecord(BaseModel):
+    """An initiative, as little as M1 needs (spec 03 section 6 adds the Home fields in M2)."""
+
+    model_config = ConfigDict(frozen=True, extra="allow", strict=True)
+
+    schema_version: Literal[1]
+    id: str
+    name: str
+    owner: str
+    created_at: str
+    updated_at: str
+
+    @field_validator("id")
+    @classmethod
+    def _id_is_safe(cls, value: str) -> str:
+        problem = initiative_id_problem(value)
+        if problem is not None:
+            raise ValueError(problem)
+        return value
+
+    @field_validator("created_at", "updated_at")
+    @classmethod
+    def _is_a_utc_time(cls, value: str) -> str:
+        return _timestamp(value)
+
+    def to_json(self) -> dict[str, JsonValue]:
+        return self.model_dump(mode="json")
