@@ -27,8 +27,14 @@ def canonical_json(value: JsonValue) -> str:
 
 
 def canonical_hash(value: JsonValue) -> str:
-    """SHA-256, as hex, of the canonical JSON of a value."""
-    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+    """SHA-256, as hex, of the canonical JSON of a value.
+
+    A lone surrogate (not valid Unicode, but a Python string can hold one) is written as a
+    backslash escape instead of raising, so a strange reply can never stop the log line.
+    """
+    return hashlib.sha256(
+        canonical_json(value).encode("utf-8", errors="backslashreplace")
+    ).hexdigest()
 
 
 def utc_timestamp() -> str:

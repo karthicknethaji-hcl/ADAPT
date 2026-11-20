@@ -1,12 +1,15 @@
 # Runtime dependencies. Top-level packages are pinned; pip resolves their dependencies.
 # Why each one is here:
 #   anthropic          the only SDK for the Anthropic API; imported by backend/ai/gateway.py only (AIS-01)
+#   httpx2             the SDK's HTTP library; the gateway imports it for its test seam. Already
+#                      installed as a dependency of anthropic; declared so the import is explicit
 #   fastapi, uvicorn   the API server (spec 00 section 6)
 #   pydantic           typed models for every payload and record (backend rules)
 #   pydantic-settings  typed loading of .env with SecretStr for the key (AIS-02, AIS-04)
 # Not added yet: pymupdf, python-multipart, openpyxl, python-docx. Each arrives with the milestone that uses it.
 anthropic==2.12.0
 fastapi==0.165.0
+httpx2==2.16.2
 pydantic==2.14.4
 pydantic-settings==2.16.3
 uvicorn==0.54.0

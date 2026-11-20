@@ -5,15 +5,17 @@ These tests import the SDK to build the fake transport; only code under backend/
 """
 
 import json
+import logging
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import anthropic
 import httpx2
 import pytest
 from pydantic import JsonValue
 
+from ai import gateway as gateway_module
 from ai.call_log import NOT_RECORDED, canonical_hash
 from ai.gateway import Gateway, GatewayError, GatewayRequest
 from tests.backend.helpers import SENTINEL_KEY, make_settings
@@ -90,8 +92,7 @@ class Harness:
             "llm_call_log": tmp_path / "calls.jsonl",
         }
         self.settings = make_settings(**{**defaults, **settings})
-        client = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(record))
-        self.gateway = Gateway(self.settings, http_client=client)
+        self.gateway = Gateway(self.settings, transport=httpx2.MockTransport(record))
 
     @property
     def log_path(self) -> Path:
@@ -202,24 +203,86 @@ def test_A1_the_key_never_reaches_the_log_or_an_error_message(
         texts.append(repr(harness.gateway.complete(chat_request())))
     except GatewayError as error:
         texts += [str(error), repr(error), error.message, repr(error.args)]
+        # Review finding L2: the SDK exception holds the request headers, so it must not be
+        # attached to what we raise, as the cause or as the implicit context.
+        assert error.__cause__ is None
+        assert error.__context__ is None
     texts.append(harness.log_text())
     assert harness.log_text() != ""  # a call that reached the API is always logged
     assert all(SENTINEL_KEY not in text for text in texts)
     assert any("[redacted]" in text for text in texts) == (scenario != "success")
 
 
-def test_A1_ambient_credentials_and_base_url_cannot_redirect_the_call(
+def test_A1_ambient_anthropic_variables_cannot_replace_the_key_or_add_headers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://ambient.invalid")
-    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "ambient-token-SENTINEL")
+    # Review finding H2: the SDK reads ANTHROPIC_CUSTOM_HEADERS even when a key is passed, and it
+    # is merged after the credential, so it could replace the key and inject headers.
+    ambient = {
+        "ANTHROPIC_BASE_URL": "https://ambient.invalid",
+        "ANTHROPIC_AUTH_TOKEN": "ambient-token-SENTINEL",
+        "ANTHROPIC_CUSTOM_HEADERS": "Authorization: Bearer ambient-other-token\nX-Injected: 1",
+        "ANTHROPIC_PROFILE": "no-such-profile",
+        "ANTHROPIC_CONFIG_DIR": str(tmp_path / "no-config"),
+        "ANTHROPIC_FEDERATION_RULE_ID": "ambient-rule",
+        "ANTHROPIC_ORGANIZATION_ID": "ambient-org",
+        "ANTHROPIC_IDENTITY_TOKEN": "ambient-identity",
+    }
+    for name, value in ambient.items():
+        monkeypatch.setenv(name, value)
     harness = Harness(tmp_path, lambda request: ok_response())
     harness.gateway.complete(chat_request())
     request = harness.requests[0]
     assert request.url.host == "api.anthropic.com"
-    header_values = list(request.headers.values())
-    assert any(SENTINEL_KEY in value for value in header_values)  # the configured key was used
-    assert not any("ambient-token" in value for value in header_values)
+    headers = {name.lower(): value for name, value in request.headers.items()}
+    assert any(SENTINEL_KEY in value for value in headers.values())  # the configured key was used
+    assert not any("ambient" in value for value in headers.values())
+    assert "x-injected" not in headers
+    for name, value in ambient.items():  # and the variables are put back afterwards
+        assert os.environ[name] == value
+
+
+def test_A1_a_redirect_is_never_followed_so_the_prompt_goes_to_one_host(tmp_path: Path) -> None:
+    # Review finding M2: the SDK follows redirects by default, including a cross-host 307 that
+    # re-sends the whole request body.
+    def redirect(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(307, headers={"location": "https://other.example/v1/messages"})
+
+    harness = Harness(tmp_path, redirect)
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert [request.url.host for request in harness.requests] == ["api.anthropic.com"]
+    assert (caught.value.kind, caught.value.status_code) == ("unexpected", 307)
+    assert harness.log_rows()[0]["error_type"] == "unexpected"
+
+
+def test_A1_sdk_debug_logging_cannot_print_the_prompt(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Review finding M4: ANTHROPIC_LOG=debug makes the SDK log whole request bodies. The env
+    # variable is read when the SDK is imported, so this sets the logger levels it would set.
+    document_text = "CONFIDENTIAL-DOC-TEXT-7731"
+    logging.getLogger("anthropic").setLevel(logging.DEBUG)
+    logging.getLogger("httpx2").setLevel(logging.DEBUG)
+    caplog.set_level(logging.DEBUG)
+    harness = Harness(tmp_path, lambda request: ok_response())
+    harness.gateway.complete(chat_request(user_text=document_text))
+    assert document_text not in caplog.text
+    assert logging.getLogger("anthropic").level == logging.WARNING
+
+
+def test_scaffold_without_the_logger_pin_the_sdk_would_print_the_prompt(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A control for the test above: it proves that test can fail, by switching the pin off.
+    document_text = "CONFIDENTIAL-DOC-TEXT-7731"
+    monkeypatch.setattr(gateway_module, "_quiet_sdk_loggers", lambda: None)
+    logging.getLogger("anthropic").setLevel(logging.DEBUG)
+    caplog.set_level(logging.DEBUG)
+    harness = Harness(tmp_path, lambda request: ok_response())
+    harness.gateway.complete(chat_request(user_text=document_text))
+    assert document_text in caplog.text
+    logging.getLogger("anthropic").setLevel(logging.WARNING)  # leave the logger as we found it
 
 
 def test_A1_each_task_kind_uses_its_own_model_and_timeout(tmp_path: Path) -> None:
@@ -395,3 +458,124 @@ def test_A1_model_lookup_asks_once_per_distinct_model_string_in_sorted_order(
         anthropic_model_chat="model-b",
     )
     assert [info.id for info in harness.gateway.describe_models()] == ["model-a", "model-b"]
+
+
+def test_A1_a_model_lookup_that_returns_a_page_is_a_gateway_error(tmp_path: Path) -> None:
+    page = httpx2.Response(200, text="<html>login</html>", headers={"content-type": "text/html"})
+    harness = Harness(tmp_path, lambda request: page)
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.describe_models()
+    assert caught.value.kind == "unexpected"
+    assert caught.value.__context__ is None
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param(
+            lambda: httpx2.Response(
+                200, text="<html>login required</html>", headers={"content-type": "text/html"}
+            ),
+            id="html-page",
+        ),
+        pytest.param(lambda: httpx2.Response(200, json={}), id="empty-json"),
+        pytest.param(
+            lambda: httpx2.Response(200, json={**message_json(), "usage": None}), id="no-usage"
+        ),
+        pytest.param(
+            lambda: httpx2.Response(
+                200, content=b"{not json", headers={"content-type": "application/json"}
+            ),
+            id="broken-json",
+        ),
+    ],
+)
+def test_A1_a_reply_that_is_not_a_usable_message_is_a_logged_gateway_error(
+    tmp_path: Path, reply: Callable[[], httpx2.Response]
+) -> None:
+    # Review finding H1: a proxy or login page answering 200 used to escape as a raw exception
+    # with no log line.
+    harness = Harness(tmp_path, lambda request: reply())
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert caught.value.kind == "unexpected"
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None
+    (row,) = harness.log_rows()
+    assert (row["status"], row["error_type"]) == ("error", "unexpected")
+    assert row["tokens"] == NOT_RECORDED
+    assert row["output_hash"] == NOT_RECORDED
+
+
+def test_A1_a_lone_surrogate_in_a_reply_is_replaced_and_the_call_is_still_logged(
+    tmp_path: Path,
+) -> None:
+    # Review finding H1: such text cannot be hashed as UTF-8 and used to lose the paid reply.
+    body = json.dumps(message_json(text="a\ud800b")).encode("ascii")
+    reply = httpx2.Response(
+        200, content=body, headers={"content-type": "application/json", "request-id": "req_x"}
+    )
+    harness = Harness(tmp_path, lambda request: reply)
+    result = harness.gateway.complete(chat_request())
+    assert result.text == "a?b"
+    (row,) = harness.log_rows()
+    assert row["status"] == "ok"
+    assert row["output_hash"] == canonical_hash({"text": "a?b"})
+
+
+def test_A1_when_the_call_log_cannot_be_written_the_reply_is_withheld(tmp_path: Path) -> None:
+    # Review finding H1: a directory where the log file should be makes opening it fail. Spec 02
+    # allows no model output without a log entry, so the reply is withheld, as a typed error.
+    harness = Harness(tmp_path, lambda request: ok_response(), llm_call_log=tmp_path)
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert caught.value.kind == "log_failed"
+    assert "withheld" in str(caught.value)
+    assert SENTINEL_KEY not in str(caught.value)
+
+
+def test_A1_a_failed_call_whose_log_line_cannot_be_written_still_raises_its_own_error(
+    tmp_path: Path,
+) -> None:
+    harness = Harness(tmp_path, lambda request: error_response(401), llm_call_log=tmp_path)
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert caught.value.kind == "authentication"
+
+
+def test_A1_a_reply_with_no_text_is_an_error_and_is_logged_with_its_tokens(
+    tmp_path: Path,
+) -> None:
+    harness = Harness(tmp_path, lambda request: ok_response(text=""))
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert caught.value.kind == "unexpected"
+    (row,) = harness.log_rows()
+    assert (row["status"], row["error_type"]) == ("error", "unexpected")
+    assert row["tokens"] == {"input_tokens": 12, "output_tokens": 3}
+
+
+def test_A1_server_text_in_an_error_is_bounded_and_never_echoes_the_prompt(
+    tmp_path: Path,
+) -> None:
+    # Review finding M5: a block page that echoes the request used to be copied into the message.
+    page = httpx2.Response(
+        403,
+        text=f"<html>blocked: {PROMPT_TEXT}</html>" * 200,
+        headers={"content-type": "text/html", "request-id": "req_test_err"},
+    )
+    harness = Harness(tmp_path, lambda request: page)
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert PROMPT_TEXT not in str(caught.value)
+    assert "no detail" in str(caught.value)
+    assert len(str(caught.value)) < 200
+
+
+def test_A1_a_long_api_error_message_is_cut_to_300_characters(tmp_path: Path) -> None:
+    harness = Harness(tmp_path, lambda request: error_response(400, "y" * 5000))
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert str(caught.value).endswith("...")
+    assert "y" * 300 not in str(caught.value)
+    assert len(str(caught.value)) < 400
