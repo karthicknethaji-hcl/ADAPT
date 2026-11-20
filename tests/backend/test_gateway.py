@@ -312,6 +312,11 @@ def test_A1_each_task_kind_uses_its_own_model_and_timeout(tmp_path: Path) -> Non
     )
     for kind in ("generate", "extract", "chat"):
         harness.gateway.complete(chat_request(task_kind=kind))
+    assert [request.extensions["timeout"]["connect"] for request in harness.requests] == [
+        10.0,
+        10.0,
+        10.0,
+    ]  # the connect timeout is short whatever the task time is
     assert [harness.body(i)["model"] for i in range(3)] == [
         "model-generate-test",
         "model-extract-test",
@@ -656,6 +661,323 @@ def test_A1_the_network_summary_confirms_only_what_it_can_read_back(tmp_path: Pa
     harness = Harness(tmp_path, lambda request: ok_response())  # a fake transport, no real pool
     summary = harness.gateway.describe_network()
     assert (summary.proxy, summary.trust, summary.verification) == (None, None, None)
+
+
+def pool_for_the_api(gateway: Gateway) -> Any:
+    """The connection pool the real client uses for the API URL. Private attributes, for tests."""
+    gateway.describe_network()  # builds the client; sends nothing
+    http_client = gateway._http_client
+    assert http_client is not None
+    transport: Any = http_client._transport_for_url(httpx2.URL("https://api.anthropic.com"))
+    return transport._pool
+
+
+def test_A1_an_https_proxy_uses_the_gateways_trust_not_the_shells_certificate_variables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review finding M-1. Without this, httpcore builds the TLS context for an https:// proxy
+    # itself, and reads SSL_CERT_FILE; here that file does not exist, so the client would not build.
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "missing.pem"))
+    monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path / "missing-dir"))
+    gateway = real_client_gateway(tmp_path, anthropic_proxy="https://proxy.invalid:3129")
+    pool = pool_for_the_api(gateway)
+    assert pool._proxy_ssl_context is not None
+    assert pool._proxy_ssl_context is pool._ssl_context  # the same trust for both hops
+    summary = gateway.describe_network()
+    assert summary.proxy == "proxy.invalid:3129"
+    assert summary.proxy_tls is not None
+    assert summary.proxy_tls.startswith("https: TLS to the proxy uses the same")
+
+
+def test_A1_an_https_proxy_uses_the_explicit_ca_bundle_for_the_proxy_hop_too(
+    tmp_path: Path,
+) -> None:
+    certifi = pytest.importorskip("certifi")
+    gateway = real_client_gateway(
+        tmp_path,
+        anthropic_proxy="https://proxy.invalid:3129",
+        anthropic_ca_bundle=Path(certifi.where()),
+    )
+    pool = pool_for_the_api(gateway)
+    assert pool._proxy_ssl_context is gateway._ca_context
+    assert pool._ssl_context is gateway._ca_context
+
+
+def test_A1_an_http_proxy_gets_no_tls_context_and_is_said_to_be_unencrypted(
+    tmp_path: Path,
+) -> None:
+    gateway = real_client_gateway(tmp_path, anthropic_proxy="http://proxy.invalid:3128")
+    assert pool_for_the_api(gateway)._proxy_ssl_context is None  # httpcore refuses one for http
+    summary = gateway.describe_network()
+    assert summary.proxy_tls == "http: the connection to the proxy itself is not encrypted"
+
+
+def test_A1_the_real_client_keeps_the_sdks_tcp_keepalive_options_direct_and_proxied(
+    tmp_path: Path,
+) -> None:
+    # Review finding M-3. Passing a transport makes the SDK skip its own transport setup, which
+    # includes keepalive. The gateway copies those options, so a long call survives idle firewalls.
+    import socket
+
+    for settings in ({}, {"anthropic_proxy": "http://proxy.invalid:3128"}):
+        pool = pool_for_the_api(real_client_gateway(tmp_path, **settings))
+        options = pool._socket_options
+        assert options is not None
+        assert (socket.SOL_SOCKET, socket.SO_KEEPALIVE, True) in options
+
+
+def test_A1_the_sdk_client_is_built_from_exactly_the_allowed_arguments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The allow-list, pinned: if the gateway starts passing something else, or stops passing
+    # open_telemetry=False, this fails. Review nit: OpenTelemetry tracing stays off.
+    import anthropic
+
+    captured: dict[str, Any] = {}
+
+    class Spy(anthropic.Anthropic):
+        def __init__(self, **kwargs: Any) -> None:
+            captured.update(kwargs)
+            super().__init__(**kwargs)
+
+    monkeypatch.setattr(anthropic, "Anthropic", Spy)
+    real_client_gateway(tmp_path).describe_network()
+    assert set(captured) == {"api_key", "base_url", "max_retries", "http_client", "open_telemetry"}
+    assert captured["open_telemetry"] is False
+    assert captured["base_url"] == "https://api.anthropic.com"
+    assert captured["http_client"].follow_redirects is False
+    assert captured["http_client"].trust_env is False
+
+
+def test_A1_racing_threads_build_one_client_between_them(tmp_path: Path) -> None:
+    # Review finding L-3: without a lock, racing threads each built a client and dropped the rest.
+    import threading
+
+    harness = Harness(tmp_path, lambda request: ok_response())
+    barrier = threading.Barrier(8)
+    clients: list[object] = []
+
+    def build() -> None:
+        barrier.wait()
+        clients.append(harness.gateway._get_client())
+
+    threads = [threading.Thread(target=build) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(clients) == 8
+    assert len({id(client) for client in clients}) == 1
+
+
+def test_A1_the_connect_timeout_is_short_and_the_read_timeout_is_the_tasks_own(
+    tmp_path: Path,
+) -> None:
+    # Review finding L-1: a bare float made the connect timeout the whole task time as well.
+    harness = Harness(
+        tmp_path,
+        lambda request: ok_response(),
+        anthropic_timeout_seconds_generate=120,
+        anthropic_timeout_seconds_chat=4,
+    )
+    harness.gateway.complete(chat_request(task_kind="generate"))
+    harness.gateway.complete(chat_request(task_kind="chat"))
+    generate, chat = (request.extensions["timeout"] for request in harness.requests)
+    assert (generate["connect"], generate["read"]) == (10.0, 120.0)
+    assert (chat["connect"], chat["read"]) == (4.0, 4.0)  # never longer than the task's own time
+
+
+def test_A1_a_changed_internal_shape_gives_an_unconfirmed_summary_not_an_exception(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review finding L-2: the read-back uses private attributes of the HTTP library.
+    gateway = real_client_gateway(tmp_path)
+    gateway.describe_network()
+    http_client = gateway._http_client
+    assert http_client is not None
+
+    class Pool:
+        _proxy_url = "http://proxy.invalid:3128"  # a str, where the library has an object
+
+    class Transport:
+        _pool = Pool()
+
+    monkeypatch.setattr(http_client, "_transport_for_url", lambda url: Transport())
+    summary = gateway.describe_network()
+    assert (summary.proxy, summary.trust, summary.verification) == (None, None, None)
+    monkeypatch.setattr(http_client, "_transport_for_url", lambda: 1)  # another signature
+    assert gateway.describe_network().proxy is None
+
+
+def test_A1_an_ipv6_proxy_is_shown_with_brackets(tmp_path: Path) -> None:
+    summary = real_client_gateway(tmp_path, anthropic_proxy="http://[::1]:8080").describe_network()
+    assert summary.proxy == "[::1]:8080"
+
+
+def test_A1_a_ca_bundle_path_with_a_nul_byte_is_a_config_error_not_a_crash(tmp_path: Path) -> None:
+    with pytest.raises(GatewayError) as caught:
+        real_client_gateway(
+            tmp_path, anthropic_ca_bundle=Path("bad\x00name.pem")
+        ).describe_network()
+    assert caught.value.kind == "config"
+    assert "ANTHROPIC_CA_BUNDLE" in str(caught.value)
+
+
+# --- untrusted text from the server and from the caller (review findings H-1, M-2, L-6) ---
+
+
+def json_reply(obj: dict[str, Any], headers: dict[str, str] | None = None) -> httpx2.Response:
+    """A 200 reply whose JSON is written with ASCII escapes, so a lone surrogate survives."""
+    all_headers = {"content-type": "application/json", **(headers or {})}
+    return httpx2.Response(200, content=json.dumps(obj).encode("ascii"), headers=all_headers)
+
+
+def json_handler(headers: dict[str, str] | None = None, **message: Any) -> Handler:
+    """A handler that answers every request with json_reply(message_json(**message))."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return json_reply(message_json(**message), headers)
+
+    return handler
+
+
+def test_A1_a_lone_surrogate_in_the_model_name_does_not_lose_the_reply(tmp_path: Path) -> None:
+    harness = Harness(tmp_path, lambda request: json_reply(message_json(model="a\ud800b")))
+    result = harness.gateway.complete(chat_request())
+    assert result.text == "ready"
+    assert result.model_served == NOT_RECORDED  # not a plain identifier
+    assert result.log_status == "written"
+    (row,) = harness.log_rows()  # the line is valid JSON
+    assert row["model"] == NOT_RECORDED
+
+
+def test_A1_a_request_with_a_lone_surrogate_is_refused_before_any_call(tmp_path: Path) -> None:
+    for field in ("stage", "unit", "prompt_id", "system", "user_text"):
+        with pytest.raises(ValueError, match="UTF-8"):
+            chat_request(**{field: "a\ud800b"})
+
+
+def test_A1_a_log_field_that_cannot_be_encoded_is_escaped_not_fatal(tmp_path: Path) -> None:
+    log = CallLog(tmp_path / "calls.jsonl")
+    entry = CallLogEntry.model_validate(
+        {
+            "timestamp": "2026-01-01T00:00:00.000Z",
+            "user": "local",
+            "stage": "a\ud800b",
+            "unit": NOT_RECORDED,
+            "model": "m",
+            "prompt_id": "p",
+            "prompt_version": 0,
+            "input_hash": "a" * 64,
+            "output_hash": "b" * 64,
+            "tokens": NOT_RECORDED,
+            "cost": NOT_RECORDED,
+            "org_and_key_alias": {"org": NOT_RECORDED, "key_alias": NOT_RECORDED},
+            "training_use_blocked_confirmed": NOT_RECORDED,
+            "status": "ok",
+            "error_type": NOT_RECORDED,
+            "request_id": "r",
+        }
+    )
+    log.append(entry)
+    row = json.loads(log.path.read_text(encoding="utf-8"))
+    assert "\\ud800" in log.path.read_text(encoding="utf-8")  # a JSON escape in the file
+    assert row["stage"] == "a\ud800b"  # one valid line, and parsing it gives the value back
+
+
+def test_A1_a_value_error_while_writing_the_log_is_reported_as_failed_not_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness = Harness(tmp_path, lambda request: ok_response())
+
+    def refuse(self: CallLog, entry: CallLogEntry) -> None:
+        raise UnicodeEncodeError("utf-8", "x", 0, 1, "synthetic")
+
+    monkeypatch.setattr(CallLog, "append", refuse)
+    assert harness.gateway.complete(chat_request()).log_status == "failed"
+
+
+def test_A1_a_stop_reason_that_echoes_the_key_or_is_huge_is_redacted_and_cut(
+    tmp_path: Path,
+) -> None:
+    for stop_reason in (SENTINEL_KEY, "y" * 5000, "line1\nFAKE LOG LINE\x1b[31mred"):
+        harness = Harness(tmp_path, json_handler(stop_reason=stop_reason))
+        with pytest.raises(GatewayError) as caught:
+            harness.gateway.complete(chat_request())
+        shown = str(caught.value)
+        assert SENTINEL_KEY not in shown
+        assert len(shown) < 400
+        assert "\n" not in shown
+        assert "\x1b" not in shown
+
+
+def test_A1_a_request_id_or_model_that_holds_the_key_or_is_huge_reads_not_recorded(
+    tmp_path: Path,
+) -> None:
+    for bad in (SENTINEL_KEY, "x" * 50000, "has space", "line1\nline2"):
+        harness = Harness(tmp_path, json_handler({"request-id": bad}, model=bad))
+        result = harness.gateway.complete(chat_request())
+        assert result.request_id == NOT_RECORDED
+        assert result.model_served == NOT_RECORDED
+        assert SENTINEL_KEY not in harness.log_text()
+        assert "x" * 1000 not in harness.log_text()
+
+
+def test_A1_a_request_id_on_an_error_reply_gets_the_same_treatment(tmp_path: Path) -> None:
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            401,
+            json={"type": "error", "error": {"type": "api_error", "message": "no"}},
+            headers={"request-id": SENTINEL_KEY},
+        )
+
+    harness = Harness(tmp_path, reply)
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert caught.value.request_id is None
+    assert SENTINEL_KEY not in harness.log_text()
+    assert harness.log_rows()[0]["request_id"] == NOT_RECORDED
+
+
+def test_A1_server_error_text_is_one_printable_line(tmp_path: Path) -> None:
+    # Review finding L-6: newlines, escape codes and lone surrogates stayed in the message.
+    message = "line1\nFAKE LOG LINE \x1b[31mred\x1b[0m x\ud800y"
+    body = json.dumps({"type": "error", "error": {"type": "api_error", "message": message}})
+    harness = Harness(
+        tmp_path,
+        lambda request: httpx2.Response(
+            400, content=body.encode("ascii"), headers={"content-type": "application/json"}
+        ),
+    )
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    shown = str(caught.value)
+    assert shown.isprintable()
+    assert "FAKE LOG LINE" in shown  # kept as text, just not as a second line
+    shown.encode("utf-8")  # and it can be sent as JSON or printed
+
+
+def test_A1_redaction_also_covers_the_decoded_proxy_password_and_its_basic_auth_form(
+    tmp_path: Path,
+) -> None:
+    # Review finding L-5. The URL carries the password percent-encoded; a library may print the
+    # decoded one, or the base64 of user:password as an Authorization header.
+    import base64
+
+    gateway = real_client_gateway(
+        tmp_path, anthropic_proxy="http://user:p%40ss%3Aw0rd@proxy.invalid:3128"
+    )
+    basic = base64.b64encode(b"user:p@ss:w0rd").decode()
+    for text in (
+        "password p@ss:w0rd rejected",
+        f"Proxy-Authorization: Basic {basic}",
+        "raw form p%40ss%3Aw0rd",
+    ):
+        shown = gateway._redact(text)
+        assert "p@ss:w0rd" not in shown
+        assert basic not in shown
+        assert "p%40ss%3Aw0rd" not in shown
+        assert "[redacted]" in shown
 
 
 def test_A1_redaction_also_covers_the_escaped_forms_of_a_key_and_a_proxy_password(

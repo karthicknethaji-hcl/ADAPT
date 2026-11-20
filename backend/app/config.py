@@ -68,7 +68,8 @@ def proxy_host_port(url: str) -> str:
         return "(unreadable, withheld)"
     if not host:
         return "(no host, withheld)"
-    return f"{host}:{port}" if port else host
+    shown = f"[{host}]" if ":" in host else host  # an IPv6 address needs brackets
+    return f"{shown}:{port}" if port else shown
 
 
 class Settings(BaseSettings):
