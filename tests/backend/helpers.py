@@ -1,7 +1,10 @@
 """Shared test helpers. Test data is synthetic: the key below is a fake sentinel, not a real key."""
 
 import itertools
+import subprocess
+import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
@@ -116,3 +119,19 @@ def make_unit(**overrides: Any) -> Unit:
 def loopback_client(application: FastAPI) -> TestClient:
     """A test client that the loopback guard accepts: a loopback address and Host localhost."""
     return TestClient(application, base_url="http://localhost", client=LOOPBACK_CLIENT)
+
+
+def link_directory(link: Path, target: Path) -> bool:
+    """A junction on Windows (needs no administrator rights), a symbolic link elsewhere."""
+    if sys.platform == "win32":
+        result = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link), str(target)],
+            capture_output=True,
+            check=False,
+        )
+        return result.returncode == 0
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError:
+        return False
+    return True

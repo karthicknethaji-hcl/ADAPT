@@ -442,3 +442,13 @@ def test_S_F5_simultaneous_reviews_of_one_stored_unit_lose_none(
     assert sorted(entry.note or "" for entry in unit.history) == sorted(
         f"note {number}" for number in range(count)
     )
+
+
+def test_S_F5_an_existing_pass_through_field_can_be_edited_whatever_its_name() -> None:
+    # The new-field-name rule applies only to a name the unit does not have yet.
+    unit = Unit.from_json(make_unit().to_json() | {"gapType": "Process"})
+    edited = review.edit(unit, {"gapType": "Data"}, "corrected", clock=_at)
+    assert edited.to_json()["gapType"] == "Data"
+    assert edited.history[-1].before == {"gapType": "Process"}
+    with pytest.raises(ReviewRuleViolation):
+        review.edit(unit, {"newGapType": "x"}, "a reason", clock=_at)

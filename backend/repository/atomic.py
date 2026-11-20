@@ -5,13 +5,16 @@ over the target with os.replace. A reader therefore sees the old file or the new
 either, and a crash leaves the previous file intact. A leftover temporary file is harmless: it is
 never read, and its name ends in .tmp.
 
-On Windows os.replace raises PermissionError while another process, such as a virus scanner or an
-indexer, has the target open. The write is retried a few times, then reported as retryable.
+On Windows a read or a rename raises PermissionError while another process, such as a virus scanner
+or an indexer, has the file open. Both are retried a few times, then reported (a write as
+retryable).
 
 The folder itself is not fsynced, because Windows offers no way to do it. A power cut right after a
 rename can therefore lose the rename, which leaves the previous file, not a broken one.
 
-Output is deterministic: sorted keys, two-space indent, UTF-8, a final newline.
+Output is deterministic: sorted keys, two-space indent, UTF-8, a final newline. JSON has no NaN or
+Infinity, so a value that is not a finite number is refused on write and on read, instead of being
+turned into null on the next write.
 """
 
 import json
@@ -27,11 +30,17 @@ from repository.errors import RecordUnreadable, WriteFailed
 
 REPLACE_ATTEMPTS: Final = 5
 REPLACE_RETRY_SECONDS: Final = 0.05
+READ_ATTEMPTS: Final = 5
+
+
+class _NonFiniteNumber(ValueError):
+    """The file holds NaN, Infinity or -Infinity."""
 
 
 def render_json(data: JsonValue) -> bytes:
-    """The exact bytes written for a value. Raises UnicodeEncodeError on a lone surrogate."""
-    text = json.dumps(data, sort_keys=True, indent=2, ensure_ascii=False)
+    """The exact bytes written for a value. Raises UnicodeEncodeError on a lone surrogate,
+    ValueError on a number that is not finite, and RecursionError on extreme nesting."""
+    text = json.dumps(data, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False)
     return (text + "\n").encode("utf-8")
 
 
@@ -52,6 +61,14 @@ def write_json_atomically(path: Path, data: JsonValue, *, display: str) -> None:
         raise WriteFailed(
             display, "the text holds a character that cannot be stored as UTF-8", retryable=False
         ) from None
+    except ValueError:
+        raise WriteFailed(
+            display,
+            "a number is not finite (NaN or Infinity), which JSON cannot hold",
+            retryable=False,
+        ) from None
+    except RecursionError:
+        raise WriteFailed(display, "the record is nested too deeply", retryable=False) from None
     temporary: Path | None = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -89,19 +106,42 @@ def _replace_with_retries(temporary: Path, target: Path, display: str) -> None:
             return
 
 
+def _read_bytes_with_retries(path: Path, display: str) -> bytes:
+    for attempt in range(1, READ_ATTEMPTS + 1):
+        try:
+            return path.read_bytes()
+        except PermissionError:
+            if attempt == READ_ATTEMPTS:
+                raise RecordUnreadable(
+                    display, "another program is holding the file open"
+                ) from None
+            time.sleep(REPLACE_RETRY_SECONDS)
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _refuse_constant(name: str) -> object:
+    raise _NonFiniteNumber(name)
+
+
 def read_json(path: Path, *, display: str) -> JsonValue:
     """Read a JSON file. A missing file raises FileNotFoundError; anything else wrong is
     RecordUnreadable with a short reason that never includes the file's content."""
-    raw = path.read_bytes()
+    raw = _read_bytes_with_retries(path, display)
     try:
         # utf-8-sig also accepts a byte-order mark, which Notepad adds when someone edits a file.
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise RecordUnreadable(display, "the file is not UTF-8 text") from None
     try:
-        parsed: JsonValue = json.loads(text)
+        parsed: JsonValue = json.loads(text, parse_constant=_refuse_constant)
     except json.JSONDecodeError as error:
         raise RecordUnreadable(
             display, f"the file is not valid JSON (line {error.lineno})"
         ) from None
+    except _NonFiniteNumber:
+        raise RecordUnreadable(
+            display, "the file holds NaN or Infinity, which JSON does not allow"
+        ) from None
+    except RecursionError:
+        raise RecordUnreadable(display, "the file is nested too deeply") from None
     return parsed

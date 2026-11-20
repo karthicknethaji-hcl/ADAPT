@@ -17,6 +17,7 @@ Who is recorded where (change request item 2):
 """
 
 import re
+from datetime import datetime
 from typing import Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, JsonValue, field_validator
@@ -32,13 +33,20 @@ Verification = Literal[
 Review = Literal["not_reviewed", "accepted", "edited", "rejected"]
 HistoryAction = Literal["accept", "edit", "reject", "reset", "comment"]
 
-TIMESTAMP_PATTERN: Final = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z")
+TIMESTAMP_PATTERN: Final = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z"
+)
 SCHEMA_VERSION: Final = 1
 
 
 def _timestamp(value: str) -> str:
+    problem = "must be a UTC time such as 2026-11-21T12:00:00.000Z"
     if not TIMESTAMP_PATTERN.fullmatch(value):
-        raise ValueError("must be a UTC time such as 2026-11-21T12:00:00.000Z")
+        raise ValueError(problem)
+    try:
+        datetime.strptime(value[:-1], "%Y-%m-%dT%H:%M:%S.%f")  # a real date and time of day
+    except ValueError:
+        raise ValueError(problem) from None
     return value
 
 
@@ -48,7 +56,7 @@ class HistoryEntry(BaseModel):
     For a field an edit adds, `before` holds null, the same as for a field that was null.
     """
 
-    model_config = ConfigDict(frozen=True, extra="allow", strict=True)
+    model_config = ConfigDict(frozen=True, extra="allow", strict=True, ser_json_inf_nan="constants")
 
     at: str
     actor: str
@@ -68,7 +76,7 @@ class HistoryEntry(BaseModel):
 class Unit(BaseModel):
     """A unit as in spec 01 section 6. Every key is required; extra keys pass through."""
 
-    model_config = ConfigDict(frozen=True, extra="allow", strict=True)
+    model_config = ConfigDict(frozen=True, extra="allow", strict=True, ser_json_inf_nan="constants")
 
     id: str
     kind: str
@@ -123,7 +131,7 @@ class Unit(BaseModel):
 class InitiativeRecord(BaseModel):
     """An initiative, as little as M1 needs (spec 03 section 6 adds the Home fields in M2)."""
 
-    model_config = ConfigDict(frozen=True, extra="allow", strict=True)
+    model_config = ConfigDict(frozen=True, extra="allow", strict=True, ser_json_inf_nan="constants")
 
     schema_version: Literal[1]
     id: str

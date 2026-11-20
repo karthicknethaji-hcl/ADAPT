@@ -35,7 +35,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """
     cfg = settings if settings is not None else load_settings()
     warn_if_synced(cfg.data_dir)
-    application = FastAPI(title="Blueprint Studio")
+    # No /docs, /redoc or /openapi.json: the first two load scripts from a CDN, and the product
+    # allows no third-party network call (data-and-security rules).
+    application = FastAPI(title="Blueprint Studio", docs_url=None, redoc_url=None, openapi_url=None)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[cfg.frontend_origin],
@@ -43,7 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=[],
     )
     # Added last, so it is the outermost layer: every route and every CORS preflight passes it.
-    application.add_middleware(LoopbackGuard)
+    application.add_middleware(LoopbackGuard, allowed_origin=cfg.frontend_origin)
 
     @application.get("/api/health", response_model=HealthResponse)
     def health() -> HealthResponse:

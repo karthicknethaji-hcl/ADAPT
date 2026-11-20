@@ -1,14 +1,17 @@
 """The JSON file repository (spec 01 FND-14, FND-15; spec 08 USR-04).
 
-One process only. Read-modify-write on a file holds a lock for that file, and the launcher starts
-exactly one worker, so the locks are enough. Lock order is always the units file, then the
-initiative file; no code takes them the other way round.
+One process only. Every read and every read-modify-write of a file holds that file's lock, and the
+launcher starts exactly one worker, so the locks are enough. The locks are re-entrant, because a
+method that holds one calls others that take it again. Lock order is always the units file, then
+the initiative file; no code takes them the other way round.
 
 A unit write and the initiative's updated_at are two separate atomic writes. A crash between them
-leaves the units written and updated_at one write stale, which is harmless.
+leaves the units written and updated_at one write stale, which is harmless, and if only the second
+fails the error says so.
 """
 
 import secrets
+import stat
 import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -27,6 +30,7 @@ from repository.errors import (
     ProtectedFieldChanged,
     RecordNotFound,
     RecordUnreadable,
+    UnsafeIdentifier,
     WriteFailed,
 )
 from repository.interface import (
@@ -44,6 +48,7 @@ from repository.paths import (
 
 MAX_REASON_CHARS: Final = 300
 ID_ATTEMPTS: Final = 20
+TOUCH_FAILED_KEPT: Final = "The units were saved; only the initiative's updated time is stale."
 
 
 def new_initiative_id() -> str:
@@ -66,6 +71,8 @@ def _revalidated[ModelT: BaseModel](model: ModelT, what: str) -> ModelT:
         return type(model).model_validate(model.model_dump(mode="json", warnings=False))
     except ValidationError as error:
         raise InvalidRecord(what, _validation_reason(error)) from None
+    except RecursionError:
+        raise InvalidRecord(what, "it is nested too deeply") from None
 
 
 class JsonFileRepository:
@@ -79,23 +86,24 @@ class JsonFileRepository:
         self._layout = DataLayout(data_dir)
         self._clock = clock
         self._new_id = new_id
-        self._locks: dict[Path, threading.Lock] = {}
+        self._locks: dict[Path, threading.RLock] = {}
         self._locks_guard = threading.Lock()
 
     # --- locks and file helpers ---------------------------------------------------------------
 
-    def _lock_for(self, path: Path) -> threading.Lock:
+    def _lock_for(self, path: Path) -> threading.RLock:
         with self._locks_guard:
-            return self._locks.setdefault(path, threading.Lock())
+            return self._locks.setdefault(path, threading.RLock())
 
     def _read_json(self, path: Path, what: str, identifier: str) -> JsonValue:
         display = self._layout.display(path)
-        try:
-            return read_json(path, display=display)
-        except FileNotFoundError:
-            raise RecordNotFound(what, identifier) from None
-        except OSError as error:
-            raise RecordUnreadable(display, error.strerror or type(error).__name__) from None
+        with self._lock_for(path):  # a reader never meets this process's own half-finished write
+            try:
+                return read_json(path, display=display)
+            except FileNotFoundError:
+                raise RecordNotFound(what, identifier) from None
+            except OSError as error:
+                raise RecordUnreadable(display, error.strerror or type(error).__name__) from None
 
     def _load[ModelT: BaseModel](
         self, path: Path, model: type[ModelT], what: str, identifier: str
@@ -105,6 +113,8 @@ class JsonFileRepository:
             return model.model_validate(data)
         except ValidationError as error:
             raise RecordUnreadable(self._layout.display(path), _validation_reason(error)) from None
+        except RecursionError:
+            raise RecordUnreadable(self._layout.display(path), "it is nested too deeply") from None
 
     def _write(self, path: Path, data: JsonValue) -> None:
         write_json_atomically(path, data, display=self._layout.display(path))
@@ -115,31 +125,41 @@ class JsonFileRepository:
         for _ in range(ID_ATTEMPTS):
             initiative_id = self._new_id()
             directory = self._layout.initiative_dir(initiative_id)
-            try:
-                directory.mkdir(parents=True, exist_ok=False)
-            except FileExistsError:
-                continue  # the id is taken; try another
-            except OSError as error:
-                raise WriteFailed(
-                    self._layout.display(directory),
-                    error.strerror or type(error).__name__,
-                    retryable=False,
-                ) from None
-            now = self._clock()
-            record = InitiativeRecord(
-                schema_version=SCHEMA_VERSION,
-                id=initiative_id,
-                name=name,
-                owner=LOCAL_ACTOR,
-                created_at=now,
-                updated_at=now,
-            )
-            try:
-                self._write(self._layout.initiative_file(initiative_id), record.to_json())
-            except WriteFailed:
-                self._remove_empty_folder(directory)
-                raise
-            return record
+            path = self._layout.initiative_file(initiative_id)
+            # The lock covers the folder and its first file, so a listing never sees the folder
+            # without its initiative.json.
+            with self._lock_for(path):
+                try:
+                    directory.mkdir(parents=True, exist_ok=False)
+                except FileExistsError:
+                    if directory.is_dir():
+                        continue  # the id is taken; try another
+                    raise WriteFailed(
+                        self._layout.display(directory),
+                        "a file is in the way of the initiatives folder",
+                        retryable=False,
+                    ) from None
+                except OSError as error:
+                    raise WriteFailed(
+                        self._layout.display(directory),
+                        error.strerror or type(error).__name__,
+                        retryable=False,
+                    ) from None
+                now = self._clock()
+                record = InitiativeRecord(
+                    schema_version=SCHEMA_VERSION,
+                    id=initiative_id,
+                    name=name,
+                    owner=LOCAL_ACTOR,
+                    created_at=now,
+                    updated_at=now,
+                )
+                try:
+                    self._write(path, record.to_json())
+                except WriteFailed:
+                    self._remove_empty_folder(directory)
+                    raise
+                return record
         raise WriteFailed(
             "initiatives", "no unused initiative id was found after several tries", retryable=True
         )
@@ -161,7 +181,10 @@ class JsonFileRepository:
         return record
 
     def list_initiatives(self) -> list[InitiativeLoad]:
-        directory = self._layout.initiatives_dir()
+        try:
+            directory = self._layout.initiatives_dir()
+        except UnsafeIdentifier as error:
+            raise DataFolderUnreadable("initiatives", error.rule) from None
         try:
             entries = (
                 sorted(directory.iterdir(), key=lambda entry: entry.name)
@@ -174,9 +197,19 @@ class JsonFileRepository:
             ) from None
         loads: list[InitiativeLoad] = []
         for entry in entries:
-            if not entry.is_dir():
-                continue  # a stray file, not an initiative
-            loads.append(self._load_listed(entry))
+            try:
+                is_folder = stat.S_ISDIR(entry.stat().st_mode)
+            except OSError as error:  # a dangling link, or a folder this account cannot open
+                loads.append(
+                    UnreadableInitiative(
+                        folder=repr(entry.name),
+                        path=self._layout.display(entry),
+                        reason=error.strerror or type(error).__name__,
+                    )
+                )
+                continue
+            if is_folder:  # a stray file is not an initiative
+                loads.append(self._load_listed(entry))
         return loads
 
     def _load_listed(self, folder: Path) -> InitiativeLoad:
@@ -196,6 +229,10 @@ class JsonFileRepository:
             )
         except RecordUnreadable as error:
             return UnreadableInitiative(folder=folder.name, path=error.path, reason=error.reason)
+        except UnsafeIdentifier as error:  # a junction or link that leads out of the data folder
+            return UnreadableInitiative(
+                folder=folder.name, path=self._layout.display(folder), reason=error.rule
+            )
 
     def save_initiative(self, record: InitiativeRecord) -> InitiativeRecord:
         path = self._layout.initiative_file(record.id)
@@ -214,7 +251,15 @@ class JsonFileRepository:
         path = self._layout.initiative_file(initiative_id)
         with self._lock_for(path):
             current = self.get_initiative(initiative_id)
-            self._write(path, current.model_copy(update={"updated_at": self._clock()}).to_json())
+            try:
+                self._write(
+                    path, current.model_copy(update={"updated_at": self._clock()}).to_json()
+                )
+            except WriteFailed as error:
+                # The units were already written, so "the previous file is intact" would mislead.
+                raise WriteFailed(
+                    error.path, error.reason, retryable=error.retryable, kept=TOUCH_FAILED_KEPT
+                ) from None
 
     # --- units --------------------------------------------------------------------------------
 
@@ -235,6 +280,8 @@ class JsonFileRepository:
                 raise RecordUnreadable(
                     display, f"unit {index}: {_validation_reason(error)}"
                 ) from None
+            except RecursionError:
+                raise RecordUnreadable(display, f"unit {index}: it is nested too deeply") from None
             if unit.kind != kind:
                 raise RecordUnreadable(display, f"unit {index}: kind does not match the file")
             units.append(unit)

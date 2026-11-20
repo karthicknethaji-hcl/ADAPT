@@ -6,6 +6,7 @@ valid: that is the verifiers' job (spec 02), and a test below proves the reposit
 
 import json
 import os
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -29,7 +30,7 @@ from repository.errors import (
 from repository.interface import LoadedInitiative, Repository, UnreadableInitiative
 from repository.json_store import JsonFileRepository
 from repository.models import InitiativeRecord, Unit
-from tests.backend.helpers import make_unit, sequential_ids, ticking_clock
+from tests.backend.helpers import link_directory, make_unit, sequential_ids, ticking_clock
 
 SECRET = "SECRET-VALUE-THAT-MUST-NOT-LEAK"
 
@@ -51,6 +52,11 @@ def initiative(repository: JsonFileRepository) -> InitiativeRecord:
 
 def _units_file(data_dir: Path, initiative: InitiativeRecord, kind: str = "process_step") -> Path:
     return data_dir / "initiatives" / initiative.id / "units" / f"{kind}.json"
+
+
+def _canonical(value: Any) -> str:
+    """JSON text, so 1, 1.0 and true are different, which Python's == would not say."""
+    return json.dumps(value, sort_keys=True)
 
 
 def _raw(path: Path) -> Any:
@@ -465,10 +471,9 @@ def test_FND09_unknown_fields_survive_a_read_and_a_write_with_identical_values(
     repository.put_unit(initiative.id, unit)  # read, then write back
     stored = _raw(path)[0]
     for name, value in UNKNOWN_FIELDS.items():
-        assert stored[name] == value
-        assert type(stored[name]) is type(value)
-    assert stored["history"][0]["client_extra"] == {"kept": ["too"]}
-    assert stored == planted
+        assert _canonical(stored[name]) == _canonical(value)
+    assert _canonical(stored["history"][0]["client_extra"]) == _canonical({"kept": ["too"]})
+    assert _canonical(stored) == _canonical(planted)
 
 
 def test_FND09_unknown_fields_on_an_initiative_survive_a_read_and_a_write(
@@ -601,3 +606,196 @@ def test_FND14_a_change_may_not_alter_the_id_or_kind_of_the_unit_it_updates(
             initiative.id, "process_step", "STEP-0001", lambda unit: make_unit(kind="raci_cell")
         )
     assert path.read_bytes() == before
+
+
+# --- Code review findings (M1a) ------------------------------------------------------------------
+
+
+def test_FND14_first_writes_of_two_kinds_to_a_new_initiative_never_fail_with_an_unsafe_path(
+    repository: JsonFileRepository,
+) -> None:
+    # Review Major 3. On Windows, resolve() could return an extended-length path for a moment while
+    # another thread was creating the units folder, and a valid path read as "outside the data
+    # folder". Two kinds written at once to a brand-new initiative, over and over, hit it.
+    failures: list[Exception] = []
+    for round_number in range(40):
+        fresh = repository.create_initiative(f"Round {round_number}")
+        barrier = threading.Barrier(2)
+
+        def put(kind: str, fresh_id: str = fresh.id, gate: threading.Barrier = barrier) -> None:
+            gate.wait()
+            try:
+                repository.put_unit(fresh_id, make_unit(id="STEP-0001", kind=kind))
+            except Exception as error:  # noqa: BLE001 - the test collects whatever goes wrong
+                failures.append(error)
+
+        threads = [threading.Thread(target=put, args=(kind,)) for kind in ("kind_a", "kind_b")]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    assert failures == []
+
+
+def test_FND14_a_junction_that_leads_out_of_the_data_folder_is_listed_as_unreadable_not_fatal(
+    repository: JsonFileRepository, data_dir: Path, tmp_path: Path
+) -> None:
+    # Review Major 4: one bad folder must never hide the others.
+    good = repository.create_initiative("Good")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    if not link_directory(data_dir / "initiatives" / "ini-0000000a", outside):
+        pytest.skip("this machine would not create a directory junction or symbolic link")
+    loads = repository.list_initiatives()
+    assert LoadedInitiative(good) in loads
+    [bad] = [load for load in loads if isinstance(load, UnreadableInitiative)]
+    assert bad.folder == "ini-0000000a"
+    assert "outside the data folder" in bad.reason
+    assert list(outside.iterdir()) == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a dangling junction is shown on Windows")
+def test_FND14_a_link_that_points_nowhere_is_listed_as_unreadable_not_skipped(
+    repository: JsonFileRepository, data_dir: Path, tmp_path: Path
+) -> None:
+    target = tmp_path / "gone"
+    target.mkdir()
+    link = data_dir / "initiatives" / "ini-0000000b"
+    (data_dir / "initiatives").mkdir(parents=True)
+    if not link_directory(link, target):
+        pytest.skip("this machine would not create a directory junction")
+    target.rmdir()  # the junction now dangles
+    loads = repository.list_initiatives()
+    assert [type(load) for load in loads] == [UnreadableInitiative]
+
+
+def test_FND14_a_failed_updated_time_write_says_the_units_were_saved(
+    repository: JsonFileRepository, initiative: InitiativeRecord, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review Minor 8: when the units are written and only the second write fails, "the previous
+    # file is intact" would be false.
+    real = os.replace
+    calls: list[int] = []
+
+    def flaky(source: Any, destination: Any) -> None:
+        calls.append(1)
+        if len(calls) == 2:
+            raise OSError(28, "No space left on device")
+        real(source, destination)
+
+    monkeypatch.setattr(os, "replace", flaky)
+    with pytest.raises(WriteFailed) as caught:
+        repository.put_unit(initiative.id, make_unit())
+    monkeypatch.undo()
+    assert "units were saved" in str(caught.value)
+    assert "previous file is intact" not in str(caught.value)
+    assert [unit.id for unit in repository.list_units(initiative.id, "process_step")] == [
+        "STEP-0001"
+    ]
+
+
+def test_FND14_creating_an_initiative_when_a_file_blocks_the_folder_fails_at_once_and_not_retryable(
+    data_dir: Path,
+) -> None:
+    # Review Minor 8: this used to be tried 20 times and reported as retryable.
+    data_dir.mkdir()
+    (data_dir / "initiatives").write_text("a file where a folder should be", encoding="utf-8")
+    asked: list[int] = []
+
+    def new_id() -> str:
+        asked.append(1)
+        return f"ini-{len(asked):08x}"
+
+    repository = JsonFileRepository(data_dir, new_id=new_id)
+    with pytest.raises(WriteFailed) as caught:
+        repository.create_initiative("x")
+    assert caught.value.retryable is False
+    assert len(asked) == 1
+
+
+def test_FND14_a_listing_never_sees_a_new_folder_without_its_initiative_file(
+    data_dir: Path,
+) -> None:
+    # Review Minor 8: the folder and its first file are made under one lock, and a listing reads
+    # under the same lock. Many creations and listings at once must never show a half-made one.
+    repository = JsonFileRepository(data_dir, new_id=sequential_ids())
+    seen_unreadable: list[object] = []
+    stop = threading.Event()
+
+    def watch() -> None:
+        while not stop.is_set():
+            seen_unreadable.extend(
+                load
+                for load in repository.list_initiatives()
+                if isinstance(load, UnreadableInitiative)
+            )
+
+    watcher = threading.Thread(target=watch)
+    watcher.start()
+    try:
+        for number in range(60):
+            repository.create_initiative(f"Initiative {number}")
+    finally:
+        stop.set()
+        watcher.join()
+    assert seen_unreadable == []
+
+
+def test_FND09_a_non_finite_number_in_a_stored_unit_makes_the_file_unreadable_not_changed(
+    repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
+) -> None:
+    path = _units_file(data_dir, initiative)
+    path.parent.mkdir(parents=True)
+    text = json.dumps([make_unit().to_json()])[:-2] + ', "weird": NaN}]'
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(RecordUnreadable) as caught:
+        repository.list_units(initiative.id, "process_step")
+    assert "NaN or Infinity" in str(caught.value)
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_FND09_a_unit_holding_a_non_finite_number_is_refused_on_write_and_the_file_is_unchanged(
+    repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
+) -> None:
+    repository.put_unit(initiative.id, make_unit())
+    path = _units_file(data_dir, initiative)
+    before = path.read_bytes()
+    weird = Unit.from_json(make_unit(id="STEP-0002").to_json() | {"weird": float("nan")})
+    with pytest.raises(WriteFailed) as caught:
+        repository.put_unit(initiative.id, weird)
+    assert "not finite" in str(caught.value)
+    assert path.read_bytes() == before
+
+
+def test_FND09_an_extremely_nested_initiative_file_is_unreadable_and_hides_no_other(
+    repository: JsonFileRepository, data_dir: Path
+) -> None:
+    good = repository.create_initiative("Good")
+    _write_initiative_file(data_dir, "ini-0000000c", ("[" * 100_000 + "]" * 100_000).encode())
+    loads = repository.list_initiatives()
+    assert LoadedInitiative(good) in loads
+    [bad] = [load for load in loads if isinstance(load, UnreadableInitiative)]
+    assert "nested too deeply" in bad.reason
+
+
+@pytest.mark.parametrize(
+    "timestamp",
+    [
+        "2026-13-45T99:99:99.000Z",
+        "2026-02-30T12:00:00.000Z",
+        "2026-11-21T24:00:00.000Z",
+        "٢٠٢٦-11-21T12:00:00.000Z",  # Arabic-Indic digits
+        "2026-11-21T12:00:00Z",
+        "yesterday",
+    ],
+)
+def test_FND09_a_timestamp_that_is_not_a_real_utc_time_is_refused(timestamp: str) -> None:
+    with pytest.raises(ValidationError):
+        InitiativeRecord(
+            schema_version=1,
+            id="ini-00000001",
+            name="x",
+            owner="local",
+            created_at=timestamp,
+            updated_at="2026-11-21T12:00:00.000Z",
+        )

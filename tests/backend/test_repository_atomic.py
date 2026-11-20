@@ -11,7 +11,7 @@ import pytest
 from pydantic import JsonValue
 
 from repository import atomic
-from repository.atomic import read_json, write_json_atomically
+from repository.atomic import read_json, render_json, write_json_atomically
 from repository.errors import RecordUnreadable, WriteFailed
 
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
@@ -169,7 +169,11 @@ def test_S_F6_a_process_killed_mid_write_leaves_the_previous_complete_file(
     assert result.returncode == 7
     # "When the app restarts": the old file reads back whole, and a leftover temporary file exists.
     assert read_json(target, display="x") == OLD
-    assert len(_temporary_files(target.parent)) == 1
+    leftover = _temporary_files(target.parent)
+    assert len(leftover) == 1
+    # The new data was complete and written out before the process died, which pins that the
+    # temporary file is filled and flushed before the rename is attempted.
+    assert leftover[0].read_bytes() == render_json({"new": True})
     # A later write is not blocked by the leftover.
     write_json_atomically(target, {"after": "restart"}, display="record.json")
     assert read_json(target, display="x") == {"after": "restart"}
@@ -212,3 +216,78 @@ def test_FND15_a_half_written_temporary_file_left_by_a_crash_is_never_read(
     assert read_json(target, display="x") == OLD
     write_json_atomically(target, {"after": "crash"}, display="record.json")
     assert read_json(target, display="x") == {"after": "crash"}
+
+
+def test_FND15_a_number_that_is_not_finite_is_refused_on_write_and_the_old_file_stays(
+    target: Path,
+) -> None:
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(WriteFailed) as caught:
+            write_json_atomically(target, {"x": bad}, display="record.json")
+        assert "not finite" in str(caught.value)
+        assert caught.value.retryable is False
+    assert read_json(target, display="x") == OLD
+    assert _temporary_files(target.parent) == []
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_FND15_a_file_holding_a_non_finite_number_is_unreadable_not_silently_changed(
+    tmp_path: Path, constant: str
+) -> None:
+    path = tmp_path / "weird.json"
+    path.write_text('{"x": ' + constant + "}", encoding="utf-8")
+    with pytest.raises(RecordUnreadable) as caught:
+        read_json(path, display="weird.json")
+    assert "NaN or Infinity" in str(caught.value)
+
+
+def test_FND15_extreme_nesting_is_refused_on_write_and_on_read_without_a_crash(
+    target: Path, tmp_path: Path
+) -> None:
+    nested: JsonValue = []
+    for _ in range(100_000):
+        nested = [nested]
+    with pytest.raises(WriteFailed) as write_error:
+        write_json_atomically(target, {"deep": nested}, display="record.json")
+    assert "nested too deeply" in str(write_error.value)
+    assert read_json(target, display="x") == OLD
+    path = tmp_path / "deep.json"
+    path.write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    with pytest.raises(RecordUnreadable) as read_error:
+        read_json(path, display="deep.json")
+    assert "nested too deeply" in str(read_error.value)
+
+
+def _flaky_read(failures: int) -> tuple[Callable[[Path], bytes], list[int]]:
+    real = Path.read_bytes
+    calls: list[int] = []
+
+    def read_bytes(self: Path) -> bytes:
+        calls.append(1)
+        if len(calls) <= failures:
+            raise PermissionError(13, "The process cannot access the file")
+        return real(self)
+
+    return read_bytes, calls
+
+
+def test_FND15_a_file_held_open_for_a_moment_is_retried_when_it_is_read(
+    target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read_bytes, calls = _flaky_read(failures=2)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
+    assert read_json(target, display="record.json") == OLD
+    assert len(calls) == 3
+
+
+def test_FND15_a_file_that_stays_held_open_is_reported_as_unreadable_for_that_reason(
+    target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read_bytes, calls = _flaky_read(failures=10**6)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
+    with pytest.raises(RecordUnreadable) as caught:
+        read_json(target, display="record.json")
+    assert "holding the file open" in str(caught.value)
+    assert len(calls) == atomic.READ_ATTEMPTS

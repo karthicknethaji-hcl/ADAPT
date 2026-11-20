@@ -80,11 +80,21 @@ def check_unit_id(value: object) -> str:
     return value
 
 
+def plain(path: Path) -> Path:
+    """The path without the extended-length prefix (\\\\?\\) that Windows resolve() sometimes
+    adds while another thread is creating a folder. Without this, two spellings of one path
+    compare as different and a valid path looks like it leads outside the data folder."""
+    text = str(path)
+    if text.startswith("\\\\?\\") and not text.startswith("\\\\?\\UNC\\"):
+        return Path(text[4:])
+    return path
+
+
 class DataLayout:
     """Builds every path under the data folder, checking each identifier and each result."""
 
     def __init__(self, data_dir: Path) -> None:
-        self.root = data_dir.resolve()
+        self.root = plain(data_dir.resolve())
 
     def display(self, path: Path) -> str:
         """The path relative to the data folder, for messages. Never the full path."""
@@ -94,7 +104,7 @@ class DataLayout:
             return path.name
 
     def _inside(self, path: Path) -> Path:
-        resolved = path.resolve()
+        resolved = plain(path.resolve())
         if not resolved.is_relative_to(self.root):
             raise UnsafeIdentifier("path", "it leads outside the data folder")
         return resolved

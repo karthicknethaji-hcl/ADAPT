@@ -25,6 +25,8 @@ from tests.backend.helpers import ENV_NAMES, loopback_client
 
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
 START_UP_SECONDS = 20.0
+START_ATTEMPTS = 3
+CONNECT_SECONDS = 6.0
 
 Call = tuple[tuple[object, ...], dict[str, object]]
 
@@ -86,6 +88,8 @@ def test_S_F6_the_launcher_starts_uvicorn_on_loopback_with_one_worker_and_no_pro
 def test_S_F6_uvicorn_environment_variables_do_not_change_what_the_launcher_passes(
     monkeypatch: pytest.MonkeyPatch, uvicorn_calls: list[Call]
 ) -> None:
+    # uvicorn.run() never reads these variables, so this cannot fail today. It would fail if the
+    # launcher were ever changed to take its host, port or worker count from the environment.
     monkeypatch.setenv("UVICORN_HOST", "0.0.0.0")
     monkeypatch.setenv("UVICORN_PORT", "9999")
     monkeypatch.setenv("UVICORN_WORKERS", "4")
@@ -118,10 +122,14 @@ _LAUNCH_CODE = (
 )
 
 
-def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
+def _two_free_ports() -> tuple[int, int]:
+    """Two different free ports. Both sockets stay open until both numbers are read, so the two
+    cannot be the same. The port can still be taken before uvicorn binds it, so the fixture
+    retries."""
+    with socket.socket() as first, socket.socket() as second:
+        first.bind(("127.0.0.1", 0))
+        second.bind(("127.0.0.1", 0))
+        return int(first.getsockname()[1]), int(second.getsockname()[1])
 
 
 def _subprocess_environment(**extra: str) -> dict[str, str]:
@@ -145,12 +153,18 @@ def _status(port: int, *, host: str | None = None, headers: dict[str, str] | Non
         connection.close()
 
 
-def _connects(address: str, port: int) -> bool:
+def _connection_result(address: str, port: int) -> bool | None:
+    """True if the connection was refused, False if it was accepted, None if the attempt proved
+    nothing (a timeout, or no route)."""
     try:
-        socket.create_connection((address, port), timeout=2).close()
+        # Windows answers a refused loopback connection after about two seconds, so a shorter
+        # timeout would report a refusal as "proved nothing".
+        socket.create_connection((address, port), timeout=CONNECT_SECONDS).close()
+    except ConnectionRefusedError:
+        return True
     except OSError:
-        return False
-    return True
+        return None
+    return False
 
 
 def _stop(process: subprocess.Popen[bytes]) -> None:
@@ -168,51 +182,60 @@ class RunningLauncher:
         self.decoy_port = decoy_port
 
 
+def _wait_until_answering(process: subprocess.Popen[bytes], port: int) -> bool:
+    """True once the launcher answers, False if it exited first (for example a port clash)."""
+    deadline = time.monotonic() + START_UP_SECONDS
+    while process.poll() is None:
+        try:
+            _status(port)
+        except OSError:
+            if time.monotonic() > deadline:
+                pytest.fail("the launcher did not answer within the start-up time")
+            time.sleep(0.1)
+        else:
+            return True
+    return False
+
+
 @pytest.fixture(scope="module")
 def running_launcher(tmp_path_factory: pytest.TempPathFactory) -> Iterator[RunningLauncher]:
     folder = tmp_path_factory.mktemp("launcher")
-    port, decoy_port = _free_port(), _free_port()
-    environment = _subprocess_environment(
-        APP_PORT=str(port),
-        DATA_DIR=str(folder / "data"),
-        # What a bypass would use. The launcher must ignore every one of these.
-        UVICORN_HOST="0.0.0.0",
-        UVICORN_PORT=str(decoy_port),
-        UVICORN_WORKERS="4",
-        FORWARDED_ALLOW_IPS="*",
-    )
-    with (folder / "out.txt").open("wb") as out, (folder / "err.txt").open("wb") as err:
-        process = subprocess.Popen(
-            [sys.executable, "-c", _LAUNCH_CODE, str(folder / "no-such-env-file")],
-            cwd=BACKEND,
-            env=environment,
-            stdout=out,
-            stderr=err,
+    last_log = ""
+    for attempt in range(START_ATTEMPTS):
+        port, decoy_port = _two_free_ports()
+        environment = _subprocess_environment(
+            APP_PORT=str(port),
+            DATA_DIR=str(folder / "data"),
+            # What a bypass would use. uvicorn.run() ignores all of these.
+            UVICORN_HOST="0.0.0.0",
+            UVICORN_PORT=str(decoy_port),
+            UVICORN_WORKERS="4",
+            FORWARDED_ALLOW_IPS="*",
         )
-        try:
-            deadline = time.monotonic() + START_UP_SECONDS
-            while True:
-                if process.poll() is not None:
-                    err.flush()
-                    log = (folder / "err.txt").read_text(encoding="utf-8", errors="replace")
-                    pytest.fail(f"the launcher exited with {process.returncode}: {log[-1500:]}")
-                try:
-                    _status(port)
-                    break
-                except OSError:
-                    if time.monotonic() > deadline:
-                        pytest.fail("the launcher did not answer within the start-up time")
-                    time.sleep(0.1)
-            yield RunningLauncher(port, decoy_port)
-        finally:
-            _stop(process)
+        error_file = folder / f"err{attempt}.txt"
+        with (folder / f"out{attempt}.txt").open("wb") as out, error_file.open("wb") as err:
+            process = subprocess.Popen(
+                [sys.executable, "-c", _LAUNCH_CODE, str(folder / "no-such-env-file")],
+                cwd=BACKEND,
+                env=environment,
+                stdout=out,
+                stderr=err,
+            )
+            try:
+                if _wait_until_answering(process, port):
+                    yield RunningLauncher(port, decoy_port)
+                    return
+            finally:
+                _stop(process)
+        last_log = error_file.read_text(encoding="utf-8", errors="replace")[-1500:]
+    pytest.fail(f"the launcher exited {START_ATTEMPTS} times in a row: {last_log}")
 
 
-def test_S_F6_the_real_launcher_serves_on_127_0_0_1_and_ignores_the_uvicorn_variables(
-    running_launcher: RunningLauncher,
-) -> None:
+def test_S_F6_the_real_launcher_serves_on_127_0_0_1(running_launcher: RunningLauncher) -> None:
     assert _status(running_launcher.port) == 200
-    assert not _connects("127.0.0.1", running_launcher.decoy_port)
+    # The decoy port is what UVICORN_PORT named. uvicorn.run() ignores it; this notes that the
+    # launcher did not start a second listener there.
+    assert _connection_result("127.0.0.1", running_launcher.decoy_port) is True
 
 
 def test_S_F6_nothing_listens_on_a_non_loopback_address(
@@ -227,13 +250,18 @@ def test_S_F6_nothing_listens_on_a_non_loopback_address(
     )
     if not addresses:
         pytest.skip("this machine has no non-loopback IPv4 address to try")
-    for address in addresses:
-        assert not _connects(address, running_launcher.port), (
-            "the server accepted a connection on a non-loopback address"
-        )
-    # IPv6 loopback: the server binds 127.0.0.1 only. If this machine has no IPv6, the attempt
-    # fails for that reason instead, which proves less; the IPv4 check above is the real one.
-    assert not _connects("::1", running_launcher.port)
+    results = [_connection_result(address, running_launcher.port) for address in addresses]
+    assert False not in results, "the server accepted a connection on a non-loopback address"
+    if all(result is None for result in results):
+        pytest.skip("every attempt timed out, which proves nothing about the listener")
+    # IPv6 loopback, tried only if this machine really has it (a probe socket can listen on ::1).
+    if socket.has_ipv6:
+        try:
+            with socket.socket(socket.AF_INET6) as probe:
+                probe.bind(("::1", 0))
+        except OSError:
+            return
+        assert _connection_result("::1", running_launcher.port) is True
 
 
 def test_USR05_the_live_server_refuses_a_foreign_host_name(
@@ -241,6 +269,13 @@ def test_USR05_the_live_server_refuses_a_foreign_host_name(
 ) -> None:
     assert _status(running_launcher.port, host="evil.example") == 403
     assert _status(running_launcher.port, host=f"localhost:{running_launcher.port}") == 200
+
+
+def test_USR05_the_live_server_refuses_a_foreign_origin(
+    running_launcher: RunningLauncher,
+) -> None:
+    assert _status(running_launcher.port, headers={"Origin": "https://evil.example"}) == 403
+    assert _status(running_launcher.port, headers={"Origin": "http://localhost:5173"}) == 200
 
 
 def test_USR05_proxy_headers_are_off_so_x_forwarded_for_changes_nothing(

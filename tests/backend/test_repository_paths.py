@@ -21,7 +21,9 @@ from repository.paths import (
     check_unit_id,
     is_reserved_name,
     kind_problem,
+    plain,
 )
+from tests.backend.helpers import link_directory
 
 UNSAFE_INITIATIVE_IDS: list[object] = [
     "",
@@ -162,28 +164,12 @@ def test_FND14_messages_show_paths_relative_to_the_data_folder_never_the_full_pa
     assert str(tmp_path) not in shown
 
 
-def _link_directory(link: Path, target: Path) -> bool:
-    """A junction on Windows (needs no administrator rights), a symbolic link elsewhere."""
-    if sys.platform == "win32":
-        result = subprocess.run(
-            ["cmd", "/c", "mklink", "/J", str(link), str(target)],
-            capture_output=True,
-            check=False,
-        )
-        return result.returncode == 0
-    try:
-        link.symlink_to(target, target_is_directory=True)
-    except OSError:
-        return False
-    return True
-
-
 def test_FND14_a_junction_inside_the_data_folder_cannot_lead_outside_it(tmp_path: Path) -> None:
     data = tmp_path / "data"
     outside = tmp_path / "outside"
     (data / "initiatives").mkdir(parents=True)
     outside.mkdir()
-    if not _link_directory(data / "initiatives" / "ini-aaaaaaaa", outside):
+    if not link_directory(data / "initiatives" / "ini-aaaaaaaa", outside):
         pytest.skip("this machine would not create a directory junction or symbolic link")
     layout = DataLayout(data)
     with pytest.raises(UnsafeIdentifier) as caught:
@@ -236,3 +222,12 @@ def test_FND14_the_data_and_engagement_folders_are_git_ignored(path: str) -> Non
 def test_FND14_a_folder_that_only_happens_to_be_called_data_is_not_ignored(path: str) -> None:
     # The ignore rule is anchored to the root /data/, so synthetic fixtures can be committed.
     assert not _git_ignores(path)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the extended-length prefix is a Windows form")
+def test_FND14_the_windows_extended_prefix_is_dropped_so_two_spellings_compare_equal() -> None:
+    from pathlib import Path as P
+
+    assert plain(P("\\\\?\\C:\\a\\b")) == P("C:\\a\\b")
+    assert str(plain(P("\\\\?\\UNC\\host\\share"))).startswith("\\\\?\\UNC")
+    assert plain(P("C:\\a\\b")) == P("C:\\a\\b")

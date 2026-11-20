@@ -48,14 +48,20 @@ class DataFolderUnreadable(RepositoryError):
 class WriteFailed(RepositoryError):
     """A write did not complete. The previous file, if there was one, is intact."""
 
-    def __init__(self, path: str, reason: str, *, retryable: bool) -> None:
+    def __init__(
+        self,
+        path: str,
+        reason: str,
+        *,
+        retryable: bool,
+        kept: str = "The previous file is intact.",
+    ) -> None:
         advice = "Retrying may work." if retryable else "Retrying will not help until it is fixed."
-        super().__init__(
-            f"{path} could not be written: {reason}. The previous file is intact. {advice}"
-        )
+        super().__init__(f"{path} could not be written: {reason}. {kept} {advice}")
         self.path = path
         self.reason = reason
         self.retryable = retryable
+        self.kept = kept
 
 
 class InvalidRecord(RepositoryError):

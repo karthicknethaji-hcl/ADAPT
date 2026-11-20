@@ -22,6 +22,7 @@ Headers = list[tuple[bytes, bytes]]
 Client = tuple[str, int] | None
 
 GOOD_HOST: Headers = [(b"host", b"localhost:5173")]
+ORIGIN = "http://localhost:5173"
 
 
 def _scope(kind: str, client: Client, headers: Headers) -> Scope:
@@ -54,7 +55,7 @@ def _drive(scope: Scope, incoming: Message) -> tuple[bool, list[Message]]:
     async def send(message: Message) -> None:
         sent.append(message)
 
-    guard = LoopbackGuard(inner)
+    guard = LoopbackGuard(inner, allowed_origin=ORIGIN)
     asyncio.run(guard(scope, receive, send))
     return bool(reached), sent
 
@@ -245,3 +246,52 @@ def test_USR05_the_guard_wraps_the_whole_app() -> None:
     # user_middleware lists the outermost layer first.
     layers: list[object] = [layer.cls for layer in application.user_middleware]
     assert layers == [LoopbackGuard, CORSMiddleware]
+
+
+def test_USR05_a_request_with_no_origin_header_is_let_through() -> None:
+    reached, _ = _http(LOOPBACK_CLIENT, GOOD_HOST)  # a same-origin request carries no Origin
+    assert reached
+
+
+def test_USR05_the_configured_frontend_origin_is_let_through() -> None:
+    reached, _ = _http(LOOPBACK_CLIENT, [*GOOD_HOST, (b"origin", ORIGIN.encode())])
+    assert reached
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        b"https://evil.example",
+        b"null",
+        b"http://localhost:5174",
+        b"http://localhost:5173/",
+        b"HTTP://LOCALHOST:5173",
+        b"http://127.0.0.1:5173",
+        b"",
+    ],
+)
+def test_USR05_any_other_origin_is_refused_so_another_site_cannot_send_a_request(
+    origin: bytes,
+) -> None:
+    reached, sent = _http(LOOPBACK_CLIENT, [*GOOD_HOST, (b"origin", origin)])
+    assert not reached
+    assert "no authentication" in _refusal_body(sent)["detail"]
+
+
+def test_USR05_two_origin_headers_are_refused() -> None:
+    headers = [*GOOD_HOST, (b"origin", ORIGIN.encode()), (b"origin", ORIGIN.encode())]
+    reached, _ = _http(LOOPBACK_CLIENT, headers)
+    assert not reached
+
+
+def test_USR05_a_foreign_origin_from_a_loopback_client_is_refused_through_the_app() -> None:
+    response = loopback_client(create_app(make_settings())).get(
+        "/api/health", headers={"Origin": "https://evil.example"}
+    )
+    assert response.status_code == 403
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_USR05_an_unknown_scope_type_is_an_error_not_a_pass() -> None:
+    with pytest.raises(RuntimeError, match="does not know the scope type"):
+        _drive({"type": "mystery", "asgi": {"version": "3.0"}}, {"type": "x"})

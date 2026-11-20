@@ -145,17 +145,15 @@ def edit(
         raise ReviewRuleViolation(
             f"Edit refused: {', '.join(protected)} cannot be edited. {UNCHANGED_NOTE}"
         )
+    current = unit.to_json()
     badly_named = sorted(
-        name
-        for name in changes
-        if name not in SHARED_FIELDS and not _NEW_FIELD_NAME.fullmatch(name)
+        name for name in changes if name not in current and not _NEW_FIELD_NAME.fullmatch(name)
     )
     if badly_named:
         raise ReviewRuleViolation(
             f"Edit refused: a new field name must be lowercase letters, digits and underscores, "
             f"starting with a letter. {UNCHANGED_NOTE}"
         )
-    current = unit.to_json()
     changed = {
         name: value
         for name, value in changes.items()

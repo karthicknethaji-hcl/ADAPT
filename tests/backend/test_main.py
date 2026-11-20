@@ -64,3 +64,10 @@ def test_scaffold_cors_allows_only_the_configured_frontend_origin() -> None:
     assert allowed.headers["access-control-allow-origin"] == "http://localhost:5173"
     other = client.get("/api/health", headers={"Origin": "http://other.example"})
     assert "access-control-allow-origin" not in other.headers
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_USR05_the_interactive_docs_are_off_because_they_load_scripts_from_a_cdn(
+    path: str,
+) -> None:
+    assert loopback_client(create_app(make_settings())).get(path).status_code == 404
