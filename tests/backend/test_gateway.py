@@ -7,17 +7,19 @@ These tests import the SDK to build the fake transport; only code under backend/
 import json
 import logging
 import os
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
-from pydantic import JsonValue
+from pydantic import JsonValue, SecretStr
 
 from ai import gateway as gateway_module
-from ai.call_log import NOT_RECORDED, canonical_hash
+from ai.call_log import NOT_RECORDED, CallLog, CallLogEntry, canonical_hash
 from ai.gateway import Gateway, GatewayError, GatewayRequest
+from app.config import Settings
 from tests.backend.helpers import SENTINEL_KEY, make_settings
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
@@ -70,6 +72,18 @@ def chat_request(**overrides: Any) -> GatewayRequest:
         "effort": "low",
     }
     return GatewayRequest(**{**values, **overrides})
+
+
+def real_client_gateway(tmp_path: Path, **settings: Any) -> Gateway:
+    """A gateway with the real HTTP client (no fake transport). It builds the client but sends
+    nothing: tests using it only inspect what the client is configured with."""
+    values: dict[str, Any] = {
+        "anthropic_api_key": SENTINEL_KEY,
+        "anthropic_model_chat": MODEL,
+        "live_ai_enabled": True,
+        "llm_call_log": tmp_path / "calls.jsonl",
+    }
+    return Gateway(make_settings(**{**values, **settings}))
 
 
 class Harness:
@@ -523,24 +537,165 @@ def test_A1_a_lone_surrogate_in_a_reply_is_replaced_and_the_call_is_still_logged
     assert row["output_hash"] == canonical_hash({"text": "a?b"})
 
 
-def test_A1_when_the_call_log_cannot_be_written_the_reply_is_withheld(tmp_path: Path) -> None:
-    # Review finding H1: a directory where the log file should be makes opening it fail. Spec 02
-    # allows no model output without a log entry, so the reply is withheld, as a typed error.
+def test_A1_an_unwritable_call_log_stops_the_call_before_anything_is_sent(tmp_path: Path) -> None:
+    # A directory where the log file should be makes opening it fail. The check runs first, so no
+    # request is sent and no money is spent on a reply that could not be logged.
     harness = Harness(tmp_path, lambda request: ok_response(), llm_call_log=tmp_path)
     with pytest.raises(GatewayError) as caught:
         harness.gateway.complete(chat_request())
-    assert caught.value.kind == "log_failed"
-    assert "withheld" in str(caught.value)
+    assert caught.value.kind == "log_unwritable"
+    assert caught.value.log_status == "not_attempted"
+    assert harness.requests == []
     assert SENTINEL_KEY not in str(caught.value)
 
 
-def test_A1_a_failed_call_whose_log_line_cannot_be_written_still_raises_its_own_error(
-    tmp_path: Path,
+def fail_every_log_write(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The log passes its check before sending, then fails when the line is written."""
+
+    def refuse(self: CallLog, entry: CallLogEntry) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(CallLog, "append", refuse)
+
+
+def test_A1_a_reply_is_returned_not_discarded_when_its_log_line_cannot_be_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    harness = Harness(tmp_path, lambda request: error_response(401), llm_call_log=tmp_path)
+    harness = Harness(tmp_path, lambda request: ok_response())
+    fail_every_log_write(monkeypatch)
+    result = harness.gateway.complete(chat_request())
+    assert result.text == "ready"
+    assert result.log_status == "failed"
+    assert len(harness.requests) == 1
+
+
+def test_A1_a_failed_call_whose_log_line_cannot_be_written_raises_its_own_error_marked_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness = Harness(tmp_path, lambda request: error_response(401))
+    fail_every_log_write(monkeypatch)
     with pytest.raises(GatewayError) as caught:
         harness.gateway.complete(chat_request())
     assert caught.value.kind == "authentication"
+    assert caught.value.log_status == "failed"
+
+
+def test_A1_a_written_line_is_reported_as_written(tmp_path: Path) -> None:
+    harness = Harness(tmp_path, lambda request: ok_response())
+    assert harness.gateway.complete(chat_request()).log_status == "written"
+    harness_401 = Harness(tmp_path / "second", lambda request: error_response(401))
+    with pytest.raises(GatewayError) as caught:
+        harness_401.gateway.complete(chat_request())
+    assert caught.value.log_status == "written"
+
+
+def test_A1_errors_raised_before_sending_write_no_line_and_say_so(tmp_path: Path) -> None:
+    harness = Harness(tmp_path, lambda request: ok_response(), live_ai_enabled=False)
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert caught.value.log_status == "not_attempted"
+    assert harness.log_text() == ""
+
+
+def test_A1_ambient_proxy_and_certificate_variables_are_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The client is built from an allow-list with trust_env=False. A proxy in the shell is not
+    # used, and a certificate file path in the shell, even a broken one, is not even opened.
+    monkeypatch.setenv("HTTPS_PROXY", "http://ambient-proxy.invalid:9")
+    monkeypatch.setenv("ALL_PROXY", "http://ambient-proxy.invalid:9")
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "missing.pem"))
+    monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path / "missing-dir"))
+    summary = real_client_gateway(tmp_path).describe_network()
+    assert summary.proxy == "none (direct connection)"
+    assert summary.verification == "certificates required and hostname checked"
+    assert "ambient" not in summary.model_dump_json()
+
+
+@pytest.mark.skipif(
+    sys.platform not in ("win32", "darwin"), reason="truststore is the default here"
+)
+def test_A1_the_default_trust_is_the_operating_system_certificate_store(tmp_path: Path) -> None:
+    # What the first two live calls used, and what the gateway must keep using by default.
+    summary = real_client_gateway(tmp_path).describe_network()
+    assert summary.trust == "operating system certificate store (truststore)"
+    assert summary.verification == "certificates required and hostname checked"
+
+
+def test_A1_an_explicit_proxy_is_used_and_its_credentials_are_never_shown(tmp_path: Path) -> None:
+    settings = {"anthropic_proxy": "http://user:proxy-password-123@proxy.invalid:3128"}
+    summary = real_client_gateway(tmp_path, **settings).describe_network()
+    assert summary.proxy == "proxy.invalid:3128"
+    assert "proxy-password-123" not in summary.model_dump_json()
+    assert "user" not in (summary.proxy or "")
+
+
+def test_A1_an_explicit_ca_bundle_is_loaded_named_and_verified(tmp_path: Path) -> None:
+    certifi = pytest.importorskip("certifi")  # a real PEM file to load; not used otherwise
+    summary = real_client_gateway(
+        tmp_path, anthropic_ca_bundle=Path(certifi.where())
+    ).describe_network()
+    assert summary.trust is not None
+    assert summary.trust.startswith("CA bundle file ")
+    assert summary.verification == "certificates required and hostname checked"
+
+
+def test_A1_a_missing_or_unreadable_ca_bundle_is_a_config_error_naming_the_variable(
+    tmp_path: Path,
+) -> None:
+    not_a_certificate = tmp_path / "not-a-cert.pem"
+    not_a_certificate.write_text("this is not a certificate", encoding="utf-8")
+    for bundle in (tmp_path / "missing.pem", not_a_certificate):
+        with pytest.raises(GatewayError) as caught:
+            real_client_gateway(tmp_path, anthropic_ca_bundle=bundle).describe_network()
+        assert caught.value.kind == "config"
+        assert "ANTHROPIC_CA_BUNDLE" in str(caught.value)
+
+
+def test_A1_the_network_summary_confirms_only_what_it_can_read_back(tmp_path: Path) -> None:
+    harness = Harness(tmp_path, lambda request: ok_response())  # a fake transport, no real pool
+    summary = harness.gateway.describe_network()
+    assert (summary.proxy, summary.trust, summary.verification) == (None, None, None)
+
+
+def test_A1_redaction_also_covers_the_escaped_forms_of_a_key_and_a_proxy_password(
+    tmp_path: Path,
+) -> None:
+    # Review finding M1. A key like this is refused by the config loader, so the settings are built
+    # without validation to prove the second line of defence: the gateway redacts the backslash-
+    # escaped form that an HTTP library prints in its error text.
+    key = "sk-ant-\x07-control-inside"
+    text = f"Illegal header value {('Bearer ' + key).encode()!r} in the request"
+    settings = Settings.model_construct(
+        anthropic_api_key=SecretStr(key),
+        anthropic_model_chat=MODEL,
+        anthropic_max_retries=0,
+        live_ai_enabled=True,
+        llm_call_log=tmp_path / "calls.jsonl",
+    )
+    gateway = Gateway(settings, transport=httpx2.MockTransport(raises(httpx2.ConnectError(text))))
+    with pytest.raises(GatewayError) as caught:
+        gateway.complete(chat_request())
+    shown = str(caught.value)
+    assert "[redacted]" in shown
+    for leaked in ("sk-ant", "control-inside", "x07"):
+        assert leaked not in shown
+
+
+def test_A1_redaction_covers_a_proxy_url_and_its_password(tmp_path: Path) -> None:
+    # Tested on the redaction function itself: a proxy mount would take priority over a fake
+    # transport and send the test to the network.
+    proxy = "http://user:proxy-password-123@proxy.invalid:3128"
+    gateway = real_client_gateway(tmp_path, anthropic_proxy=proxy)
+    redact = gateway._redact  # the private method is the unit under test
+    for text in (
+        f"proxy error talking to {proxy}",
+        "the password proxy-password-123 was rejected",
+        f"json form {json.dumps(proxy)}",
+    ):
+        shown = redact(text)
+        assert "proxy-password-123" not in shown
+        assert "[redacted]" in shown
 
 
 def test_A1_a_reply_with_no_text_is_an_error_and_is_logged_with_its_tokens(

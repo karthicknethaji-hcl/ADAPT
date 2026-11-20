@@ -1,36 +1,40 @@
 """The Anthropic gateway: the only module in the project that imports the SDK (spec 02 AIS-01).
 
 What it guarantees (M0 scope; M3 adds task pipelines, verifiers, run records and the retry policy):
-- The key comes from configuration only, is held as a SecretStr and is passed explicitly. The SDK
-  also reads ambient ANTHROPIC_* variables (ANTHROPIC_CUSTOM_HEADERS, ANTHROPIC_PROFILE and others)
-  even when a key is passed, so every ANTHROPIC_* variable is removed from the process environment
-  while the client is built, then restored (AIS-02, AIS-04).
-- Requests go to one fixed base URL, https://api.anthropic.com. Redirects are never followed, so a
-  prompt cannot be re-sent to another host. Certificate verification is never turned off.
+- The HTTP client is built from an allow-list, not from the shell. Its inputs are the key, the fixed
+  base URL, and the optional ANTHROPIC_PROXY and ANTHROPIC_CA_BUNDLE settings. It is built with
+  trust_env=False, so HTTPS_PROXY, ALL_PROXY, SSL_CERT_FILE, netrc and the like are ignored. With
+  no setting the connection is direct and trusts the operating system certificate store, which is
+  what the library does by default on Windows. describe_network() reads back what the client will
+  really use.
+- The SDK reads ambient ANTHROPIC_* variables (custom headers, profile, base URL, key) even when a
+  key is passed, so every variable that starts with ANTHROPIC_ is removed from the process
+  environment while the client is built, then restored. The SDK's own log level, which it takes from
+  ANTHROPIC_LOG, is pinned to WARNING (AIS-02, AIS-04).
+- Redirects are never followed, so a prompt cannot be re-sent to another host.
 - LIVE_AI_ENABLED must be true, or the gateway refuses before sending anything.
-- Every call that reaches the API writes one call-log line, success or failure (AIS-20), including a
-  reply that is not a usable message. If the line cannot be written, the reply is withheld (kind
-  log_failed): spec 02 allows no model output without a log entry. Errors raised before sending
-  (config, disabled) write no line, because no call was made.
+- The call log is checked for writability BEFORE anything is sent (kind log_unwritable). Every call
+  that reaches the API then writes one line, success or failure (AIS-20), including a reply that is
+  not a usable message. If that write fails after a reply, the reply is still returned, with
+  log_status "failed"; it is never discarded. Errors raised before sending write no line.
 - Anything that goes wrong after a request is sent becomes a GatewayError, so no other module sees
   SDK types or raw exceptions. The message names what failed and whether a retry makes sense
   (spec 02 section 4.6).
 - Text from the server goes into an error message only as the error type and message fields, cut to
-  300 characters and redacted. No key, prompt or reply text is logged or placed in a message.
-- SDK debug logging is pinned to WARNING: ANTHROPIC_LOG=debug would log full request bodies.
-
-Not yet controlled (an M3 decision): ambient proxy and certificate variables (HTTPS_PROXY,
-SSL_CERT_FILE and similar) are still honoured by the HTTP library.
+  300 characters and redacted. No key, proxy credential, prompt or reply text is logged or placed in
+  a message.
 """
 
 import contextlib
 import json
 import logging
 import os
+import ssl
 import threading
 import time
 from collections.abc import Iterator
 from typing import Final, Literal
+from urllib.parse import urlsplit
 
 import anthropic
 import httpx2
@@ -55,9 +59,11 @@ ANTHROPIC_API_BASE_URL: Final = "https://api.anthropic.com"
 MAX_DETAIL_CHARS: Final = 300
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
+LogStatus = Literal["not_attempted", "written", "failed"]
 ErrorKind = Literal[
-    "config",  # a setting the call needs is missing; nothing was sent
+    "config",  # a setting the call needs is missing or unusable; nothing was sent
     "disabled",  # LIVE_AI_ENABLED is not true; nothing was sent
+    "log_unwritable",  # the call log cannot be written; nothing was sent
     "authentication",  # HTTP 401
     "permission",  # HTTP 403
     "model_unavailable",  # HTTP 404: wrong model string, or not available to this key's org
@@ -68,7 +74,6 @@ ErrorKind = Literal[
     "timeout",  # no response within the configured time
     "refusal",  # the model declined (stop_reason refusal)
     "truncated",  # the reply stopped at max_tokens
-    "log_failed",  # the call went through but its log line could not be written
     "unexpected",  # anything else, including a reply that is not a usable message
 ]
 
@@ -126,6 +131,8 @@ class GatewayResult(BaseModel):
     output_tokens: int
     request_id: str
     latency_ms: int
+    # "failed" means the reply is real and returned, but its call-log line could not be written.
+    log_status: Literal["written", "failed"]
 
 
 class ModelInfo(BaseModel):
@@ -140,6 +147,16 @@ class ModelInfo(BaseModel):
     capabilities: JsonValue
 
 
+class NetworkSummary(BaseModel):
+    """What the HTTP client will really use, read back from the client. None: not confirmed."""
+
+    model_config = ConfigDict(frozen=True)
+
+    proxy: str | None
+    trust: str | None
+    verification: str | None
+
+
 class GatewayError(Exception):
     """A call failed or could not be made. `message` is safe to show and to log."""
 
@@ -151,6 +168,7 @@ class GatewayError(Exception):
         retryable: bool = False,
         status_code: int | None = None,
         request_id: str | None = None,
+        log_status: LogStatus = "not_attempted",
     ) -> None:
         super().__init__(message)
         self.kind: ErrorKind = kind
@@ -158,6 +176,7 @@ class GatewayError(Exception):
         self.retryable = retryable
         self.status_code = status_code
         self.request_id = request_id
+        self.log_status: LogStatus = log_status
 
 
 class _Reply(BaseModel):
@@ -184,6 +203,8 @@ class Gateway:
         self._call_log = call_log if call_log is not None else CallLog(settings.llm_call_log)
         self._transport = transport  # a test seam: a fake transport. The client settings stay ours
         self._client: anthropic.Anthropic | None = None
+        self._http_client: httpx2.Client | None = None
+        self._ca_context: ssl.SSLContext | None = None
 
     @property
     def call_log(self) -> CallLog:
@@ -194,6 +215,9 @@ class Gateway:
         self._require_live()
         model = self._model_for(request.task_kind)
         client = self._get_client()
+        unwritable = self._log_problem()
+        if unwritable is not None:
+            raise unwritable  # before anything is sent
         started = time.monotonic()
         sent = self._send(client, request, model)
         latency_ms = int((time.monotonic() - started) * 1000)
@@ -211,13 +235,12 @@ class Gateway:
 
         # Raise only here, outside every except block: an SDK exception holds the request headers,
         # including the key, and must never end up as __context__ of what we raise.
-        log_failure = self._record(request, model, reply, failure)
+        log_status = self._record(request, model, reply, failure)
         if failure is not None:
+            failure.log_status = log_status
             raise failure
-        if log_failure is not None:
-            raise log_failure
         if reply is None:  # cannot happen: a missing reply always carries a failure
-            raise GatewayError("unexpected", "No reply was produced.")
+            raise GatewayError("unexpected", "No reply was produced.", log_status=log_status)
         return GatewayResult(
             text=reply.text,
             stop_reason=str(reply.stop_reason),
@@ -226,6 +249,7 @@ class Gateway:
             output_tokens=reply.tokens.output_tokens,
             request_id=reply.request_id,
             latency_ms=latency_ms,
+            log_status=log_status,
         )
 
     def describe_models(self) -> list[ModelInfo]:
@@ -256,6 +280,43 @@ class Gateway:
                 raise looked_up
             found.append(looked_up)
         return found
+
+    def describe_network(self) -> NetworkSummary:
+        """Read back what the HTTP client will use. A field is None when it cannot be confirmed."""
+        self._get_client()
+        # Ask the client which transport serves the API URL. With a proxy set, that is a separate
+        # mount, not the client's default transport.
+        route = getattr(self._http_client, "_transport_for_url", None)
+        transport = route(httpx2.URL(ANTHROPIC_API_BASE_URL)) if callable(route) else None
+        pool = getattr(transport, "_pool", None)
+        if pool is None:  # for example a fake transport in a test
+            return NetworkSummary(proxy=None, trust=None, verification=None)
+
+        proxy_url = getattr(pool, "_proxy_url", None)
+        proxy: str | None = None
+        if proxy_url is not None:
+            host = proxy_url.host.decode("ascii", errors="replace")
+            proxy = f"{host}:{proxy_url.port}" if proxy_url.port else host
+        elif type(pool).__name__ == "ConnectionPool":
+            proxy = "none (direct connection)"
+
+        context = getattr(pool, "_ssl_context", None)
+        trust: str | None = None
+        verification: str | None = None
+        if isinstance(context, ssl.SSLContext):
+            enforced = context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+            verification = (
+                "certificates required and hostname checked"
+                if enforced
+                else "NOT FULLY ENFORCED: certificates or hostname are not both checked"
+            )
+            if context is self._ca_context:
+                trust = f"CA bundle file {self._settings.anthropic_ca_bundle}"
+            elif type(context).__module__.split(".")[0] == "truststore":
+                trust = "operating system certificate store (truststore)"
+            else:
+                trust = f"library default ({type(context).__name__})"
+        return NetworkSummary(proxy=proxy, trust=trust, verification=verification)
 
     # --- sending and reading ---
 
@@ -359,10 +420,7 @@ class Gateway:
                 raise GatewayError(
                     "config", "ANTHROPIC_API_KEY is not set in the environment file."
                 )
-            # follow_redirects=False: never re-send a prompt to a host the server names.
-            http_client = anthropic.DefaultHttpxClient(
-                follow_redirects=False, transport=self._transport
-            )
+            http_client = self._build_http_client()
             with _without_ambient_sdk_settings():
                 self._client = anthropic.Anthropic(
                     api_key=key.get_secret_value(),
@@ -370,7 +428,46 @@ class Gateway:
                     max_retries=self._settings.anthropic_max_retries,
                     http_client=http_client,
                 )
+            self._http_client = http_client
         return self._client
+
+    def _build_http_client(self) -> anthropic.DefaultHttpxClient:
+        """The HTTP client, from an allow-list: the settings below and nothing in the shell."""
+        ca_bundle = self._settings.anthropic_ca_bundle
+        if ca_bundle is not None:
+            loaded = self._load_ca_bundle(ca_bundle)
+            if isinstance(loaded, GatewayError):
+                raise loaded
+            self._ca_context = loaded
+        proxy = self._settings.anthropic_proxy
+        return anthropic.DefaultHttpxClient(
+            trust_env=False,  # ignore HTTPS_PROXY, ALL_PROXY, SSL_CERT_FILE, netrc and the like
+            proxy=proxy.get_secret_value() if proxy is not None else None,
+            verify=self._ca_context if self._ca_context is not None else True,
+            follow_redirects=False,  # never re-send a prompt to a host the server names
+            transport=self._transport,
+        )
+
+    @staticmethod
+    def _load_ca_bundle(path: object) -> ssl.SSLContext | GatewayError:
+        try:
+            return ssl.create_default_context(cafile=str(path))
+        except ssl.SSLError, OSError:
+            return GatewayError(
+                "config",
+                "ANTHROPIC_CA_BUNDLE does not point to a readable PEM certificate file.",
+            )
+
+    def _log_problem(self) -> GatewayError | None:
+        try:
+            self._call_log.check_writable()
+        except OSError as exc:
+            return GatewayError(
+                "log_unwritable",
+                f"The call log cannot be written ({type(exc).__name__}), so nothing was sent. "
+                f"Check that {self._call_log.path.parent} exists and is writable.",
+            )
+        return None
 
     def _model_for(self, kind: TaskKind) -> str:
         names = {
@@ -395,10 +492,32 @@ class Gateway:
 
     # --- errors ---
 
-    def _redact(self, text: str) -> str:
+    def _secret_texts(self) -> list[str]:
+        """Every text that must never appear in output: the key and the proxy URL, in each form a
+        library might print them (raw, backslash-escaped, JSON-escaped, repr-escaped)."""
+        secrets: list[str] = []
         key = self._settings.anthropic_api_key
-        secret = key.get_secret_value() if key is not None else ""
-        return text.replace(secret, "[redacted]") if secret else text
+        if key is not None:
+            secrets.append(key.get_secret_value())
+        proxy = self._settings.anthropic_proxy
+        if proxy is not None:
+            url = proxy.get_secret_value()
+            secrets.append(url)
+            password = urlsplit(url).password
+            if password:
+                secrets.append(password)
+        forms: set[str] = set()
+        for secret in secrets:
+            forms.add(secret)
+            forms.add(secret.encode("unicode_escape").decode("ascii"))
+            forms.add(json.dumps(secret)[1:-1])
+            forms.add(repr(secret)[1:-1])
+        return sorted((form for form in forms if form), key=len, reverse=True)
+
+    def _redact(self, text: str) -> str:
+        for secret in self._secret_texts():
+            text = text.replace(secret, "[redacted]")
+        return text
 
     @staticmethod
     def _shorten(text: str) -> str:
@@ -515,8 +634,8 @@ class Gateway:
         model: str,
         reply: _Reply | None,
         failure: GatewayError | None,
-    ) -> GatewayError | None:
-        """Write the call-log line. Returns a log_failed error if it could not be written."""
+    ) -> Literal["written", "failed"]:
+        """Write the call-log line. Never raises: a failed write is reported as "failed"."""
         if reply is not None:
             request_id: str | None = reply.request_id
         else:
@@ -529,14 +648,8 @@ class Gateway:
                 self._call_log.path,
                 type(exc).__name__,
             )
-            return GatewayError(
-                "log_failed",
-                f"The call went through, but the call log could not be written "
-                f"({type(exc).__name__}), so the reply was withheld: spec 02 allows no model "
-                f"output without a log line. Check that {self._call_log.path.parent} is writable.",
-                request_id=request_id,
-            )
-        return None
+            return "failed"
+        return "written"
 
     def _write_log(
         self,

@@ -91,6 +91,13 @@ class CallLog:
     def path(self) -> Path:
         return self._path
 
+    def check_writable(self) -> None:
+        """Raise OSError if a line could not be appended. Creates the folder and an empty file."""
+        with self._lock:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            with self._path.open("a", encoding="utf-8", newline="\n"):
+                pass
+
     def append(self, entry: CallLogEntry) -> None:
         line = canonical_json(entry.model_dump(mode="json")) + "\n"
         with self._lock:

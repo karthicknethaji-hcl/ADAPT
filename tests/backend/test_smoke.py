@@ -10,7 +10,7 @@ import httpx2
 import pytest
 
 from ai import smoke
-from ai.gateway import Gateway
+from ai.gateway import Gateway, NetworkSummary
 from ai.smoke import SMOKE_PROMPT_ID, SMOKE_PROMPT_VERSION, run
 from app.config import Settings
 from tests.backend.helpers import SENTINEL_KEY
@@ -134,10 +134,11 @@ def test_A1_smoke_main_with_live_ai_off_fails_before_any_request(
     assert "RESULT: FAIL" in output
     assert "LIVE_AI_ENABLED" in output
     assert "API key source: not set" in output
+    assert "no line: nothing was sent" in output
     assert seen == []
 
 
-def test_A1_smoke_main_passes_names_the_key_source_and_lists_network_variables_by_name_only(
+def test_A1_smoke_main_passes_and_says_nothing_about_the_network_it_cannot_confirm(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     configure_live_settings(monkeypatch, tmp_path)
@@ -147,12 +148,42 @@ def test_A1_smoke_main_passes_names_the_key_source_and_lists_network_variables_b
     output = capsys.readouterr().out
     assert "RESULT: PASS" in output
     assert "API key source: the process environment" in output
-    assert "HTTPS_PROXY" in output
+    assert "(line written)" in output
+    # A fake transport has no connection pool to read back, so no network line is printed, and the
+    # shell's HTTPS_PROXY, which the gateway ignores, is not mentioned either.
+    assert "Proxy in use" not in output
+    assert "HTTPS_PROXY" not in output
     assert "proxy-password-123" not in output
     assert SENTINEL_KEY not in output
 
 
-def test_A1_smoke_shows_the_underlying_network_error_and_keeps_tls_verification_on(
+def test_A1_smoke_prints_the_network_lines_the_gateway_confirmed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness = Harness(tmp_path, route(model_response, lambda request: ok_response()))
+    confirmed = NetworkSummary(
+        proxy="proxy.invalid:3128",
+        trust="CA bundle file corp.pem",
+        verification="certificates required and hostname checked",
+    )
+    monkeypatch.setattr(harness.gateway, "describe_network", lambda: confirmed)
+    _, output = run_smoke(harness)
+    assert "Proxy in use: proxy.invalid:3128" in output
+    assert "Certificate trust: CA bundle file corp.pem" in output
+    assert "Certificate verification: certificates required and hostname checked" in output
+
+
+def test_A1_smoke_does_not_claim_tls_verification_unless_the_gateway_confirmed_it(
+    tmp_path: Path,
+) -> None:
+    harness = Harness(tmp_path, route(model_response, lambda request: ok_response()))
+    _, output = run_smoke(harness)
+    assert "TLS verification" not in output
+    assert "certificate checks" not in output
+    assert "Certificate verification" not in output
+
+
+def test_A1_smoke_shows_the_underlying_network_error_and_points_at_the_explicit_settings(
     tmp_path: Path,
 ) -> None:
     cause = httpx2.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] synthetic")
@@ -161,4 +192,5 @@ def test_A1_smoke_shows_the_underlying_network_error_and_keeps_tls_verification_
     assert not passed
     assert "FAILED at chat call: connection" in output
     assert "CERTIFICATE_VERIFY_FAILED" in output
-    assert "TLS verification stays on" in output
+    assert "ANTHROPIC_PROXY" in output
+    assert "ANTHROPIC_CA_BUNDLE" in output
