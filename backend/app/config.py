@@ -27,7 +27,7 @@ Rules this module enforces:
 import os
 from pathlib import Path
 from typing import Final, Literal
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import (
@@ -70,6 +70,20 @@ def proxy_host_port(url: str) -> str:
         return "(no host, withheld)"
     shown = f"[{host}]" if ":" in host else host  # an IPv6 address needs brackets
     return f"{shown}:{port}" if port else shown
+
+
+DEFAULT_PORTS: Final = {"http": 80, "https": 443}
+
+
+def _canonical_origin(parts: SplitResult) -> str:
+    """The origin as a browser writes it in an Origin header: lowercase scheme and host. The guard
+    compares the header with the configured value as plain text, so a value written any other way
+    would refuse every request that carries an Origin. (A default port is checked separately: a
+    browser leaves it out.)"""
+    host = parts.hostname or ""
+    shown = f"[{host}]" if ":" in host else host
+    port = "" if parts.port is None else f":{parts.port}"
+    return f"{parts.scheme}://{shown}{port}"
 
 
 class Settings(BaseSettings):
@@ -174,13 +188,16 @@ class Settings(BaseSettings):
                 and not parts.fragment
                 and parts.username is None
                 and parts.password is None
+                and parts.port != DEFAULT_PORTS.get(parts.scheme)
+                and value == _canonical_origin(parts)
             )
         except ValueError:
             ok = False
         if not ok:
             raise ValueError(
-                "must be one origin such as http://localhost:5173, "
-                "with no wildcard, path or credentials"
+                "must be one origin written the way a browser sends it, such as "
+                "http://localhost:5173: lowercase, no default port (:80 or :443), "
+                "no wildcard, path or credentials"
             )
         return value
 

@@ -1,15 +1,23 @@
 """The JSON file repository (spec 01 FND-14, FND-15; spec 08 USR-04).
 
 One process only. Every read and every read-modify-write of a file holds that file's lock, and the
-launcher starts exactly one worker, so the locks are enough. The locks are re-entrant, because a
-method that holds one calls others that take it again. Lock order is always the units file, then
-the initiative file; no code takes them the other way round.
+launcher starts exactly one worker, so the locks are enough. The locks live in one process-wide
+table keyed by the file's path, so two repository objects on the same folder share them. They are
+re-entrant, because a method that holds one calls others that take it again. Lock order is always
+the units file, then the initiative file; no code takes them the other way round.
+
+A read-modify-write must go through update_unit or update_initiative. get_unit followed by put_unit,
+or get_initiative followed by save_initiative, is two separate lock holds, so a change made in
+between is lost. The change function given to update_unit or update_initiative runs while the lock
+is held: it must be pure and quick (no network call, no waiting), and it may not write to the
+repository, which is refused.
 
 A unit write and the initiative's updated_at are two separate atomic writes. A crash between them
 leaves the units written and updated_at one write stale, which is harmless, and if only the second
 fails the error says so.
 """
 
+import os
 import secrets
 import stat
 import threading
@@ -69,10 +77,35 @@ def _revalidated[ModelT: BaseModel](model: ModelT, what: str) -> ModelT:
     careless copy could otherwise reach the disk and make the whole file unreadable."""
     try:
         return type(model).model_validate(model.model_dump(mode="json", warnings=False))
-    except ValidationError as error:
+    except ValidationError as error:  # before ValueError: pydantic's error is a ValueError too
         raise InvalidRecord(what, _validation_reason(error)) from None
     except RecursionError:
         raise InvalidRecord(what, "it is nested too deeply") from None
+    except (
+        ValueError
+    ):  # pydantic: "Maximum serialization depth exceeded" for deep pass-through data
+        raise InvalidRecord(what, "it is nested too deeply to store") from None
+
+
+# One table for the whole process, so a second JsonFileRepository on the same folder (one per
+# request, say) takes the same locks as the first. Keys are the normalised path text.
+_LOCKS: Final[dict[str, threading.RLock]] = {}
+_LOCKS_GUARD: Final = threading.Lock()
+# Set while update_unit or update_initiative runs a caller's change function on this thread.
+_IN_CHANGE: Final = threading.local()
+
+
+def _lock_for(path: Path) -> threading.RLock:
+    key = os.path.normcase(str(path))
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(key, threading.RLock())
+
+
+def _refuse_write_inside_a_change() -> None:
+    if getattr(_IN_CHANGE, "active", False):
+        raise InvalidRecord(
+            "change", "a change function must not write to the repository; return the new value"
+        )
 
 
 class JsonFileRepository:
@@ -86,18 +119,22 @@ class JsonFileRepository:
         self._layout = DataLayout(data_dir)
         self._clock = clock
         self._new_id = new_id
-        self._locks: dict[Path, threading.RLock] = {}
-        self._locks_guard = threading.Lock()
 
     # --- locks and file helpers ---------------------------------------------------------------
 
-    def _lock_for(self, path: Path) -> threading.RLock:
-        with self._locks_guard:
-            return self._locks.setdefault(path, threading.RLock())
+    def _apply_change[ValueT](self, change: Callable[[ValueT], ValueT], value: ValueT) -> ValueT:
+        """Run a caller's change function with writes refused, so it cannot be overwritten by the
+        outer write that follows it."""
+        previous = getattr(_IN_CHANGE, "active", False)
+        _IN_CHANGE.active = True
+        try:
+            return change(value)
+        finally:
+            _IN_CHANGE.active = previous
 
     def _read_json(self, path: Path, what: str, identifier: str) -> JsonValue:
         display = self._layout.display(path)
-        with self._lock_for(path):  # a reader never meets this process's own half-finished write
+        with _lock_for(path):  # a reader never meets this process's own half-finished write
             try:
                 return read_json(path, display=display)
             except FileNotFoundError:
@@ -121,14 +158,31 @@ class JsonFileRepository:
 
     # --- initiatives --------------------------------------------------------------------------
 
+    def _new_record(self, initiative_id: str, name: str) -> InitiativeRecord:
+        now = self._clock()
+        try:
+            return InitiativeRecord(
+                schema_version=SCHEMA_VERSION,
+                id=initiative_id,
+                name=name,
+                owner=LOCAL_ACTOR,
+                created_at=now,
+                updated_at=now,
+            )
+        except ValidationError as error:
+            raise InvalidRecord("initiative", _validation_reason(error)) from None
+
     def create_initiative(self, name: str) -> InitiativeRecord:
+        _refuse_write_inside_a_change()
         for _ in range(ID_ATTEMPTS):
             initiative_id = self._new_id()
             directory = self._layout.initiative_dir(initiative_id)
             path = self._layout.initiative_file(initiative_id)
-            # The lock covers the folder and its first file, so a listing never sees the folder
-            # without its initiative.json.
-            with self._lock_for(path):
+            # The record is built before the folder is made, so a bad name or clock leaves nothing
+            # behind. The lock covers the folder and its first file, so a listing never sees the
+            # folder without its initiative.json.
+            record = self._new_record(initiative_id, name)
+            with _lock_for(path):
                 try:
                     directory.mkdir(parents=True, exist_ok=False)
                 except FileExistsError:
@@ -145,15 +199,6 @@ class JsonFileRepository:
                         error.strerror or type(error).__name__,
                         retryable=False,
                     ) from None
-                now = self._clock()
-                record = InitiativeRecord(
-                    schema_version=SCHEMA_VERSION,
-                    id=initiative_id,
-                    name=name,
-                    owner=LOCAL_ACTOR,
-                    created_at=now,
-                    updated_at=now,
-                )
                 try:
                     self._write(path, record.to_json())
                 except WriteFailed:
@@ -235,26 +280,47 @@ class JsonFileRepository:
             )
 
     def save_initiative(self, record: InitiativeRecord) -> InitiativeRecord:
+        """Last writer wins: a copy read earlier overwrites a change made since. To change fields
+        of the stored record, use update_initiative."""
+        _refuse_write_inside_a_change()
         path = self._layout.initiative_file(record.id)
-        with self._lock_for(path):
+        with _lock_for(path):
             # An update only: it never creates an initiative or overwrites an unreadable one.
             current = self.get_initiative(record.id)
-            if (record.owner, record.created_at) != (current.owner, current.created_at):
-                raise ProtectedFieldChanged(("owner", "created_at"))
-            stored = _revalidated(
-                record.model_copy(update={"updated_at": self._clock()}), "initiative"
-            )
-            self._write(path, stored.to_json())
-            return stored
+            return self._store_initiative(path, current, record)
+
+    def update_initiative(
+        self, initiative_id: str, change: Callable[[InitiativeRecord], InitiativeRecord]
+    ) -> InitiativeRecord:
+        """Read the stored initiative, apply `change` and write the result, all under the file's
+        lock, so two changes at once cannot lose one. If `change` raises, nothing is written."""
+        _refuse_write_inside_a_change()
+        path = self._layout.initiative_file(initiative_id)
+        with _lock_for(path):
+            current = self.get_initiative(initiative_id)
+            changed = self._apply_change(change, current)
+            if changed.id != initiative_id:
+                raise InvalidRecord("initiative", "a change must not alter the initiative's id")
+            return self._store_initiative(path, current, changed)
+
+    def _store_initiative(
+        self, path: Path, current: InitiativeRecord, record: InitiativeRecord
+    ) -> InitiativeRecord:
+        if (record.owner, record.created_at) != (current.owner, current.created_at):
+            raise ProtectedFieldChanged(("owner", "created_at"))
+        stored = _revalidated(record.model_copy(update={"updated_at": self._clock()}), "initiative")
+        self._write(path, stored.to_json())
+        return stored
 
     def _touch(self, initiative_id: str) -> None:
         path = self._layout.initiative_file(initiative_id)
-        with self._lock_for(path):
+        with _lock_for(path):
             current = self.get_initiative(initiative_id)
             try:
-                self._write(
-                    path, current.model_copy(update={"updated_at": self._clock()}).to_json()
+                stored = _revalidated(
+                    current.model_copy(update={"updated_at": self._clock()}), "initiative"
                 )
+                self._write(path, stored.to_json())
             except WriteFailed as error:
                 # The units were already written, so "the previous file is intact" would mislead.
                 raise WriteFailed(
@@ -273,6 +339,7 @@ class JsonFileRepository:
         if not isinstance(data, list):
             raise RecordUnreadable(display, "the file must hold a list of units")
         units: list[Unit] = []
+        seen: set[str] = set()
         for index, item in enumerate(data, start=1):
             try:
                 unit = Unit.from_json(item)
@@ -284,6 +351,9 @@ class JsonFileRepository:
                 raise RecordUnreadable(display, f"unit {index}: it is nested too deeply") from None
             if unit.kind != kind:
                 raise RecordUnreadable(display, f"unit {index}: kind does not match the file")
+            if unit.id in seen:  # a hand edit; every later write would fail with DuplicateUnit
+                raise RecordUnreadable(display, f"unit {index}: its id appears earlier in the file")
+            seen.add(unit.id)
             units.append(unit)
         return units
 
@@ -314,8 +384,9 @@ class JsonFileRepository:
         raise RecordNotFound("unit", unit_id)
 
     def put_unit(self, initiative_id: str, unit: Unit) -> None:
+        _refuse_write_inside_a_change()
         path = self._layout.units_file(initiative_id, unit.kind)
-        with self._lock_for(path):
+        with _lock_for(path):
             self.get_initiative(initiative_id)  # fail before writing if the initiative is gone
             units = self._read_units(initiative_id, unit.kind)
             index = next((i for i, existing in enumerate(units) if existing.id == unit.id), None)
@@ -330,16 +401,18 @@ class JsonFileRepository:
         self, initiative_id: str, kind: str, unit_id: str, change: Callable[[Unit], Unit]
     ) -> Unit:
         """Read one unit, apply `change` to it and write it back, all under the file's lock, so
-        two changes at once cannot lose one. If `change` raises, nothing is written."""
+        two changes at once cannot lose one. If `change` raises, nothing is written. `change` runs
+        while the lock is held: keep it pure and quick, and do not write from it (refused)."""
+        _refuse_write_inside_a_change()
         check_unit_id(unit_id)
         path = self._layout.units_file(initiative_id, kind)
-        with self._lock_for(path):
+        with _lock_for(path):
             self.get_initiative(initiative_id)
             units = self._read_units(initiative_id, kind)
             index = next((i for i, existing in enumerate(units) if existing.id == unit_id), None)
             if index is None:
                 raise RecordNotFound("unit", unit_id)
-            updated = change(units[index])
+            updated = self._apply_change(change, units[index])
             if (updated.id, updated.kind) != (unit_id, kind):
                 raise InvalidRecord("unit", "a change must not alter the unit's id or kind")
             units[index] = updated
@@ -348,8 +421,9 @@ class JsonFileRepository:
             return updated
 
     def replace_units(self, initiative_id: str, kind: str, units: Sequence[Unit]) -> None:
+        _refuse_write_inside_a_change()
         path = self._layout.units_file(initiative_id, kind)
-        with self._lock_for(path):
+        with _lock_for(path):
             self.get_initiative(initiative_id)
             self._write_units(initiative_id, kind, units)
             self._touch(initiative_id)

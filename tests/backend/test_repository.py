@@ -502,7 +502,7 @@ def test_FND14_simultaneous_writes_to_one_file_do_not_lose_an_update(
         repository.put_unit(initiative.id, make_unit(id=unit_id))
 
     with ThreadPoolExecutor(max_workers=len(ids)) as pool:
-        list(pool.map(put, ids))
+        list(pool.map(put, ids, timeout=60))  # a deadlock fails here instead of hanging the gate
     stored = [unit.id for unit in repository.list_units(initiative.id, "process_step")]
     assert sorted(stored) == ids
 
@@ -633,7 +633,8 @@ def test_FND14_first_writes_of_two_kinds_to_a_new_initiative_never_fail_with_an_
         for thread in threads:
             thread.start()
         for thread in threads:
-            thread.join()
+            thread.join(timeout=60)
+            assert not thread.is_alive()
     assert failures == []
 
 
@@ -720,15 +721,21 @@ def test_FND14_a_listing_never_sees_a_new_folder_without_its_initiative_file(
     # under the same lock. Many creations and listings at once must never show a half-made one.
     repository = JsonFileRepository(data_dir, new_id=sequential_ids())
     seen_unreadable: list[object] = []
+    watcher_errors: list[BaseException] = []
+    listings: list[int] = []
     stop = threading.Event()
 
     def watch() -> None:
-        while not stop.is_set():
-            seen_unreadable.extend(
-                load
-                for load in repository.list_initiatives()
-                if isinstance(load, UnreadableInitiative)
-            )
+        try:
+            while not stop.is_set():
+                seen_unreadable.extend(
+                    load
+                    for load in repository.list_initiatives()
+                    if isinstance(load, UnreadableInitiative)
+                )
+                listings.append(1)
+        except BaseException as error:  # noqa: BLE001 - reported below, not swallowed
+            watcher_errors.append(error)
 
     watcher = threading.Thread(target=watch)
     watcher.start()
@@ -737,7 +744,10 @@ def test_FND14_a_listing_never_sees_a_new_folder_without_its_initiative_file(
             repository.create_initiative(f"Initiative {number}")
     finally:
         stop.set()
-        watcher.join()
+        watcher.join(timeout=60)
+    assert not watcher.is_alive()
+    assert watcher_errors == []  # a dead watcher would otherwise pass this test for nothing
+    assert len(listings) >= 5
     assert seen_unreadable == []
 
 

@@ -41,22 +41,36 @@ class Repository(Protocol):
         ...
 
     def save_initiative(self, record: InitiativeRecord) -> InitiativeRecord:
-        """Write the record with a fresh updated_at and return what was stored."""
+        """Write the record with a fresh updated_at and return what was stored. Last writer wins:
+        do not use it to change fields of a record read earlier; use update_initiative."""
+        ...
+
+    def update_initiative(
+        self, initiative_id: str, change: Callable[[InitiativeRecord], InitiativeRecord]
+    ) -> InitiativeRecord:
+        """Apply `change` to the stored initiative under the file's lock and return the result,
+        with a fresh updated_at. `change` must be pure and quick and may not write to the
+        repository. If it raises, nothing is written. It may not alter the id, owner or created_at.
+        Raises UnsafeIdentifier, RecordNotFound, RecordUnreadable, InvalidRecord or WriteFailed."""
         ...
 
     def list_units(self, initiative_id: str, kind: str) -> list[Unit]:
-        """The units of one kind in stored order. An initiative with none returns an empty list."""
+        """The units of one kind in stored order. An initiative with none returns an empty list.
+        Raises UnsafeIdentifier, RecordNotFound (no such initiative) or RecordUnreadable."""
         ...
 
     def get_unit(self, initiative_id: str, kind: str, unit_id: str) -> Unit:
-        """Raises RecordNotFound if the initiative has no such unit."""
+        """Raises RecordNotFound if the initiative has no such unit. Do not follow it with
+        put_unit to change the unit: a change made in between is lost. Use update_unit."""
         ...
 
     def update_unit(
         self, initiative_id: str, kind: str, unit_id: str, change: Callable[[Unit], Unit]
     ) -> Unit:
         """Apply `change` to one stored unit under the file's lock and return the result.
-        If `change` raises, nothing is written. It may not alter the unit's id or kind."""
+        `change` must be pure and quick (the lock is held while it runs, so no network call) and
+        may not write to the repository: that raises InvalidRecord. If `change` raises, nothing
+        is written. It may not alter the unit's id or kind."""
         ...
 
     def put_unit(self, initiative_id: str, unit: Unit) -> None:

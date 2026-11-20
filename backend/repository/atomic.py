@@ -18,6 +18,7 @@ turned into null on the next write.
 """
 
 import json
+import math
 import os
 import tempfile
 import time
@@ -62,9 +63,11 @@ def write_json_atomically(path: Path, data: JsonValue, *, display: str) -> None:
             display, "the text holds a character that cannot be stored as UTF-8", retryable=False
         ) from None
     except ValueError:
+        # json.dumps raises ValueError for NaN and Infinity, and for an integer of more than 4300
+        # digits (Python's limit), so the reason names both.
         raise WriteFailed(
             display,
-            "a number is not finite (NaN or Infinity), which JSON cannot hold",
+            "a number cannot be stored: it is not finite (NaN or Infinity) or has too many digits",
             retryable=False,
         ) from None
     except RecursionError:
@@ -107,13 +110,20 @@ def _replace_with_retries(temporary: Path, target: Path, display: str) -> None:
 
 
 def _read_bytes_with_retries(path: Path, display: str) -> bytes:
+    """Read a file, retrying a sharing violation for up to about 0.2 s. A caller that holds a lock
+    keeps it during those waits: they are short, and another program holds the file anyway."""
     for attempt in range(1, READ_ATTEMPTS + 1):
         try:
             return path.read_bytes()
         except PermissionError:
+            # On Windows, opening a folder as a file is also a PermissionError. Waiting would not
+            # help, and "another program" would be the wrong thing to say.
+            if path.is_dir():
+                raise RecordUnreadable(display, "it is a folder, not a file") from None
             if attempt == READ_ATTEMPTS:
                 raise RecordUnreadable(
-                    display, "another program is holding the file open"
+                    display,
+                    "another program is holding the file open, or this account may not read it",
                 ) from None
             time.sleep(REPLACE_RETRY_SECONDS)
     raise AssertionError("unreachable")  # pragma: no cover
@@ -121,6 +131,14 @@ def _read_bytes_with_retries(path: Path, display: str) -> bytes:
 
 def _refuse_constant(name: str) -> object:
     raise _NonFiniteNumber(name)
+
+
+def _parse_float(text: str) -> float:
+    """A number such as 1e999 is read as infinity by float(); the constants hook never sees it."""
+    value = float(text)
+    if not math.isfinite(value):
+        raise _NonFiniteNumber(text)
+    return value
 
 
 def read_json(path: Path, *, display: str) -> JsonValue:
@@ -133,7 +151,9 @@ def read_json(path: Path, *, display: str) -> JsonValue:
     except UnicodeDecodeError:
         raise RecordUnreadable(display, "the file is not UTF-8 text") from None
     try:
-        parsed: JsonValue = json.loads(text, parse_constant=_refuse_constant)
+        parsed: JsonValue = json.loads(
+            text, parse_constant=_refuse_constant, parse_float=_parse_float
+        )
     except json.JSONDecodeError as error:
         raise RecordUnreadable(
             display, f"the file is not valid JSON (line {error.lineno})"
@@ -144,4 +164,9 @@ def read_json(path: Path, *, display: str) -> JsonValue:
         ) from None
     except RecursionError:
         raise RecordUnreadable(display, "the file is nested too deeply") from None
+    except ValueError:
+        # An integer of more than 4300 digits: Python refuses to convert it.
+        raise RecordUnreadable(
+            display, "the file holds a number that is too large to read"
+        ) from None
     return parsed

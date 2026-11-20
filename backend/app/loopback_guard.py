@@ -1,7 +1,7 @@
 """Refuse any request that does not come from this computer (spec 08 USR-05; spec 01 FND-14).
 
 The app has no authentication, so it must only ever answer this computer. This is a pure ASGI
-middleware that checks three things on every HTTP and websocket request:
+middleware that checks four things on every HTTP and websocket request:
 
 1. The client address is a loopback IP address (127.0.0.0/8, ::1, or an IPv4-mapped loopback).
    A missing or unreadable address is refused: the guard fails closed.
@@ -11,6 +11,14 @@ middleware that checks three things on every HTTP and websocket request:
 3. If an Origin header is present it must be the one configured frontend origin. A page on another
    site that makes the browser send a request here carries its own origin, and is refused. CORS
    alone would only stop that page from reading the answer, not from sending the request.
+4. A request the browser marks `Sec-Fetch-Site: cross-site` is refused. Browsers send no Origin on
+   a cross-site GET or HEAD that is not a CORS request (an <img>, a <script>, a link), so check 3
+   alone does not stop those. Every GET route must therefore stay free of side effects, and a test
+   pins the list of GET routes so that adding one is a decision. The Vite dev proxy makes the
+   browser's calls same-origin, so it is not affected.
+
+Open the app at http://localhost:5173, the configured origin. http://127.0.0.1:5173 loads, and its
+GET calls work, but a later POST would carry that other origin and be refused.
 
 All checks run on every route, including unknown ones and CORS preflight, because the guard is the
 outermost middleware. Forwarding headers such as X-Forwarded-For are never read. The launcher also
@@ -75,8 +83,16 @@ def _is_loopback_host_header(scope: Scope) -> bool:
 def _is_allowed_origin(scope: Scope, allowed_origin: str) -> bool:
     values = _header_values(scope, b"origin")
     if not values:
-        return True  # a request that is not cross-origin carries no Origin header
+        # Same-origin requests, tools such as curl, and cross-site no-cors GETs carry no Origin.
+        # The last of these is why check 4 exists and why GET routes must be read-only.
+        return True
     return len(values) == 1 and values[0].decode("latin-1") == allowed_origin
+
+
+def _is_cross_site_fetch(scope: Scope) -> bool:
+    return any(
+        value.strip().lower() == b"cross-site" for value in _header_values(scope, b"sec-fetch-site")
+    )
 
 
 def _refusal_reason(scope: Scope, allowed_origin: str) -> str | None:
@@ -87,6 +103,8 @@ def _refusal_reason(scope: Scope, allowed_origin: str) -> str | None:
         return "host_header"
     if not _is_allowed_origin(scope, allowed_origin):
         return "origin_header"
+    if _is_cross_site_fetch(scope):
+        return "fetch_site"
     return None
 
 

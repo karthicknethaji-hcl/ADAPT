@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from starlette.types import Message, Receive, Scope, Send
 
@@ -190,16 +191,52 @@ def test_USR05_lifespan_passes_through_untouched() -> None:
     assert sent == []
 
 
-def test_USR05_the_guard_logs_which_check_failed_but_never_the_host_value(
+def test_USR05_the_guard_logs_which_check_failed_but_never_the_host_or_origin_value(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.WARNING, logger="app.loopback_guard"):
         _http(LOOPBACK_CLIENT, [(b"host", b"secret-attacker-text.example")])
         _http(("203.0.113.5", 1), GOOD_HOST)
+        _http(LOOPBACK_CLIENT, [*GOOD_HOST, (b"origin", b"https://secret-origin-text.example")])
+        _http(LOOPBACK_CLIENT, [*GOOD_HOST, (b"sec-fetch-site", b"cross-site")])
     assert "host_header" in caplog.text
     assert "client_address" in caplog.text
+    assert "origin_header" in caplog.text
+    assert "fetch_site" in caplog.text
     assert "203.0.113.5" in caplog.text
     assert "secret-attacker-text" not in caplog.text
+    assert "secret-origin-text" not in caplog.text
+
+
+@pytest.mark.parametrize("value", [b"cross-site", b"Cross-Site", b" cross-site "])
+def test_USR05_a_request_the_browser_marks_cross_site_is_refused_even_with_no_origin(
+    value: bytes,
+) -> None:
+    # An <img> or <script> on another site sends a GET with no Origin header at all.
+    reached, sent = _http(LOOPBACK_CLIENT, [*GOOD_HOST, (b"sec-fetch-site", value)])
+    assert not reached
+    assert "no authentication" in _refusal_body(sent)["detail"]
+
+
+@pytest.mark.parametrize("value", [b"same-origin", b"same-site", b"none"])
+def test_USR05_a_same_origin_or_user_typed_request_is_not_refused_by_the_fetch_site_check(
+    value: bytes,
+) -> None:
+    reached, _ = _http(LOOPBACK_CLIENT, [*GOOD_HOST, (b"sec-fetch-site", value)])
+    assert reached
+
+
+def test_USR05_the_only_get_routes_are_the_two_read_only_ones() -> None:
+    # The guard cannot stop a cross-site no-cors GET that browsers send without an Origin header
+    # (the fetch-site check covers modern browsers), so a GET route must never change anything.
+    # Adding one here is a decision: confirm it has no side effects, then add it to this list.
+    application = create_app(make_settings())
+    get_routes = sorted(
+        route.path
+        for route in application.routes
+        if isinstance(route, APIRoute) and "GET" in (route.methods or set())
+    )
+    assert get_routes == ["/api/actor", "/api/health"]
 
 
 # --- Through create_app(): the guard is the outermost layer -------------------------------------

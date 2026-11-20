@@ -84,17 +84,22 @@ def _apply(
         before=before,
         after=after,
     )
-    data = unit.to_json()
-    data.update(updates)
-    data["review"] = review_after
-    data["history"] = [item.model_dump(mode="json") for item in (*unit.history, entry)]
     try:
+        data = unit.to_json()
+        data.update(updates)
+        data["review"] = review_after
+        data["history"] = [item.model_dump(mode="json") for item in (*unit.history, entry)]
         return Unit.from_json(data)
-    except ValidationError as error:
+    except ValidationError as error:  # before ValueError: pydantic's error is a ValueError too
         fields = sorted({".".join(str(step) for step in item["loc"]) for item in error.errors()})
         raise ReviewRuleViolation(
             f"{action.capitalize()} refused: the result would not fit the unit shape "
             f"({', '.join(fields)}). {UNCHANGED_NOTE}"
+        ) from None
+    except RecursionError, ValueError:  # deep pass-through data cannot be copied or stored
+        raise ReviewRuleViolation(
+            f"{action.capitalize()} refused: the unit holds data nested too deeply to copy. "
+            f"{UNCHANGED_NOTE}"
         ) from None
 
 

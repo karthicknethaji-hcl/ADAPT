@@ -45,6 +45,13 @@ def test_U3_any_other_host_is_refused_and_says_there_is_no_authentication(
         "http://localhost:99999",
         "http://localhost:5173?x=1",
         "http://localhost:5173#top",
+        # Not the way a browser writes it, so the guard's exact text compare would refuse every
+        # request that carries an Origin header (regression review, Minor 5).
+        "HTTP://localhost:5173",
+        "http://LOCALHOST:5173",
+        "http://Localhost:5173",
+        "http://localhost:80",
+        "https://localhost:443",
     ],
 )
 def test_M8_a_frontend_origin_that_is_not_one_plain_origin_is_refused_without_echoing_it(
@@ -59,7 +66,15 @@ def test_M8_a_frontend_origin_that_is_not_one_plain_origin_is_refused_without_ec
 
 
 @pytest.mark.parametrize(
-    "origin", ["http://localhost:5173", "https://localhost:5173", "http://127.0.0.1:5173"]
+    "origin",
+    [
+        "http://localhost:5173",
+        "https://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost",
+        "http://[::1]:5173",
+        "http://localhost:8080",
+    ],
 )
 def test_M8_a_plain_http_or_https_origin_is_accepted(
     monkeypatch: pytest.MonkeyPatch, origin: str

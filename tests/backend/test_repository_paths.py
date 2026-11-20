@@ -229,5 +229,30 @@ def test_FND14_the_windows_extended_prefix_is_dropped_so_two_spellings_compare_e
     from pathlib import Path as P
 
     assert plain(P("\\\\?\\C:\\a\\b")) == P("C:\\a\\b")
-    assert str(plain(P("\\\\?\\UNC\\host\\share"))).startswith("\\\\?\\UNC")
     assert plain(P("C:\\a\\b")) == P("C:\\a\\b")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the extended-length prefix is a Windows form")
+def test_FND14_an_extended_unc_path_becomes_an_ordinary_unc_path() -> None:
+    # A data folder on a share used to keep the prefix and get a spurious "outside the data folder".
+    from pathlib import Path as P
+
+    assert plain(P("\\\\?\\UNC\\host\\share\\data")) == P("\\\\host\\share\\data")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the extended-length prefix is a Windows form")
+@pytest.mark.parametrize(
+    "extended",
+    [
+        "\\\\?\\Volume{01234567-89ab-cdef-0123-456789abcdef}\\data",
+        "\\\\?\\GLOBALROOT\\Device\\HarddiskVolume1\\data",
+        "\\\\?\\pipe\\name",
+    ],
+)
+def test_FND14_an_extended_form_with_no_drive_letter_is_left_alone_not_made_relative(
+    extended: str,
+) -> None:
+    # Stripping the prefix would have turned these into a relative path like Volume{...}\data.
+    from pathlib import Path as P
+
+    assert str(plain(P(extended))).startswith("\\\\?\\")

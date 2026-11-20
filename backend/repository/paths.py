@@ -80,12 +80,25 @@ def check_unit_id(value: object) -> str:
     return value
 
 
+_EXTENDED_DRIVE: Final = re.compile(r"\\\\\?\\[A-Za-z]:\\")
+_EXTENDED_UNC_PREFIX: Final = "\\\\?\\UNC\\"
+
+
 def plain(path: Path) -> Path:
     """The path without the extended-length prefix (\\\\?\\) that Windows resolve() sometimes
     adds while another thread is creating a folder. Without this, two spellings of one path
-    compare as different and a valid path looks like it leads outside the data folder."""
+    compare as different and a valid path looks like it leads outside the data folder.
+
+    Only two forms are rewritten: \\\\?\\C:\\... becomes C:\\..., and \\\\?\\UNC\\server\\share\\...
+    becomes \\\\server\\share\\.... Any other extended form (a volume GUID, GLOBALROOT) is left as
+    it is, because stripping it would turn it into a relative path.
+
+    A data folder whose path is about 190 characters or more can fail on Windows with long paths
+    switched off; the message then says "No such file or directory". Keep the folder short."""
     text = str(path)
-    if text.startswith("\\\\?\\") and not text.startswith("\\\\?\\UNC\\"):
+    if text.startswith(_EXTENDED_UNC_PREFIX):
+        return Path("\\\\" + text[len(_EXTENDED_UNC_PREFIX) :])
+    if _EXTENDED_DRIVE.match(text):
         return Path(text[4:])
     return path
 

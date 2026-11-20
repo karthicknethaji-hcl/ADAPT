@@ -133,12 +133,20 @@ class InitiativeRecord(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="allow", strict=True, ser_json_inf_nan="constants")
 
-    schema_version: Literal[1]
+    schema_version: int
     id: str
     name: str
     owner: str
     created_at: str
     updated_at: str
+
+    @field_validator("schema_version")
+    @classmethod
+    def _is_the_known_version(cls, value: int) -> int:
+        # Literal[1] would accept true and 1.0 even in strict mode, and rewrite them as 1.
+        if value != SCHEMA_VERSION:
+            raise ValueError(f"must be {SCHEMA_VERSION}, the only version this build can read")
+        return value
 
     @field_validator("id")
     @classmethod
