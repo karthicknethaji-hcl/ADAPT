@@ -14,8 +14,12 @@ Rules this module enforces:
   back to the shell.
 - The proxy and the CA bundle for the Anthropic connection are explicit settings (ANTHROPIC_PROXY,
   ANTHROPIC_CA_BUNDLE). The gateway ignores ambient proxy and certificate variables.
-- APP_HOST must be 127.0.0.1 (FND-14, USR-05). This is the config-level check only. A --host flag
-  or the UVICORN_HOST variable given to uvicorn bypasses it; M1 adds a launcher to close that gap.
+- APP_HOST must be 127.0.0.1 (FND-14, USR-05). The launcher (`python -m app`) passes the validated
+  host and port to uvicorn itself, so a --host flag or UVICORN_HOST cannot move the listener.
+  Starting uvicorn directly still bypasses this check: the loopback guard then refuses
+  non-loopback requests, but the socket still binds.
+- FRONTEND_ORIGIN must be one http or https origin with no wildcard, path or credentials, because
+  it becomes the single allowed CORS origin.
 - Relative paths resolve against the repository root, not the working directory.
 - A missing model name or key is not invented. The gateway reports it when a call needs it.
 """
@@ -153,6 +157,31 @@ class Settings(BaseSettings):
         if value is None or value.is_absolute():
             return value
         return REPO_ROOT / value
+
+    @field_validator("frontend_origin")
+    @classmethod
+    def _frontend_origin_is_one_origin(cls, value: str) -> str:
+        try:
+            parts = urlsplit(value)
+            _ = parts.port  # raises ValueError for a port that is not a number in range
+            ok = (
+                parts.scheme in ("http", "https")
+                and bool(parts.hostname)
+                and "*" not in value
+                and parts.path == ""
+                and not parts.query
+                and not parts.fragment
+                and parts.username is None
+                and parts.password is None
+            )
+        except ValueError:
+            ok = False
+        if not ok:
+            raise ValueError(
+                "must be one origin such as http://localhost:5173, "
+                "with no wildcard, path or credentials"
+            )
+        return value
 
     @field_validator("app_host")
     @classmethod

@@ -31,6 +31,43 @@ def test_U3_any_other_host_is_refused_and_says_there_is_no_authentication(
     assert "no authentication" in str(caught.value)
 
 
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "*",
+        "http://*",
+        "https://*.example.com",
+        "http://localhost:5173/app",
+        "http://localhost:5173/",
+        "my-host.test:5173",
+        "ftp://localhost:5173",
+        "http://user:pw@localhost:5173",
+        "http://localhost:99999",
+        "http://localhost:5173?x=1",
+        "http://localhost:5173#top",
+    ],
+)
+def test_M8_a_frontend_origin_that_is_not_one_plain_origin_is_refused_without_echoing_it(
+    monkeypatch: pytest.MonkeyPatch, origin: str
+) -> None:
+    # Review finding M8, deferred from M0. The value becomes the single allowed CORS origin.
+    monkeypatch.setenv("FRONTEND_ORIGIN", origin)
+    with pytest.raises(ConfigError) as caught:
+        load_settings(env_file=None)
+    assert "FRONTEND_ORIGIN" in str(caught.value)
+    assert origin not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "origin", ["http://localhost:5173", "https://localhost:5173", "http://127.0.0.1:5173"]
+)
+def test_M8_a_plain_http_or_https_origin_is_accepted(
+    monkeypatch: pytest.MonkeyPatch, origin: str
+) -> None:
+    monkeypatch.setenv("FRONTEND_ORIGIN", origin)
+    assert load_settings(env_file=None).frontend_origin == origin
+
+
 def test_A1_unset_values_stay_unset_and_live_ai_fails_closed() -> None:
     settings = load_settings(env_file=None)
     assert settings.anthropic_api_key is None
