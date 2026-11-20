@@ -34,13 +34,14 @@
 
 ## 3. Findings for the open items in spec 02 sections 0 and 8
 
-Checked against the installed `anthropic` 2.12.0 with a fake transport. **No live call has been made yet.**
+Checked against the installed `anthropic` 2.12.0 with a fake transport, then by one live smoke call on 21 Nov 2026 (request id `req_011ChEmCVL88ooAAYWnFKLEC`). The live call passed, with TLS verification on, from the network this laptop was on at the time.
 - `messages.create` accepts `output_config.effort` (low, medium, high, xhigh, max), a per-request `timeout` and `system`. `models.retrieve` returns `max_input_tokens`, `max_tokens` and `capabilities`.
 - The typed exceptions (400, 401, 403, 404, 429, 5xx, connection, timeout) exist and map as described in the gateway.
 - The SDK takes its credential from an explicit `api_key` over ambient `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_PROFILE` and federation variables. The gateway also fixes `base_url`.
-- The installed client sends the explicit key as `Authorization: Bearer`, not `x-api-key`. The live call will show whether the API accepts it.
+- The installed client sends the explicit key as `Authorization: Bearer`, not `x-api-key`. The live call confirmed the API accepts it.
 - The bundled SDK documentation describes the 1.x line; 2.12.0 is current on PyPI and depends on `httpx2`.
-- **Not verified, still open for M3:** structured output and vision input call forms, and whether the key's organisation can use the configured model strings.
+- **Verified live:** the key's organisation can use `claude-sonnet-5-5`. The Models API reports `max_input_tokens` 1,000,000 and `max_tokens` 128,000, and lists `image_input`, `pdf_input` and `structured_outputs` as supported. Thinking types `adaptive` and `between_tools` are supported; `enabled` and `disabled` are not. The chat call returned `end_turn` with 19 input and 5 output tokens in 2,368 ms.
+- **Not verified, still open for M3:** the structured output and vision input call forms themselves. The capabilities are reported as supported, but no call using them was made.
 
 ## 4. Observed for M3 (no M0 effect)
 - Spec 02 section 4.6 has no row for `stop_reason: refusal`. The gateway raises kind `refusal` and logs it. The SDK documentation recommends server-side fallbacks for Sonnet 5.5; whether to use them is an M3 decision.
