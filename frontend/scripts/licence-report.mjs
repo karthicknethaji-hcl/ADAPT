@@ -25,13 +25,17 @@ const ALLOWED = new Set([
 
 // Licences that were read and accepted by name. Anything else fails the check.
 const REVIEWED = {
-  "axe-core": "MPL-2.0 is file-level copyleft. axe-core is a dev dependency used only by the " +
+  "axe-core":
+    "MPL-2.0 is file-level copyleft. axe-core is a dev dependency used only by the " +
     "accessibility tests. It is never bundled into the app, so nothing is redistributed.",
-  "@fontsource/dm-sans": "OFL-1.1 (SIL Open Font License) permits bundling the font with an " +
+  "@fontsource/dm-sans":
+    "OFL-1.1 (SIL Open Font License) permits bundling the font with an " +
     "application. The font files ship in the build; the package keeps its licence file.",
-  "caniuse-lite": "CC-BY-4.0 browser-support data, read by build tooling only. It is a dev " +
+  "caniuse-lite":
+    "CC-BY-4.0 browser-support data, read by build tooling only. It is a dev " +
     "dependency and is not shipped.",
-  "lightningcss": "MPL-2.0 is file-level copyleft. It is the CSS tool inside the Vite build " +
+  lightningcss:
+    "MPL-2.0 is file-level copyleft. It is the CSS tool inside the Vite build " +
     "(a dev dependency). Its output is our own CSS; no lightningcss file is shipped or changed.",
   "lightningcss-win32-x64-msvc": "The Windows binary of lightningcss. Same reasoning as above.",
 };
@@ -40,7 +44,8 @@ function licenceOf(manifest) {
   const { license, licenses } = manifest;
   if (typeof license === "string") return license;
   if (license && typeof license.type === "string") return license.type;
-  if (Array.isArray(licenses)) return licenses.map((entry) => entry.type ?? String(entry)).join(" OR ");
+  if (Array.isArray(licenses))
+    return licenses.map((entry) => entry.type ?? String(entry)).join(" OR ");
   return "UNKNOWN";
 }
 
@@ -71,11 +76,13 @@ for (const row of rows) {
   counts.set(key, (counts.get(key) ?? 0) + 1);
 }
 console.log(`Checked ${rows.length} installed packages.`);
-for (const [key, count] of [...counts].sort()) console.log(`  ${String(count).padStart(4)}  ${key}`);
+for (const [key, count] of [...counts].sort())
+  console.log(`  ${String(count).padStart(4)}  ${key}`);
 
 const problems = rows.filter((row) => !isAllowed(row.licence) && !(row.name in REVIEWED));
 for (const row of rows) {
-  if (row.name in REVIEWED) console.log(`Reviewed: ${row.name}@${row.version} ${row.licence}. ${REVIEWED[row.name]}`);
+  if (row.name in REVIEWED)
+    console.log(`Reviewed: ${row.name}@${row.version} ${row.licence}. ${REVIEWED[row.name]}`);
 }
 if (problems.length > 0) {
   console.error("\nLicences that are not on the allow-list and have not been reviewed:");

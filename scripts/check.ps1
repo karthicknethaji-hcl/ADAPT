@@ -1,6 +1,7 @@
 # The one gate for everything. Runs every step, prints a summary table, and exits 1 if any step failed.
 # It uses the project venv only, never the global Python. It never calls the live API: the smoke test
-# is scripts/smoke-api.ps1. Frontend steps: ESLint and tsc. The style check and tests arrive in M1.
+# is scripts/smoke-api.ps1. Frontend steps: ESLint, tsc, Prettier, the style check (which also checks
+# that tokens.css matches tokens.json), the licence report, and Vitest.
 # Works on Windows PowerShell 5.1 and PowerShell 7.
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
@@ -19,7 +20,11 @@ $steps = @(
     @{ Name = 'mypy (strict)';     Dir = $root;     Run = { & $python -m mypy } },
     @{ Name = 'pytest';            Dir = $root;     Run = { & $python -m pytest -q } },
     @{ Name = 'eslint';            Dir = $frontend; Run = { & npm run lint --silent } },
-    @{ Name = 'tsc (typecheck)';   Dir = $frontend; Run = { & npm run typecheck --silent } }
+    @{ Name = 'tsc (typecheck)';   Dir = $frontend; Run = { & npm run typecheck --silent } },
+    @{ Name = 'prettier';          Dir = $frontend; Run = { & npm run format:check --silent } },
+    @{ Name = 'style check';       Dir = $frontend; Run = { & npm run style --silent } },
+    @{ Name = 'licences';          Dir = $frontend; Run = { & npm run licences --silent } },
+    @{ Name = 'vitest';            Dir = $frontend; Run = { & npm test --silent } }
 )
 
 $results = @()
