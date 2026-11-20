@@ -1,0 +1,30 @@
+.side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  color: var(--color-text);
+  background: var(--color-white);
+  border-left: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}

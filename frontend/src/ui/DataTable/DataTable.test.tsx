@@ -33,6 +33,18 @@ describe("DataTable", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("FND-22: column headers say scope col and row headers say scope row, so the link is explicit", () => {
+    render(
+      <DataTable caption="As-is sources" columns={COLUMNS} rows={ROWS} rowKey={(row) => row.id} />,
+    );
+    for (const header of screen.getAllByRole("columnheader")) {
+      expect(header).toHaveAttribute("scope", "col");
+    }
+    for (const header of screen.getAllByRole("rowheader")) {
+      expect(header).toHaveAttribute("scope", "row");
+    }
+  });
+
   it("FND-22: each row's first cell is a row header, so a cell is read with its row and column", () => {
     render(
       <DataTable caption="As-is sources" columns={COLUMNS} rows={ROWS} rowKey={(row) => row.id} />,

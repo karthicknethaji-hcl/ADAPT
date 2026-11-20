@@ -1,6 +1,7 @@
 // The component library (spec 01 section 5.5). Screens import from here and compose these; they do
 // not restyle them. A pattern that is not here needs a catalogue entry and Designer approval first
 // (FND-23). Every component below appears in the catalogue page in every state.
+export { cx } from "./cx";
 export { Badge, type BadgeKind } from "./Badge/Badge";
 export { Banner, type BannerVariant } from "./Banner/Banner";
 export { Button, type ButtonVariant } from "./Button/Button";

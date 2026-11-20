@@ -27,15 +27,17 @@ Evidence-bound discovery product: Frame, Discover, Design and validate, Decide, 
 
 ## Stack
 - Backend: Python 3.14.2 (FastAPI, pydantic), JSON files behind a repository interface, PyMuPDF for pages, openpyxl and python-docx for downloads. Use a project venv (`.venv`), never the global Python. Lint and format: ruff. Types: mypy in strict mode with the pydantic plugin. Tests: pytest.
-- Frontend: React with TypeScript (strict), Vite, port 5173. Backend port 8000. Lint: ESLint (typescript-eslint strict). Types: tsc. Vitest, Testing Library, Prettier and the style check arrive in M1.
+- Frontend: React with TypeScript (strict), Vite, port 5173. Backend port 8000. Lint: ESLint (typescript-eslint strict; bare `button`, `input`, `select`, `textarea` and `table` are banned outside `src/ui`, and `fetch` outside `src/api`). Types: tsc. Tests: Vitest and Testing Library, with axe-core on rendered markup. Format: Prettier. Style check: `scripts/style-check.mjs` (raw colours, sizes, radii, inline styles, colour pairs). Tokens: `src/ui/tokens/tokens.json` is the one source; `tokens.css` is generated from it.
 - Reference data and BASF inputs: `engagements/basf-ptw/` (gitignored). Seed code and records: `reference/seed/` (read-only).
 - Design prototype: `docs/prototype/`. It is a visual reference, not code. Do not copy its markup, inline styles or scripts.
 
 ## Commands (created in M0; update this section when they exist)
 - Install: `python -m venv .venv`, then `.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt`; `npm install` in `frontend/`.
 - Run: `..\.venv\Scripts\python.exe -m app` (in `backend/`), the launcher; `npm run dev` (in `frontend/`). The launcher checks `APP_HOST`, then starts uvicorn itself on that host and `APP_PORT`, with one worker and proxy headers off. **Never start the app with `uvicorn --host` or `--workers`.** A loopback guard refuses any request whose client address or Host header is not this computer, or whose Origin is not the configured frontend origin. It cannot tell one local program from another, and it does not stop the socket from binding: under a direct `uvicorn --host 0.0.0.0` start the port is open to the network and only the guard answers (USR-05 is partial).
-- One gate for everything: `scripts/check.ps1` (ruff check, ruff format check, mypy, pytest, ESLint, tsc). The style check and `npm test` arrive in M1b.
-- Individual (from the repo root, using the venv's Python, for example `.venv\Scripts\python.exe -m ruff check .`): `ruff check .`, `ruff format --check .`, `mypy`, `pytest`; in `frontend/`: `npm run lint`, `npm run typecheck`, `npm run build`.
+- One gate for everything: `scripts/check.ps1` (ruff check, ruff format check, mypy, pytest, ESLint, tsc, Prettier, the style check with the tokens sync check, the licence report, Vitest).
+- Individual (from the repo root, using the venv's Python, for example `.venv\Scripts\python.exe -m ruff check .`): `ruff check .`, `ruff format --check .`, `mypy`, `pytest`; in `frontend/`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run format:check` (or `npm run format` to fix), `npm run style`, `npm run tokens` (after editing `tokens.json`), `npm run licences`, `npm run build`.
+- Frontend installs use `npm ci` from the committed lockfile. Add a dependency only after checking its licence (`npm run licences` fails on an unreviewed one), its age (not under about two weeks), `npm audit`, and its peers; pin the exact version.
+- The catalogue page is at `/catalogue` in the running app. A new component needs a catalogue entry in every state and Designer approval first. The manual visual check is `docs/checks/M1b-manual-visual-checklist.md`, done in Edge.
 - API smoke test (one live call with synthetic input; not part of the gate): `scripts/smoke-api.ps1`. It needs `.env` with the key, the model names and `LIVE_AI_ENABLED=true`.
 
 ## Definition of done (every milestone)

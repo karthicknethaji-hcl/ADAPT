@@ -1,0 +1,48 @@
+import { renderHook, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as client from "../api/client";
+import { useActor } from "./useActor";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("useActor", () => {
+  it("starts loading, then is ready with the local user", async () => {
+    vi.spyOn(client, "getActor").mockResolvedValue({
+      id: "local",
+      name: "Local user",
+      initials: "LU",
+    });
+    const { result } = renderHook(() => useActor());
+    expect(result.current).toEqual({ status: "loading" });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current).toEqual({
+      status: "ready",
+      actor: { id: "local", name: "Local user", initials: "LU" },
+    });
+  });
+
+  it("FND-13: a failure is an error state that carries the message, never a made-up user", async () => {
+    vi.spyOn(client, "getActor").mockRejectedValue(
+      new client.ApiError("The backend could not be reached.", null),
+    );
+    const { result } = renderHook(() => useActor());
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current).toEqual({
+      status: "error",
+      message: "The backend could not be reached.",
+    });
+  });
+
+  it("an answer that arrives after the screen has gone is ignored", async () => {
+    let resolve: (actor: client.Actor) => void = () => {};
+    vi.spyOn(client, "getActor").mockImplementation(
+      () => new Promise<client.Actor>((done) => (resolve = done)),
+    );
+    const { unmount } = renderHook(() => useActor());
+    unmount();
+    resolve({ id: "local", name: "Local user", initials: "LU" });
+    await Promise.resolve(); // nothing to assert beyond: it must not throw or warn
+  });
+});

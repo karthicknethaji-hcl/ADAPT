@@ -1,0 +1,12 @@
+import type { CatalogueEntry } from "../types";
+import { CONTENT_ENTRIES } from "./content";
+import { CONTROL_ENTRIES } from "./controls";
+import { FOUNDATION_ENTRIES } from "./foundation";
+import { SHELL_ENTRIES } from "./shell";
+
+export const CATALOGUE_ENTRIES: CatalogueEntry[] = [
+  ...FOUNDATION_ENTRIES,
+  ...CONTROL_ENTRIES,
+  ...CONTENT_ENTRIES,
+  ...SHELL_ENTRIES,
+];

@@ -29,6 +29,8 @@ interface MenuProps {
   align?: "start" | "end";
   /** Text above the items that is not itself an action, such as the user's name. */
   header?: ReactNode;
+  /** Open on first render. For the catalogue and tests; a screen leaves it closed. */
+  initiallyOpen?: boolean;
 }
 
 export function Menu({
@@ -38,9 +40,10 @@ export function Menu({
   items,
   align = "end",
   header,
+  initiallyOpen = false,
 }: MenuProps) {
   const base = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);

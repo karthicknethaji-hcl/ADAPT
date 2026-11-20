@@ -7,20 +7,32 @@ import axe from "axe-core";
 import { expect } from "vitest";
 
 interface AxeOptions {
-  /** A fragment is not a whole page, so the landmark rule is off unless the test renders one. */
+  /** A fragment is not a whole page, so the landmark rules are off unless the test renders one. */
   wholePage?: boolean;
+  /**
+   * The catalogue page previews a top bar, a rail and a panel on a page that already has them, so
+   * a landmark appears twice by construction. Those rules are off for it. Each shell component is
+   * checked alone, as a whole page, in its own test.
+   */
+  previews?: boolean;
 }
 
 export async function expectNoAxeViolations(
   container: Element,
-  { wholePage = false }: AxeOptions = {},
+  { wholePage = false, previews = false }: AxeOptions = {},
 ): Promise<void> {
+  const duplicates = !previews;
   const result = await axe.run(container, {
     rules: {
       "color-contrast": { enabled: false },
       region: { enabled: wholePage },
       "landmark-one-main": { enabled: wholePage },
       "page-has-heading-one": { enabled: wholePage },
+      "landmark-unique": { enabled: duplicates },
+      "heading-order": { enabled: duplicates },
+      "landmark-no-duplicate-banner": { enabled: duplicates },
+      "landmark-banner-is-top-level": { enabled: duplicates },
+      "landmark-complementary-is-top-level": { enabled: duplicates },
     },
   });
   const summary = result.violations.map(

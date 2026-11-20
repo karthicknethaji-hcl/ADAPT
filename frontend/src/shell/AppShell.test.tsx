@@ -1,0 +1,193 @@
+// Story S-F1 (FND-01 to FND-05) and U1 (USR-01, USR-02): the shell and the account menu.
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import { expectNoAxeViolations } from "../test/axe";
+import { Heading } from "../ui";
+import { AppShell } from "./AppShell";
+import type { ActorState } from "./useActor";
+
+const READY: ActorState = {
+  status: "ready",
+  actor: { id: "local", name: "Local user", initials: "LU" },
+};
+const INITIATIVE = { id: "ini-00000001", name: "Synthetic initiative" };
+const PHASE_ORDER = [
+  "Overview",
+  "Frame",
+  "Discover",
+  "Design and Validate",
+  "Decide",
+  "Deliver",
+  "Deliverables",
+];
+
+function shell(
+  props: { initiative?: typeof INITIATIVE | null; actor?: ActorState } = {},
+): ReactElement {
+  return (
+    <MemoryRouter>
+      <AppShell actor={props.actor ?? READY} initiative={props.initiative ?? null}>
+        <Heading level={1}>A synthetic screen</Heading>
+      </AppShell>
+    </MemoryRouter>
+  );
+}
+
+function railNames(): string[] {
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  return within(nav)
+    .getAllByRole("link")
+    .map((link) => link.textContent ?? "");
+}
+
+describe("S-F1 navigate the shell", () => {
+  it("S-F1: with no initiative selected the rail shows Home only", () => {
+    render(shell());
+    expect(railNames()).toEqual(["Home"]);
+  });
+
+  it("S-F1: with an initiative open the rail shows Overview, the five phases and Deliverables in order", () => {
+    render(shell({ initiative: INITIATIVE }));
+    expect(railNames()).toEqual(["Home", ...PHASE_ORDER]);
+    expect(screen.getByText("Initiative: Synthetic initiative")).toBeInTheDocument();
+  });
+
+  it("S-F1: collapsing the rail keeps the same items in the same order, each with an accessible name", async () => {
+    const user = userEvent.setup();
+    render(shell({ initiative: INITIATIVE }));
+    await user.click(screen.getByRole("button", { name: "Collapse navigation" }));
+    const toggle = screen.getByRole("button", { name: "Expand navigation" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(railNames()).toEqual(["Home", ...PHASE_ORDER]);
+    for (const name of ["Home", ...PHASE_ORDER]) {
+      expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    }
+    await user.click(toggle);
+    expect(screen.getByRole("button", { name: "Collapse navigation" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  it("FND-02: every rail link goes to a screen of this initiative", () => {
+    render(shell({ initiative: INITIATIVE }));
+    expect(screen.getByRole("link", { name: "Design and Validate" })).toHaveAttribute(
+      "href",
+      "/initiatives/ini-00000001/design",
+    );
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+  });
+
+  it("FND-01: the breadcrumb is Blueprint Studio, then the initiative name when one is open", () => {
+    const { unmount } = render(shell());
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(crumbs).getByText("Blueprint Studio")).toHaveAttribute("aria-current", "page");
+    unmount();
+    render(shell({ initiative: INITIATIVE }));
+    const open = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(
+      within(open)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Blueprint Studio", "/Synthetic initiative"]);
+    expect(within(open).getByRole("link", { name: "Blueprint Studio" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+  });
+
+  it("FND-01, USR-02: there is no Restart Prototype, Profile screen or Signed Out screen", () => {
+    render(shell());
+    expect(screen.queryByText(/Restart Prototype/i)).toBeNull();
+    expect(screen.queryByText(/Signed Out/i)).toBeNull();
+  });
+
+  it("FND-17: a skip link, one main landmark, one banner and the navigation are all present", () => {
+    render(shell());
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveAttribute(
+      "href",
+      "#main-content",
+    );
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+  });
+
+  it("FND-17: the shell passes axe as a whole page, collapsed or not, with help open or closed", async () => {
+    const user = userEvent.setup();
+    const { container } = render(shell({ initiative: INITIATIVE }));
+    await expectNoAxeViolations(container, { wholePage: true });
+    await user.click(screen.getByRole("button", { name: "Collapse navigation" }));
+    await user.click(screen.getByRole("button", { name: "Help" }));
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+});
+
+describe("U1 account items are honest", () => {
+  it("U1: the avatar shows the user's initials, and the menu their name", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    const avatar = screen.getByRole("button", { name: "Account menu for Local user" });
+    expect(avatar).toHaveTextContent("LU");
+    await user.click(avatar);
+    expect(screen.getByText("Local user")).toBeInTheDocument();
+  });
+
+  it("U1: Profile, Preferences and Sign Out are disabled and each says Not available in this version", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    await user.click(screen.getByRole("button", { name: "Account menu for Local user" }));
+    for (const name of ["Profile", "Preferences", "Sign Out"]) {
+      const item = screen.getByRole("menuitem", { name: new RegExp(name) });
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      expect(item).toHaveAccessibleDescription("Not available in this version");
+    }
+    expect(screen.getAllByText("Not available in this version")).toHaveLength(3);
+    expect(screen.getAllByRole("menuitem")).toHaveLength(3); // no other account control
+  });
+
+  it("S-F1, U1: clicking Sign Out does nothing, and no Signed Out screen appears", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    await user.click(screen.getByRole("button", { name: "Account menu for Local user" }));
+    await user.click(screen.getByRole("menuitem", { name: /Sign Out/ }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.queryByText(/signed out/i)).toBeNull();
+    expect(screen.getByRole("heading", { name: "A synthetic screen" })).toBeInTheDocument();
+  });
+
+  it("FND-06: while the user is loading, or if it fails, the name is Not recorded and the failure is said", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(shell({ actor: { status: "loading" } }));
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(screen.getByText("Not recorded")).toBeInTheDocument();
+    unmount();
+    render(shell({ actor: { status: "error", message: "The backend could not be reached." } }));
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(screen.getByText("The backend could not be reached.")).toBeInTheDocument();
+    expect(screen.getByText("Not recorded")).toBeInTheDocument();
+  });
+});
+
+describe("FND-04 the right-hand panel", () => {
+  it("opens as Help with a label naming the mode, says there is no help yet, and closes", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    const button = screen.getByRole("button", { name: "Help" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await user.click(button);
+    const panel = screen.getByRole("complementary", { name: "Help" });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(button).toHaveAttribute("aria-controls", panel.id);
+    expect(within(panel).getByRole("heading", { name: "Help" })).toBeInTheDocument();
+    expect(
+      within(panel).getByText("Help is not available for this screen yet."),
+    ).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+});
