@@ -17,9 +17,6 @@ from pydantic import BaseModel, ConfigDict, JsonValue
 NOT_RECORDED: Final = "Not recorded"
 NotRecorded = Literal["Not recorded"]
 
-# The single implicit local user (spec 08 USR-03, USR-06). M1 defines the actor; the value is fixed.
-LOCAL_ACTOR: Final = "local"
-
 
 def canonical_json(value: JsonValue) -> str:
     """Stable text for hashing and logging: sorted keys, no extra spaces, UTF-8 characters kept."""

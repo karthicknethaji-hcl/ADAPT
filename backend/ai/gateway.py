@@ -41,7 +41,6 @@ import httpx2
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from ai.call_log import (
-    LOCAL_ACTOR,
     NOT_RECORDED,
     CallLog,
     CallLogEntry,
@@ -51,6 +50,7 @@ from ai.call_log import (
     canonical_hash,
     utc_timestamp,
 )
+from app.actor import LOCAL_ACTOR
 from app.config import Settings, TaskKind
 
 logger = logging.getLogger(__name__)
