@@ -100,3 +100,64 @@ def test_A1_unknown_values_are_written_as_not_recorded(tmp_path: Path) -> None:
 
 def test_A1_timestamp_is_utc_iso_8601_with_milliseconds_and_z() -> None:
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", utc_timestamp())
+
+
+def test_A1_a_torn_last_line_does_not_swallow_the_next_record(tmp_path: Path) -> None:
+    # Review finding L-4: after a crash or a full disk the file may not end in a newline.
+    path = tmp_path / "calls.jsonl"
+    path.write_text('{"request_id":"torn', encoding="utf-8")
+    CallLog(path).append(make_entry(request_id="req_after"))
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 2
+    assert json.loads(lines[1])["request_id"] == "req_after"
+
+
+def test_A1_a_clean_file_gets_no_blank_line_between_records(tmp_path: Path) -> None:
+    log = CallLog(tmp_path / "calls.jsonl")
+    log.append(make_entry(request_id="req_1"))
+    log.append(make_entry(request_id="req_2"))
+    lines = log.path.read_text(encoding="utf-8").split("\n")
+    assert len(lines) == 3 and lines[2] == ""  # two records and the final newline, nothing else
+
+
+def test_A1_unicode_line_separators_stay_inside_one_record(tmp_path: Path) -> None:
+    # Review finding L-4: U+0085, U+2028 and U+2029 split one record under str.splitlines().
+    log = CallLog(tmp_path / "calls.jsonl")
+    log.append(make_entry(stage="a\u2028b\u0085c\u2029d"))
+    text = log.path.read_text(encoding="utf-8")
+    assert len(text.splitlines()) == 1
+    assert json.loads(text)["stage"] == "a\u2028b\u0085c\u2029d"  # the value is unchanged
+
+
+def test_A1_a_lone_surrogate_is_written_as_an_escape_and_the_line_stays_valid(
+    tmp_path: Path,
+) -> None:
+    log = CallLog(tmp_path / "calls.jsonl")
+    log.append(make_entry(stage="a\ud800b"))
+    text = log.path.read_text(encoding="utf-8")
+    assert "\\ud800" in text  # in the file it is a JSON escape: six plain characters
+    assert len(text.splitlines()) == 1
+    assert json.loads(text)["stage"] == "a\ud800b"  # and parsing the line gives the value back
+
+
+def test_A1_two_log_objects_on_one_file_take_turns(tmp_path: Path) -> None:
+    # Review nit: each Gateway makes its own CallLog; they share one lock for the process.
+    import threading
+
+    path = tmp_path / "calls.jsonl"
+    logs = [CallLog(path), CallLog(path)]
+
+    def write(log: CallLog, label: str) -> None:
+        for number in range(25):
+            log.append(make_entry(request_id=f"{label}-{number}", stage="x" * 2000))
+
+    threads = [
+        threading.Thread(target=write, args=(logs[index % 2], f"t{index}")) for index in range(4)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 100
+    assert all(json.loads(line)["request_id"].startswith("t") for line in lines)  # none torn

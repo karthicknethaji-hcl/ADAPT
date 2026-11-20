@@ -7,6 +7,7 @@ the request and reply, never the prompt or reply text.
 
 import hashlib
 import json
+import os
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,6 +41,20 @@ def canonical_hash(value: JsonValue) -> str:
 def utc_timestamp() -> str:
     """UTC ISO-8601 with milliseconds and a Z suffix."""
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+# One lock for every CallLog in the process, so two gateways writing the same file take turns.
+_APPEND_LOCK = threading.Lock()
+
+# json.dumps with ensure_ascii=False leaves these three characters in a line, and str.splitlines()
+# would split one record at them. They are written as escapes instead, which is still valid JSON.
+_LINE_SEPARATORS = {"\u0085": "\\u0085", " ": "\\u2028", " ": "\\u2029"}
+
+
+def _one_physical_line(text: str) -> str:
+    for character, escape in _LINE_SEPARATORS.items():
+        text = text.replace(character, escape)
+    return text
 
 
 class TokenUsage(BaseModel):
@@ -81,11 +96,16 @@ class CallLogEntry(BaseModel):
 
 
 class CallLog:
-    """Append-only JSONL file. Each entry is written to the file in one call."""
+    """Append-only JSONL file. Each entry is written to the file in one call.
+
+    Every record is one physical line. A lone surrogate in a field (not valid Unicode) is written
+    as a backslash escape instead of raising. If the file does not end with a newline, which is a
+    torn last line after a crash or a full disk, the next record starts on a new line, so one bad
+    line cannot swallow the record after it.
+    """
 
     def __init__(self, path: Path) -> None:
         self._path = path
-        self._lock = threading.Lock()
 
     @property
     def path(self) -> Path:
@@ -93,14 +113,27 @@ class CallLog:
 
     def check_writable(self) -> None:
         """Raise OSError if a line could not be appended. Creates the folder and an empty file."""
-        with self._lock:
+        with _APPEND_LOCK:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             with self._path.open("a", encoding="utf-8", newline="\n"):
                 pass
 
     def append(self, entry: CallLogEntry) -> None:
-        line = canonical_json(entry.model_dump(mode="json")) + "\n"
-        with self._lock:
+        line = _one_physical_line(canonical_json(entry.model_dump(mode="json"))) + "\n"
+        with _APPEND_LOCK:
             self._path.parent.mkdir(parents=True, exist_ok=True)
-            with self._path.open("a", encoding="utf-8", newline="\n") as handle:
-                handle.write(line)
+            start = "" if self._ends_a_line() else "\n"
+            with self._path.open(
+                "a", encoding="utf-8", errors="backslashreplace", newline="\n"
+            ) as handle:
+                handle.write(start + line)
+
+    def _ends_a_line(self) -> bool:
+        try:
+            if self._path.stat().st_size == 0:
+                return True
+            with self._path.open("rb") as handle:
+                handle.seek(-1, os.SEEK_END)
+                return handle.read(1) == b"\n"
+        except FileNotFoundError:
+            return True
