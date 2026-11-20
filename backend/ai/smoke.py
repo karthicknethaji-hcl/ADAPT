@@ -9,6 +9,7 @@ The smoke test passes if step 2 passes. A failed lookup is reported but does not
 """
 
 import io
+import os
 import sys
 from collections.abc import Callable
 from typing import Final
@@ -21,7 +22,19 @@ from ai.gateway import (
     GatewayError,
     GatewayRequest,
 )
-from app.config import ConfigError, load_settings
+from app import config
+from app.config import ConfigError, describe_key_source, load_settings
+
+# The HTTP library honours these. Their names are listed, never their values (a proxy URL can
+# carry a password), so a proxy or certificate setting on the network is visible, not hidden.
+NETWORK_VARIABLES: Final = (
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+)
 
 # Defined here on purpose: not a product prompt, so it is not in prompts/ (CLAUDE.md rule 5a).
 SMOKE_PROMPT_ID: Final = "smoke.ping"
@@ -41,6 +54,7 @@ HINTS: Final[dict[ErrorKind, str]] = {
         "The detail above names the underlying error. TLS verification stays on."
     ),
     "timeout": "No reply in time. Retry, or raise ANTHROPIC_TIMEOUT_SECONDS_CHAT.",
+    "log_failed": "The call was made but its log line could not be written. Check data/logs.",
 }
 
 
@@ -63,7 +77,10 @@ def _shown(value: int | None) -> str:
 def run(gateway: Gateway, write: Callable[[str], None] = print) -> bool:
     """Run both steps and report. Returns True if the chat call passed."""
     write("Blueprint Studio: API smoke test")
-    write(f"Endpoint: {ANTHROPIC_API_BASE_URL} (fixed in the gateway; TLS verification is on)")
+    write(
+        f"Endpoint: {ANTHROPIC_API_BASE_URL} (fixed in the gateway; redirects are not followed; "
+        "certificate checks are never turned off)"
+    )
     write("")
     write("Step 1 of 2: model lookup (no tokens used)")
     try:
@@ -111,14 +128,26 @@ def run(gateway: Gateway, write: Callable[[str], None] = print) -> bool:
     return passed
 
 
+def _network_notes() -> list[str]:
+    names = [name for name in NETWORK_VARIABLES if os.environ.get(name)]
+    listed = ", ".join(names) if names else "none"
+    return [f"Proxy and certificate variables set in this shell (names only): {listed}"]
+
+
 def main() -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
-        settings = load_settings()
+        settings = load_settings(config.ENV_FILE)
     except ConfigError as error:
         print(f"Configuration problem. {error}")
         return 1
+    print(
+        f"API key source: {describe_key_source(settings, config.ENV_FILE)} (the key is never shown)"
+    )
+    for note in _network_notes():
+        print(note)
+    print()
     return 0 if run(Gateway(settings)) else 1
 
 
