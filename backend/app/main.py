@@ -1,10 +1,14 @@
 """The FastAPI application. M0 serves one route: GET /api/health.
 
-Run (from backend/): uvicorn app.main:app --host 127.0.0.1 --port 8000
+Start it with the launcher, from backend/ with the project venv: `python -m app` (app/launcher.py).
+The launcher passes the validated host and port to uvicorn itself, one worker, with proxy headers
+off. Do not start it with `uvicorn --host` or `--workers`: that bypasses the APP_HOST check, and
+the loopback guard (app/loopback_guard.py) then refuses non-loopback requests but the socket
+still binds.
 
 `create_app()` with no settings reads the process environment only, never the real .env, so a test
-or a probe cannot load it by accident. The module attribute `app` is the entry point uvicorn
-imports: it is built on first access, once, and it is the one place that passes config.ENV_FILE.
+or a probe cannot load it by accident. `entry_point_settings()` is the one place that passes
+config.ENV_FILE. The module attribute `app` is built on first access, once, from those settings.
 """
 
 import functools
@@ -16,6 +20,8 @@ from pydantic import BaseModel
 
 from app import config
 from app.config import Settings, load_settings
+from app.loopback_guard import LoopbackGuard
+from app.synced_folder import warn_if_synced
 
 
 class HealthResponse(BaseModel):
@@ -28,6 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     With no settings it reads the process environment only. It never opens the real .env.
     """
     cfg = settings if settings is not None else load_settings()
+    warn_if_synced(cfg.data_dir)
     application = FastAPI(title="Blueprint Studio")
     application.add_middleware(
         CORSMiddleware,
@@ -35,6 +42,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET"],
         allow_headers=[],
     )
+    # Added last, so it is the outermost layer: every route and every CORS preflight passes it.
+    application.add_middleware(LoopbackGuard)
 
     @application.get("/api/health", response_model=HealthResponse)
     def health() -> HealthResponse:
@@ -43,10 +52,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return application
 
 
+def entry_point_settings() -> Settings:
+    """Settings for the running app: the process environment and the real .env file.
+
+    The launcher and the `app` attribute are the entry points that call this. Raises ConfigError.
+    """
+    return load_settings(config.ENV_FILE)
+
+
 @functools.cache
 def _entry_point_app() -> FastAPI:
-    # The only place in this module that reads the real .env (config.ENV_FILE, looked up now).
-    return create_app(load_settings(config.ENV_FILE))
+    return create_app(entry_point_settings())
 
 
 def __getattr__(name: str) -> FastAPI:

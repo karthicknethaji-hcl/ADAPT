@@ -2,9 +2,16 @@
 
 from typing import Any
 
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
 from app.config import Settings
 
 SENTINEL_KEY = "sk-ant-test-SENTINEL-0123456789"
+
+# What a browser on this computer looks like to the loopback guard: a loopback client address
+# and a Host header of localhost. Starlette's own defaults (testclient, testserver) are refused.
+LOOPBACK_CLIENT = ("127.0.0.1", 50000)
 
 # Every variable the code reads, plus the ambient ones the SDK would also read. Tests start from
 # an empty environment so they never depend on this machine's real settings.
@@ -56,3 +63,8 @@ ENV_NAMES = (
 def make_settings(**overrides: Any) -> Settings:
     """Settings built from explicit values only. The real .env file is never read."""
     return Settings(_env_file=None, **overrides)
+
+
+def loopback_client(application: FastAPI) -> TestClient:
+    """A test client that the loopback guard accepts: a loopback address and Host localhost."""
+    return TestClient(application, base_url="http://localhost", client=LOOPBACK_CLIENT)

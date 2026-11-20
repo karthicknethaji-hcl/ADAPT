@@ -1,0 +1,247 @@
+"""The loopback guard. Stories: U3 (USR-05) and S-F6 scenario 3 (FND-14).
+
+Direct ASGI tests drive the middleware with hand-made scopes, because a test client cannot send a
+missing or doubled Host header. The integration tests go through create_app().
+"""
+
+import asyncio
+import json
+import logging
+from typing import Any
+
+import pytest
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.testclient import TestClient
+from starlette.types import Message, Receive, Scope, Send
+
+from app.loopback_guard import REFUSAL_MESSAGE, WEBSOCKET_POLICY_VIOLATION, LoopbackGuard
+from app.main import create_app
+from tests.backend.helpers import LOOPBACK_CLIENT, loopback_client, make_settings
+
+Headers = list[tuple[bytes, bytes]]
+Client = tuple[str, int] | None
+
+GOOD_HOST: Headers = [(b"host", b"localhost:5173")]
+
+
+def _scope(kind: str, client: Client, headers: Headers) -> Scope:
+    scope: Scope = {
+        "type": kind,
+        "asgi": {"version": "3.0"},
+        "path": "/api/health",
+        "headers": headers,
+        "client": client,
+        "server": ("127.0.0.1", 8000),
+    }
+    if kind == "http":
+        scope.update(
+            {"http_version": "1.1", "method": "GET", "scheme": "http", "query_string": b""}
+        )
+    return scope
+
+
+def _drive(scope: Scope, incoming: Message) -> tuple[bool, list[Message]]:
+    """Run one request through the guard. Returns whether the inner app ran, and what was sent."""
+    reached: list[bool] = []
+    sent: list[Message] = []
+
+    async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+        reached.append(True)
+
+    async def receive() -> Message:
+        return incoming
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    guard = LoopbackGuard(inner)
+    asyncio.run(guard(scope, receive, send))
+    return bool(reached), sent
+
+
+def _http(client: Client, headers: Headers) -> tuple[bool, list[Message]]:
+    return _drive(_scope("http", client, headers), {"type": "http.request", "body": b""})
+
+
+def _refusal_body(sent: list[Message]) -> dict[str, Any]:
+    assert sent[0]["status"] == 403
+    body = json.loads(sent[1]["body"])
+    assert isinstance(body, dict)
+    return body
+
+
+@pytest.mark.parametrize(
+    "client",
+    [("127.0.0.1", 1), ("127.8.9.10", 1), ("::1", 1), ("::ffff:127.0.0.1", 1)],
+)
+def test_U3_a_loopback_client_is_let_through(client: Client) -> None:
+    reached, sent = _http(client, GOOD_HOST)
+    assert reached
+    assert sent == []
+
+
+@pytest.mark.parametrize(
+    "client",
+    [
+        ("192.168.1.20", 1),
+        ("203.0.113.5", 1),
+        ("0.0.0.0", 1),
+        ("::ffff:203.0.113.5", 1),
+        ("fe80::1", 1),
+        ("2001:db8::1", 1),
+        ("testclient", 50000),  # not an IP address: fails closed
+        ("localhost", 1),
+        ("", 1),
+        None,
+    ],
+)
+def test_U3_any_other_client_is_refused_and_told_why(client: Client) -> None:
+    reached, sent = _http(client, GOOD_HOST)
+    assert not reached
+    assert "no authentication" in _refusal_body(sent)["detail"]
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        b"localhost",
+        b"localhost:5173",
+        b"127.0.0.1:8000",
+        b"127.0.0.1",
+        b"LOCALHOST",
+        b"LocalHost:80",
+    ],
+)
+def test_U3_a_host_header_naming_this_computer_is_let_through(host: bytes) -> None:
+    reached, sent = _http(LOOPBACK_CLIENT, [(b"host", host)])
+    assert reached
+    assert sent == []
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        b"evil.example",
+        b"evil.example:8000",
+        b"127.0.0.1.evil.example",
+        b"localhost.evil.example",
+        b"localhost.",
+        b"[::1]:8000",
+        b"::1",
+        b"localhost:",
+        b"localhost:abc",
+        b"localhost:123456",
+        b"0.0.0.0:8000",
+        b"192.168.1.20:8000",
+        b"",
+    ],
+)
+def test_U3_any_other_host_header_is_refused(host: bytes) -> None:
+    reached, sent = _http(LOOPBACK_CLIENT, [(b"host", host)])
+    assert not reached
+    assert "no authentication" in _refusal_body(sent)["detail"]
+
+
+def test_U3_a_missing_host_header_is_refused() -> None:
+    reached, sent = _http(LOOPBACK_CLIENT, [(b"accept", b"*/*")])
+    assert not reached
+    _refusal_body(sent)
+
+
+def test_U3_a_host_header_sent_twice_is_refused_even_if_both_name_this_computer() -> None:
+    reached, sent = _http(LOOPBACK_CLIENT, [(b"host", b"localhost"), (b"host", b"localhost")])
+    assert not reached
+    _refusal_body(sent)
+
+
+def test_U3_x_forwarded_for_is_never_read() -> None:
+    headers = [*GOOD_HOST, (b"x-forwarded-for", b"127.0.0.1"), (b"forwarded", b"for=127.0.0.1")]
+    reached, _ = _http(("203.0.113.5", 1), headers)
+    assert not reached
+
+
+def test_U3_the_refusal_names_what_failed_what_was_kept_and_not_to_retry() -> None:
+    _, sent = _http(("203.0.113.5", 1), GOOD_HOST)
+    detail = _refusal_body(sent)["detail"]
+    assert detail == REFUSAL_MESSAGE
+    assert "Refused" in detail
+    assert "Nothing was changed" in detail
+    assert "Do not retry" in detail
+
+
+def test_U3_a_refused_websocket_is_closed_with_policy_violation() -> None:
+    scope = _scope("websocket", ("203.0.113.5", 1), GOOD_HOST)
+    reached, sent = _drive(scope, {"type": "websocket.connect"})
+    assert not reached
+    assert sent == [{"type": "websocket.close", "code": WEBSOCKET_POLICY_VIOLATION}]
+
+
+def test_U3_a_loopback_websocket_is_let_through() -> None:
+    scope = _scope("websocket", LOOPBACK_CLIENT, GOOD_HOST)
+    reached, sent = _drive(scope, {"type": "websocket.connect"})
+    assert reached
+    assert sent == []
+
+
+def test_U3_lifespan_passes_through_untouched() -> None:
+    reached, sent = _drive({"type": "lifespan", "asgi": {"version": "3.0"}}, {"type": "x"})
+    assert reached
+    assert sent == []
+
+
+def test_U3_the_guard_logs_which_check_failed_but_never_the_host_value(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="app.loopback_guard"):
+        _http(LOOPBACK_CLIENT, [(b"host", b"secret-attacker-text.example")])
+        _http(("203.0.113.5", 1), GOOD_HOST)
+    assert "host_header" in caplog.text
+    assert "client_address" in caplog.text
+    assert "203.0.113.5" in caplog.text
+    assert "secret-attacker-text" not in caplog.text
+
+
+# --- Through create_app(): the guard is the outermost layer -------------------------------------
+
+
+def _client(base_url: str, client: tuple[str, int]) -> TestClient:
+    return TestClient(create_app(make_settings()), base_url=base_url, client=client)
+
+
+def test_U3_the_app_answers_a_browser_on_this_computer() -> None:
+    response = loopback_client(create_app(make_settings())).get("/api/health")
+    assert response.status_code == 200
+
+
+def test_U3_the_app_refuses_a_remote_client() -> None:
+    response = _client("http://localhost", ("203.0.113.5", 1)).get("/api/health")
+    assert response.status_code == 403
+    assert "no authentication" in response.json()["detail"]
+
+
+def test_U3_the_app_refuses_a_foreign_host_name_from_a_loopback_client() -> None:
+    response = _client("http://evil.example", LOOPBACK_CLIENT).get("/api/health")
+    assert response.status_code == 403
+
+
+def test_U3_an_unknown_route_is_refused_before_routing_not_answered_with_404() -> None:
+    remote = _client("http://localhost", ("203.0.113.5", 1))
+    assert remote.get("/no/such/route").status_code == 403
+    assert loopback_client(create_app(make_settings())).get("/no/such/route").status_code == 404
+
+
+def test_U3_a_cors_preflight_from_a_remote_client_is_refused_and_gets_no_cors_headers() -> None:
+    headers = {"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"}
+    remote = _client("http://localhost", ("203.0.113.5", 1)).options("/api/health", headers=headers)
+    assert remote.status_code == 403
+    assert "access-control-allow-origin" not in remote.headers
+    local = loopback_client(create_app(make_settings())).options("/api/health", headers=headers)
+    assert local.status_code == 200
+    assert local.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_U3_the_guard_wraps_the_whole_app() -> None:
+    application = create_app(make_settings())
+    # user_middleware lists the outermost layer first.
+    layers: list[object] = [layer.cls for layer in application.user_middleware]
+    assert layers == [LoopbackGuard, CORSMiddleware]

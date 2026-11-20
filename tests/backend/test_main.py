@@ -3,12 +3,11 @@
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app import main
 from app.config import ConfigError
 from app.main import create_app
-from tests.backend.helpers import make_settings
+from tests.backend.helpers import loopback_client, make_settings
 
 
 def test_U3_the_app_refuses_to_start_on_a_non_loopback_host_and_says_why(
@@ -40,7 +39,7 @@ def test_L5_create_app_with_no_settings_never_opens_an_env_file(
     # A .env in the working directory, and the tripwire on for the real one: neither is read.
     (tmp_path / ".env").write_text("FRONTEND_ORIGIN=http://from-a-dotenv:1\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    client = TestClient(create_app())
+    client = loopback_client(create_app())
     response = client.get("/api/health", headers={"Origin": "http://from-a-dotenv:1"})
     assert "access-control-allow-origin" not in response.headers
 
@@ -53,14 +52,14 @@ def test_scaffold_the_default_app_is_built_once_and_not_at_import() -> None:
 
 
 def test_scaffold_health_returns_ok() -> None:
-    client = TestClient(create_app(make_settings()))
+    client = loopback_client(create_app(make_settings()))
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
 def test_scaffold_cors_allows_only_the_configured_frontend_origin() -> None:
-    client = TestClient(create_app(make_settings(frontend_origin="http://localhost:5173")))
+    client = loopback_client(create_app(make_settings(frontend_origin="http://localhost:5173")))
     allowed = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
     assert allowed.headers["access-control-allow-origin"] == "http://localhost:5173"
     other = client.get("/api/health", headers={"Origin": "http://other.example"})
