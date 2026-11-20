@@ -12,7 +12,7 @@ import secrets
 import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Final, TypeVar
+from typing import Final
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
@@ -22,7 +22,9 @@ from repository.clock import Clock, utc_now
 from repository.errors import (
     DataFolderUnreadable,
     DuplicateUnit,
+    InvalidRecord,
     KindMismatch,
+    ProtectedFieldChanged,
     RecordNotFound,
     RecordUnreadable,
     WriteFailed,
@@ -40,8 +42,6 @@ from repository.paths import (
     check_unit_id,
 )
 
-ModelT = TypeVar("ModelT", bound=BaseModel)
-
 MAX_REASON_CHARS: Final = 300
 ID_ATTEMPTS: Final = 20
 
@@ -57,6 +57,15 @@ def _validation_reason(error: ValidationError) -> str:
         for item in error.errors(include_input=False, include_url=False)
     ]
     return "; ".join(parts)[:MAX_REASON_CHARS]
+
+
+def _revalidated[ModelT: BaseModel](model: ModelT, what: str) -> ModelT:
+    """Check a record again before it is written. model_copy(update=...) skips validation, so a
+    careless copy could otherwise reach the disk and make the whole file unreadable."""
+    try:
+        return type(model).model_validate(model.model_dump(mode="json", warnings=False))
+    except ValidationError as error:
+        raise InvalidRecord(what, _validation_reason(error)) from None
 
 
 class JsonFileRepository:
@@ -88,7 +97,9 @@ class JsonFileRepository:
         except OSError as error:
             raise RecordUnreadable(display, error.strerror or type(error).__name__) from None
 
-    def _load(self, path: Path, model: type[ModelT], what: str, identifier: str) -> ModelT:
+    def _load[ModelT: BaseModel](
+        self, path: Path, model: type[ModelT], what: str, identifier: str
+    ) -> ModelT:
         data = self._read_json(path, what, identifier)
         try:
             return model.model_validate(data)
@@ -189,10 +200,13 @@ class JsonFileRepository:
     def save_initiative(self, record: InitiativeRecord) -> InitiativeRecord:
         path = self._layout.initiative_file(record.id)
         with self._lock_for(path):
-            self.get_initiative(
-                record.id
-            )  # an update only: it never creates or overwrites a bad file
-            stored = record.model_copy(update={"updated_at": self._clock()})
+            # An update only: it never creates an initiative or overwrites an unreadable one.
+            current = self.get_initiative(record.id)
+            if (record.owner, record.created_at) != (current.owner, current.created_at):
+                raise ProtectedFieldChanged(("owner", "created_at"))
+            stored = _revalidated(
+                record.model_copy(update={"updated_at": self._clock()}), "initiative"
+            )
             self._write(path, stored.to_json())
             return stored
 
@@ -234,13 +248,16 @@ class JsonFileRepository:
             if unit.id in seen:
                 raise DuplicateUnit(unit.id)
             seen.add(unit.id)
+        checked = [_revalidated(unit, f"unit {number}") for number, unit in enumerate(units, 1)]
         self._write(
             self._layout.units_file(initiative_id, kind),
-            [unit.to_json() for unit in units],
+            [unit.to_json() for unit in checked],
         )
 
     def list_units(self, initiative_id: str, kind: str) -> list[Unit]:
-        return self._read_units(initiative_id, check_kind(kind))
+        kind = check_kind(kind)
+        self.get_initiative(initiative_id)  # a missing initiative is an error, not "no units"
+        return self._read_units(initiative_id, kind)
 
     def get_unit(self, initiative_id: str, kind: str, unit_id: str) -> Unit:
         check_unit_id(unit_id)
@@ -261,6 +278,27 @@ class JsonFileRepository:
                 units[index] = unit
             self._write_units(initiative_id, unit.kind, units)
             self._touch(initiative_id)
+
+    def update_unit(
+        self, initiative_id: str, kind: str, unit_id: str, change: Callable[[Unit], Unit]
+    ) -> Unit:
+        """Read one unit, apply `change` to it and write it back, all under the file's lock, so
+        two changes at once cannot lose one. If `change` raises, nothing is written."""
+        check_unit_id(unit_id)
+        path = self._layout.units_file(initiative_id, kind)
+        with self._lock_for(path):
+            self.get_initiative(initiative_id)
+            units = self._read_units(initiative_id, kind)
+            index = next((i for i, existing in enumerate(units) if existing.id == unit_id), None)
+            if index is None:
+                raise RecordNotFound("unit", unit_id)
+            updated = change(units[index])
+            if (updated.id, updated.kind) != (unit_id, kind):
+                raise InvalidRecord("unit", "a change must not alter the unit's id or kind")
+            units[index] = updated
+            self._write_units(initiative_id, kind, units)
+            self._touch(initiative_id)
+            return updated
 
     def replace_units(self, initiative_id: str, kind: str, units: Sequence[Unit]) -> None:
         path = self._layout.units_file(initiative_id, kind)

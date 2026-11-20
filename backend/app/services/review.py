@@ -9,7 +9,14 @@ The rules, as decided in change request 2026-11-21-m1-foundation-spec-gaps (item
   unit is already not reviewed. An action that would change nothing, such as Accept on an
   accepted unit, is refused, so the history never records a non-event.
 - Edit needs a non-empty reason and keeps the original values in the history entry's `before`.
-  It sets review to edited, provenance to Edited, and reviewed_by and reviewed_at.
+  It sets review to edited, provenance to Edited (a unit a person added stays Manual, so the
+  fact that a person added it is not lost; the history records the edit), and reviewed_by and
+  reviewed_at.
+- A unit that failed a verifier (verification rejected) can be neither accepted nor edited: a
+  failed unit is rejected, not repaired (non-negotiable 3, FND-10). Reject, Reset and Comment
+  still work on it.
+- An Edit or an Accept on a unit a person rejected counts it again. That is a de facto Restore
+  until Restore is specified.
 - Only `label` and fields that are not part of the shared unit shape can be edited. Everything in
   the shared shape, including the excerpt, which must stay verbatim for the quote verifier, is
   protected. `version` is never touched.
@@ -95,7 +102,16 @@ def _stamp(actor: str, at: str) -> dict[str, JsonValue]:
     return {"reviewed_by": actor, "reviewed_at": at}
 
 
+def _refuse_if_failed_verifier(unit: Unit, action: str) -> None:
+    if unit.verification == "rejected":
+        raise ReviewRuleViolation(
+            f"{action} refused: a verifier rejected this unit, and a failed unit is rejected, "
+            f"not repaired. {UNCHANGED_NOTE}"
+        )
+
+
 def accept(unit: Unit, *, actor: str = LOCAL_ACTOR, clock: Clock = utc_now) -> Unit:
+    _refuse_if_failed_verifier(unit, "Accept")
     if unit.review == "accepted":
         raise ReviewRuleViolation(f"Accept refused: the unit is already accepted. {UNCHANGED_NOTE}")
     at = clock()
@@ -118,6 +134,7 @@ def edit(
     actor: str = LOCAL_ACTOR,
     clock: Clock = utc_now,
 ) -> Unit:
+    _refuse_if_failed_verifier(unit, "Edit")
     note = reason.strip()
     if not note:
         raise ReviewRuleViolation(f"Edit refused: a reason is required. {UNCHANGED_NOTE}")
@@ -154,7 +171,11 @@ def edit(
         note=note,
         actor=actor,
         at=at,
-        updates={**changed, "provenance": "Edited", **_stamp(actor, at)},
+        updates={
+            **changed,
+            "provenance": "Manual" if unit.provenance == "Manual" else "Edited",
+            **_stamp(actor, at),
+        },
         before={name: current.get(name) for name in changed},
         after=changed,
     )

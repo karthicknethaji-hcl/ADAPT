@@ -44,3 +44,18 @@ def test_U2_the_actor_is_defined_once_and_the_gateway_imports_it() -> None:
     assert definers == ["app/actor.py"]
     assert "LOCAL_ACTOR" in _imports_from(BACKEND / "ai" / "gateway.py", "app.actor")
     assert "LOCAL_ACTOR" not in _imports_from(BACKEND / "ai" / "gateway.py", "ai.call_log")
+
+
+def test_U2_the_gateway_writes_the_local_actor_as_the_user_of_every_call_log_entry() -> None:
+    # USR-06. The runtime check is the first success test in test_gateway.py, which asserts that
+    # the logged user is "local". This one proves the value comes from the single constant.
+    tree = ast.parse((BACKEND / "ai" / "gateway.py").read_text(encoding="utf-8"))
+    users = [
+        keyword.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        for keyword in node.keywords
+        if keyword.arg == "user"
+    ]
+    assert users, "the gateway no longer sets a user on its call log entry"
+    assert all(isinstance(value, ast.Name) and value.id == "LOCAL_ACTOR" for value in users)

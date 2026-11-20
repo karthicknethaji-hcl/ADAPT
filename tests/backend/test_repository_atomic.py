@@ -93,7 +93,7 @@ def test_S_F6_a_failed_fsync_leaves_the_previous_file_and_no_temporary_file(
     assert _temporary_files(target.parent) == []
 
 
-def test_S_F6_text_that_cannot_be_stored_as_utf8_fails_and_the_previous_file_stays(
+def test_FND15_text_that_cannot_be_stored_as_utf8_fails_and_the_previous_file_stays(
     target: Path,
 ) -> None:
     with pytest.raises(WriteFailed) as caught:
@@ -116,7 +116,7 @@ def _flaky_replace(failures: int) -> tuple[Callable[..., None], list[int]]:
     return replace, calls
 
 
-def test_S_F6_a_file_held_open_for_a_moment_is_retried_and_then_written(
+def test_FND15_a_file_held_open_for_a_moment_is_retried_and_then_written(
     target: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     replace, calls = _flaky_replace(failures=2)
@@ -128,7 +128,7 @@ def test_S_F6_a_file_held_open_for_a_moment_is_retried_and_then_written(
     assert _temporary_files(target.parent) == []
 
 
-def test_S_F6_when_the_retries_run_out_the_write_is_reported_retryable_and_the_old_file_stays(
+def test_FND15_when_the_retries_run_out_the_write_is_reported_retryable_and_the_old_file_stays(
     target: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     replace, calls = _flaky_replace(failures=10**6)
@@ -147,17 +147,20 @@ _KILLED_WRITER = (
     "from pathlib import Path\n"
     "from repository.atomic import write_json_atomically\n"
     "def die(*args, **kwargs):\n"
-    "    os._exit(7)\n"  # the process dies after the temporary file is complete, before the rename
-    "os.replace = die\n"
+    "    os._exit(7)\n"  # the process dies at the point named in argv[2]
+    "setattr(os, sys.argv[2], die)\n"
     "write_json_atomically(Path(sys.argv[1]), {'new': True}, display='record.json')\n"
 )
 
 
+@pytest.mark.parametrize("dies_at", ["fsync", "replace"])
 def test_S_F6_a_process_killed_mid_write_leaves_the_previous_complete_file(
-    target: Path,
+    target: Path, dies_at: str
 ) -> None:
+    # "fsync": killed after the data is written, before it is made durable. "replace": killed
+    # after the temporary file is complete, before the rename. Either way the target is untouched.
     result = subprocess.run(
-        [sys.executable, "-c", _KILLED_WRITER, str(target)],
+        [sys.executable, "-c", _KILLED_WRITER, str(target), dies_at],
         cwd=BACKEND,
         capture_output=True,
         timeout=60,
@@ -200,3 +203,12 @@ def test_FND15_a_byte_order_mark_from_an_editor_is_accepted(tmp_path: Path) -> N
     path = tmp_path / "bom.json"
     path.write_bytes(b'\xef\xbb\xbf{"a": 1}')
     assert read_json(path, display="x") == {"a": 1}
+
+
+def test_FND15_a_half_written_temporary_file_left_by_a_crash_is_never_read(
+    target: Path,
+) -> None:
+    (target.parent / ".record.json.crashed.tmp").write_bytes(b'{"half": ')
+    assert read_json(target, display="x") == OLD
+    write_json_atomically(target, {"after": "crash"}, display="record.json")
+    assert read_json(target, display="x") == {"after": "crash"}

@@ -58,6 +58,25 @@ class WriteFailed(RepositoryError):
         self.retryable = retryable
 
 
+class InvalidRecord(RepositoryError):
+    """A record built in memory does not fit its shape, so it was not written."""
+
+    def __init__(self, what: str, reason: str) -> None:
+        super().__init__(f"The {what} was not written: {reason}. The previous file is intact.")
+        self.what = what
+        self.reason = reason
+
+
+class ProtectedFieldChanged(RepositoryError):
+    """A save tried to change a field that a save may not change. Nothing was written."""
+
+    def __init__(self, fields: tuple[str, ...]) -> None:
+        super().__init__(
+            f"{' and '.join(fields)} cannot be changed by a save. Nothing was written."
+        )
+        self.fields = fields
+
+
 class DuplicateUnit(RepositoryError):
     """The same unit id appears twice in one write. Nothing was written."""
 

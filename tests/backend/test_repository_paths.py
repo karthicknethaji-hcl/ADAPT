@@ -80,12 +80,12 @@ UNSAFE_KINDS: list[object] = [
 
 
 @pytest.mark.parametrize("value", ["ini-a1b2c3d4", "ini-00000000", "ini-ffffffff"])
-def test_S_F6_a_well_formed_initiative_id_is_accepted(value: str) -> None:
+def test_FND14_a_well_formed_initiative_id_is_accepted(value: str) -> None:
     assert check_initiative_id(value) == value
 
 
 @pytest.mark.parametrize("value", UNSAFE_INITIATIVE_IDS)
-def test_S_F6_an_unsafe_initiative_id_is_refused_without_echoing_it(value: object) -> None:
+def test_FND14_an_unsafe_initiative_id_is_refused_without_echoing_it(value: object) -> None:
     with pytest.raises(UnsafeIdentifier) as caught:
         check_initiative_id(value)
     if isinstance(value, str) and value:
@@ -94,12 +94,12 @@ def test_S_F6_an_unsafe_initiative_id_is_refused_without_echoing_it(value: objec
 
 
 @pytest.mark.parametrize("value", ["process_step", "step", "raci_cell", "a", "x" * 64, "req_01"])
-def test_S_F6_a_well_formed_kind_is_accepted(value: str) -> None:
+def test_FND14_a_well_formed_kind_is_accepted(value: str) -> None:
     assert check_kind(value) == value
 
 
 @pytest.mark.parametrize("value", UNSAFE_KINDS)
-def test_S_F6_an_unsafe_kind_is_refused(value: object) -> None:
+def test_FND14_an_unsafe_kind_is_refused(value: object) -> None:
     with pytest.raises(UnsafeIdentifier):
         check_kind(value)
 
@@ -108,7 +108,7 @@ def test_S_F6_an_unsafe_kind_is_refused(value: object) -> None:
     "name",
     ["con", "prn", "aux", "nul", *[f"com{n}" for n in range(10)], *[f"lpt{n}" for n in range(10)]],
 )
-def test_S_F6_every_reserved_device_name_is_refused_for_the_reason_that_it_is_reserved(
+def test_FND14_every_reserved_device_name_is_refused_for_the_reason_that_it_is_reserved(
     name: str,
 ) -> None:
     # These all fit the slug pattern, so only the explicit list stops them.
@@ -122,25 +122,25 @@ def test_S_F6_every_reserved_device_name_is_refused_for_the_reason_that_it_is_re
 
 
 @pytest.mark.parametrize("name", ["console", "auxiliary", "com", "com10", "lpt", "nulls", "step"])
-def test_S_F6_names_that_only_resemble_a_reserved_name_are_allowed(name: str) -> None:
+def test_FND14_names_that_only_resemble_a_reserved_name_are_allowed(name: str) -> None:
     assert not is_reserved_name(name)
     assert kind_problem(name) is None
 
 
 @pytest.mark.parametrize("value", ["STEP-0001", "REQ-001", "SD-01", "DF-01", "QA#12", "1.2.3"])
-def test_S_F6_the_unit_ids_the_specs_use_are_accepted(value: str) -> None:
+def test_FND14_the_unit_ids_the_specs_use_are_accepted(value: str) -> None:
     assert check_unit_id(value) == value
 
 
 @pytest.mark.parametrize(
     "value", ["", "a/b", "a\\b", "a b", "a\nb", "a\x00b", "-x", "#x", ".x", "x" * 129, None, 3]
 )
-def test_S_F6_an_unsafe_unit_id_is_refused(value: object) -> None:
+def test_FND14_an_unsafe_unit_id_is_refused(value: object) -> None:
     with pytest.raises(UnsafeIdentifier):
         check_unit_id(value)
 
 
-def test_S_F6_built_paths_follow_the_storage_layout_inside_the_data_folder(
+def test_FND14_built_paths_follow_the_storage_layout_inside_the_data_folder(
     tmp_path: Path,
 ) -> None:
     layout = DataLayout(tmp_path / "data")
@@ -153,7 +153,7 @@ def test_S_F6_built_paths_follow_the_storage_layout_inside_the_data_folder(
     )
 
 
-def test_S_F6_messages_show_paths_relative_to_the_data_folder_never_the_full_path(
+def test_FND14_messages_show_paths_relative_to_the_data_folder_never_the_full_path(
     tmp_path: Path,
 ) -> None:
     layout = DataLayout(tmp_path / "data")
@@ -178,7 +178,7 @@ def _link_directory(link: Path, target: Path) -> bool:
     return True
 
 
-def test_S_F6_a_junction_inside_the_data_folder_cannot_lead_outside_it(tmp_path: Path) -> None:
+def test_FND14_a_junction_inside_the_data_folder_cannot_lead_outside_it(tmp_path: Path) -> None:
     data = tmp_path / "data"
     outside = tmp_path / "outside"
     (data / "initiatives").mkdir(parents=True)
@@ -194,7 +194,7 @@ def test_S_F6_a_junction_inside_the_data_folder_cannot_lead_outside_it(tmp_path:
     assert list(outside.iterdir()) == []
 
 
-def test_S_F6_the_repository_refuses_unsafe_ids_before_touching_the_disk(tmp_path: Path) -> None:
+def test_FND14_the_repository_refuses_unsafe_ids_before_touching_the_disk(tmp_path: Path) -> None:
     repository = JsonFileRepository(tmp_path / "data")
     with pytest.raises(UnsafeIdentifier):
         repository.get_initiative("../../etc")
@@ -226,13 +226,13 @@ def _git_ignores(path: str) -> bool:
         "engagements/basf-ptw/anything.json",
     ],
 )
-def test_S_F6_the_data_and_engagement_folders_are_git_ignored(path: str) -> None:
+def test_FND14_the_data_and_engagement_folders_are_git_ignored(path: str) -> None:
     assert _git_ignores(path)
 
 
 @pytest.mark.parametrize(
     "path", ["tests/data/fixture.json", "backend/app/data/x.py", "frontend/src/data/x.ts"]
 )
-def test_S_F6_a_folder_that_only_happens_to_be_called_data_is_not_ignored(path: str) -> None:
+def test_FND14_a_folder_that_only_happens_to_be_called_data_is_not_ignored(path: str) -> None:
     # The ignore rule is anchored to the root /data/, so synthetic fixtures can be committed.
     assert not _git_ignores(path)

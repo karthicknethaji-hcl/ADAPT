@@ -55,7 +55,7 @@ def test_U3_the_launcher_refuses_a_non_loopback_host_and_says_why(
     assert uvicorn_calls == []
 
 
-def test_U3_the_launcher_refuses_a_bad_frontend_origin_and_starts_nothing(
+def test_M8_the_launcher_refuses_a_bad_frontend_origin_and_starts_nothing(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], uvicorn_calls: list[Call]
 ) -> None:
     monkeypatch.setenv("FRONTEND_ORIGIN", "*")
@@ -96,7 +96,7 @@ def test_S_F6_uvicorn_environment_variables_do_not_change_what_the_launcher_pass
     assert kwargs["proxy_headers"] is False
 
 
-def test_S_F6_the_launcher_reads_the_port_from_the_env_file(
+def test_FND14_the_launcher_reads_the_port_from_the_env_file(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, uvicorn_calls: list[Call]
 ) -> None:
     env_file = tmp_path / "test.env"
@@ -236,14 +236,14 @@ def test_S_F6_nothing_listens_on_a_non_loopback_address(
     assert not _connects("::1", running_launcher.port)
 
 
-def test_U3_the_live_server_refuses_a_foreign_host_name(
+def test_USR05_the_live_server_refuses_a_foreign_host_name(
     running_launcher: RunningLauncher,
 ) -> None:
     assert _status(running_launcher.port, host="evil.example") == 403
     assert _status(running_launcher.port, host=f"localhost:{running_launcher.port}") == 200
 
 
-def test_S_F6_proxy_headers_are_off_so_x_forwarded_for_changes_nothing(
+def test_USR05_proxy_headers_are_off_so_x_forwarded_for_changes_nothing(
     running_launcher: RunningLauncher,
 ) -> None:
     # With proxy headers on, uvicorn would rewrite the client address from this header (it trusts
@@ -252,7 +252,7 @@ def test_S_F6_proxy_headers_are_off_so_x_forwarded_for_changes_nothing(
     assert _status(running_launcher.port, headers={"X-Forwarded-For": "203.0.113.5"}) == 200
 
 
-def test_U3_python_dash_m_app_goes_through_the_launcher() -> None:
+def test_U3_python_dash_m_app_runs_the_launcher_and_exits_2_on_a_configuration_error() -> None:
     # The tripwire is set and nothing points ENV_FILE elsewhere, so the launcher stops at the real
     # .env without opening it. That proves __main__ calls run() and a ConfigError exits with code 2.
     result = subprocess.run(

@@ -2,7 +2,7 @@
 so a database can replace the JSON store later without touching them (spec 08 section 5.3).
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -50,6 +50,13 @@ class Repository(Protocol):
 
     def get_unit(self, initiative_id: str, kind: str, unit_id: str) -> Unit:
         """Raises RecordNotFound if the initiative has no such unit."""
+        ...
+
+    def update_unit(
+        self, initiative_id: str, kind: str, unit_id: str, change: Callable[[Unit], Unit]
+    ) -> Unit:
+        """Apply `change` to one stored unit under the file's lock and return the result.
+        If `change` raises, nothing is written. It may not alter the unit's id or kind."""
         ...
 
     def put_unit(self, initiative_id: str, unit: Unit) -> None:

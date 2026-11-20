@@ -18,13 +18,15 @@ from repository.atomic import write_json_atomically
 from repository.errors import (
     DataFolderUnreadable,
     DuplicateUnit,
+    InvalidRecord,
     KindMismatch,
+    ProtectedFieldChanged,
     RecordNotFound,
     RecordUnreadable,
     UnsafeIdentifier,
     WriteFailed,
 )
-from repository.interface import LoadedInitiative, UnreadableInitiative
+from repository.interface import LoadedInitiative, Repository, UnreadableInitiative
 from repository.json_store import JsonFileRepository
 from repository.models import InitiativeRecord, Unit
 from tests.backend.helpers import make_unit, sequential_ids, ticking_clock
@@ -79,7 +81,7 @@ def test_S_F6_an_initiative_is_still_there_after_the_app_is_closed_and_reopened(
     assert reopened.list_initiatives() == [LoadedInitiative(created)]
 
 
-def test_S_F6_a_taken_id_is_skipped_and_the_existing_initiative_is_left_alone(
+def test_FND14_a_taken_id_is_skipped_and_the_existing_initiative_is_left_alone(
     data_dir: Path,
 ) -> None:
     ids = iter(["ini-00000001", "ini-00000001", "ini-00000002"])
@@ -90,14 +92,14 @@ def test_S_F6_a_taken_id_is_skipped_and_the_existing_initiative_is_left_alone(
     assert repository.get_initiative("ini-00000001").name == "First"
 
 
-def test_S_F6_an_invalid_generated_id_is_refused_and_nothing_is_created(data_dir: Path) -> None:
+def test_FND14_an_invalid_generated_id_is_refused_and_nothing_is_created(data_dir: Path) -> None:
     repository = JsonFileRepository(data_dir, new_id=lambda: "../escape")
     with pytest.raises(UnsafeIdentifier):
         repository.create_initiative("x")
     assert not data_dir.exists()
 
 
-def test_S_F6_a_failed_first_write_leaves_no_half_made_initiative_folder(
+def test_FND14_a_failed_first_write_leaves_no_half_made_initiative_folder(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fail(*args: object, **kwargs: object) -> None:
@@ -111,13 +113,13 @@ def test_S_F6_a_failed_first_write_leaves_no_half_made_initiative_folder(
     assert repository.list_initiatives() == []
 
 
-def test_S_F6_listing_an_empty_or_missing_data_folder_gives_an_empty_list(
+def test_FND14_listing_an_empty_or_missing_data_folder_gives_an_empty_list(
     repository: JsonFileRepository,
 ) -> None:
     assert repository.list_initiatives() == []
 
 
-def test_S_F6_initiatives_list_in_id_order(repository: JsonFileRepository) -> None:
+def test_FND14_initiatives_list_in_id_order(repository: JsonFileRepository) -> None:
     for name in ("B", "A", "C"):
         repository.create_initiative(name)
     loads = repository.list_initiatives()
@@ -162,7 +164,7 @@ def _valid_initiative_json(initiative_id: str, **overrides: Any) -> bytes:
         ("ini-0000000a", _valid_initiative_json("ini-0000000b"), "does not match the folder"),
     ],
 )
-def test_S_F6_an_initiative_that_cannot_be_read_is_listed_as_such_and_never_hides_the_others(
+def test_FND14_an_initiative_that_cannot_be_read_is_listed_as_such_and_never_hides_the_others(
     repository: JsonFileRepository,
     data_dir: Path,
     folder: str,
@@ -181,7 +183,7 @@ def test_S_F6_an_initiative_that_cannot_be_read_is_listed_as_such_and_never_hide
     assert SECRET not in bad[0].reason
 
 
-def test_S_F6_a_folder_with_no_initiative_file_is_listed_as_unreadable_not_hidden(
+def test_FND14_a_folder_with_no_initiative_file_is_listed_as_unreadable_not_hidden(
     repository: JsonFileRepository, data_dir: Path
 ) -> None:
     (data_dir / "initiatives" / "ini-0000000a").mkdir(parents=True)
@@ -190,7 +192,7 @@ def test_S_F6_a_folder_with_no_initiative_file_is_listed_as_unreadable_not_hidde
     assert load.reason == "initiative.json is missing"
 
 
-def test_S_F6_a_folder_with_an_invalid_name_is_listed_as_unreadable_and_a_stray_file_is_ignored(
+def test_FND14_a_folder_with_an_invalid_name_is_listed_as_unreadable_and_a_stray_file_is_ignored(
     repository: JsonFileRepository, data_dir: Path
 ) -> None:
     (data_dir / "initiatives" / "Not An Id").mkdir(parents=True)
@@ -200,7 +202,7 @@ def test_S_F6_a_folder_with_an_invalid_name_is_listed_as_unreadable_and_a_stray_
     assert "not a valid initiative id" in load.reason
 
 
-def test_S_F6_a_data_folder_that_cannot_be_listed_is_reported_with_its_path(
+def test_FND14_a_data_folder_that_cannot_be_listed_is_reported_with_its_path(
     repository: JsonFileRepository, data_dir: Path
 ) -> None:
     data_dir.mkdir()
@@ -211,7 +213,7 @@ def test_S_F6_a_data_folder_that_cannot_be_listed_is_reported_with_its_path(
     assert "Retry" in str(caught.value)
 
 
-def test_S_F6_getting_an_initiative_that_does_not_exist_says_so(
+def test_FND14_getting_an_initiative_that_does_not_exist_says_so(
     repository: JsonFileRepository,
 ) -> None:
     with pytest.raises(RecordNotFound) as caught:
@@ -219,7 +221,7 @@ def test_S_F6_getting_an_initiative_that_does_not_exist_says_so(
     assert "ini-0000ffff" in str(caught.value)
 
 
-def test_S_F6_saving_updates_the_name_and_time_and_keeps_created_at_and_owner(
+def test_FND14_saving_updates_the_name_and_the_time(
     repository: JsonFileRepository, initiative: InitiativeRecord
 ) -> None:
     saved = repository.save_initiative(initiative.model_copy(update={"name": "Renamed"}))
@@ -229,7 +231,7 @@ def test_S_F6_saving_updates_the_name_and_time_and_keeps_created_at_and_owner(
     assert repository.get_initiative(initiative.id) == saved
 
 
-def test_S_F6_saving_never_creates_an_initiative_or_overwrites_an_unreadable_one(
+def test_FND14_saving_never_creates_an_initiative_or_overwrites_an_unreadable_one(
     repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
 ) -> None:
     ghost = initiative.model_copy(update={"id": "ini-0000ffff"})
@@ -243,7 +245,7 @@ def test_S_F6_saving_never_creates_an_initiative_or_overwrites_an_unreadable_one
     assert path.read_bytes() == b"{broken"
 
 
-def test_S_F6_a_leftover_temporary_file_is_never_read(
+def test_FND14_a_leftover_temporary_file_is_never_read(
     repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
 ) -> None:
     leftover = data_dir / "initiatives" / initiative.id / ".initiative.json.abc123.tmp"
@@ -324,7 +326,7 @@ def test_FND09_the_repository_stores_a_unit_without_judging_it(
 # --- Units --------------------------------------------------------------------------------------
 
 
-def test_S_F6_units_are_stored_one_file_per_kind_and_read_back(
+def test_FND14_units_are_stored_one_file_per_kind_and_read_back(
     repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
 ) -> None:
     step = make_unit()
@@ -335,7 +337,7 @@ def test_S_F6_units_are_stored_one_file_per_kind_and_read_back(
     assert repository.list_units(initiative.id, "raci_cell") == []
 
 
-def test_S_F6_putting_a_unit_replaces_it_in_place_or_appends_and_keeps_stored_order(
+def test_FND14_putting_a_unit_replaces_it_in_place_or_appends_and_keeps_stored_order(
     repository: JsonFileRepository, initiative: InitiativeRecord
 ) -> None:
     for number in (3, 1, 2):
@@ -346,7 +348,7 @@ def test_S_F6_putting_a_unit_replaces_it_in_place_or_appends_and_keeps_stored_or
     assert units[1].label == "Changed"
 
 
-def test_S_F6_replacing_units_keeps_the_order_given(
+def test_FND14_replacing_units_keeps_the_order_given(
     repository: JsonFileRepository, initiative: InitiativeRecord
 ) -> None:
     units = [make_unit(id=f"STEP-000{number}") for number in (2, 9, 1)]
@@ -356,14 +358,14 @@ def test_S_F6_replacing_units_keeps_the_order_given(
     assert repository.list_units(initiative.id, "process_step") == []
 
 
-def test_S_F6_getting_a_unit_that_is_not_there_says_so(
+def test_FND14_getting_a_unit_that_is_not_there_says_so(
     repository: JsonFileRepository, initiative: InitiativeRecord
 ) -> None:
     with pytest.raises(RecordNotFound):
         repository.get_unit(initiative.id, "process_step", "STEP-9999")
 
 
-def test_S_F6_any_write_under_an_initiative_updates_its_updated_at(
+def test_FND14_any_write_under_an_initiative_updates_its_updated_at(
     repository: JsonFileRepository, initiative: InitiativeRecord
 ) -> None:
     repository.put_unit(initiative.id, make_unit())
@@ -373,7 +375,7 @@ def test_S_F6_any_write_under_an_initiative_updates_its_updated_at(
     assert repository.get_initiative(initiative.id).updated_at > after_put
 
 
-def test_S_F6_a_unit_for_a_missing_initiative_is_refused_and_nothing_is_written(
+def test_FND14_a_unit_for_a_missing_initiative_is_refused_and_nothing_is_written(
     repository: JsonFileRepository, data_dir: Path
 ) -> None:
     with pytest.raises(RecordNotFound):
@@ -383,7 +385,7 @@ def test_S_F6_a_unit_for_a_missing_initiative_is_refused_and_nothing_is_written(
     assert not data_dir.exists()
 
 
-def test_S_F6_a_duplicate_id_or_a_wrong_kind_is_refused_and_the_stored_units_stay(
+def test_FND14_a_duplicate_id_or_a_wrong_kind_is_refused_and_the_stored_units_stay(
     repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
 ) -> None:
     original = [make_unit(id="STEP-0001"), make_unit(id="STEP-0002")]
@@ -398,7 +400,7 @@ def test_S_F6_a_duplicate_id_or_a_wrong_kind_is_refused_and_the_stored_units_sta
     assert not _units_file(data_dir, initiative, "raci_cell").exists()
 
 
-def test_S_F6_a_units_file_that_cannot_be_read_is_reported_and_left_untouched(
+def test_FND14_a_units_file_that_cannot_be_read_is_reported_and_left_untouched(
     repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
 ) -> None:
     path = _units_file(data_dir, initiative)
@@ -484,7 +486,7 @@ def test_FND09_unknown_fields_on_an_initiative_survive_a_read_and_a_write(
 # --- Concurrency --------------------------------------------------------------------------------
 
 
-def test_S_F6_simultaneous_writes_to_one_file_do_not_lose_an_update(
+def test_FND14_simultaneous_writes_to_one_file_do_not_lose_an_update(
     repository: JsonFileRepository, initiative: InitiativeRecord
 ) -> None:
     ids = [f"STEP-{number:04d}" for number in range(1, 26)]
@@ -498,3 +500,104 @@ def test_S_F6_simultaneous_writes_to_one_file_do_not_lose_an_update(
         list(pool.map(put, ids))
     stored = [unit.id for unit in repository.list_units(initiative.id, "process_step")]
     assert sorted(stored) == ids
+
+
+# --- Write-path checks, a missing initiative, stored-unit updates (conformance review) --------
+
+
+def test_FND14_the_json_repository_satisfies_the_repository_interface(tmp_path: Path) -> None:
+    conforming: Repository = JsonFileRepository(tmp_path / "data")  # mypy fails if they drift
+    assert conforming.list_initiatives() == []
+
+
+@pytest.mark.parametrize(
+    "change", [{"review": "bogus"}, {"id": "a/b"}, {"label": 5}, {"version": "1"}]
+)
+def test_FND14_a_bad_copy_of_a_unit_is_refused_and_the_stored_file_is_unchanged(
+    repository: JsonFileRepository,
+    data_dir: Path,
+    initiative: InitiativeRecord,
+    change: dict[str, Any],
+) -> None:
+    repository.put_unit(initiative.id, make_unit())
+    path = _units_file(data_dir, initiative)
+    before = path.read_bytes()
+    bad = make_unit().model_copy(update=change)  # model_copy does not validate
+    with pytest.raises(InvalidRecord):
+        repository.put_unit(initiative.id, bad)
+    with pytest.raises(InvalidRecord):
+        repository.replace_units(initiative.id, "process_step", [bad])
+    assert path.read_bytes() == before
+    assert len(repository.list_units(initiative.id, "process_step")) == 1
+
+
+def test_FND14_a_bad_copy_of_an_initiative_is_refused_and_the_file_is_unchanged(
+    repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
+) -> None:
+    path = data_dir / "initiatives" / initiative.id / "initiative.json"
+    before = path.read_bytes()
+    for change in ({"name": 5}, {"schema_version": 2}):
+        with pytest.raises(InvalidRecord):
+            repository.save_initiative(initiative.model_copy(update=change))
+    assert path.read_bytes() == before
+    assert repository.get_initiative(initiative.id) == initiative
+
+
+@pytest.mark.parametrize(
+    "change", [{"owner": "someone"}, {"created_at": "2020-01-01T00:00:00.000Z"}]
+)
+def test_USR04_a_save_cannot_change_the_owner_or_the_creation_time(
+    repository: JsonFileRepository,
+    data_dir: Path,
+    initiative: InitiativeRecord,
+    change: dict[str, Any],
+) -> None:
+    path = data_dir / "initiatives" / initiative.id / "initiative.json"
+    before = path.read_bytes()
+    with pytest.raises(ProtectedFieldChanged):
+        repository.save_initiative(initiative.model_copy(update=change))
+    assert path.read_bytes() == before
+
+
+def test_FND14_units_of_a_missing_initiative_are_an_error_not_an_empty_list(
+    repository: JsonFileRepository,
+) -> None:
+    with pytest.raises(RecordNotFound) as caught:
+        repository.list_units("ini-0000ffff", "process_step")
+    assert "initiative" in str(caught.value)
+    with pytest.raises(RecordNotFound):
+        repository.get_unit("ini-0000ffff", "process_step", "STEP-0001")
+
+
+def test_FND14_updating_a_stored_unit_touches_the_initiative_and_refuses_a_missing_unit(
+    repository: JsonFileRepository, initiative: InitiativeRecord
+) -> None:
+    repository.put_unit(initiative.id, make_unit())
+    before = repository.get_initiative(initiative.id).updated_at
+    updated = repository.update_unit(
+        initiative.id,
+        "process_step",
+        "STEP-0001",
+        lambda unit: unit.model_copy(update={"label": "New"}),
+    )
+    assert updated.label == "New"
+    assert repository.get_initiative(initiative.id).updated_at > before
+    with pytest.raises(RecordNotFound):
+        repository.update_unit(initiative.id, "process_step", "STEP-9999", lambda unit: unit)
+
+
+def test_FND14_a_change_may_not_alter_the_id_or_kind_of_the_unit_it_updates(
+    repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
+) -> None:
+    repository.put_unit(initiative.id, make_unit())
+    path = _units_file(data_dir, initiative)
+    before = path.read_bytes()
+    with pytest.raises(InvalidRecord):
+        repository.update_unit(
+            initiative.id, "process_step", "STEP-0001", lambda unit: make_unit(id="STEP-0002")
+        )
+    with pytest.raises(InvalidRecord):
+        repository.update_unit(
+            initiative.id, "process_step", "STEP-0001", lambda unit: make_unit(kind="raci_cell")
+        )
+    assert path.read_bytes() == before

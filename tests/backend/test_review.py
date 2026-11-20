@@ -4,7 +4,9 @@ These test the rules as service functions. No screen exists yet, so S-F5 and U2 
 service and repository level only; the Evidence panel arrives in M1b (display only) and M5.
 """
 
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -174,19 +176,23 @@ def test_S_F5_rejecting_a_rejected_unit_is_refused() -> None:
         review.reject(review.reject(make_unit(), clock=_at), clock=_at)
 
 
-def test_S_F5_accept_edit_reject_and_comment_are_allowed_from_any_state() -> None:
-    for start in (
+def test_S_F5_accept_edit_reject_and_comment_work_from_every_state_and_each_does_its_job() -> None:
+    starts = [
         make_unit(),
         review.accept(make_unit(), clock=_at),
         review.reject(make_unit(), clock=_at),
         review.edit(make_unit(), {"label": "x"}, "r", clock=_at),
-    ):
-        review.comment(start, "a note", clock=_at)
-        review.edit(start, {"label": "y"}, "r", clock=_at)
+    ]
+    for start in starts:
+        commented = review.comment(start, "a note", clock=_at)
+        assert (commented.review, commented.history[-1].action) == (start.review, "comment")
+        edited = review.edit(start, {"label": "y"}, "r", clock=_at)
+        assert (edited.review, edited.label) == ("edited", "y")
         if start.review != "accepted":
-            review.accept(start, clock=_at)
+            assert review.accept(start, clock=_at).review == "accepted"
         if start.review != "rejected":
-            review.reject(start, clock=_at)
+            assert review.reject(start, clock=_at).review == "rejected"
+        assert len(commented.history) == len(start.history) + 1
 
 
 # --- Reset ---------------------------------------------------------------------------------------
@@ -260,7 +266,7 @@ def test_S_F5_a_comment_adds_history_and_changes_nothing_else() -> None:
         ({"verification": "vision_spot_check_pending"}, True),
     ],
 )
-def test_S_F5_a_rejected_unit_stops_counting_whoever_rejected_it(
+def test_S_F5_is_counted_is_false_for_a_unit_rejected_by_a_person_or_a_verifier(
     overrides: dict[str, Any], counted: bool
 ) -> None:
     assert is_counted(make_unit(**overrides)) is counted
@@ -341,3 +347,98 @@ def test_S_F5_a_reviewed_unit_is_saved_and_read_back_with_its_history(tmp_path: 
     [only] = repository.list_units(initiative.id, "process_step")
     assert only.review == "rejected"  # it stays in the list: visible, marked rejected
     assert [entry.action for entry in only.history] == ["edit", "reject"]
+
+
+# --- A unit that failed a verifier, and a unit a person added --------------------------------
+
+
+@pytest.mark.parametrize("action", ["accept", "edit"])
+def test_FND10_a_unit_that_failed_a_verifier_cannot_be_accepted_or_edited(action: str) -> None:
+    unit = make_unit(verification="rejected")
+    with pytest.raises(ReviewRuleViolation) as caught:
+        if action == "accept":
+            review.accept(unit, clock=_at)
+        else:
+            review.edit(unit, {"label": "repaired"}, "a reason", clock=_at)
+    assert "not repaired" in str(caught.value)
+    assert "not changed" in str(caught.value)
+
+
+def test_FND10_a_unit_that_failed_a_verifier_can_still_be_rejected_commented_and_reset() -> None:
+    unit = make_unit(verification="rejected")
+    rejected = review.reject(unit, "I agree", clock=_at)
+    commented = review.comment(rejected, "see the page", clock=_at)
+    reset = review.reset(commented, clock=_at)
+    assert [entry.action for entry in reset.history] == ["reject", "comment", "reset"]
+    assert reset.verification == "rejected"
+    assert not is_counted(reset)  # the verifier's verdict stands whatever a person does
+
+
+def test_S_F5_editing_a_unit_a_person_added_keeps_its_provenance_manual() -> None:
+    manual = make_unit(provenance="Manual", created_by="local")
+    edited = review.edit(manual, {"label": "Corrected"}, "typo", clock=_at)
+    assert (edited.provenance, edited.review) == ("Manual", "edited")
+    assert review.reset(edited, clock=_at).provenance == "Manual"
+    automated = review.edit(make_unit(), {"label": "Corrected"}, "typo", clock=_at)
+    assert automated.provenance == "Edited"
+
+
+# --- Reviewing a stored unit, under the repository's lock -------------------------------------
+
+
+@pytest.fixture
+def stored(tmp_path: Path) -> tuple[JsonFileRepository, str]:
+    repository = JsonFileRepository(
+        tmp_path / "data", clock=ticking_clock(), new_id=sequential_ids()
+    )
+    initiative = repository.create_initiative("Synthetic")
+    repository.put_unit(initiative.id, make_unit())
+    return repository, initiative.id
+
+
+def test_S_F5_a_stored_unit_is_reviewed_through_the_repository_and_saved(
+    stored: tuple[JsonFileRepository, str],
+) -> None:
+    repository, initiative_id = stored
+    updated = repository.update_unit(
+        initiative_id, "process_step", "STEP-0001", lambda unit: review.accept(unit)
+    )
+    assert updated.review == "accepted"
+    assert repository.get_unit(initiative_id, "process_step", "STEP-0001") == updated
+
+
+def test_S_F5_a_refused_review_leaves_the_stored_file_unchanged(
+    stored: tuple[JsonFileRepository, str], tmp_path: Path
+) -> None:
+    repository, initiative_id = stored
+    path = tmp_path / "data" / "initiatives" / initiative_id / "units" / "process_step.json"
+    before = path.read_bytes()
+    with pytest.raises(ReviewRuleViolation):
+        repository.update_unit(
+            initiative_id, "process_step", "STEP-0001", lambda unit: review.reset(unit)
+        )
+    assert path.read_bytes() == before
+
+
+def test_S_F5_simultaneous_reviews_of_one_stored_unit_lose_none(
+    stored: tuple[JsonFileRepository, str],
+) -> None:
+    repository, initiative_id = stored
+    count = 25
+    barrier = threading.Barrier(count)
+
+    def add_comment(number: int) -> None:
+        barrier.wait()
+        repository.update_unit(
+            initiative_id,
+            "process_step",
+            "STEP-0001",
+            lambda unit: review.comment(unit, f"note {number}"),
+        )
+
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        list(pool.map(add_comment, range(count)))
+    unit = repository.get_unit(initiative_id, "process_step", "STEP-0001")
+    assert sorted(entry.note or "" for entry in unit.history) == sorted(
+        f"note {number}" for number in range(count)
+    )
