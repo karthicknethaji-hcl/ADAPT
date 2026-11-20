@@ -15,11 +15,13 @@ const ICONS: Record<BannerVariant, IconName> = {
 interface BannerProps {
   variant: BannerVariant;
   title?: string;
+  /** What the reader can do about it, such as a Retry button (spec 01 section 5.4, Error). */
+  action?: ReactNode;
   children: ReactNode;
 }
 
 /** A message in the page. An error is announced at once; the rest wait their turn. */
-export function Banner({ variant, title, children }: BannerProps) {
+export function Banner({ variant, title, action, children }: BannerProps) {
   return (
     <div
       className={cx(styles.banner, styles[variant])}
@@ -29,6 +31,7 @@ export function Banner({ variant, title, children }: BannerProps) {
       <div className={styles.body}>
         {title ? <strong className={styles.title}>{title}</strong> : null}
         <div>{children}</div>
+        {action}
       </div>
     </div>
   );

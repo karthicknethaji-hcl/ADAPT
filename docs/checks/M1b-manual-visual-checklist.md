@@ -20,6 +20,9 @@ Mark each row Pass, Fail (say what) or Not applicable. A Fail is a finding for t
 | 1.4 | The menu items show a ring and a tinted fill when focused by arrow key. | |
 | 1.5 | Open the delete dialog (catalogue, ConfirmDialog). Focus starts on Cancel. Tab and Shift+Tab never leave the dialog. Escape closes it and focus returns to the button that opened it. | |
 
+| 1.6 | Open Help with the mouse, then with Enter on the keyboard. Focus lands in the panel. Escape closes it and focus returns to the Help button. | |
+| 1.7 | In the rail, the active item is distinguishable without colour: it is bold and has a purple edge. | |
+
 ## 2. Contrast (FND-17, section 5.2)
 
 The pairs are proven from the token values by `contrast.test.ts`. This is the check that the screen actually uses them.
@@ -45,6 +48,20 @@ The pairs are proven from the token values by `contrast.test.ts`. This is the ch
 | 3.6 | Cards and chips: compare the InitiativeCard states with `03-home-cards.png` (layout, badge position, "Next:" line). Differences are expected where the spec changed the prototype: "Sample" is now "Reference run". | |
 | 3.7 | The tokens marked proposed (amber tint, green tint, purple border, the whole spacing scale) look right. Say whether to confirm or change them in `tokens.json`. | |
 
+## 3b. Components that spec 01 section 5.5 does not name (FND-23: Designer approval)
+
+These are used already and are in the catalogue. Approve each, or say what to change.
+
+| # | Component | Why it exists | Approved |
+|---|---|---|---|
+| 3b.1 | Badge (Reference run, Live, Illustrative) | FND-07 and FND-08 need one component for the three badges | |
+| 3b.2 | Value (Not recorded) | FND-06 needs one place that decides what a blank looks like | |
+| 3b.3 | Text, Heading | Type scale in one place | |
+| 3b.4 | Stack, Cluster, Grid | The only place an inline style is allowed (FND-24) | |
+| 3b.5 | PageHeader | Page title, description, badges and the one primary action | |
+| 3b.6 | ReviewActions and EvidenceBlock (display only) | Accept, Edit, Reject, Reset Review, Comment and the evidence fields, ready for M5 | |
+| 3b.7 | The chip colours chosen for Live (blue), Illustrative (amber), Confidence Medium (blue) and Provenance Edited and Manual (blue) | Spec 01 section 5.3 has no entry for them | |
+
 ## 4. Keyboard, zoom and motion
 
 | # | Check | Result |
@@ -58,7 +75,7 @@ The pairs are proven from the token values by `contrast.test.ts`. This is the ch
 | # | Check | Result |
 |---|---|---|
 | 5.1 | Open Edge DevTools, Network tab, reload `http://localhost:5173/`. Every request goes to `localhost:5173` (including the fonts). Nothing goes to another host. | |
-| 5.2 | The Network tab shows `/api/actor` answered 200 with the local user. Stop the backend and reload: the avatar becomes a plain person icon and the account menu says why, and the page still works. | |
+| 5.2 | The Network tab shows `/api/actor` answered 200 with the local user. Stop the backend and reload: the avatar becomes a plain person icon, the account menu says why and offers Retry, and the page still works. Start the backend and press Retry: the initials appear. | |
 
 ## Sign-off
 
@@ -72,5 +89,5 @@ The pairs are proven from the token values by `contrast.test.ts`. This is the ch
 - Every colour pair a component may use is in `tokens.json` `allowedPairs`, and each meets 4.5:1 (text) or 3:1 (control border). Amber is in no text pair (`contrast.test.ts`, `style-check.mjs`).
 - No raw colour, size, radius, font size, shadow, z-index, inline style, inline icon or external address in feature code (`scripts/style-check.mjs`, ESLint).
 - Every component renders in every state in the catalogue, with real names, roles and keyboard behaviour, and passes axe-core except colour contrast (`*.test.tsx`).
-- The built HTML and CSS name no network address, and the fonts are bundled (`npm run build`, checked on 21 Nov 2026).
+- The built HTML and CSS name no network address, and the fonts are bundled (`npm run build` runs `scripts/check-built.mjs`, which is part of the gate).
 - Not proven by any test: focus ring visibility, real colour contrast on screen, fidelity to the prototype, behaviour in a screen reader, and layout at 200 and 400 percent zoom. That is what this checklist is for.

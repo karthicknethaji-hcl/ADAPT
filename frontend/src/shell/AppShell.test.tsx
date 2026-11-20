@@ -1,9 +1,9 @@
 // Story S-F1 (FND-01 to FND-05) and U1 (USR-01, USR-02): the shell and the account menu.
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../test/axe";
 import { Heading } from "../ui";
 import { AppShell } from "./AppShell";
@@ -25,11 +25,21 @@ const PHASE_ORDER = [
 ];
 
 function shell(
-  props: { initiative?: typeof INITIATIVE | null; actor?: ActorState } = {},
+  props: {
+    initiative?: typeof INITIATIVE | null;
+    actor?: ActorState;
+    help?: ReactNode;
+    onRetry?: () => void;
+  } = {},
 ): ReactElement {
   return (
     <MemoryRouter>
-      <AppShell actor={props.actor ?? READY} initiative={props.initiative ?? null}>
+      <AppShell
+        actor={props.actor ?? READY}
+        initiative={props.initiative ?? null}
+        help={props.help}
+        onRetryActor={props.onRetry}
+      >
         <Heading level={1}>A synthetic screen</Heading>
       </AppShell>
     </MemoryRouter>
@@ -100,7 +110,7 @@ describe("S-F1 navigate the shell", () => {
     );
   });
 
-  it("FND-01, USR-02: there is no Restart Prototype, Profile screen or Signed Out screen", () => {
+  it("USR-02: the page has no Restart Prototype or Signed Out text", () => {
     render(shell());
     expect(screen.queryByText(/Restart Prototype/i)).toBeNull();
     expect(screen.queryByText(/Signed Out/i)).toBeNull();
@@ -127,10 +137,17 @@ describe("S-F1 navigate the shell", () => {
 });
 
 describe("U1 account items are honest", () => {
+  it("WCAG 2.5.3: the avatar's accessible name contains the initials it shows", () => {
+    render(shell());
+    const avatar = screen.getByRole("button", { name: /^Account menu for Local user/ });
+    expect(avatar).toHaveTextContent("LU");
+    expect(avatar.getAttribute("aria-label")).toContain("LU");
+  });
+
   it("U1: the avatar shows the user's initials, and the menu their name", async () => {
     const user = userEvent.setup();
     render(shell());
-    const avatar = screen.getByRole("button", { name: "Account menu for Local user" });
+    const avatar = screen.getByRole("button", { name: /^Account menu for Local user/ });
     expect(avatar).toHaveTextContent("LU");
     await user.click(avatar);
     expect(screen.getByText("Local user")).toBeInTheDocument();
@@ -139,7 +156,7 @@ describe("U1 account items are honest", () => {
   it("U1: Profile, Preferences and Sign Out are disabled and each says Not available in this version", async () => {
     const user = userEvent.setup();
     render(shell());
-    await user.click(screen.getByRole("button", { name: "Account menu for Local user" }));
+    await user.click(screen.getByRole("button", { name: /^Account menu for Local user/ }));
     for (const name of ["Profile", "Preferences", "Sign Out"]) {
       const item = screen.getByRole("menuitem", { name: new RegExp(name) });
       expect(item).toHaveAttribute("aria-disabled", "true");
@@ -152,11 +169,29 @@ describe("U1 account items are honest", () => {
   it("S-F1, U1: clicking Sign Out does nothing, and no Signed Out screen appears", async () => {
     const user = userEvent.setup();
     render(shell());
-    await user.click(screen.getByRole("button", { name: "Account menu for Local user" }));
+    await user.click(screen.getByRole("button", { name: /^Account menu for Local user/ }));
     await user.click(screen.getByRole("menuitem", { name: /Sign Out/ }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(screen.queryByText(/signed out/i)).toBeNull();
     expect(screen.getByRole("heading", { name: "A synthetic screen" })).toBeInTheDocument();
+  });
+
+  it("FND-13: a failure offers Retry, and pressing it asks again", async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    render(
+      shell({ actor: { status: "error", message: "The backend could not be reached." }, onRetry }),
+    );
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("there is no Retry when the user loaded", async () => {
+    const user = userEvent.setup();
+    render(shell({ onRetry: () => {} }));
+    await user.click(screen.getByRole("button", { name: /^Account menu for Local user/ }));
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
   it("FND-06: while the user is loading, or if it fails, the name is Not recorded and the failure is said", async () => {
@@ -189,5 +224,33 @@ describe("FND-04 the right-hand panel", () => {
     ).toBeInTheDocument();
     await user.click(within(panel).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("FND-17: focus moves into the panel when it opens and back to the Help button when it closes", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    const button = screen.getByRole("button", { name: "Help" });
+    await user.click(button);
+    expect(screen.getByRole("complementary", { name: "Help" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(button).toHaveFocus();
+  });
+
+  it("FND-17: Escape closes the panel and gives focus back to the Help button", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    const button = screen.getByRole("button", { name: "Help" });
+    await user.click(button);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it("a screen can supply its own help, and the panel then shows it instead of the default", async () => {
+    const user = userEvent.setup();
+    render(shell({ help: <p>Synthetic help for this screen.</p> }));
+    await user.click(screen.getByRole("button", { name: "Help" }));
+    expect(screen.getByText("Synthetic help for this screen.")).toBeInTheDocument();
+    expect(screen.queryByText("Help is not available for this screen yet.")).toBeNull();
   });
 });

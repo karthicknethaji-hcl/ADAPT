@@ -14,7 +14,12 @@ export { EvidenceBlock } from "./EvidenceBlock/EvidenceBlock";
 export { Field, type FieldControlProps } from "./Field/Field";
 export { Heading } from "./Heading/Heading";
 export { Icon, ICON_NAMES, type IconName } from "./Icon/Icon";
-export { InitiativeCard, PHASE_NAMES, type PhaseStates } from "./InitiativeCard/InitiativeCard";
+export {
+  InitiativeCard,
+  PHASE_NAMES,
+  currentPhase,
+  type PhaseStates,
+} from "./InitiativeCard/InitiativeCard";
 export { KebabMenu } from "./KebabMenu/KebabMenu";
 export { Cluster } from "./layout/Cluster";
 export { Grid } from "./layout/Grid";

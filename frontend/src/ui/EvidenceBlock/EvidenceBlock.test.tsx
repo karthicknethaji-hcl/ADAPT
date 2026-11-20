@@ -23,7 +23,7 @@ function term(name: string): HTMLElement {
 }
 
 describe("EvidenceBlock", () => {
-  it("S-F4 (display): it shows source ID, location, basis, confidence, provenance and verification", async () => {
+  it("FND-09 (display): it shows source ID, location, basis, confidence, provenance and verification", async () => {
     const { container } = render(<EvidenceBlock {...BASE} />);
     expect(screen.getByRole("region", { name: "Evidence" })).toBeInTheDocument();
     expect(screen.getByText("A synthetic quoted sentence.")).toBeInTheDocument();

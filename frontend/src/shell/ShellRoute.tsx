@@ -4,9 +4,9 @@ import { useActor } from "./useActor";
 
 /** The route that wraps every screen in the shell and loads the local user once. */
 export function ShellRoute() {
-  const actor = useActor();
+  const { actor, retry } = useActor();
   return (
-    <AppShell actor={actor}>
+    <AppShell actor={actor} onRetryActor={retry}>
       <Outlet />
     </AppShell>
   );

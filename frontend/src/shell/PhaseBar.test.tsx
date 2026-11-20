@@ -29,13 +29,13 @@ describe("PhaseBar", () => {
     },
   );
 
-  it("S-F3 (placement): replayed content carries Reference run and never Live", () => {
+  it("FND-07: replayed content carries Reference run and never Live", () => {
     render(<PhaseBar title="Frame" status="Approved" steps={STEPS} badge="reference" />);
     expect(screen.getByText("Reference run")).toBeInTheDocument();
     expect(screen.queryByText("Live")).toBeNull();
   });
 
-  it("S-F3 (placement): content made now carries Live and never Reference run", () => {
+  it("FND-07: content made now carries Live and never Reference run", () => {
     render(<PhaseBar title="Frame" status="In Progress" steps={STEPS} badge="live" />);
     expect(screen.getByText("Live")).toBeInTheDocument();
     expect(screen.queryByText("Reference run")).toBeNull();

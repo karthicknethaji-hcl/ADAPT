@@ -97,7 +97,7 @@ describe("ConfirmDialog", () => {
     expect(opener).toHaveFocus();
   });
 
-  it("H5: choosing the confirm button runs it once and closes", async () => {
+  it("HOM-11 (the component): choosing the confirm button runs it once and closes", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
     render(<Harness onConfirm={onConfirm} />);
@@ -107,7 +107,7 @@ describe("ConfirmDialog", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("H5: pressing the backdrop cancels, and pressing inside the dialog does not", async () => {
+  it("HOM-11 (the component): pressing the backdrop cancels, and pressing inside the dialog does not", async () => {
     const user = userEvent.setup();
     render(<Harness />);
     await user.click(screen.getByRole("button", { name: "Open" }));

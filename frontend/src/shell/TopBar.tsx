@@ -12,6 +12,7 @@ interface TopBarProps {
   helpOpen: boolean;
   helpPanelId: string;
   onToggleHelp: () => void;
+  onRetryActor?: () => void;
   /** The breadcrumb landmark name. Previews give each a different one. */
   breadcrumbLabel?: string;
 }
@@ -22,6 +23,7 @@ export function TopBar({
   helpOpen,
   helpPanelId,
   onToggleHelp,
+  onRetryActor,
   breadcrumbLabel = "Breadcrumb",
 }: TopBarProps) {
   return (
@@ -59,7 +61,7 @@ export function TopBar({
         >
           Help
         </Button>
-        <UserMenu actor={actor} />
+        <UserMenu actor={actor} onRetry={onRetryActor} />
       </div>
     </header>
   );

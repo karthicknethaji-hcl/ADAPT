@@ -45,6 +45,7 @@
 
 .active,
 .active:hover {
+  font-weight: var(--font-weight-bold);
   color: var(--color-deep-purple);
   background: var(--color-tint);
   border-left: var(--border-width-focus) solid var(--color-purple);

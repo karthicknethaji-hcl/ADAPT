@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getActor, type Actor } from "../api/client";
 
 export type ActorState =
   { status: "loading" } | { status: "ready"; actor: Actor } | { status: "error"; message: string };
 
-/** Load the local user once. The state says which of loading, ready or failed it is in. */
-export function useActor(): ActorState {
+/** Load the local user. The state says which of loading, ready or failed it is in. */
+export function useActor(): { actor: ActorState; retry: () => void } {
   const [state, setState] = useState<ActorState>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     getActor(controller.signal).then(
@@ -20,6 +21,10 @@ export function useActor(): ActorState {
       },
     );
     return () => controller.abort();
+  }, [attempt]);
+  const retry = useCallback(() => {
+    setState({ status: "loading" });
+    setAttempt((count) => count + 1);
   }, []);
-  return state;
+  return { actor: state, retry };
 }

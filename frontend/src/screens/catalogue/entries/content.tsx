@@ -79,7 +79,7 @@ const card = (overrides: Partial<Parameters<typeof InitiativeCard>[0]> = {}) => 
   <InitiativeCard
     name="Synthetic initiative"
     industry="Synthetic industry"
-    reference={false}
+    badge={null}
     phases={PHASES}
     updated="Updated 2 days ago"
     openItems={4}
@@ -158,14 +158,28 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
     covers: ["Banner"],
     description:
       "A message in the page. An error is announced at once; the others wait their turn.",
-    states: (Object.keys(BANNERS) as BannerVariant[]).map((variant) => ({
-      name: variant,
-      render: () => (
-        <Banner variant={variant} title={BANNERS[variant].title}>
-          {BANNERS[variant].body}
-        </Banner>
-      ),
-    })),
+    states: [
+      ...(Object.keys(BANNERS) as BannerVariant[]).map((variant) => ({
+        name: variant,
+        render: () => (
+          <Banner variant={variant} title={BANNERS[variant].title}>
+            {BANNERS[variant].body}
+          </Banner>
+        ),
+      })),
+      {
+        name: "Error with Retry",
+        render: () => (
+          <Banner
+            variant="error"
+            title="Could not read the folder"
+            action={<Button variant="secondary">Retry</Button>}
+          >
+            Nothing was changed. Retry once the folder can be read.
+          </Banner>
+        ),
+      },
+    ],
   },
   {
     id: "stat",
@@ -240,7 +254,12 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         ),
       },
       { name: "Initiative card", render: () => card() },
-      { name: "Initiative card, reference", render: () => card({ reference: true }) },
+      { name: "Initiative card, reference", render: () => card({ badge: "reference" }) },
+      { name: "Initiative card, live", render: () => card({ badge: "live" }) },
+      {
+        name: "Initiative card, no phase recorded",
+        render: () => card({ phases: ["todo", "todo", "todo", "todo", "todo"] }),
+      },
       {
         name: "Initiative card, nothing recorded",
         render: () => card({ industry: null, updated: null, openItems: null, next: null }),

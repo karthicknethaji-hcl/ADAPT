@@ -1,5 +1,7 @@
 // FND-13 (states), FND-17: messages and empty states are announced and named.
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import { describe, expect, it } from "vitest";
 import { expectNoAxeViolations } from "../../test/axe";
 import { Button } from "../Button/Button";
@@ -21,6 +23,22 @@ describe("Banner", () => {
     }
   });
 
+  it("FND-13: an error can carry a Retry action, which runs when pressed", async () => {
+    const onRetry = vi.fn();
+    const { container } = render(
+      <Banner
+        variant="error"
+        title="Could not read"
+        action={<Button onClick={onRetry}>Retry</Button>}
+      >
+        Nothing was changed.
+      </Banner>,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    await expectNoAxeViolations(container);
+  });
+
   it("a title and a body are both shown, and axe finds nothing", async () => {
     const { container } = render(
       <Banner variant="warning" title="Needs review">
@@ -34,7 +52,7 @@ describe("Banner", () => {
 });
 
 describe("EmptyState", () => {
-  it("H1: it says what belongs here, why, and offers the one action", async () => {
+  it("HOM-02 (the component): it says what belongs here, why, and offers the one action", async () => {
     const { container } = render(
       <EmptyState
         icon="plus"

@@ -23,7 +23,8 @@ export type PhaseStates = [StepState, StepState, StepState, StepState, StepState
 interface InitiativeCardProps {
   name: string;
   industry: string | null;
-  reference: boolean;
+  /** reference: replayed from the reference data. live: made by a model call. null: neither. */
+  badge: "reference" | "live" | null;
   phases: PhaseStates;
   /** Already worded, for example "Updated 2 days ago". null when no change time is recorded. */
   updated: string | null;
@@ -35,10 +36,18 @@ interface InitiativeCardProps {
   menu?: ReactNode;
 }
 
+/** The phase an initiative is in: the first one marked current, else the furthest one done (spec 03 5.2). */
+export function currentPhase(phases: PhaseStates): string | null {
+  const current = phases.indexOf("current");
+  if (current >= 0) return PHASE_NAMES[current] ?? null;
+  const done = phases.lastIndexOf("done");
+  return done >= 0 ? (PHASE_NAMES[done] ?? null) : null;
+}
+
 export function InitiativeCard({
   name,
   industry,
-  reference,
+  badge,
   phases,
   updated,
   openItems,
@@ -53,12 +62,15 @@ export function InitiativeCard({
           <Button variant="tertiary" onClick={onOpen}>
             {name}
           </Button>
-          {reference ? <Badge kind="reference" /> : null}
+          {badge ? <Badge kind={badge} /> : null}
         </div>
         {menu}
       </div>
       <Text tone="muted">
         Industry: <Value value={industry} />
+      </Text>
+      <Text>
+        Phase: <Value value={currentPhase(phases)} />
       </Text>
       <ProgressStrip
         label={`Progress by phase for ${name}`}

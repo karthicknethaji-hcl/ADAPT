@@ -13,10 +13,20 @@ import type { ActorState } from "./useActor";
 interface AppShellProps {
   initiative?: RailInitiative | null;
   actor: ActorState;
+  /** Try loading the local user again after a failure. */
+  onRetryActor?: () => void;
+  /** What this screen has to say in the Help panel. Without it the panel says there is none. */
+  help?: ReactNode;
   children: ReactNode;
 }
 
-export function AppShell({ initiative = null, actor, children }: AppShellProps) {
+export function AppShell({
+  initiative = null,
+  actor,
+  onRetryActor,
+  help,
+  children,
+}: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpPanelId = useId();
@@ -29,6 +39,7 @@ export function AppShell({ initiative = null, actor, children }: AppShellProps) 
         <TopBar
           initiativeName={initiative?.name ?? null}
           actor={actor}
+          onRetryActor={onRetryActor}
           helpOpen={helpOpen}
           helpPanelId={helpPanelId}
           onToggleHelp={() => setHelpOpen((open) => !open)}
@@ -42,7 +53,9 @@ export function AppShell({ initiative = null, actor, children }: AppShellProps) 
       <main id="main-content" tabIndex={-1} className={styles.main}>
         {children}
       </main>
-      <SidePanel open={helpOpen} mode="help" id={helpPanelId} onClose={() => setHelpOpen(false)} />
+      <SidePanel open={helpOpen} mode="help" id={helpPanelId} onClose={() => setHelpOpen(false)}>
+        {help}
+      </SidePanel>
     </div>
   );
 }

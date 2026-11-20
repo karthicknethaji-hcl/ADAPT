@@ -63,8 +63,14 @@ describe("S-F8 the catalogue", () => {
     for (const entry of CATALOGUE_ENTRIES) {
       expect(screen.getByRole("region", { name: entry.title }), entry.title).toBeInTheDocument();
     }
-    const stateCount = CATALOGUE_ENTRIES.reduce((sum, entry) => sum + entry.states.length, 0);
-    expect(screen.getAllByRole("heading", { level: 3 }).length).toBeGreaterThanOrEqual(stateCount);
+    const headings = screen
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent);
+    for (const entry of CATALOGUE_ENTRIES) {
+      for (const state of entry.states) {
+        expect(headings, `${entry.title}: ${state.name}`).toContain(state.name);
+      }
+    }
   });
 
   it("FND-08: the page says its content is synthetic and carries the Illustrative badge", () => {

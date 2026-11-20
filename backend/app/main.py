@@ -1,4 +1,4 @@
-"""The FastAPI application. M0 serves one route: GET /api/health.
+"""The FastAPI application. It serves GET /api/health and GET /api/actor (the local user).
 
 Start it with the launcher, from backend/ with the project venv: `python -m app` (app/launcher.py).
 The launcher passes the validated host and port to uvicorn itself, one worker, with proxy headers

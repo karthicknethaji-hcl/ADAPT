@@ -50,14 +50,14 @@ describe("ProgressBar", () => {
 });
 
 describe("StatTile", () => {
-  it("H2: a count is shown with its label", async () => {
+  it("HOM-03 (the component): a count is shown with its label", async () => {
     const { container } = render(<StatTile label="Initiatives" value={3} />);
     expect(screen.getByText("Initiatives")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
     await expectNoAxeViolations(container);
   });
 
-  it("H2, FND-06: no recorded count reads Not recorded, never 0", () => {
+  it("HOM-03, FND-06 (the component): no recorded count reads Not recorded, never 0", () => {
     render(<StatTile label="Deliverables Generated" value={null} />);
     expect(screen.getByText("Not recorded")).toBeInTheDocument();
     expect(screen.queryByText("0")).toBeNull();

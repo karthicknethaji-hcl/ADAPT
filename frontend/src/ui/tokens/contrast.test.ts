@@ -94,6 +94,20 @@ describe("tokens that are not in spec 01 are marked proposed until the Designer 
     expect(colours[name]?.status).toBe("proposed");
   });
 
+  it("the sizes, layers and motion that neither spec 01 nor the prototype gives are marked proposed", () => {
+    const sizes = tokens.size as Record<string, { status?: string }>;
+    const fixedBySpec = ["rail", "rail-mini", "side-panel", "control-min"];
+    for (const [name, entry] of Object.entries(sizes)) {
+      if (!fixedBySpec.includes(name)) expect(entry.status, `size ${name}`).toBe("proposed");
+    }
+    const layers = tokens.z as Record<string, { status?: string }>;
+    for (const [name, entry] of Object.entries(layers))
+      expect(entry.status, `z ${name}`).toBe("proposed");
+    const motion = tokens.motion as Record<string, { status?: string }>;
+    for (const [name, entry] of Object.entries(motion))
+      expect(entry.status, `motion ${name}`).toBe("proposed");
+  });
+
   it("the scales the spec fixes are exactly the spec's", () => {
     const sizes = Object.values(tokens["font-size"]).map((entry) => entry.value);
     expect(sizes).toEqual(["12px", "14px", "16px", "18px", "22px", "26px"]);

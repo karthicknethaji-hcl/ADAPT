@@ -24,7 +24,8 @@ $steps = @(
     @{ Name = 'prettier';          Dir = $frontend; Run = { & npm run format:check --silent } },
     @{ Name = 'style check';       Dir = $frontend; Run = { & npm run style --silent } },
     @{ Name = 'licences';          Dir = $frontend; Run = { & npm run licences --silent } },
-    @{ Name = 'vitest';            Dir = $frontend; Run = { & npm test --silent } }
+    @{ Name = 'vitest';            Dir = $frontend; Run = { & npm test --silent } },
+    @{ Name = 'build + check';     Dir = $frontend; Run = { & npm run build --silent } }
 )
 
 $results = @()

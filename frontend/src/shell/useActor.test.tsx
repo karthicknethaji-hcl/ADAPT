@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as client from "../api/client";
 import { useActor } from "./useActor";
@@ -15,9 +15,9 @@ describe("useActor", () => {
       initials: "LU",
     });
     const { result } = renderHook(() => useActor());
-    expect(result.current).toEqual({ status: "loading" });
-    await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(result.current).toEqual({
+    expect(result.current.actor).toEqual({ status: "loading" });
+    await waitFor(() => expect(result.current.actor.status).toBe("ready"));
+    expect(result.current.actor).toEqual({
       status: "ready",
       actor: { id: "local", name: "Local user", initials: "LU" },
     });
@@ -28,11 +28,24 @@ describe("useActor", () => {
       new client.ApiError("The backend could not be reached.", null),
     );
     const { result } = renderHook(() => useActor());
-    await waitFor(() => expect(result.current.status).toBe("error"));
-    expect(result.current).toEqual({
+    await waitFor(() => expect(result.current.actor.status).toBe("error"));
+    expect(result.current.actor).toEqual({
       status: "error",
       message: "The backend could not be reached.",
     });
+  });
+
+  it("FND-13: retry goes back to loading and asks again", async () => {
+    const spy = vi
+      .spyOn(client, "getActor")
+      .mockRejectedValueOnce(new client.ApiError("The backend could not be reached.", null))
+      .mockResolvedValue({ id: "local", name: "Local user", initials: "LU" });
+    const { result } = renderHook(() => useActor());
+    await waitFor(() => expect(result.current.actor.status).toBe("error"));
+    act(() => result.current.retry());
+    expect(result.current.actor.status).toBe("loading");
+    await waitFor(() => expect(result.current.actor.status).toBe("ready"));
+    expect(spy).toHaveBeenCalledTimes(2);
   });
 
   it("an answer that arrives after the screen has gone is ignored", async () => {

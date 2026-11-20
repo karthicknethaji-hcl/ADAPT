@@ -1,7 +1,7 @@
 // The right-hand panel (spec 01 FND-04): one panel that serves one mode at a time and names it.
 // Only Help is built in M1. Refine with AI and Evidence arrive with the modules that need them
 // (M4 and M5); adding a mode means adding it to PanelMode and to MODE_LABELS.
-import type { ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Button, Heading, Text } from "../ui";
 import styles from "./SidePanel.module.css";
 
@@ -20,10 +20,36 @@ interface SidePanelProps {
 }
 
 export function SidePanel({ open, mode, id, onClose, children }: SidePanelProps) {
+  const panel = useRef<HTMLElement>(null);
+
+  // Focus moves into the panel when it opens and goes back to the button that opened it when it
+  // closes, so a keyboard user is never left on a control that has just disappeared.
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panel.current?.focus();
+    return () => before?.focus();
+  }, [open]);
+
   if (!open) return null;
   const label = MODE_LABELS[mode];
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      onClose();
+    }
+  }
+
   return (
-    <aside id={id} aria-label={label} className={styles.side}>
+    <aside
+      ref={panel}
+      id={id}
+      aria-label={label}
+      tabIndex={-1}
+      className={styles.side}
+      onKeyDown={onKeyDown}
+    >
       <div className={styles.head}>
         <Heading level={2}>{label}</Heading>
         <Button variant="tertiary" icon="close" onClick={onClose}>
