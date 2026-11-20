@@ -7,7 +7,9 @@ target-version = "py314"
 src = ["backend", "tests"]
 # Python only. ruff 0.17 also formats code blocks inside Markdown, which would rewrite the specs.
 # The three directories are BASF-confidential or local data: no tool reads them (CLAUDE.md rule 9).
-extend-exclude = ["*.md", "reference", "engagements", "data"]
+# "./name" matches the folder at the repository root only. A bare "data" would also skip any
+# backend/app/data or tests/data folder that holds real code or fixtures.
+extend-exclude = ["*.md", "./reference", "./engagements", "./data"]
 
 [tool.ruff.lint]
 # E, W: pycodestyle   F: pyflakes   I: import order   B: bugbear   UP: modern syntax
