@@ -22,10 +22,15 @@ interface SidePanelProps {
 export function SidePanel({ open, mode, id, onClose, children }: SidePanelProps) {
   const panel = useRef<HTMLElement>(null);
 
-  // Focus moves into the panel when it opens and goes back to the button that opened it when it
-  // closes, so a keyboard user is never left on a control that has just disappeared.
+  // Focus moves into the panel when a person opens it and goes back to the button that opened it
+  // when it closes, so a keyboard user is never left on a control that has just disappeared. A panel
+  // that is already open on first render (the catalogue) takes no focus from the page. The last
+  // value is compared, not a run count: React's development mode runs every effect twice on load.
+  const wasOpen = useRef(open);
   useEffect(() => {
-    if (!open) return;
+    const opening = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (!opening) return;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     panel.current?.focus();
     return () => before?.focus();

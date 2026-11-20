@@ -24,7 +24,10 @@ interface TabsProps {
 export function Tabs({ label, tabs, initial, value, onChange }: TabsProps) {
   const base = useId();
   const [internal, setInternal] = useState(initial ?? tabs[0]?.id ?? "");
-  const selected = value ?? internal;
+  // A selected id that matches no tab (a stale value) falls back to the first, so the tab list
+  // always has one tab stop and one visible panel.
+  const wanted = value ?? internal;
+  const selected = tabs.some((tab) => tab.id === wanted) ? wanted : (tabs[0]?.id ?? "");
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
   function select(index: number) {

@@ -70,4 +70,13 @@ describe("DataTable", () => {
     expect(screen.getByRole("cell")).toHaveTextContent("No sources yet.");
     expect(screen.getByRole("cell")).toHaveAttribute("colspan", "2");
   });
+
+  it("FND-17: a wide table scrolls inside a focusable, named box, so a keyboard user can reach the rest", () => {
+    render(
+      <DataTable caption="As-is sources" columns={COLUMNS} rows={ROWS} rowKey={(row) => row.id} />,
+    );
+    const box = screen.getByRole("region", { name: "As-is sources" });
+    expect(box).toHaveAttribute("tabindex", "0");
+    expect(within(box).getByRole("table", { name: "As-is sources" })).toBeInTheDocument();
+  });
 });

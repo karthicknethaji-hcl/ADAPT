@@ -65,6 +65,7 @@
   --size-bar: 8px;
   --size-strip: 6px;
   --size-preview-tall: 220px;
+  --size-strip-current: 12px;
   --size-segment-gap: 2px;
   --size-focus-offset: 2px;
   /* border-width */
@@ -75,10 +76,11 @@
   --shadow-raised: 0 8px 20px rgba(17, 17, 17, 0.08);
   /* z */
   --z-sticky: 2;
-  --z-rail: 5;
   --z-menu: 20;
   --z-toast: 30;
   --z-scrim: 40;
+  /* breakpoint */
+  --breakpoint-narrow: 800px;
   /* motion */
   --motion-fast: 150ms;
 }

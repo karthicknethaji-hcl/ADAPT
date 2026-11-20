@@ -18,6 +18,9 @@ const STATE: Record<ReviewState, { variant: ChipVariant; label: string }> = {
 
 interface ReviewActionsProps {
   review: ReviewState;
+  /** The unit's label. With hundreds of units on a page, "Accept" alone does not say which one, so
+   * the group and each button name it for a screen reader. */
+  unitLabel?: string;
   /** A verifier rejected the unit. It can be neither accepted nor edited. */
   failedVerifier?: boolean;
   onAccept?: () => void;
@@ -29,6 +32,7 @@ interface ReviewActionsProps {
 
 export function ReviewActions({
   review,
+  unitLabel,
   failedVerifier = false,
   onAccept,
   onEdit,
@@ -37,8 +41,13 @@ export function ReviewActions({
   onComment,
 }: ReviewActionsProps) {
   const state = STATE[review];
+  const named = (action: string) => (unitLabel ? `${action} ${unitLabel}` : undefined);
   return (
-    <div role="group" aria-label="Review actions" className={styles.group}>
+    <div
+      role="group"
+      aria-label={unitLabel ? `Review actions for ${unitLabel}` : "Review actions"}
+      className={styles.group}
+    >
       <div className={styles.status}>
         <Text small tone="muted" as="span">
           Review:
@@ -49,23 +58,46 @@ export function ReviewActions({
         <Button
           variant="primary"
           icon="check"
+          aria-label={named("Accept")}
           disabled={failedVerifier || review === "accepted"}
           onClick={onAccept}
         >
           Accept
         </Button>
-        <Button variant="secondary" icon="edit" disabled={failedVerifier} onClick={onEdit}>
+        <Button
+          variant="secondary"
+          icon="edit"
+          aria-label={named("Edit")}
+          disabled={failedVerifier}
+          onClick={onEdit}
+        >
           Edit
         </Button>
-        <Button variant="danger" icon="close" disabled={review === "rejected"} onClick={onReject}>
+        <Button
+          variant="danger"
+          icon="close"
+          aria-label={named("Reject")}
+          disabled={review === "rejected"}
+          onClick={onReject}
+        >
           Reject
         </Button>
         {review !== "not_reviewed" ? (
-          <Button variant="tertiary" icon="reset" onClick={onReset}>
+          <Button
+            variant="tertiary"
+            icon="reset"
+            aria-label={named("Reset Review of")}
+            onClick={onReset}
+          >
             Reset Review
           </Button>
         ) : null}
-        <Button variant="tertiary" icon="comment" onClick={onComment}>
+        <Button
+          variant="tertiary"
+          icon="comment"
+          aria-label={named("Comment on")}
+          onClick={onComment}
+        >
           Comment
         </Button>
       </div>

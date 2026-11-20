@@ -13,9 +13,12 @@ export interface RailInitiative {
 interface RailProps {
   initiative: RailInitiative | null;
   collapsed: boolean;
-  onToggle: () => void;
+  /** Without it the rail has no toggle (a narrow screen keeps it collapsed). */
+  onToggle?: () => void;
   /** The navigation landmark name. Previews give each a different one. */
   label?: string;
+  /** For the catalogue only: treat this path as the current page. The app lets the router decide. */
+  previewActivePath?: string;
 }
 
 interface RailItem {
@@ -39,13 +42,27 @@ export function initiativeItems(id: string): RailItem[] {
   ];
 }
 
-function RailLink({ item, collapsed }: { item: RailItem; collapsed: boolean }) {
+function RailLink({
+  item,
+  collapsed,
+  previewActivePath,
+}: {
+  item: RailItem;
+  collapsed: boolean;
+  previewActivePath?: string;
+}) {
   return (
     <NavLink
       to={item.to}
       end={item.end}
       title={collapsed ? item.label : undefined}
-      className={({ isActive }) => cx(styles.link, isActive && styles.active)}
+      className={({ isActive }) =>
+        cx(
+          styles.link,
+          (previewActivePath === undefined ? isActive : item.to === previewActivePath) &&
+            styles.active,
+        )
+      }
     >
       <Icon name={item.icon} />
       <span className={collapsed ? "visually-hidden" : undefined}>{item.label}</span>
@@ -53,23 +70,28 @@ function RailLink({ item, collapsed }: { item: RailItem; collapsed: boolean }) {
   );
 }
 
-export function Rail({ initiative, collapsed, onToggle, label = "Main" }: RailProps) {
+export function Rail({
+  initiative,
+  collapsed,
+  onToggle,
+  label = "Main",
+  previewActivePath,
+}: RailProps) {
   const home: RailItem = { label: "Home", icon: "home", to: "/", end: true };
   return (
     <nav aria-label={label} className={cx(styles.rail, collapsed && styles.collapsed)}>
-      <Button
-        variant="secondary"
-        icon={collapsed ? "expand" : "collapse"}
-        aria-expanded={!collapsed}
-        onClick={onToggle}
-      >
-        <span className={collapsed ? "visually-hidden" : undefined}>
-          {collapsed ? "Expand navigation" : "Collapse navigation"}
-        </span>
-      </Button>
+      {onToggle ? (
+        // The label says what pressing does, so it carries no aria-expanded as well: a screen
+        // reader would read "Expand navigation, expanded".
+        <Button variant="secondary" icon={collapsed ? "expand" : "collapse"} onClick={onToggle}>
+          <span className={collapsed ? "visually-hidden" : undefined}>
+            {collapsed ? "Expand navigation" : "Collapse navigation"}
+          </span>
+        </Button>
+      ) : null}
       <ul className={styles.list}>
         <li>
-          <RailLink item={home} collapsed={collapsed} />
+          <RailLink item={home} collapsed={collapsed} previewActivePath={previewActivePath} />
         </li>
         {initiative ? (
           <>
@@ -82,7 +104,7 @@ export function Rail({ initiative, collapsed, onToggle, label = "Main" }: RailPr
             </li>
             {initiativeItems(initiative.id).map((item) => (
               <li key={item.to}>
-                <RailLink item={item} collapsed={collapsed} />
+                <RailLink item={item} collapsed={collapsed} previewActivePath={previewActivePath} />
               </li>
             ))}
           </>

@@ -41,7 +41,6 @@ textarea {
 :focus-visible {
   outline: var(--border-width-focus) solid var(--color-purple);
   outline-offset: var(--size-focus-offset);
-  border-radius: var(--radius-sm);
 }
 
 /* Text for screen readers only. One hairline is the smallest box that still gets read out. */

@@ -23,6 +23,15 @@
   grid-template-columns: var(--size-rail-mini) minmax(0, 1fr) var(--size-side-panel);
 }
 
+@media (max-width: 800px) {
+  .shell,
+  .collapsed,
+  .withPanel,
+  .collapsed.withPanel {
+    grid-template-columns: var(--size-rail-mini) minmax(0, 1fr);
+  }
+}
+
 .top {
   grid-column: 1 / -1;
 }
@@ -39,6 +48,9 @@
   top: 0;
   left: 0;
   z-index: var(--z-menu);
+  display: flex;
+  align-items: center;
+  min-height: var(--size-control-min);
   padding: var(--space-2) var(--space-4);
   color: var(--color-white);
   background: var(--color-purple);

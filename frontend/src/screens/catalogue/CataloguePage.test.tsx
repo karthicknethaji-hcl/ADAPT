@@ -20,6 +20,68 @@ function componentNames(module: Record<string, unknown>): string[] {
     .map(([name]) => name);
 }
 
+// The states the design defines, kept here and not in the entries, so that deleting a state from
+// an entry fails this test. The entry's own list of what it shows can never catch that.
+const REQUIRED_STATES: Record<string, string[]> = {
+  field: [
+    "Plain",
+    "With a hint, required",
+    "With an error",
+    "Disabled",
+    "Select",
+    "Select, with an error",
+    "Select, disabled",
+  ],
+  tabs: ["Three tabs", "The second tab selected"],
+  menu: ["Closed", "Open", "Open, with a disabled item"],
+  page: ["A page with a header and a panel", "A panel on the surface tone"],
+  empty: ["With an action", "Without an action"],
+  banner: ["Error with Retry"],
+  stat: ["Not recorded", "A bar, not recorded"],
+  strip: ["Every state", "Five phases"],
+  card: [
+    "Card",
+    "Initiative card, no phase recorded",
+    "Initiative card, nothing recorded",
+    "Initiative card, with a menu",
+  ],
+  table: ["With rows", "Empty"],
+  evidence: [
+    "Stated, high confidence, verified",
+    "Inferred, low confidence, spot-check pending",
+    "Not stated in source, added by a person",
+    "Medium confidence, edited, verified by a person",
+    "Values not recorded",
+    "Rejected by a verifier",
+    "Verify externally",
+  ],
+  review: ["A verifier rejected the unit"],
+  topbar: [
+    "No initiative open",
+    "An initiative open",
+    "Help open",
+    "The local user is still loading",
+  ],
+  usermenu: [
+    "Ready",
+    "Open: the local user and the three disabled items",
+    "The user could not be loaded",
+  ],
+  rail: [
+    "No initiative, expanded",
+    "An initiative, expanded",
+    "An initiative, a page current",
+    "An initiative, collapsed",
+  ],
+  sidepanel: ["Help, with nothing to say yet", "Help, with content"],
+  phasebar: ["Live, with Download"],
+  icon: ["Every icon"],
+  button: ["Pill, pressed and not pressed"],
+  chip: ["All variants"],
+  text: ["Headings", "Text"],
+  layout: ["Stack", "Cluster", "Grid"],
+};
+
 function page() {
   return (
     <MemoryRouter>
@@ -70,6 +132,15 @@ describe("S-F8 the catalogue", () => {
       for (const state of entry.states) {
         expect(headings, `${entry.title}: ${state.name}`).toContain(state.name);
       }
+    }
+  });
+
+  it("S-F8: every state the design defines is still in the catalogue (deleting one fails here)", () => {
+    for (const [id, names] of Object.entries(REQUIRED_STATES)) {
+      const entry = CATALOGUE_ENTRIES.find((candidate) => candidate.id === id);
+      expect(entry, `entry ${id}`).toBeDefined();
+      const shown = (entry?.states ?? []).map((state) => state.name);
+      for (const name of names) expect(shown, `${id}: ${name}`).toContain(name);
     }
   });
 

@@ -8,6 +8,18 @@
   border-left: var(--border-width-hairline) solid var(--color-border-panel);
 }
 
+@media (max-width: 800px) {
+  .side {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-menu);
+    width: min(var(--size-side-panel), 100%);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
 .head {
   position: sticky;
   top: 0;

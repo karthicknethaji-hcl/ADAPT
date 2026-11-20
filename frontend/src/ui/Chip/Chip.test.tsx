@@ -33,4 +33,13 @@ describe("Badge", () => {
     rerender(<Badge kind="live" />);
     expect(screen.queryByText("Reference run")).toBeNull();
   });
+
+  it("FND-07: Reference run is the purple (AI or reference) chip, Live the blue one, Illustrative the amber one", () => {
+    const { rerender } = render(<Badge kind="reference" />);
+    expect(screen.getByText("Reference run").className).toContain("purple");
+    rerender(<Badge kind="live" />);
+    expect(screen.getByText("Live").className).toContain("blue");
+    rerender(<Badge kind="illustrative" />);
+    expect(screen.getByText("Illustrative").className).toContain("amber");
+  });
 });

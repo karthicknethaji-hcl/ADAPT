@@ -113,6 +113,32 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "Select, with an error",
+        render: () => (
+          <Field label="Sort by" error="Pick one.">
+            {(control) => (
+              <Select
+                {...control}
+                options={[
+                  { value: "", label: "Choose" },
+                  { value: "name", label: "Name" },
+                ]}
+              />
+            )}
+          </Field>
+        ),
+      },
+      {
+        name: "Select, disabled",
+        render: () => (
+          <Field label="Sort by">
+            {(control) => (
+              <Select {...control} disabled options={[{ value: "name", label: "Name" }]} />
+            )}
+          </Field>
+        ),
+      },
+      {
         name: "Select",
         render: () => (
           <Field label="Sort by">
@@ -154,6 +180,19 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
               { id: "fit", label: "Fit-Gap", panel: <Text>The fit-gap panel.</Text> },
               { id: "req", label: "Requirements", panel: <Text>The requirements panel.</Text> },
               { id: "gaps", label: "Gaps", panel: <Text>The gaps panel.</Text> },
+            ]}
+          />
+        ),
+      },
+      {
+        name: "The second tab selected",
+        render: () => (
+          <Tabs
+            label="Design and validate, second tab"
+            initial="req"
+            tabs={[
+              { id: "fit", label: "Fit-Gap", panel: <Text>The fit-gap panel.</Text> },
+              { id: "req", label: "Requirements", panel: <Text>The requirements panel.</Text> },
             ]}
           />
         ),

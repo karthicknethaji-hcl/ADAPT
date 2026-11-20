@@ -21,9 +21,10 @@ interface ProgressStripProps {
 }
 
 /**
- * One segment per step. A done step is solid teal, the current one is solid purple, and a step
- * not started is hollow with a dashed edge, so the strip does not rely on colour alone. Each
- * segment also carries its state as text for a screen reader and as a tooltip.
+ * One segment per step. A done step is solid teal, the current one is solid purple and taller, and
+ * a step not started is hollow with a dashed edge, so the strip does not rely on colour alone (and
+ * still reads in Windows High Contrast, where colours are replaced). Each segment also carries its
+ * state as text for a screen reader and as a tooltip.
  */
 export function ProgressStrip({ label, steps }: ProgressStripProps) {
   return (

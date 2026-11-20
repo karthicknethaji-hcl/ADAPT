@@ -119,4 +119,82 @@ describe("ConfirmDialog", () => {
     await user.pointer({ target: backdrop, keys: "[MouseLeft]" });
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
+
+  it("FND-17: Escape works after a click on the dialog's own text has taken focus off its buttons", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.click(screen.getByRole("heading", { name: "Delete SWIFT PTW?" }));
+    expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("WCAG 2.5.2: pressing on the backdrop alone does not cancel, and neither does a press that began inside the dialog", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    const dialog = screen.getByRole("alertdialog");
+    const backdrop = dialog.parentElement;
+    if (!backdrop) throw new Error("no backdrop");
+    await user.pointer({ target: backdrop, keys: "[MouseLeft>]" }); // pressed, not released
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await user.pointer({ target: backdrop, keys: "[/MouseLeft]" }); // released: now it is a click
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    const reopened = screen.getByRole("alertdialog");
+    const reopenedBackdrop = reopened.parentElement;
+    if (!reopenedBackdrop) throw new Error("no backdrop");
+    await user.pointer({ target: reopened, keys: "[MouseLeft>]" }); // began inside
+    await user.pointer({ target: reopenedBackdrop, keys: "[/MouseLeft]" }); // ended outside
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("FND-17: the rest of the page is inert while it is open, and comes back after", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const page = screen.getByRole("button", { name: "Open" }).closest("div")?.parentElement;
+    if (!page) throw new Error("no page container");
+    expect(page).not.toHaveAttribute("inert");
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    expect(page).toHaveAttribute("inert");
+    expect(screen.getByRole("alertdialog").closest("[inert]")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(page).not.toHaveAttribute("inert");
+  });
+
+  it("FND-17: when the control that opened it has been removed, focus goes to the page content, not to nowhere", async () => {
+    function RemovesItsOpener() {
+      const [shown, setShown] = useState(true);
+      const [open, setOpen] = useState(false);
+      return (
+        <main>
+          {shown ? (
+            <button type="button" onClick={() => setOpen(true)}>
+              Open
+            </button>
+          ) : null}
+          <ConfirmDialog
+            open={open}
+            title="Delete SWIFT PTW?"
+            removes="its map"
+            canUndo={false}
+            confirmLabel="Delete Initiative"
+            onConfirm={() => {
+              setShown(false);
+              setOpen(false);
+            }}
+            onCancel={() => setOpen(false)}
+          />
+        </main>
+      );
+    }
+    const user = userEvent.setup();
+    render(<RemovesItsOpener />);
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.click(screen.getByRole("button", { name: "Delete Initiative" }));
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    expect(screen.getByRole("main")).toHaveFocus();
+  });
 });

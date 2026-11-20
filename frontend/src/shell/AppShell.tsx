@@ -9,6 +9,7 @@ import { Rail, type RailInitiative } from "./Rail";
 import { SidePanel } from "./SidePanel";
 import { TopBar } from "./TopBar";
 import type { ActorState } from "./useActor";
+import { useNarrowScreen } from "./useNarrowScreen";
 
 interface AppShellProps {
   initiative?: RailInitiative | null;
@@ -27,7 +28,10 @@ export function AppShell({
   help,
   children,
 }: AppShellProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [chosenCollapsed, setCollapsed] = useState(false);
+  // On a narrow screen (or at high zoom) the rail stays collapsed and its toggle is not offered.
+  const narrow = useNarrowScreen();
+  const collapsed = chosenCollapsed || narrow;
   const [helpOpen, setHelpOpen] = useState(false);
   const helpPanelId = useId();
   return (
@@ -48,7 +52,7 @@ export function AppShell({
       <Rail
         initiative={initiative}
         collapsed={collapsed}
-        onToggle={() => setCollapsed((c) => !c)}
+        onToggle={narrow ? undefined : () => setCollapsed((c) => !c)}
       />
       <main id="main-content" tabIndex={-1} className={styles.main}>
         {children}

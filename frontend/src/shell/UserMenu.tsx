@@ -17,9 +17,11 @@ interface UserMenuProps {
   actor: ActorState;
   /** Shown as a Retry button when the user could not be loaded. */
   onRetry?: () => void;
+  /** For the catalogue: show the menu open. A screen leaves it closed. */
+  initiallyOpen?: boolean;
 }
 
-export function UserMenu({ actor, onRetry }: UserMenuProps) {
+export function UserMenu({ actor, onRetry, initiallyOpen }: UserMenuProps) {
   const ready = actor.status === "ready";
   return (
     <Menu
@@ -27,6 +29,7 @@ export function UserMenu({ actor, onRetry }: UserMenuProps) {
         ready ? `Account menu for ${actor.actor.name} (${actor.actor.initials})` : "Account menu"
       }
       triggerShape="avatar"
+      initiallyOpen={initiallyOpen}
       triggerContent={ready ? actor.actor.initials : <Icon name="user" />}
       items={ITEMS}
       header={

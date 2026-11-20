@@ -22,6 +22,9 @@ Mark each row Pass, Fail (say what) or Not applicable. A Fail is a finding for t
 
 | 1.6 | Open Help with the mouse, then with Enter on the keyboard. Focus lands in the panel. Escape closes it and focus returns to the Help button. | |
 | 1.7 | In the rail, the active item is distinguishable without colour: it is bold and has a purple edge. | |
+| 1.8 | Go from Home to another address (the catalogue, then back, with the browser's Back). After each move focus is on the new page's title, not lost to the top of the page. | |
+| 1.9 | Open a delete dialog on a card, confirm it, and watch where focus goes: to the page content, never to nowhere. Click the dialog's own text, then press Escape: it closes. | |
+| 1.10 | While a dialog is open, Tab never reaches anything behind it, and a screen reader's virtual cursor stays in the dialog. | |
 
 ## 2. Contrast (FND-17, section 5.2)
 
@@ -34,7 +37,8 @@ The pairs are proven from the token values by `contrast.test.ts`. This is the ch
 | 2.3 | The amber chip: the border is amber, the text is the dark grey Text colour (amber never carries text). | |
 | 2.4 | Input and Select borders are visible against white (control border, 3:1 or better). | |
 | 2.5 | Windows High Contrast: turn it on (Settings, Accessibility, Contrast themes). Buttons, inputs, menus, the focus ring and the progress strip segments stay visible. | |
-| 2.6 | The progress strip: done, current and not started differ by more than colour (solid teal, solid purple, hollow dashed). | |
+| 2.6 | The progress strip: done, current and not started differ by more than colour (solid teal, taller solid purple, hollow dashed). In Windows High Contrast the current segment is still the tallest. | |
+| 2.7 | Toast (catalogue, Toast): a toast with no Undo goes after about six seconds, waits while the pointer is over it or focus is inside it, and starts again when it leaves. | |
 
 ## 3. Visual fidelity to the approved prototype
 
@@ -67,7 +71,8 @@ These are used already and are in the catalogue. Approve each, or say what to ch
 | # | Check | Result |
 |---|---|---|
 | 4.1 | Everything on Home, the catalogue and the menus can be done without a mouse. Arrow keys move in menus and tabs; Escape closes a menu. | |
-| 4.2 | Browser zoom 200 percent and then 400 percent: no content is lost, there is no horizontal scrolling of the page except for wide tables, and the rail stays usable. | |
+| 4.2 | Browser zoom 200 percent and then 400 percent (a window of 1280 px or wider): no content is lost, there is no horizontal scrolling of the page except inside a wide table's own box, and the rail stays usable. At and below 800 CSS px the rail stays collapsed with no toggle, and Help opens as a drawer over the page. Built from the breakpoint-narrow token; the build laptop's check at 400 px wide found no sideways scroll on Home or the catalogue. | |
+| 4.4 | A wide table (catalogue, DataTable, narrow the window): it scrolls inside its own box, the box takes a Tab stop, and arrow keys scroll it. | |
 | 4.3 | Turn on "Reduce motion" in Windows. The card hover shadow does not animate. | |
 
 ## 5. Privacy and network (FND-16, non-negotiable 7)
@@ -86,8 +91,8 @@ These are used already and are in the catalogue. Approve each, or say what to ch
 
 ## What the automated checks already prove (so this list is not repeated by hand)
 
-- Every colour pair a component may use is in `tokens.json` `allowedPairs`, and each meets 4.5:1 (text) or 3:1 (control border). Amber is in no text pair (`contrast.test.ts`, `style-check.mjs`).
-- No raw colour, size, radius, font size, shadow, z-index, inline style, inline icon or external address in feature code (`scripts/style-check.mjs`, ESLint).
-- Every component renders in every state in the catalogue, with real names, roles and keyboard behaviour, and passes axe-core except colour contrast (`*.test.tsx`).
+- Every colour pair a rule sets (text on background, border on background) is in `tokens.json` `allowedPairs`, and each listed pair meets 4.5:1 (text) or 3:1 (control border). Amber is in no text pair (`contrast.test.ts`, `style-check.mjs`). That a component puts the right pair in the right place is for the Designer's visual check.
+- No raw colour (in any property), size (including negative), radius, font size, line height, font weight, duration, shadow, z-index, media width, custom property, `var()` fallback, inline style, inline icon or external address in feature code (`scripts/style-check.mjs`, ESLint). It reads flat CSS only (a nested rule is refused), looks at the text of strings and CSS, and cannot see a value built at run time or a class name given by a spread prop. A control's border must be a control-border colour; text-only rules are checked for the text colour but not for the background they land on.
+- Each component in the catalogue renders in the states listed in `REQUIRED_STATES` in `CataloguePage.test.tsx` (a state deleted from an entry fails that test), with real names, roles and keyboard behaviour, and passes axe-core except colour contrast. Loading, Partial and Stale states are not in the library: they belong to the screens that fetch data (M2 to M4).
 - The built HTML and CSS name no network address, and the fonts are bundled (`npm run build` runs `scripts/check-built.mjs`, which is part of the gate).
 - Not proven by any test: focus ring visibility, real colour contrast on screen, fidelity to the prototype, behaviour in a screen reader, and layout at 200 and 400 percent zoom. That is what this checklist is for.

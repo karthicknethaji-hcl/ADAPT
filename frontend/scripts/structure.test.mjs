@@ -1,7 +1,11 @@
 // Story S-F8 scenario 5 (FND-20): "Given the same pattern appears on two screens, then both
 // screens render it from the same component." A screen or shell style sheet that defines a class
-// named for a library pattern (button, chip, card, input, menu, ...) is drawing its own copy, so
-// the test fails it. It reads the style sheets with Node, so it lives beside the style check.
+// named for a library pattern (button, chip, card, input, menu, ...), in whole or as one word of a
+// longer name (saveButton, btn-primary), is drawing its own copy, and so is a rule that makes
+// something look clickable with cursor: pointer. The test fails both. It is a heuristic, not a
+// proof: a pattern under a name nobody thought of gets through, and the Designer's catalogue
+// review is what catches that. It reads the style sheets with Node, so it lives beside the style
+// check.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +31,36 @@ const LIBRARY_NAMES = new Set([
   "panel",
   "heading",
   "icon",
+  "btn",
+  "pill",
+  "tag",
+  "avatar",
+  "dropdown",
+  "modal",
+  "popover",
+  "tooltip",
+  "accordion",
+  "alert",
+  "snackbar",
+  "notification",
+  "link",
 ]);
+
+// Words of a class name: saveButton and save-button are both "save", "button".
+function words(name) {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[-_\s]+/)
+    .map((word) => word.toLowerCase())
+    .filter(Boolean);
+}
+
+const isLibraryName = (name) => words(name).some((word) => LIBRARY_NAMES.has(word));
+
+// The shell's own navigation link is the one place a link is styled outside the library: the rail
+// is a shell component, and its links are router links, not a library pattern.
+// .withPanel only says the shell grid has a third column for the one right-hand panel.
+const ALLOWED = new Set(["shell/Rail.module.css: .link", "shell/AppShell.module.css: .withPanel"]);
 
 function stylesheets(directory) {
   return readdirSync(directory).flatMap((name) => {
@@ -52,17 +85,26 @@ describe("S-F8 scenario 5: the same pattern comes from the same component", () =
     const offenders = [];
     for (const file of feature) {
       for (const name of classNames(readFileSync(file, "utf8"))) {
-        if (LIBRARY_NAMES.has(name.toLowerCase())) {
-          offenders.push(`${relative(src, file)}: .${name}`);
-        }
+        const where = `${relative(src, file).split("\\").join("/")}: .${name}`;
+        if (isLibraryName(name) && !ALLOWED.has(where)) offenders.push(where);
       }
     }
     expect(offenders).toEqual([]);
   });
 
-  it("the check can fail: a planted copy of a library pattern is caught", () => {
-    const planted = ".button { color: red; }\n.card:hover { x: y }\n.fine { z: 1 }";
-    const caught = classNames(planted).filter((name) => LIBRARY_NAMES.has(name.toLowerCase()));
-    expect(caught).toEqual(["button", "card"]);
+  it("S-F8: no screen or shell style sheet makes something look clickable by hand", () => {
+    const offenders = [];
+    for (const file of feature) {
+      const css = readFileSync(file, "utf8");
+      if (/cursor\s*:\s*pointer/.test(css)) offenders.push(relative(src, file));
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("the check can fail: planted copies of library patterns are caught, whatever they are called", () => {
+    const planted =
+      ".button { color: red; }\n.card:hover { x: y }\n.saveButton { a: b }\n.btn-primary { a: b }\n.fine { z: 1 }";
+    const caught = classNames(planted).filter(isLibraryName);
+    expect(caught).toEqual(["button", "card", "saveButton", "btn-primary"]);
   });
 });

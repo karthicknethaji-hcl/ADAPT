@@ -69,17 +69,36 @@ describe("S-F1 navigate the shell", () => {
     const user = userEvent.setup();
     render(shell({ initiative: INITIATIVE }));
     await user.click(screen.getByRole("button", { name: "Collapse navigation" }));
+    // The label says what pressing does; it carries no aria-expanded too, or a screen reader
+    // would read "Expand navigation, expanded".
     const toggle = screen.getByRole("button", { name: "Expand navigation" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).not.toHaveAttribute("aria-expanded");
     expect(railNames()).toEqual(["Home", ...PHASE_ORDER]);
     for (const name of ["Home", ...PHASE_ORDER]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     }
     await user.click(toggle);
-    expect(screen.getByRole("button", { name: "Collapse navigation" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(screen.getByRole("button", { name: "Collapse navigation" })).toBeInTheDocument();
+  });
+
+  it("FND-17 (reflow): on a narrow screen the rail stays collapsed and offers no toggle", () => {
+    document.documentElement.style.setProperty("--breakpoint-narrow", "800px");
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(max-width: 800px)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(shell({ initiative: INITIATIVE }));
+      expect(screen.queryByRole("button", { name: /navigation/ })).toBeNull();
+      // still the same items, each with its name, only the labels are visually hidden
+      expect(railNames()).toEqual(["Home", ...PHASE_ORDER]);
+      expect(screen.getByRole("link", { name: "Frame" })).toHaveAttribute("title", "Frame");
+    } finally {
+      window.matchMedia = original;
+      document.documentElement.style.removeProperty("--breakpoint-narrow");
+    }
   });
 
   it("FND-02: every rail link goes to a screen of this initiative", () => {
@@ -89,6 +108,19 @@ describe("S-F1 navigate the shell", () => {
       "/initiatives/ini-00000001/design",
     );
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+  });
+
+  it("FND-17: the skip link points at a content area that exists and can take focus", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    const skip = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skip).toHaveAttribute("href", "#main-content");
+    const main = screen.getByRole("main");
+    expect(main).toHaveAttribute("id", "main-content");
+    await user.tab();
+    expect(skip).toHaveFocus();
+    main.focus();
+    expect(main).toHaveFocus();
   });
 
   it("FND-01: the breadcrumb is Blueprint Studio, then the initiative name when one is open", () => {

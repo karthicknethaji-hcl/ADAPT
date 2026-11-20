@@ -27,6 +27,9 @@
 }
 
 .product {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control-min);
   color: var(--color-navy);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-bold);

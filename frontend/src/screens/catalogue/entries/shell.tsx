@@ -69,6 +69,24 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "Help open",
+        // The Help button points at the open panel (aria-controls), so the preview needs an element
+        // with that id. In the app it is the real panel.
+        render: () => (
+          <>
+            <TopBar
+              initiativeName={INITIATIVE.name}
+              actor={READY}
+              helpOpen
+              helpPanelId="p4"
+              breadcrumbLabel="Breadcrumb, preview p4"
+              onToggleHelp={noop}
+            />
+            <div id="p4" />
+          </>
+        ),
+      },
+      {
         name: "The local user is still loading",
         render: () => (
           <TopBar
@@ -91,6 +109,11 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
       "The single local user's initials and name. Profile, Preferences and Sign Out are visible, disabled, and each says Not available in this version.",
     states: [
       { name: "Ready", render: () => <UserMenu actor={READY} /> },
+      {
+        name: "Open: the local user and the three disabled items",
+        tall: true,
+        render: () => <UserMenu actor={READY} initiallyOpen />,
+      },
       { name: "The user could not be loaded", render: () => <UserMenu actor={FAILED} /> },
     ],
   },
@@ -120,6 +143,18 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
             collapsed={false}
             onToggle={noop}
             label="Main, preview: an initiative, expanded"
+          />
+        ),
+      },
+      {
+        name: "An initiative, a page current",
+        render: () => (
+          <Rail
+            initiative={INITIATIVE}
+            collapsed={false}
+            onToggle={noop}
+            label="Main, preview: an initiative, a page current"
+            previewActivePath={`/initiatives/${INITIATIVE.id}/discover`}
           />
         ),
       },

@@ -78,4 +78,41 @@ describe("EvidenceBlock", () => {
     expect(term("Source")).toHaveTextContent("Not recorded");
     expect(term("Location")).toHaveTextContent("Not recorded");
   });
+
+  it("FND-06, FND-09: a value that is not recorded says Not recorded, never a guess", () => {
+    render(
+      <EvidenceBlock
+        {...BASE}
+        basis={null}
+        confidence={null}
+        provenance={null}
+        verification={null}
+      />,
+    );
+    for (const name of ["Basis", "Confidence", "Provenance", "Verification"]) {
+      expect(term(name)).toHaveTextContent("Not recorded");
+    }
+  });
+
+  it("FND-06: a unit a person added with no reason on file says the reason is Not recorded", () => {
+    render(<EvidenceBlock {...BASE} excerpt="" provenance="Manual" />);
+    expect(screen.getByText(/Added by you. Your reason:/)).toHaveTextContent("Not recorded");
+  });
+
+  it("FND-17: the block is named by its own heading, so two on one page are not both just Evidence", () => {
+    render(
+      <>
+        <EvidenceBlock {...BASE} />
+        <EvidenceBlock {...BASE} sourceId="S2" />
+      </>,
+    );
+    const blocks = screen.getAllByRole("region", { name: "Evidence" });
+    expect(blocks).toHaveLength(2);
+    for (const block of blocks) {
+      const label = block.getAttribute("aria-labelledby");
+      expect(label).not.toBeNull();
+      expect(block.querySelector(`[id="${label}"]`)).toHaveTextContent("Evidence");
+      expect(block).not.toHaveAttribute("aria-label");
+    }
+  });
 });

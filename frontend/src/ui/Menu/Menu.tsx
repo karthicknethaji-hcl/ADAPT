@@ -29,7 +29,8 @@ interface MenuProps {
   align?: "start" | "end";
   /** Text above the items that is not itself an action, such as the user's name. */
   header?: ReactNode;
-  /** Open on first render. For the catalogue and tests; a screen leaves it closed. */
+  /** Open on first render and kept open: it takes no focus and ignores a press outside, so the
+   * catalogue can keep showing it. A screen leaves it closed. Using the trigger ends it. */
   initiallyOpen?: boolean;
 }
 
@@ -44,6 +45,8 @@ export function Menu({
 }: MenuProps) {
   const base = useId();
   const [open, setOpen] = useState(initiallyOpen);
+  const pinned = useRef(initiallyOpen);
+  const focusFirstItem = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -57,15 +60,18 @@ export function Menu({
     if (returnFocus) trigger.current?.focus();
   }
 
-  // Move focus to the first item once the menu is on screen.
+  // Move focus to the first item once the menu is on screen, when a person opened it. A menu that
+  // starts open (the catalogue) must not take focus from the page on load.
   useEffect(() => {
-    if (open) itemRefs.current[0]?.focus();
+    if (open && focusFirstItem.current) itemRefs.current[0]?.focus();
+    focusFirstItem.current = false;
   }, [open]);
 
   // A press anywhere outside closes it.
   useEffect(() => {
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
+      if (pinned.current) return;
       if (root.current && event.target instanceof Node && !root.current.contains(event.target)) {
         setOpen(false);
       }
@@ -77,6 +83,8 @@ export function Menu({
   function onTriggerKeyDown(event: KeyboardEvent) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
+      pinned.current = false;
+      focusFirstItem.current = true;
       setOpen(true);
     }
   }
@@ -126,7 +134,11 @@ export function Menu({
         aria-expanded={open}
         aria-controls={open ? `${base}-menu` : undefined}
         className={cx(styles.trigger, triggerShape === "avatar" ? styles.avatar : styles.icon)}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          pinned.current = false;
+          focusFirstItem.current = !open;
+          setOpen(!open);
+        }}
         onKeyDown={onTriggerKeyDown}
       >
         {triggerContent}
@@ -166,7 +178,8 @@ export function Menu({
                     {item.label}
                   </span>
                   {item.disabled && item.disabledReason ? (
-                    <span id={reasonId} className={styles.reason}>
+                    // Part of the description, not the name: read once, after the label.
+                    <span id={reasonId} aria-hidden="true" className={styles.reason}>
                       {item.disabledReason}
                     </span>
                   ) : null}

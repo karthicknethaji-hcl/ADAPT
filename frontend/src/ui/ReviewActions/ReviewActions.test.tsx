@@ -62,4 +62,19 @@ describe("ReviewActions", () => {
     rerender(<ReviewActions review="edited" />);
     await user.click(screen.getByRole("button", { name: "Accept" }));
   });
+
+  it("FND-17: with a unit label the group and every button name the unit, for a page of hundreds", () => {
+    render(<ReviewActions review="accepted" unitLabel="STEP-0042 Request a permit" />);
+    expect(
+      screen.getByRole("group", { name: "Review actions for STEP-0042 Request a permit" }),
+    ).toBeInTheDocument();
+    for (const name of [
+      "Edit STEP-0042 Request a permit",
+      "Reject STEP-0042 Request a permit",
+      "Reset Review of STEP-0042 Request a permit",
+      "Comment on STEP-0042 Request a permit",
+    ]) {
+      expect(screen.getByRole("button", { name }), name).toBeInTheDocument();
+    }
+  });
 });

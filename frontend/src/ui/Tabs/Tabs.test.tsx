@@ -51,4 +51,20 @@ describe("Tabs", () => {
     await userEvent.setup().click(screen.getByRole("tab", { name: "Gaps" }));
     expect(onChange).toHaveBeenCalledWith("c");
   });
+
+  it("FND-17: each tab names its panel with aria-controls, and the panel names the tab back", () => {
+    render(<Tabs label="x" tabs={TABS} />);
+    const tab = screen.getByRole("tab", { name: "Fit-Gap" });
+    const panelId = tab.getAttribute("aria-controls");
+    const panel = screen.getByRole("tabpanel", { name: "Fit-Gap" });
+    expect(panelId).toBe(panel.id);
+    expect(panel).toHaveAttribute("aria-labelledby", tab.id);
+  });
+
+  it("FND-17: a selected id that matches no tab falls back to the first, so the list is not lost to the keyboard", () => {
+    render(<Tabs label="x" tabs={TABS} value="no-such-tab" onChange={() => {}} />);
+    expect(screen.getByRole("tab", { name: "Fit-Gap" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("tab", { name: "Fit-Gap" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Fit-gap panel")).toBeInTheDocument();
+  });
 });

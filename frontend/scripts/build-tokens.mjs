@@ -12,7 +12,7 @@ export const TOKENS_JSON = join(root, "src/ui/tokens/tokens.json");
 export const TOKENS_CSS = join(root, "src/ui/tokens/tokens.css");
 
 // The token groups that become variables, in output order. allowedPairs does not.
-const GROUPS = [
+export const GROUPS = [
   "color",
   "font-family",
   "font-size",
@@ -24,6 +24,7 @@ const GROUPS = [
   "border-width",
   "shadow",
   "z",
+  "breakpoint",
   "motion",
 ];
 

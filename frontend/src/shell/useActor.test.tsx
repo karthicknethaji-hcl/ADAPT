@@ -48,14 +48,24 @@ describe("useActor", () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
-  it("an answer that arrives after the screen has gone is ignored", async () => {
-    let resolve: (actor: client.Actor) => void = () => {};
+  it("an answer to an old request never replaces the answer to the newer one", async () => {
+    const resolvers: ((actor: client.Actor) => void)[] = [];
     vi.spyOn(client, "getActor").mockImplementation(
-      () => new Promise<client.Actor>((done) => (resolve = done)),
+      () => new Promise<client.Actor>((done) => resolvers.push(done)),
     );
-    const { unmount } = renderHook(() => useActor());
-    unmount();
-    resolve({ id: "local", name: "Local user", initials: "LU" });
-    await Promise.resolve(); // nothing to assert beyond: it must not throw or warn
+    const { result } = renderHook(() => useActor());
+    act(() => result.current.retry()); // the first request is now stale
+    await waitFor(() => expect(resolvers).toHaveLength(2));
+    await act(async () => {
+      resolvers[1]?.({ id: "local", name: "Newer answer", initials: "NA" });
+    });
+    await waitFor(() => expect(result.current.actor.status).toBe("ready"));
+    await act(async () => {
+      resolvers[0]?.({ id: "local", name: "Stale answer", initials: "SA" });
+    });
+    expect(result.current.actor).toEqual({
+      status: "ready",
+      actor: { id: "local", name: "Newer answer", initials: "NA" },
+    });
   });
 });

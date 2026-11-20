@@ -1,3 +1,8 @@
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .table {
   width: 100%;
   color: var(--color-text);
@@ -13,6 +18,11 @@
   color: var(--color-text);
   text-align: left;
   vertical-align: middle;
+  border-top: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.cell.header {
+  border-top: 0;
 }
 
 .header {

@@ -16,7 +16,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { loadTokens, readOrEmpty, renderCss, valueOf } from "./build-tokens.mjs";
+import { GROUPS, loadTokens, readOrEmpty, renderCss, valueOf } from "./build-tokens.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -25,17 +25,25 @@ const COLOUR_PROPERTY =
 const BORDER_PROPERTY = /^(border(-(top|right|bottom|left))?(-color)?|outline(-color)?)$/;
 const RADIUS_PROPERTY = /^border(-(top|bottom)-(left|right))?-radius$/;
 const KEYWORD = /^(inherit|initial|unset|currentcolor|transparent|none)$/i;
-const NAMED_COLOURS = new Set(
+// In a colour property, a word that is none of these is a colour name we have not heard of (the
+// CSS list has 148 of them), so the check is a whitelist of what may stand beside a colour token:
+// keywords, line styles and widths. Anything else is refused.
+const NON_COLOUR_WORDS = new Set(
   (
-    "white black red green blue gray grey orange yellow purple pink brown navy teal silver gold " +
-    "maroon lime aqua cyan magenta olive fuchsia indigo violet crimson coral tomato salmon " +
-    "khaki beige ivory lavender plum orchid turquoise"
+    "inherit initial unset revert currentcolor transparent none solid dashed dotted double hidden " +
+    "groove ridge inset outset thin medium thick underline overline line-through wavy " +
+    "no-repeat repeat repeat-x repeat-y center top bottom left right cover contain fixed scroll " +
+    "auto normal"
   ).split(" "),
 );
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 const FUNCTION_COLOUR = /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
-const RAW_SIZE = /(?<![\w.-])(\d*\.?\d+)(px|rem|em|pt)\b/g;
-const EXTERNAL_URL = /(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}|@import\b/i;
+// A length such as 4px or -4px (negative values are raw sizes too).
+const RAW_SIZE = /(?<![\w.])-?(\d*\.?\d+)(px|rem|em|pt)\b/g;
+const RAW_DURATION = /(?<![\w.-])(\d*\.?\d+)(ms|s)\b/g;
+const NETWORK_ADDRESS =
+  /(?:https?:)?\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}|https?:\/\/(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:]+\])|@import\b/i;
+const EXTERNAL_URL = NETWORK_ADDRESS;
 
 /** Blank out comments but keep every newline, so offsets still map to line numbers. */
 function blankComments(text, pattern) {
@@ -103,6 +111,7 @@ function pairSets(tokens) {
     textForegrounds: new Set(text.map(([foreground]) => foreground)),
     anyPairs: new Set([...text, ...borderKinds].map(pair)),
     borderForegrounds: new Set(borderKinds.map(([foreground]) => foreground)),
+    controlBorderForegrounds: new Set(rest["control-border"].map(([foreground]) => foreground)),
   };
 }
 
@@ -120,6 +129,30 @@ function* cssRules(css) {
   }
 }
 
+/** Offsets of every rule nested inside another style rule (CSS nesting). The check reads flat
+ * rules only, so a nested one would hide its outer declarations from it. @media and @supports may
+ * hold rules; a style rule may not hold one. */
+function nestedRuleOffsets(css) {
+  const offsets = [];
+  const stack = [];
+  let start = 0;
+  for (let index = 0; index < css.length; index += 1) {
+    const char = css[index];
+    if (char === "{") {
+      const selector = css.slice(start, index).trim();
+      if (stack.length > 0 && stack[stack.length - 1] === "style") offsets.push(index);
+      stack.push(selector.startsWith("@") ? "at" : "style");
+      start = index + 1;
+    } else if (char === "}") {
+      stack.pop();
+      start = index + 1;
+    } else if (char === ";") {
+      start = index + 1;
+    }
+  }
+  return offsets;
+}
+
 function checkCss(file, css, tokens, sets) {
   const found = [];
   const clean = blankComments(css, /\/\*[\s\S]*?\*\//g);
@@ -133,41 +166,78 @@ function checkCss(file, css, tokens, sets) {
       "no network address or @import in CSS: fonts and icons load from the app (FND-16)",
     );
   }
-  const groupNames = Object.keys(tokens).filter((name) => typeof tokens[name] === "object");
+  for (const offset of nestedRuleOffsets(clean)) {
+    add(
+      offset,
+      "nested-rule",
+      "a rule inside a rule (CSS nesting) is not supported by the style check: write flat selectors",
+    );
+  }
+  // A media query cannot read a variable, so its width is written out and must be a breakpoint.
+  const breakpoints = new Set(
+    Object.values(tokens.breakpoint ?? {}).map((entry) => valueOf(entry)),
+  );
+  for (const media of clean.matchAll(/@media([^{]*)\{/g)) {
+    for (const size of media[1].matchAll(/(\d*\.?\d+)(px|rem|em)\b/g)) {
+      if (!breakpoints.has(size[0])) {
+        add(
+          media.index,
+          "raw-breakpoint",
+          `@media width ${size[0]} is not a breakpoint in tokens.json (${[...breakpoints].join(", ") || "none"})`,
+        );
+      }
+    }
+  }
+  const groupNames = GROUPS;
   // A backdrop colour that only dims what is behind it. It carries no text, so it takes no pair.
   const overlays = new Set(tokens.overlay ?? []);
   for (const { selector, body, bodyOffset } of cssRules(clean)) {
     if (selector.startsWith("@")) continue;
+    const isControl = /input|select|textarea|control|segment/i.test(selector);
     const background = [];
     const foreground = [];
     const borders = [];
     let ruleOffset = bodyOffset;
     for (const declaration of body.matchAll(/([a-zA-Z-]+)\s*:\s*([^;]+);?/g)) {
       const property = declaration[1].toLowerCase();
-      const value = declaration[2].trim();
+      const value = declaration[2].replace(/\s*!important\s*$/i, "").trim();
       const offset = bodyOffset + declaration.index;
       ruleOffset = offset;
-      // Unknown tokens: every var(--x) must name a token that tokens.json defines.
-      for (const use of value.matchAll(/var\(--([a-z0-9-]+)\)/g)) {
+      if (property.startsWith("--")) {
+        add(
+          offset,
+          "custom-property",
+          `${property}: custom properties are declared in tokens.json only (npm run tokens)`,
+        );
+        continue;
+      }
+      // Unknown tokens: every var(--x) must name a token that tokens.json defines, and none may
+      // carry a fallback, which would hide a token that is missing.
+      for (const use of value.matchAll(/var\(--([a-z0-9-]+)\s*([,)])/g)) {
         const group = groupNames.find((g) => use[1].startsWith(`${g}-`));
         const known = group && use[1].slice(group.length + 1) in tokens[group];
         if (!known) add(offset, "unknown-token", `var(--${use[1]}) is not a token in tokens.json`);
+        if (use[2] === ",") {
+          add(offset, "var-fallback", `var(--${use[1]}, ...) has a fallback: remove it`);
+        }
       }
-      const withoutVars = value.replace(/var\([^)]*\)/g, " ");
+      // Only var(--x) with no fallback is stripped; the text of a fallback stays and is checked.
+      const withoutVars = value.replace(/var\(--[a-z0-9-]+\s*\)/g, " ");
       let flagged = false;
+      // A raw colour is a fault in any property: a gradient, a text shadow, a filter.
+      for (const hex of withoutVars.match(HEX) ?? []) {
+        add(offset, "raw-colour", `${hex} in ${property}: ${colourHint(hex, tokens)}`);
+        flagged = true;
+      }
+      if (FUNCTION_COLOUR.test(withoutVars)) {
+        add(offset, "raw-colour", `a colour function in ${property}: use a colour token`);
+        flagged = true;
+      }
       if (COLOUR_PROPERTY.test(property)) {
-        const words = withoutVars.split(/[\s,/]+/).filter(Boolean);
-        for (const hex of withoutVars.match(HEX) ?? []) {
-          add(offset, "raw-colour", `${hex} in ${property}: ${colourHint(hex, tokens)}`);
-          flagged = true;
-        }
-        if (FUNCTION_COLOUR.test(withoutVars)) {
-          add(offset, "raw-colour", `a colour function in ${property}: use a colour token`);
-          flagged = true;
-        }
-        for (const word of words) {
-          if (NAMED_COLOURS.has(word.toLowerCase()) && !KEYWORD.test(word)) {
-            add(offset, "raw-colour", `the colour name ${word} in ${property}: use a colour token`);
+        for (const word of withoutVars.split(/[\s,/]+/).filter(Boolean)) {
+          const isWordOnly = /^[a-z][a-z-]*$/i.test(word);
+          if (isWordOnly && !NON_COLOUR_WORDS.has(word.toLowerCase()) && !KEYWORD.test(word)) {
+            add(offset, "raw-colour", `${word} in ${property} is not a colour token: use one`);
             flagged = true;
           }
         }
@@ -214,6 +284,36 @@ function checkCss(file, css, tokens, sets) {
         add(offset, "raw-z-index", "z-index must be a z token");
         flagged = true;
       }
+      if (property === "font" && value !== "inherit") {
+        add(
+          offset,
+          "raw-font",
+          "the font shorthand hides raw values: set each font property from tokens",
+        );
+        flagged = true;
+      }
+      if (
+        (property === "line-height" || property === "font-weight") &&
+        !new RegExp(`^(var\\(--${property}-[a-z0-9-]+\\)|inherit|normal)$`).test(value)
+      ) {
+        add(
+          offset,
+          `raw-${property}`,
+          `${property} ${value}: use var(--${property}-...) from tokens.json`,
+        );
+        flagged = true;
+      }
+      if (/^(transition|animation)(-(duration|delay))?$/.test(property)) {
+        for (const time of withoutVars.matchAll(RAW_DURATION)) {
+          if (parseFloat(time[1]) === 0) continue;
+          add(
+            offset,
+            "raw-duration",
+            `${time[0]} in ${property}: use var(--motion-...) from tokens.json`,
+          );
+          flagged = true;
+        }
+      }
       if (!flagged) {
         for (const size of withoutVars.matchAll(RAW_SIZE)) {
           const px = size[2] === "px" ? parseFloat(size[1]) : parseFloat(size[1]) * 16;
@@ -250,6 +350,14 @@ function checkCss(file, css, tokens, sets) {
       }
     }
     for (const border of borders) {
+      if (isControl && !sets.controlBorderForegrounds.has(border)) {
+        add(
+          ruleOffset,
+          "colour-pair",
+          `${selector}: a control's border must be a control-border colour (3:1 on white); --color-${border} is not one`,
+        );
+        continue;
+      }
       if (background.length > 0) {
         for (const bg of background) {
           if (border !== bg && !sets.anyPairs.has(`${border}|${bg}`)) {
@@ -277,14 +385,19 @@ function checkScript(file, source) {
   const clean = blankComments(source, /\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/[^\n]*/g);
   const add = (offset, rule, message) =>
     found.push({ file, line: lineAt(clean, offset), rule, message });
-  for (const match of clean.matchAll(HEX)) {
+  // A string that is a whole colour. "QA#120" and "Rule #404 failed" are text, not colours.
+  for (const match of clean.matchAll(/(["'`])#[0-9a-fA-F]{3,8}\1/g)) {
     add(match.index, "raw-colour", `${match[0]} in code: use a token through a CSS class`);
   }
   for (const match of clean.matchAll(/\b(rgba?|hsla?)\(/g)) {
     add(match.index, "raw-colour", "a colour function in code: use a token through a CSS class");
   }
+  // A string that is a whole length, in any file, the layout components included.
+  for (const match of clean.matchAll(/(["'`])-?\d*\.?\d+(px|rem|em|pt)\1/g)) {
+    add(match.index, "raw-size", `${match[0]} in code: use a token through a CSS class`);
+  }
   if (!file.startsWith("src/ui/layout/")) {
-    for (const match of clean.matchAll(/\bstyle\s*=\s*[{"']/g)) {
+    for (const match of clean.matchAll(/\bstyle\s*[=:]\s*[{"'\w]/g)) {
       add(
         match.index,
         "inline-style",
@@ -292,12 +405,22 @@ function checkScript(file, source) {
       );
     }
   }
+  // Setting a style from code, in any file (the layout components take props, never this).
+  for (const match of clean.matchAll(/\.style\s*(\.|\[|=)|setAttribute\(\s*["'`]style["'`]/g)) {
+    add(
+      match.index,
+      "inline-style",
+      "styles are not set from code: use a CSS class and a token (FND-24)",
+    );
+  }
   if (!file.startsWith("src/ui/Icon/")) {
     for (const match of clean.matchAll(/<svg\b/g)) {
       add(match.index, "inline-svg", "icons come from the Icon component (FND-25)");
     }
   }
-  for (const match of clean.matchAll(/https?:\/\/[a-z0-9.-]+\.[a-z]{2,}/gi)) {
+  for (const match of clean.matchAll(
+    new RegExp(NETWORK_ADDRESS.source.replace("|@import\\b", ""), "gi"),
+  )) {
     add(
       match.index,
       "external-url",
@@ -310,7 +433,9 @@ function checkScript(file, source) {
 function checkHtml(file, html) {
   const clean = blankComments(html, /<!--[\s\S]*?-->/g);
   const found = [];
-  for (const match of clean.matchAll(/https?:\/\/[a-z0-9.-]+\.[a-z]{2,}/gi)) {
+  for (const match of clean.matchAll(
+    new RegExp(NETWORK_ADDRESS.source.replace("|@import\\b", ""), "gi"),
+  )) {
     found.push({
       file,
       line: lineAt(clean, match.index),

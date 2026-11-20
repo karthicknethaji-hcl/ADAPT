@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../../test/axe";
 import { KebabMenu } from "../KebabMenu/KebabMenu";
-import type { MenuItem } from "./Menu";
+import { Menu, type MenuItem } from "./Menu";
 
 function items(overrides: Partial<Record<string, Partial<MenuItem>>> = {}): MenuItem[] {
   return [
@@ -118,7 +118,8 @@ describe("Menu", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "Actions" }));
-    const item = screen.getByRole("menuitem", { name: /Sign Out/ });
+    // The reason is the description, not part of the name: a screen reader reads it once.
+    const item = screen.getByRole("menuitem", { name: "Sign Out" });
     expect(item).toHaveAttribute("aria-disabled", "true");
     expect(item).toHaveAccessibleDescription("Not available in this version");
     expect(screen.getByText("Not available in this version")).toBeVisible();
@@ -126,5 +127,27 @@ describe("Menu", () => {
     await user.keyboard("{Enter}");
     expect(onSelect).not.toHaveBeenCalled();
     expect(screen.getByRole("menu")).toBeInTheDocument(); // nothing opened, nothing closed
+  });
+
+  it("FND-17: a menu that starts open (the catalogue) takes no focus and survives a press outside", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <Menu triggerLabel="Pinned" triggerContent="x" items={items()} initiallyOpen />
+      </>,
+    );
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Rename" })).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    // Using the trigger ends the preview behaviour: it closes, and reopens as a normal menu.
+    await user.click(screen.getByRole("button", { name: "Pinned" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Pinned" }));
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });

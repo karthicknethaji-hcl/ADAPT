@@ -70,6 +70,12 @@ for (const [path, entry] of Object.entries(lock.packages)) {
   });
 }
 
+if (rows.length === 0) {
+  // A report of nothing would pass, and mean nothing: the packages are not installed.
+  console.error("No installed packages were found. Run npm ci in frontend/, then run this again.");
+  process.exit(1);
+}
+
 const counts = new Map();
 for (const row of rows) {
   const key = `${row.licence} (${row.dev ? "dev" : "shipped"})`;

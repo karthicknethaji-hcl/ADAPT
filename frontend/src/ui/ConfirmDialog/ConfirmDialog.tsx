@@ -1,12 +1,13 @@
 // A confirm dialog guards every delete and states what is removed and whether it can be undone
 // (spec 01 FND-05). It traps focus, starts on Cancel so a stray Enter does not delete, closes on
-// Escape, and gives focus back to the control that opened it.
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+// Escape (wherever focus is), makes the rest of the page inert, and gives focus back to the control
+// that opened it, or to the page content if that control is gone.
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../Button/Button";
 import { Heading } from "../Heading/Heading";
 import { Text } from "../Text/Text";
-import { useFocusTrap } from "../useFocusTrap";
+import { useFocusTrap, useInertOutside } from "../useFocusTrap";
 import styles from "./ConfirmDialog.module.css";
 
 interface ConfirmDialogProps {
@@ -41,17 +42,32 @@ function OpenDialog({
   const descriptionId = useId();
   const dialog = useRef<HTMLDivElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  useInertOutside(dialog, true);
   useFocusTrap(dialog, true, cancelButton);
 
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      onCancel();
+  // On the document, not on the dialog: clicking the title or body moves focus to <body>, and
+  // Escape must still work there.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onCancel();
     }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onCancel]);
+
+  // Cancel on a completed click on the backdrop, not on the press (WCAG 2.5.2), and not when a
+  // press began inside the dialog and ended outside it.
+  const pressedOnBackdrop = useRef(false);
+  function onBackdropMouseDown(event: MouseEvent) {
+    pressedOnBackdrop.current = event.target === event.currentTarget;
+  }
+  function onBackdropClick(event: MouseEvent) {
+    if (pressedOnBackdrop.current && event.target === event.currentTarget) onCancel();
+    pressedOnBackdrop.current = false;
   }
 
   return (
-    <div className={styles.scrim} onMouseDown={onCancel}>
+    <div className={styles.scrim} onMouseDown={onBackdropMouseDown} onClick={onBackdropClick}>
       <div
         ref={dialog}
         role="alertdialog"
@@ -59,8 +75,6 @@ function OpenDialog({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         className={styles.dialog}
-        onMouseDown={(event) => event.stopPropagation()}
-        onKeyDown={onKeyDown}
       >
         <Heading level={2} id={titleId}>
           {title}

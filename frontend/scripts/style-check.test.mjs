@@ -155,6 +155,126 @@ describe("FND-24 and FND-25: inline styles and inline icons", () => {
   });
 });
 
+describe("S-F8 the forms a first version of the check let through (frontend review, Major 1)", () => {
+  it("a negative length is a raw size", () => {
+    expect(rules(css(".a { margin: -4px; }"))).toEqual(["raw-size"]);
+    expect(rules(css(".a { top: -7px; }"))).toEqual(["raw-size"]);
+    expect(rules(css(".a { transform: translateY(-13px); }"))).toEqual(["raw-size"]);
+  });
+
+  it("a var() fallback is refused, and what it holds is checked", () => {
+    expect(rules(css(".a { color: var(--color-text, #ff0000); }"))).toEqual([
+      "var-fallback",
+      "raw-colour",
+    ]);
+    expect(rules(css(".a { padding: var(--space-2, 13px); }"))).toEqual([
+      "var-fallback",
+      "raw-size",
+    ]);
+  });
+
+  it("a custom property declared in a component stylesheet is refused", () => {
+    expect(rules(css(".a { --color-text: #ff0000; }"))).toEqual(["custom-property"]);
+  });
+
+  it("a raw colour is a fault in any property, not only the usual ones", () => {
+    expect(rules(css(".a { background-image: linear-gradient(#fff, #000); }"))).toEqual([
+      "raw-colour",
+      "raw-colour",
+    ]);
+    expect(rules(css(".a { text-shadow: 0 0 #f00; }"))).toEqual(["raw-colour"]);
+    expect(rules(css(".a { border-inline-start: 1px solid #f00; }"))).toContain("raw-colour");
+    expect(rules(css(".a { filter: drop-shadow(0 0 rgb(1, 2, 3)); }"))).toEqual(["raw-colour"]);
+  });
+
+  it("any colour name is refused, not only the ones on a short list", () => {
+    for (const name of ["darkblue", "lightgray", "gainsboro", "dimgray", "rebeccapurple"]) {
+      expect(rules(css(`.a { color: ${name}; }`)), name).toEqual(["raw-colour"]);
+    }
+    expect(
+      css(".a { border: var(--border-width-hairline) solid var(--color-border-panel); }"),
+    ).toEqual([]);
+  });
+
+  it("a rule nested in a rule is refused, so it cannot hide its outer declarations", () => {
+    const found = css(".a { color: #f00; &:hover { color: var(--color-text); } }");
+    expect(rules(found)).toContain("nested-rule");
+    expect(
+      rules(css("@media (prefers-reduced-motion: reduce) { .a { animation: none; } }")),
+    ).toEqual([]);
+  });
+
+  it("a unitless line-height or font-weight, a raw duration and the font shorthand are refused", () => {
+    expect(rules(css(".a { line-height: 1.5; }"))).toEqual(["raw-line-height"]);
+    expect(rules(css(".a { font-weight: 700; }"))).toEqual(["raw-font-weight"]);
+    expect(rules(css(".a { transition: color 200ms ease; }"))).toEqual(["raw-duration"]);
+    expect(rules(css(".a { font: 12px Arial; }"))).toEqual(["raw-font"]);
+    const ok = [
+      ".a { line-height: var(--line-height-body); font-weight: var(--font-weight-bold); }",
+      ".a { transition: color var(--motion-fast) ease; }",
+      ".a { transition: none; animation: none; }",
+      ".a { font-size: var(--font-size-sm) !important; }",
+    ];
+    for (const text of ok) expect(css(text), text).toEqual([]);
+  });
+
+  it("a control's border must be a control-border colour, not a decorative one", () => {
+    const decorative =
+      ".input { border: var(--border-width-hairline) solid var(--color-border-panel); background: var(--color-white); color: var(--color-text); }";
+    expect(rules(css(decorative))).toEqual(["colour-pair"]);
+    const control =
+      ".input { border: var(--border-width-hairline) solid var(--color-control-border); background: var(--color-white); color: var(--color-text); }";
+    expect(css(control)).toEqual([]);
+  });
+
+  it("a protocol-relative, localhost or IP address is a network address", () => {
+    expect(rules(css('.a { background: url("//cdn.example.com/x.png"); }'))).toContain(
+      "external-url",
+    );
+    expect(rules(script("const a = '//cdn.example.com/x.js';"))).toEqual(["external-url"]);
+    expect(rules(script("const a = 'http://localhost:8000/api';"))).toEqual(["external-url"]);
+    expect(rules(script("const a = 'http://127.0.0.1:8000';"))).toEqual(["external-url"]);
+    expect(
+      checkSource({
+        file: "index.html",
+        content: '<script src="//cdn.example.com/x.js"></script>',
+        tokens,
+      }),
+    ).toHaveLength(1);
+  });
+
+  it("styles set from code are refused, and a raw length string is refused even in a layout file", () => {
+    expect(rules(script("element.style.color = 'x';"))).toEqual(["inline-style"]);
+    expect(rules(script("element.style['top'] = 'x';"))).toEqual(["inline-style"]);
+    expect(rules(script("element.setAttribute('style', 'x');"))).toEqual(["inline-style"]);
+    expect(rules(script("const props = { style: { top: 1 } };"))).toEqual(["inline-style"]);
+    expect(
+      rules(script("const a = <div style={{ gap: '13px' }} />;", "src/ui/layout/Stack.tsx")),
+    ).toEqual(["raw-size"]);
+  });
+
+  it("text that merely contains a # is not a colour", () => {
+    for (const text of ["'QA#120'", "'Rule #404 failed'", "<p>Question #1001</p>", "`#${index}`"]) {
+      expect(script(`const a = ${text};`), text).toEqual([]);
+    }
+    expect(rules(script("const a = '#fff';"))).toEqual(["raw-colour"]);
+  });
+});
+
+describe("S-F8 media queries", () => {
+  it("a media width must be a breakpoint in tokens.json, because a media query cannot use a variable", () => {
+    const ok = "@media (max-width: 800px) { .a { padding: var(--space-2); } }";
+    expect(css(ok)).toEqual([]);
+    expect(rules(css("@media (max-width: 777px) { .a { padding: var(--space-2); } }"))).toEqual([
+      "raw-breakpoint",
+    ]);
+    expect(rules(css("@media (min-width: 40em) { .a { padding: var(--space-2); } }"))).toEqual([
+      "raw-breakpoint",
+    ]);
+    expect(css("@media (prefers-reduced-motion: reduce) { .a { animation: none; } }")).toEqual([]);
+  });
+});
+
 describe("the project itself", () => {
   it("S-F8: the real source tree passes", () => {
     expect(checkProject()).toEqual([]);

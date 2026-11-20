@@ -345,6 +345,29 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "Medium confidence, edited, verified by a person",
+        render: () => (
+          <EvidenceBlock
+            {...EVIDENCE}
+            confidence="Medium"
+            provenance="Edited"
+            verification="verified_by_human"
+          />
+        ),
+      },
+      {
+        name: "Values not recorded",
+        render: () => (
+          <EvidenceBlock
+            {...EVIDENCE}
+            basis={null}
+            confidence={null}
+            provenance={null}
+            verification={null}
+          />
+        ),
+      },
+      {
         name: "Rejected by a verifier",
         render: () => <EvidenceBlock {...EVIDENCE} verification="rejected" />,
       },

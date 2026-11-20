@@ -8,6 +8,7 @@
 
 .segment {
   flex: 1;
+  align-self: center;
   height: var(--size-strip);
   border-radius: var(--radius-full);
 }
@@ -19,6 +20,7 @@
 }
 
 .current {
+  height: var(--size-strip-current);
   color: var(--color-white);
   background: var(--color-purple);
   border: var(--border-width-hairline) solid var(--color-purple);

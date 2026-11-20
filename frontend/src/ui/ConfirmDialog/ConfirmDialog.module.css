@@ -18,6 +18,8 @@
   gap: var(--space-4);
   width: 100%;
   max-width: var(--size-dialog-max);
+  max-height: 100%;
+  overflow-y: auto;
   padding: var(--space-5);
   color: var(--color-text);
   background: var(--color-white);

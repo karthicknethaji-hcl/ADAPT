@@ -1,7 +1,8 @@
 // A toast confirms an action and offers Undo where undo exists (spec 01 FND-05). The region is a
 // polite live region, so a screen reader announces each toast without taking focus. A toast
 // without an action goes away by itself after a few seconds; one with Undo stays until it is used
-// or dismissed, because a timed-out chance to undo is no chance (WCAG 2.2.1).
+// or dismissed, because a timed-out chance to undo is no chance (WCAG 2.2.1). A toast that would
+// time out waits while the pointer is over it or focus is inside it, and restarts when it leaves.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ToastContext, type ToastApi, type ToastOptions } from "./ToastContext";
 import styles from "./Toast.module.css";
@@ -24,20 +25,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
 
+  const startTimer = useCallback(
+    (id: string) => {
+      timers.current.set(
+        id,
+        setTimeout(() => dismiss(id), TOAST_SECONDS * 1000),
+      );
+    },
+    [dismiss],
+  );
+
+  const pauseTimer = useCallback((id: string) => {
+    const timer = timers.current.get(id);
+    if (timer !== undefined) clearTimeout(timer);
+    timers.current.delete(id);
+  }, []);
+
   const show = useCallback(
     (options: ToastOptions) => {
       counter.current += 1;
       const id = `toast-${counter.current}`;
       setToasts((current) => [...current, { ...options, id }]);
-      if (!options.undo) {
-        timers.current.set(
-          id,
-          setTimeout(() => dismiss(id), TOAST_SECONDS * 1000),
-        );
-      }
+      if (!options.undo) startTimer(id);
       return id;
     },
-    [dismiss],
+    [startTimer],
   );
 
   useEffect(() => {
@@ -54,9 +66,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <div className={styles.region} role="region" aria-label="Notifications">
-        <div role="status" aria-live="polite" className={styles.list}>
+        {/* Not atomic: a toast that arrives is read on its own, not the whole list again. */}
+        <div role="status" aria-live="polite" aria-atomic="false" className={styles.list}>
           {toasts.map((toast) => (
-            <div key={toast.id} className={styles.toast}>
+            <div
+              key={toast.id}
+              className={styles.toast}
+              onMouseEnter={() => pauseTimer(toast.id)}
+              onMouseLeave={() => !toast.undo && startTimer(toast.id)}
+              onFocus={() => pauseTimer(toast.id)}
+              onBlur={(event) => {
+                if (!toast.undo && !event.currentTarget.contains(event.relatedTarget)) {
+                  startTimer(toast.id);
+                }
+              }}
+            >
               <span className={styles.message}>{toast.message}</span>
               {toast.undo ? (
                 <button

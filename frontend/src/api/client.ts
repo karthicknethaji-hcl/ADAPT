@@ -36,7 +36,7 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
     );
   }
   if (!response.ok) {
-    let detail = response.statusText || "No detail was given";
+    let detail: string | null = null;
     try {
       const body: unknown = await response.json();
       if (
@@ -48,14 +48,25 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
         detail = body.detail;
       }
     } catch {
-      // The body was not JSON. The status text above is the best detail there is.
+      // The body was not JSON, so the backend did not write it.
+    }
+    if (detail === null && response.status >= 500) {
+      // The dev server's proxy answers 500 with no detail when nothing is listening behind it.
+      throw new ApiError(
+        `The backend did not answer properly (HTTP ${response.status}); it may not be running. Start it with python -m app, then reload.`,
+        response.status,
+      );
     }
     throw new ApiError(
-      `The backend refused the request (HTTP ${response.status}). ${detail}`,
+      `The backend refused the request (HTTP ${response.status}). ${detail ?? (response.statusText || "No detail was given")}`,
       response.status,
     );
   }
-  return response.json();
+  try {
+    return await response.json();
+  } catch {
+    throw new ApiError("The backend answered with something that is not JSON.", response.status);
+  }
 }
 
 function isActor(value: unknown): value is Actor {

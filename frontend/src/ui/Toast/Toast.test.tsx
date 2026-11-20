@@ -91,4 +91,60 @@ describe("Toast", () => {
     expect(() => render(<Trigger />)).toThrow("ToastProvider");
     quiet.mockRestore();
   });
+
+  it("FND-05: the live region is on the page before the first toast, or a screen reader would miss it", () => {
+    setup();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("");
+    expect(screen.getByRole("region", { name: "Notifications" })).toBeInTheDocument();
+  });
+
+  it("FND-05: the region is not atomic, so a new toast does not make the old ones read again", () => {
+    setup();
+    expect(screen.getByRole("status")).toHaveAttribute("aria-atomic", "false");
+  });
+
+  it("a toast without an action goes away after six seconds, no sooner and no later", async () => {
+    setup();
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole("button", { name: "Show" }));
+    expect(TOAST_SECONDS).toBe(6);
+    act(() => {
+      vi.advanceTimersByTime(5900);
+    });
+    expect(screen.getByText("Initiative renamed.")).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.queryByText("Initiative renamed.")).toBeNull();
+  });
+
+  it("WCAG 2.2.1: a toast waits while the pointer is over it, and restarts when it leaves", async () => {
+    setup();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    const message = screen.getByText("Initiative renamed.");
+    await user.hover(message);
+    act(() => {
+      vi.advanceTimersByTime(60 * 1000);
+    });
+    expect(screen.getByText("Initiative renamed.")).toBeInTheDocument();
+    await user.unhover(message);
+    act(() => {
+      vi.advanceTimersByTime(6100);
+    });
+    expect(screen.queryByText("Initiative renamed.")).toBeNull();
+  });
+
+  it("WCAG 2.2.1: a toast waits while focus is inside it", async () => {
+    setup();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    screen.getByRole("button", { name: "Dismiss" }).focus();
+    act(() => {
+      vi.advanceTimersByTime(60 * 1000);
+    });
+    expect(screen.getByText("Initiative renamed.")).toBeInTheDocument();
+  });
 });

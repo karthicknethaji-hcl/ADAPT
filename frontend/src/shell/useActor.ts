@@ -11,7 +11,9 @@ export function useActor(): { actor: ActorState; retry: () => void } {
   useEffect(() => {
     const controller = new AbortController();
     getActor(controller.signal).then(
-      (actor) => setState({ status: "ready", actor }),
+      (actor) => {
+        if (!controller.signal.aborted) setState({ status: "ready", actor });
+      },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         setState({

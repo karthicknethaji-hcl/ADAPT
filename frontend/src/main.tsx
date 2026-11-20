@@ -2,6 +2,8 @@
 import "@fontsource/dm-sans/400.css";
 import "@fontsource/dm-sans/500.css";
 import "@fontsource/dm-sans/700.css";
+// The italic that "Not recorded" uses. Without it the browser slants the upright font itself.
+import "@fontsource/dm-sans/400-italic.css";
 import "./ui/tokens/tokens.css";
 import "./ui/global.css";
 

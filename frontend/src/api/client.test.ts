@@ -62,4 +62,20 @@ describe("getActor", () => {
     const error = await getActor(controller.signal).catch((caught: unknown) => caught);
     expect(error).not.toBeInstanceOf(ApiError);
   });
+
+  it("a 500 with no detail (the dev proxy with nothing behind it) says the backend may not be running", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 500 })));
+    const error = await getActor().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).message).toContain("may not be running");
+    expect((error as ApiError).message).toContain("python -m app");
+    expect((error as ApiError).status).toBe(500);
+  });
+
+  it("a 200 whose body is not JSON is an ApiError, not a raw SyntaxError", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(respond(200, "<html>proxy page</html>")));
+    const error = await getActor().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).message).toContain("not JSON");
+  });
 });
