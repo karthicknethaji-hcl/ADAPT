@@ -1,7 +1,9 @@
 # Secrets and local data
 .env
 .env.local
-data/
+.env.*
+!.env.example
+/data/
 engagements/
 **/engagements/
 
