@@ -3,7 +3,11 @@
 import ast
 from pathlib import Path
 
+from fastapi.testclient import TestClient
+
 from app import actor
+from app.main import create_app
+from tests.backend.helpers import loopback_client, make_settings
 
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
 
@@ -33,6 +37,28 @@ def test_U2_the_local_actor_id_is_local() -> None:
 def test_U1_the_local_user_has_the_approved_name_and_initials() -> None:
     # No spec gives these (change request item 7). Nethaji approved them for M1.
     assert (actor.LOCAL_DISPLAY_NAME, actor.LOCAL_INITIALS) == ("Local user", "LU")
+
+
+def test_U1_the_account_menu_gets_the_local_user_from_the_backend() -> None:
+    client = loopback_client(create_app(make_settings()))
+    response = client.get("/api/actor")
+    assert response.status_code == 200
+    assert response.json() == {"id": "local", "name": "Local user", "initials": "LU"}
+
+
+def test_U1_the_actor_endpoint_is_for_this_computer_only() -> None:
+    remote = TestClient(
+        create_app(make_settings()), base_url="http://localhost", client=("203.0.113.5", 1)
+    )
+    assert remote.get("/api/actor").status_code == 403
+
+
+def test_U1_the_frontend_origin_may_read_the_actor_and_no_other_origin_may() -> None:
+    client = loopback_client(create_app(make_settings(frontend_origin="http://localhost:5173")))
+    allowed = client.get("/api/actor", headers={"Origin": "http://localhost:5173"})
+    assert allowed.headers["access-control-allow-origin"] == "http://localhost:5173"
+    refused = client.get("/api/actor", headers={"Origin": "https://evil.example"})
+    assert refused.status_code == 403
 
 
 def test_U2_the_actor_is_defined_once_and_the_gateway_imports_it() -> None:

@@ -11,7 +11,23 @@ system, so no real person's name appears on screen or in a record by accident.
 
 from typing import Final
 
+from pydantic import BaseModel, ConfigDict
+
 # The fixed actor ID recorded in call logs, history entries, reviewed_by and owner fields.
 LOCAL_ACTOR: Final = "local"
 LOCAL_DISPLAY_NAME: Final = "Local user"
 LOCAL_INITIALS: Final = "LU"
+
+
+class Actor(BaseModel):
+    """What the account menu shows (USR-01): who is working, by name and initials."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    name: str
+    initials: str
+
+
+def local_actor() -> Actor:
+    return Actor(id=LOCAL_ACTOR, name=LOCAL_DISPLAY_NAME, initials=LOCAL_INITIALS)

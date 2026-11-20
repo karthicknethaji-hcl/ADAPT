@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app import config
+from app.actor import Actor, local_actor
 from app.config import Settings, load_settings
 from app.loopback_guard import LoopbackGuard
 from app.synced_folder import warn_if_synced
@@ -50,6 +51,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.get("/api/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         return HealthResponse(status="ok")
+
+    @application.get("/api/actor", response_model=Actor)
+    def actor() -> Actor:
+        """The one local user, for the account menu (spec 08 USR-01). There is no login."""
+        return local_actor()
 
     return application
 
