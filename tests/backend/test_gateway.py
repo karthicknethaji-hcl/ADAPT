@@ -355,7 +355,7 @@ def test_A1_a_reply_that_is_not_a_clean_end_is_an_error_and_is_logged_with_its_t
     assert row["output_hash"] == canonical_hash({"text": "part"})
 
 
-def _model_response(request: httpx2.Request) -> httpx2.Response:
+def model_response(request: httpx2.Request) -> httpx2.Response:
     model_id = request.url.path.rsplit("/", 1)[-1]
     return httpx2.Response(
         200,
@@ -374,7 +374,7 @@ def _model_response(request: httpx2.Request) -> httpx2.Response:
 def test_A1_model_lookup_returns_limits_and_capabilities_as_returned_and_logs_nothing(
     tmp_path: Path,
 ) -> None:
-    harness = Harness(tmp_path, _model_response)  # all three kinds use the same model string
+    harness = Harness(tmp_path, model_response)  # all three kinds use the same model string
     (info,) = harness.gateway.describe_models()
     assert len(harness.requests) == 1  # one lookup per distinct model string
     assert harness.requests[0].method == "GET"
@@ -389,7 +389,7 @@ def test_A1_model_lookup_asks_once_per_distinct_model_string_in_sorted_order(
 ) -> None:
     harness = Harness(
         tmp_path,
-        _model_response,
+        model_response,
         anthropic_model_generate="model-b",
         anthropic_model_extract="model-a",
         anthropic_model_chat="model-b",
