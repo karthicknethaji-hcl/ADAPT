@@ -4,7 +4,7 @@
 **Status:** Decision given by Nethaji in chat on 21 Nov 2026 ("Option B, trimmed"). Built as stated. No spec was edited.
 
 ## Deviation from the spec 09 M0 row
-The M0 row says the acceptance test includes "a raw hex colour fails the style check". **M0 does not meet that item.** The style check (`frontend/scripts/style-check.mjs` and its test) and the Vitest and Testing Library stack are deferred to M1, because they need the tokens and components that M1 builds.
+The M0 row says the acceptance test includes "a raw hex colour fails the style check". **M0 does not meet that item.** The style check (`frontend/scripts/style-check.mjs` and its test) and the Vitest and Testing Library stack are deferred to M1, because they need the tokens and components that M1 builds. That reason holds for the "names the token to use" half of S-F8 and for the component lint rules. It does not hold for the M0 sentence itself: a check that fails on a raw hex colour needs no tokens. The deferral stands as decided; a hex-only check could still be built in M0 if wanted.
 
 ## Consequences
 

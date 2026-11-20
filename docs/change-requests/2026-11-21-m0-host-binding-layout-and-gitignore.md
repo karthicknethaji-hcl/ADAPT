@@ -8,8 +8,13 @@
 | | |
 |---|---|
 | Built | The config loader refuses any `APP_HOST` other than `127.0.0.1` and says that no authentication exists. A test covers it (story U3, config layer only) |
-| **The gap** | The documented run command, `uvicorn app.main:app --host 127.0.0.1 --port 8000`, passes the host as a command-line flag. uvicorn takes the host from that flag, not from `APP_HOST`, so `--host 0.0.0.0` on the command line bypasses the check. The U3 scenario "then it listens on 127.0.0.1 only" is therefore not met |
+| **The gap** | The documented run command, `uvicorn app.main:app --host 127.0.0.1 --port 8000`, passes the host as a command-line flag. uvicorn takes the host from that flag, not from `APP_HOST`, so `--host 0.0.0.0` on the command line bypasses the check, and so does the `UVICORN_HOST` environment variable, which uvicorn also reads. The scenario that is not met is S-F6 scenario 3 in spec 01, "then it listens on 127.0.0.1 only". Story U3 in spec 08 reads "given the host is set to 0.0.0.0, when the backend starts, then it refuses to start and says no authentication exists". That is met when the host comes from `APP_HOST`, at `load_settings` and at `create_app()` (both tested). It is not shown through a real uvicorn start, which was not run because it would read `.env` |
 | Resolution | M1 adds a launcher module that reads the validated `APP_HOST` and starts uvicorn itself. CLAUDE.md "Run" then changes to use it. Until then CLAUDE.md says to always pass `127.0.0.1` |
+
+Related statuses, which the first version of this change request left out:
+- **FND-14: PARTIAL.** The loopback check is at config level only. The repository interface, JSON files, uploads folder and the actor on every change are M1.
+- **S-F6 scenario 3: PARTIAL.** No test starts a server, and `--host` or `UVICORN_HOST` overrides the check.
+- **`APP_PORT` has no effect.** It is read and validated, but uvicorn takes the port from the command line.
 
 ## 2. Decisions taken
 
