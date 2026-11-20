@@ -1,0 +1,4 @@
+.notRecorded {
+  color: var(--color-muted);
+  font-style: italic;
+}

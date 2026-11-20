@@ -1,0 +1,85 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  cursor: pointer;
+}
+
+.primary {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.primary:hover {
+  color: var(--color-white);
+  background: var(--color-deep-purple);
+  border: var(--border-width-chip) solid var(--color-deep-purple);
+}
+
+.secondary {
+  color: var(--color-purple);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.secondary:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.tertiary {
+  color: var(--color-purple);
+  background: transparent;
+  border: var(--border-width-chip) solid transparent;
+}
+
+.tertiary:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-tint);
+}
+
+.danger {
+  color: var(--color-red);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-red);
+}
+
+.danger:hover {
+  color: var(--color-red);
+  background: var(--color-surface);
+  border: var(--border-width-chip) solid var(--color-red);
+}
+
+.pill {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-control-border);
+  border-radius: var(--radius-full);
+}
+
+.pill:hover,
+.pressed {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+/* Disabled comes last so it wins over every variant and every hover. */
+.button:disabled,
+.button:disabled:hover {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: var(--border-width-chip) solid var(--color-control-border);
+  cursor: not-allowed;
+}

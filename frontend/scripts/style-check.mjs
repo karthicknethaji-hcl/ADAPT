@@ -134,6 +134,8 @@ function checkCss(file, css, tokens, sets) {
     );
   }
   const groupNames = Object.keys(tokens).filter((name) => typeof tokens[name] === "object");
+  // A backdrop colour that only dims what is behind it. It carries no text, so it takes no pair.
+  const overlays = new Set(tokens.overlay ?? []);
   for (const { selector, body, bodyOffset } of cssRules(clean)) {
     if (selector.startsWith("@")) continue;
     const background = [];
@@ -172,7 +174,7 @@ function checkCss(file, css, tokens, sets) {
         const names = colourTokensIn(value);
         if (property === "color") foreground.push(...names);
         else if (property === "background" || property === "background-color")
-          background.push(...names);
+          background.push(...names.filter((name) => !overlays.has(name)));
         else if (BORDER_PROPERTY.test(property)) borders.push(...names);
       }
       if (property === "font-size" && !/^(var\(--font-size-[a-z0-9-]+\)|inherit)$/.test(value)) {

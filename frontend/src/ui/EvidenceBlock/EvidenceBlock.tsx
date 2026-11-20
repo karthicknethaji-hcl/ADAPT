@@ -1,0 +1,99 @@
+// The evidence for one unit: where it came from, how sure the product is, who touched it, and
+// whether a script verified it, always in the same place and the same words (spec 01 FND-09,
+// FND-12). DISPLAY ONLY in M1: nothing here edits a unit. The first real screen is M5.
+import { Chip, type ChipVariant } from "../Chip/Chip";
+import { Heading } from "../Heading/Heading";
+import { Text } from "../Text/Text";
+import { Value } from "../Value/Value";
+import styles from "./EvidenceBlock.module.css";
+
+export type Basis = "Stated" | "Inferred";
+export type Confidence = "High" | "Medium" | "Low";
+export type Provenance = "Automated" | "Edited" | "Manual";
+export type Verification =
+  "proposed" | "verified" | "vision_spot_check_pending" | "verified_by_human" | "rejected";
+
+// The chip colour is a hint. The word beside it carries the meaning.
+const BASIS: Record<Basis, ChipVariant> = { Stated: "green", Inferred: "amber" };
+const CONFIDENCE: Record<Confidence, ChipVariant> = { High: "green", Medium: "blue", Low: "amber" };
+const PROVENANCE: Record<Provenance, ChipVariant> = {
+  Automated: "purple",
+  Edited: "blue",
+  Manual: "blue",
+};
+const VERIFICATION: Record<Verification, { variant: ChipVariant; label: string }> = {
+  proposed: { variant: "amber", label: "Proposed" },
+  verified: { variant: "green", label: "Verified" },
+  vision_spot_check_pending: { variant: "amber", label: "Spot-check pending" },
+  verified_by_human: { variant: "green", label: "Verified by a person" },
+  rejected: { variant: "red", label: "Rejected" },
+};
+
+interface EvidenceBlockProps {
+  sourceId: string;
+  location: string;
+  /** The verbatim quote. Empty means the unit has no source statement. */
+  excerpt: string;
+  basis: Basis;
+  confidence: Confidence;
+  provenance: Provenance;
+  verification: Verification;
+  /** The reason a person gave when they added a unit that no source states. */
+  addedReason?: string | null;
+  /** A legal or audit reference: it must be checked outside the product (CLAUDE.md rule 10). */
+  verifyExternally?: boolean;
+}
+
+export function EvidenceBlock({
+  sourceId,
+  location,
+  excerpt,
+  basis,
+  confidence,
+  provenance,
+  verification,
+  addedReason,
+  verifyExternally = false,
+}: EvidenceBlockProps) {
+  const verificationChip = VERIFICATION[verification];
+  return (
+    <section className={styles.block} aria-label="Evidence">
+      <Heading level={3}>Evidence</Heading>
+      {excerpt.trim() === "" ? (
+        <div className={styles.quote}>
+          <Text>Not stated in source</Text>
+          {addedReason ? <Text tone="muted">Added by you. Your reason: {addedReason}</Text> : null}
+        </div>
+      ) : (
+        <blockquote className={styles.quote}>{excerpt}</blockquote>
+      )}
+      <dl className={styles.fields}>
+        <dt>Source</dt>
+        <dd>
+          <Value value={sourceId} />
+        </dd>
+        <dt>Location</dt>
+        <dd>
+          <Value value={location} />
+        </dd>
+        <dt>Basis</dt>
+        <dd>
+          <Chip variant={BASIS[basis]}>{basis}</Chip>
+        </dd>
+        <dt>Confidence</dt>
+        <dd>
+          <Chip variant={CONFIDENCE[confidence]}>{confidence}</Chip>
+        </dd>
+        <dt>Provenance</dt>
+        <dd>
+          <Chip variant={PROVENANCE[provenance]}>{provenance}</Chip>
+        </dd>
+        <dt>Verification</dt>
+        <dd>
+          <Chip variant={verificationChip.variant}>{verificationChip.label}</Chip>
+        </dd>
+      </dl>
+      {verifyExternally ? <Chip variant="amber">Verify externally</Chip> : null}
+    </section>
+  );
+}

@@ -1,0 +1,178 @@
+// A menu button with the WAI-ARIA menu pattern (spec 01 FND-05; spec 03 HOM-14, "arrow keys").
+// The trigger opens it; Down, Up, Home and End move between items; Escape closes it and returns
+// focus to the trigger; Tab and a click outside close it. A disabled item stays in the arrow-key
+// order, announced as unavailable, and shows its reason as visible text, so nobody has to guess
+// why it does nothing (spec 08 USR-01).
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { cx } from "../cx";
+import { Icon, type IconName } from "../Icon/Icon";
+import styles from "./Menu.module.css";
+
+export interface MenuItem {
+  id: string;
+  label: string;
+  icon?: IconName;
+  danger?: boolean;
+  disabled?: boolean;
+  /** Why a disabled item is unavailable. Shown under its label. */
+  disabledReason?: string;
+  onSelect?: () => void;
+}
+
+interface MenuProps {
+  /** Names the menu button, for example "Actions for SWIFT PTW". */
+  triggerLabel: string;
+  /** What the trigger shows: an icon, or the initials in an avatar. */
+  triggerContent: ReactNode;
+  triggerShape?: "icon" | "avatar";
+  items: MenuItem[];
+  align?: "start" | "end";
+  /** Text above the items that is not itself an action, such as the user's name. */
+  header?: ReactNode;
+}
+
+export function Menu({
+  triggerLabel,
+  triggerContent,
+  triggerShape = "icon",
+  items,
+  align = "end",
+  header,
+}: MenuProps) {
+  const base = useId();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  function focusItem(index: number) {
+    itemRefs.current[(index + items.length) % items.length]?.focus();
+  }
+
+  function close(returnFocus: boolean) {
+    setOpen(false);
+    if (returnFocus) trigger.current?.focus();
+  }
+
+  // Move focus to the first item once the menu is on screen.
+  useEffect(() => {
+    if (open) itemRefs.current[0]?.focus();
+  }, [open]);
+
+  // A press anywhere outside closes it.
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (root.current && event.target instanceof Node && !root.current.contains(event.target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  function onTriggerKeyDown(event: KeyboardEvent) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setOpen(true);
+    }
+  }
+
+  function onMenuKeyDown(event: KeyboardEvent) {
+    const current = itemRefs.current.findIndex((element) => element === document.activeElement);
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        focusItem(current + 1);
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        focusItem(current - 1);
+        break;
+      case "Home":
+        event.preventDefault();
+        focusItem(0);
+        break;
+      case "End":
+        event.preventDefault();
+        focusItem(items.length - 1);
+        break;
+      case "Escape":
+        event.preventDefault();
+        close(true);
+        break;
+      case "Tab":
+        close(false);
+        break;
+    }
+  }
+
+  function choose(item: MenuItem) {
+    if (item.disabled) return;
+    close(true);
+    item.onSelect?.();
+  }
+
+  return (
+    <div ref={root} className={styles.root}>
+      <button
+        ref={trigger}
+        type="button"
+        aria-label={triggerLabel}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? `${base}-menu` : undefined}
+        className={cx(styles.trigger, triggerShape === "avatar" ? styles.avatar : styles.icon)}
+        onClick={() => setOpen((value) => !value)}
+        onKeyDown={onTriggerKeyDown}
+      >
+        {triggerContent}
+      </button>
+      {open ? (
+        <div className={cx(styles.panel, align === "end" ? styles.alignEnd : styles.alignStart)}>
+          {header ? <div className={styles.header}>{header}</div> : null}
+          <div
+            id={`${base}-menu`}
+            role="menu"
+            aria-label={triggerLabel}
+            className={styles.menu}
+            onKeyDown={onMenuKeyDown}
+          >
+            {items.map((item, index) => {
+              const reasonId = `${base}-reason-${item.id}`;
+              return (
+                <button
+                  key={item.id}
+                  ref={(element) => {
+                    itemRefs.current[index] = element;
+                  }}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  aria-disabled={item.disabled ? true : undefined}
+                  aria-describedby={item.disabled && item.disabledReason ? reasonId : undefined}
+                  className={cx(
+                    styles.item,
+                    item.danger && styles.danger,
+                    item.disabled && styles.disabled,
+                  )}
+                  onClick={() => choose(item)}
+                >
+                  <span className={styles.itemLabel}>
+                    {item.icon ? <Icon name={item.icon} /> : null}
+                    {item.label}
+                  </span>
+                  {item.disabled && item.disabledReason ? (
+                    <span id={reasonId} className={styles.reason}>
+                      {item.disabledReason}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

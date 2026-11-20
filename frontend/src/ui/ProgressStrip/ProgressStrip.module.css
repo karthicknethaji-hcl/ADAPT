@@ -1,0 +1,31 @@
+.strip {
+  display: flex;
+  gap: var(--size-segment-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.segment {
+  flex: 1;
+  height: var(--size-strip);
+  border-radius: var(--radius-full);
+}
+
+.done {
+  color: var(--color-white);
+  background: var(--color-teal);
+  border: var(--border-width-hairline) solid var(--color-teal);
+}
+
+.current {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border: var(--border-width-hairline) solid var(--color-purple);
+}
+
+.todo {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) dashed var(--color-control-border);
+}

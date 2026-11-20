@@ -1,0 +1,130 @@
+// FND-05, FND-17, HOM-14: the menu pattern, keyboard first, and a disabled item that explains itself.
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { expectNoAxeViolations } from "../../test/axe";
+import { KebabMenu } from "../KebabMenu/KebabMenu";
+import type { MenuItem } from "./Menu";
+
+function items(overrides: Partial<Record<string, Partial<MenuItem>>> = {}): MenuItem[] {
+  return [
+    { id: "rename", label: "Rename", onSelect: vi.fn(), ...overrides.rename },
+    { id: "delete", label: "Delete", danger: true, onSelect: vi.fn(), ...overrides.delete },
+    {
+      id: "share",
+      label: "Share",
+      disabled: true,
+      disabledReason: "Not available in this version",
+    },
+  ];
+}
+
+describe("Menu", () => {
+  it("is closed until the button is pressed, and the button says it opens a menu", async () => {
+    const user = userEvent.setup();
+    render(<KebabMenu label="Actions for Alpha" items={items()} />);
+    const button = screen.getByRole("button", { name: "Actions for Alpha" });
+    expect(button).toHaveAttribute("aria-haspopup", "menu");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("menu")).toBeNull();
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("menu", { name: "Actions for Alpha" })).toBeInTheDocument();
+  });
+
+  it("moves focus to the first item when it opens, and passes axe", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<KebabMenu label="Actions for Alpha" items={items()} />);
+    await user.click(screen.getByRole("button", { name: "Actions for Alpha" }));
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+    await expectNoAxeViolations(container);
+  });
+
+  it("the arrow keys, Home and End move between items and wrap", async () => {
+    const user = userEvent.setup();
+    render(<KebabMenu label="Actions" items={items()} />);
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Delete" })).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("menuitem", { name: /Share/ })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("menuitem", { name: /Share/ })).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+  });
+
+  it("ArrowDown on the closed button opens it", async () => {
+    const user = userEvent.setup();
+    render(<KebabMenu label="Actions" items={items()} />);
+    await user.tab();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+  });
+
+  it("Escape closes it and gives focus back to the button", async () => {
+    const user = userEvent.setup();
+    render(<KebabMenu label="Actions" items={items()} />);
+    const button = screen.getByRole("button", { name: "Actions" });
+    await user.click(button);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(button).toHaveFocus();
+  });
+
+  it("Tab and a press outside close it", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <KebabMenu label="Actions" items={items()} />
+        <p>Elsewhere</p>
+      </div>,
+    );
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.keyboard("{Tab}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(screen.getByText("Elsewhere"));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("choosing an item runs it and closes the menu", async () => {
+    const user = userEvent.setup();
+    const list = items();
+    render(<KebabMenu label="Actions" items={list} />);
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(list[1]?.onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("USR-01: a disabled item is announced as unavailable, shows why, and does nothing", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <KebabMenu
+        label="Actions"
+        items={[
+          {
+            id: "x",
+            label: "Sign Out",
+            disabled: true,
+            disabledReason: "Not available in this version",
+            onSelect,
+          },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    const item = screen.getByRole("menuitem", { name: /Sign Out/ });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(item).toHaveAccessibleDescription("Not available in this version");
+    expect(screen.getByText("Not available in this version")).toBeVisible();
+    await user.click(item);
+    await user.keyboard("{Enter}");
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu")).toBeInTheDocument(); // nothing opened, nothing closed
+  });
+});

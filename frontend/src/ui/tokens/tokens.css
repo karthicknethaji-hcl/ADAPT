@@ -59,6 +59,8 @@
   --size-content-max: 1200px;
   --size-menu-min: 220px;
   --size-dialog-max: 520px;
+  --size-card-min: 300px;
+  --size-field-max: 560px;
   --size-toast-max: 440px;
   --size-bar: 8px;
   --size-strip: 6px;
