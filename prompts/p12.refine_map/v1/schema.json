@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p12.refine_map output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["message", "needs_clarification", "proposals", "flags"],
+  "properties": {
+    "message": { "type": "string", "minLength": 1, "maxLength": 800 },
+    "needs_clarification": { "type": ["string", "null"], "maxLength": 300 },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["op", "target_ids", "reason"],
+        "properties": {
+          "op": { "type": "string", "enum": ["add", "rename", "move", "remove", "split", "merge"] },
+          "target_ids": { "type": "array", "items": { "type": "string" } },
+          "new_name": { "type": ["string", "null"], "maxLength": 120 },
+          "new_parent_id": { "type": ["string", "null"] },
+          "new_nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["temp_id", "level", "name", "parent_id", "why"],
+              "properties": {
+                "temp_id": { "type": "string", "pattern": "^new-[0-9]+$" },
+                "level": { "type": "integer", "minimum": 2, "maximum": 4 },
+                "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "parent_id": { "type": "string" },
+                "why": { "type": "string", "minLength": 1, "maxLength": 300 }
+              }
+            }
+          },
+          "removes_node_count": { "type": ["integer", "null"], "minimum": 0 },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_id", "location", "quote"],
+              "properties": {
+                "source_id": { "type": "string" },
+                "location": { "type": "string" },
+                "quote": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "text"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["embedded_instruction"] },
+          "text": { "type": "string", "maxLength": 400 }
+        }
+      }
+    }
+  }
+}

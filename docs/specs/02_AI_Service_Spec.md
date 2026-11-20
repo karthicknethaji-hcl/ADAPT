@@ -168,6 +168,8 @@ That is 17 prompts. The split of P-08 into four and P-12 into four is my proposa
 | `id_resolves` | Every referenced ID exists |
 | `count_equals` | Counts equal the declared totals |
 | `one_parent` | A unit has exactly one L3; an L4 tag is a child of its L3 |
+| `structure_four_levels` and map checks [P] | Exactly one level-1 root; every other node has a parent exactly one level above; unique IDs; no duplicate sibling names; every node has a reason |
+| `forbidden_terms_absent` [P] | None of the excluded terms (maturity, archetype, big rock, investment bucket, TCO, ROI and similar) appear in generated output |
 **Known limits to show, not hide [F: seed doc 07]:** matching is word-level, not meaning; semantic correctness of judgements (RACI C and I) is not verified by script; vision-read pages need a person.
 
 ### 4.4 Run record [P]

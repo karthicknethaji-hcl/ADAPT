@@ -39,7 +39,7 @@
 | Phase strip: Collect Evidence, Assess, Validate Findings, Approve Baseline | Fixed [F: prototype] | Nethaji |
 | Source roles: As-Is, Reference, Target, Brief | Fixed [F: prototype] | Nethaji |
 | Findings tabs: Process Map, Roles and RACI, Map vs Evidence, Gaps and Questions, Solution Options | Fixed [F: prototype] | Nethaji |
-| Roles and RACI: matrix, roles, rules, conflicts, questions; no permit-type switcher | Fixed [F: chat; prototype] | Nethaji |
+| Roles and RACI: three views (Matrix, Roles, Rules and Conflicts); no permit-type switcher | Fixed [F: chat; prototype render] | Nethaji |
 | Review actions: Accept, Edit (reason required), Reject, Reset, Comment | Fixed [F: prototype] | Nethaji |
 | Rules link to requirements | Fixed [F: chat]; mechanics proposed | Nethaji |
 | Coverage rule (5.2) | **Proposed** [P] | Nethaji |
@@ -74,9 +74,9 @@
 - **DIS-19** "Needs Review (n)" and "Review Next" take the user through steps still needing attention [F: prototype].
 
 **Roles and RACI tab**
-- **DIS-20** The tab has five views: Matrix, Roles, Rules, Role Conflicts, Role Questions [F: prototype].
+- **DIS-20** The tab has three views: Matrix, Roles, and Rules and Conflicts, with a search box beside them. "Rules and Conflicts" holds three sections: Rules, Role Conflicts and Role Questions [F: prototype, confirmed by rendering it].
 - **DIS-21** The Matrix has steps as rows and roles as columns. Each cell shows letters R, A, C, I. A solid letter is stated in the source, a dashed letter is inferred, and a ringed letter was added by the user. This is not conveyed by colour alone [F: prototype; spec 01 FND-17].
-- **DIS-22** Rows are flagged No A (no Accountable role stated), Joint A (more than one Accountable role), or No Role (no role stated). An "Accountable Role Coverage" summary shows counts, not percentages [F: prototype; P].
+- **DIS-22** Rows are flagged No A (no Accountable role stated), Joint A (more than one Accountable role), or No Role (no role stated). An "Accountable Role Coverage" bar with a sentence shows counts, not percentages, for example "5 of 17 steps have one Accountable role, 1 has two, 9 have none, and 2 name no role." [F: prototype render].
 - **DIS-23** A "Stated Only" toggle hides inferred letters. "Needs Review (n)" and "Review Next" work as in the Process Map [F: prototype].
 - **DIS-24** There is no permit-type switcher [F: chat]. When rows come from several permit types, each row shows its permit type in a plain column that search can filter [P: solution doc 5].
 - **DIS-25** Selecting a cell shows its evidence: role, tier, step, source, source verb quoted, assignment, basis and confidence. The user can Accept, Edit (choose letters, give a reason), Reject, Reset, and comment. An added assignment shows basis "Added by You" [F: prototype].
@@ -99,7 +99,8 @@
 - **DIS-36** The tab lists suggested products grouped by category. Each shows vendor, deployment, a fit line, "Watch out for" and "Would cover". Every suggestion is badged "Basis: General Knowledge" and "Verify Externally", and the tab says the names are illustrative general knowledge, not from the user's documents. The user can shortlist several [F: prototype; project principle].
 
 **Approve**
-- **DIS-37** "Approve Baseline" freezes the findings as a version with a version record, as in spec 04 (FRM-18), and marks dependent artefacts stale on a later change [F: prototype strip; seed gate G2].
+- **DIS-37** "Approve Discover" freezes the findings as a version with a version record, as in spec 04 (FRM-18), and marks dependent artefacts stale on a later change [F: prototype strip; seed gate G2]. It is disabled while image-read steps still need a spot-check, and the footer says how many: "2 image-read steps need a spot-check before approval. Select a step marked “To check”." "Review Next" reaches them, and "Mark This Page as Checked" clears each [F: prototype render].
+- **DIS-38** The Evidence panel is titled "Details" and opens from a tab on the right edge; Refine with AI is a bar docked at the bottom of the findings with a scope chip (for example "All steps" or "All Rows") and "Open chat" [F: prototype render].
 
 ## 4. Stories (Gherkin)
 
@@ -254,7 +255,7 @@ The prototype's standard flow plus variants stay as shown, with the variant as a
 | Approved | Baseline approved, read-only |
 | Reference run, Live | Badge per spec 01 |
 
-**Scale [U].** The BASF data has 90 steps, 24 roles, 111 RACI rows, 336 evidence units. Filtering, sticky headers and swimlane readability at that size need a test before the build is called done.
+**Scale [U].** The BASF data has 90 steps, 24 roles, 111 RACI rows, 336 evidence units. The prototype matrix has a sticky header and scrolls inside its own panel [F: render]; behaviour, filtering and swimlane readability at BASF scale are untested and need a test before the build is called done.
 
 ## 6. Non-goals
 - Choosing a target or running fit-gap (spec 06).

@@ -1,0 +1,14 @@
+{
+  "note": "Names the active version of each prompt. A change goes live by changing one line.",
+  "active": {
+    "p04.generate_capability_map": 1,
+    "p12.refine_map": 1
+  },
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "no-invented-facts": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "profiles": { "default": 1 }
+}

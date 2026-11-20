@@ -1,0 +1,77 @@
+{
+  "id": "p04.generate_capability_map",
+  "version": 1,
+  "status": "draft, untested",
+  "task_kind": "generate",
+  "pipeline": "P-04",
+  "pattern": "Gen AI with deterministic structure checks",
+  "model_task": "ANTHROPIC_MODEL_GENERATE",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "no-invented-facts": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "inputs": [
+    "initiative_name",
+    "industry",
+    "exercise_about",
+    "who_for",
+    "kpis",
+    "extra_context"
+  ],
+  "optional_inputs_render_as": "Not provided",
+  "verifiers": [
+    "schema_valid",
+    "structure_four_levels",
+    "single_root",
+    "parent_exists_one_level_up",
+    "unique_ids",
+    "no_duplicate_names_under_one_parent",
+    "why_present",
+    "forbidden_terms_absent",
+    "framework_null_or_named_with_why"
+  ],
+  "size_hint": {
+    "note": "Proposed defaults, soft limits that raise a warning, not a failure. Nethaji to confirm.",
+    "level_2_groups": [
+      4,
+      9
+    ],
+    "level_3_per_group": [
+      2,
+      5
+    ],
+    "level_4_per_capability": [
+      2,
+      5
+    ]
+  },
+  "forbidden_terms": [
+    "maturity",
+    "archetype",
+    "big rock",
+    "big rocks",
+    "investment bucket",
+    "TCO",
+    "ROI",
+    "leverage over differentiation",
+    "maximize leverage",
+    "maximise leverage",
+    "payback",
+    "savings"
+  ],
+  "golden_reference": "none. A generated map has no approved reference; it is checked by structure and human review only.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Structure rules from the L1 to L4 hierarchy in the IT blueprinting skill; maturity, archetype, big rocks and buckets deliberately excluded."
+    }
+  ],
+  "derived_placeholders": {
+    "level2_range": "from size_hint.level_2_groups",
+    "level3_range": "from size_hint.level_3_per_group",
+    "level4_range": "from size_hint.level_4_per_capability"
+  }
+}

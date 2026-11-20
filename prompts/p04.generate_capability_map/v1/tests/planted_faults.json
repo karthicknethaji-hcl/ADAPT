@@ -1,0 +1,27 @@
+{
+  "note": "For the structure verifier, not the model. Apply each mutation to the valid base map and expect the named verifier to fail. Each fault must be caught on its own.",
+  "base_valid": {
+    "framework": { "name": null, "why": "Structured from the general logic of the area.", "basis": "General knowledge", "verify_externally": true },
+    "nodes": [
+      { "id": "1", "level": 1, "name": "Order management", "parent_id": null, "why": "The area being examined." },
+      { "id": "1.1", "level": 2, "name": "Capture orders", "parent_id": "1", "why": "Orders must be received before anything else can happen." },
+      { "id": "1.1.1", "level": 3, "name": "Receive an order", "parent_id": "1.1", "why": "The point where demand enters." },
+      { "id": "1.1.1.1", "level": 4, "name": "Check the order is complete", "parent_id": "1.1.1", "why": "Incomplete orders cause rework later." }
+    ],
+    "notes": [],
+    "flags": []
+  },
+  "faults": [
+    { "id": "f01", "mutation": "set node 1.1.1 parent_id to '1' (skips a level)", "expect_fail": "parent_exists_one_level_up" },
+    { "id": "f02", "mutation": "add a second node with level 1 and parent_id null", "expect_fail": "single_root" },
+    { "id": "f03", "mutation": "add a sibling under 1.1 with the same name as 1.1.1 at the same level", "expect_fail": "no_duplicate_names_under_one_parent" },
+    { "id": "f04", "mutation": "set parent_id of 1.1.1.1 to '9.9.9'", "expect_fail": "parent_exists_one_level_up" },
+    { "id": "f05", "mutation": "set level of 1.1.1 to 2 while id stays '1.1.1'", "expect_fail": "structure_four_levels" },
+    { "id": "f06", "mutation": "set why of 1.1 to an empty string", "expect_fail": "why_present" },
+    { "id": "f07", "mutation": "rename 1.1.1 to 'Assess maturity of order receipt'", "expect_fail": "forbidden_terms_absent" },
+    { "id": "f08", "mutation": "set an id to 'A.1'", "expect_fail": "schema_valid" },
+    { "id": "f09", "mutation": "set framework.name to a string and framework.why to an empty string", "expect_fail": "framework_null_or_named_with_why" },
+    { "id": "f10", "mutation": "duplicate id '1.1' on two nodes", "expect_fail": "unique_ids" },
+    { "id": "f11", "mutation": "remove all level 4 nodes", "expect_fail": "structure_four_levels" }
+  ]
+}

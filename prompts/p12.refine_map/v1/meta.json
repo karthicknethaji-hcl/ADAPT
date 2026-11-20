@@ -1,0 +1,33 @@
+{
+  "id": "p12.refine_map",
+  "version": 1,
+  "status": "draft, untested",
+  "task_kind": "chat",
+  "pipeline": "P-12",
+  "pattern": "Augmented LLM workflow (scoped retrieval, schema-bound proposal, verifier, human Apply)",
+  "model_task": "ANTHROPIC_MODEL_CHAT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "no-invented-facts": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "inputs": ["scope_label", "scope_ids", "map_json", "recent_messages", "user_message"],
+  "context_built_by": "the system from stored data, never by the model (spec 02, AIS-18)",
+  "verifiers": [
+    "schema_valid",
+    "targets_within_scope",
+    "parents_exist_one_level_up",
+    "levels_preserved",
+    "no_duplicate_names_under_one_parent",
+    "removes_node_count_matches",
+    "forbidden_terms_absent",
+    "evidence_quotes_verified_if_present"
+  ],
+  "suggested_prompt_chips": ["Add a missing capability", "Use our own terminology", "Split this capability", "Merge duplicates"],
+  "golden_reference": "none; hand-made expected results for synthetic cases",
+  "changelog": [
+    { "version": 1, "note": "First draft. Operations follow the prototype's suggested prompts: add, terminology, split, merge, plus move and remove." }
+  ]
+}

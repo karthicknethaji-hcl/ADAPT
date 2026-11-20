@@ -66,6 +66,8 @@
 - **FRM-11** The structure check (stage 5) is a script: exactly four levels, unique numbering, every node below level 1 has one parent, no duplicate names under one parent. A map that fails is not shown as complete; the failure is named and Retry offered [P: seed "counts equal declared constants"].
 - **FRM-12** A generated map is a hypothesis. Each generated node carries basis Inferred, provenance Automated, and a short "why it is here" line, and the screen says the content is general knowledge, not from the user's documents [F: seed "treat AI-proposed hierarchy as Hypothesis"; prototype "why" text; P].
 - **FRM-13** Generated and imported maps use the same screen, with the same four levels.
+- **FRM-22** **Industry framework.** The generator is industry agnostic. From the initiative's industry and subject it chooses a recognised public process or capability framework to structure the map, if one fits, and says which one and why. If none fits it says so; it never invents one. The choice is shown on the map banner as "Structured using <framework>: general knowledge, verify externally", or "No recognised framework used". A framework the user names in "Anything else we should know?" takes priority. In v1 the product does not fetch or store framework text; the model uses the framework as a guide only [F: chat decision; P: mechanics].
+- **FRM-23** **Honest stages.** The five stage names in FRM-09 must match real steps the product performs. If generation is one model call, the screen shows the real steps (reading inputs, generating, parsing, checking structure) rather than five invented stages. Decision open (see 8).
 
 **Review the map**
 - **FRM-14** The map screen shows a banner with the title, a one-line note, and the counts per level, plus Expand All and Collapse All [F: prototype].
@@ -240,7 +242,9 @@ At confirm, write: artefact, version, date, status, counts per level, sources us
 | Import workbook layout (5.3) | Nethaji, Engineer |
 | Node status values (5.2) | Nethaji, Designer |
 | Baseline version label for the reference initiative | Nethaji |
-| `p04.generate_capability_map` prompt and its structure checks | Spec 02 build |
+| `p04.generate_capability_map` prompt and its structure checks | Draft v1 written (`prompts/`), untested |
+| Stage names: keep the prototype's five and make each a real step (three prompts), or show the real steps of one call (recommended) | Nethaji |
+| A library of curated framework summaries, if wanted after v1 | Nethaji |
 | Industry list contents | Nethaji |
 
 ## 9. Decisions for you to approve
