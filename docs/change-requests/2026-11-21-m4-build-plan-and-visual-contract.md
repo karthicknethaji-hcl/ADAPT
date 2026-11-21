@@ -127,4 +127,35 @@ A replay entry point (no recording exists), SSE (polling at 1 s), version compar
 
 ## 9. Decisions taken in Nethaji's absence (digital-twin log)
 
-Each is reversible and listed here for Nethaji to confirm. Empty at the start of the build; entries are added as they arise.
+Each is reversible and listed here for Nethaji to confirm. Taken by Claude Code while Nethaji was away (21 Nov), on his instruction to act as his digital twin and decide for the best outcome and value of the product.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | Uploads go to the backend as the raw bytes of the file, not multipart. No `python-multipart` is added. | One dependency fewer, a size limit applied as the bytes arrive, nothing parsed from a form |
+| 2 | `openpyxl` 3.1.5 is pinned (MIT; the newest release; `pip-audit` was not available so no audit ran, and the comment in `requirements.txt` says so) | The workbook reader and writer need it |
+| 3 | A node a person adds is basis Stated, provenance Manual, origin added, status edited; its "why" is the reason they gave | Nothing in a document states it; the person does; the Details panel says "Added by you. Not from your documents." |
+| 4 | A map has no version label until the baseline is confirmed; the next version opens through a dialog on the first change to a frozen map | FRM-18 and FRM-19; the prototype draws the text and no control |
+| 5 | What depends on the map (for FRM-19) is computed from the stored units (the evidence units with a placement) and listed; nothing is written to those units | REF-09: loaded data is never changed. Discover (M5) will link steps with a map version |
+| 6 | The disabled primary and secondary Button look like the prototype's (a new token `disabled-fill`, `#D0D5E8`) | DR-7 asked for the prototype's button; the disabled state is part of it |
+| 7 | `ConfirmDialog` can say an effect and draw a non-danger confirm | "This removes Nothing is removed" was wrong for the new-version question |
+| 8 | The phase header's title is a level-2 heading over a form, and `Heading` gained a title-size prop | One level-one heading per page (FND-17) |
+| 9 | `FormPage` (1080 px, centred, no padding of its own) is a layout part; `Panel` has a form size | The screen frame already pads the content area |
+| 10 | Escape closes only the top layer: the right-hand panel ignores an Escape that a menu already used | Found while opening the Download menu |
+| 11 | The size warnings of the `p04` review bounds are stored on the run (as warnings) and on the map, and are not shown on the screen | The prompt says they are for the reviewer, never a failure or a target |
+| 12 | `Refine with AI` on the reference map stays refused until `LIVE_AI_ON_REFERENCE_DATA` is set | D1 is not recorded; the M4 plan review said no live run on BASF data until it is |
+| 13 | The running backend on port 8000 was stopped and started again with the launcher so the new routes load | The old process held the old code |
+| 14 | Two synthetic initiatives were made in `data/` while checking the screens in the browser, one of them with one live run of `p04` on synthetic input (the plan allowed one live check outside the gate); they are deleted at the end of the build | `data/` is gitignored; Home should not be left with test rows |
+| 15 | The M4a gate was run on a clean worktree of the M4a commit, with the venv, the node modules and the `engagements` folder linked in | The working tree already held M4b work in progress |
+| 16 | The PDF design brief (`docs/checks/M4b-pdf-design-brief.md`) was drafted and approved by Claude Code in Nethaji's place | He asked to be represented while away; he confirms or changes it |
+| 17 | Each screen of Frame says its own Help: a screen gives the shell its Help content with `useHelp`, and the Help goes when the screen does | The code comments and DR-4 said the Help text states the KPI guess; no Help text existed |
+| 18 | The KPI check keeps its known false positives ("3D printing", "3M supplier", "4K video" are refused); the Help says so and both test tables pin them. Digits are ASCII only on both sides so the screen and the backend agree | A heuristic with a stated limit is better than a rule that tries to be clever; reword the name |
+| 19 | A supplied model is checked as a map before it is kept (four levels, one root, parents, unique ids); a file that would be kept and then refuse every edit is refused with the reason. An id may not hold a slash, a backslash, ?, # or % because it travels in an address | DR-3: nothing is kept that fails the structure check |
+| 20 | Reading a workbook is bounded in cells (200 000 per sheet) and in time, is done off the event loop, and a file is parsed once per request | A stray cell far to the right made reading take over 20 seconds on the loop |
+| 21 | A generated map with any proposed item taken out for not fitting its schema fails the run and keeps nothing; the run record names each item and its rule. A map that appears while a run is going is kept and the run does not write over it | DR-3: a map is one thing; a hole nothing on screen shows is worse than a retry |
+| 22 | The map and its change log commit together: if the log cannot be written the map is put back; a version record is replaced by label so a second try leaves one | A frozen map with no record, or a change that is on the map and not in the log, would be a false statement |
+| 23 | The id of a removed item is never given to a new item (the change log names every id ever used) | History and the Discover links of M5 must keep meaning the item they named |
+| 24 | A group has "Add Group" in its menu, because the prototype's tree draws no top-level row; the top level cannot be renamed from the screen | FRM-17 at the top level, without a row the prototype does not draw |
+| 25 | Until M8, opening an initiative with a map still goes to Overview (HOM-09, approved in M2); this is left as the spec says and listed as an open question | A change to Home is a change to an approved milestone |
+| 26 | A synthetic initiative made by the dev seed script reads as a supplied model with one node and cannot be confirmed | The seed script is dev-only and outside the gate; it is not used in the demo |
+| 27 | "Stale" is a computed list, not a mark written to the evidence units; the words say "lists as stale" | REF-09: loaded data is never changed |
+| 28 | The Details panel keeps its M1 accessible name "Details of the selected item" and a spec change note records the difference from "Evidence panel" | The Designer reviewed the M1 word |
