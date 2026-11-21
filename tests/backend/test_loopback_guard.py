@@ -246,7 +246,9 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
     # map: none writes anything. The two Discover GETs (M5) read the whole Discover state, and draw
     # one page of a stored PDF as an image on request (not kept): neither writes anything, and the
     # state read changes nothing (test_S_F7 in test_discover_service.py). The third Discover GET
-    # (M5b) reads the Details of one step from the stored units: it writes nothing.
+    # (M5b) reads the Details of one step from the stored units: it writes nothing. The fourth
+    # (M5b, Refine on the Process Map) reads the stored conversation, the pills and the state of
+    # the latest refine run: it writes nothing.
     assert _routes_by_method()["get"] == [
         "/api/actor",
         "/api/frame/import-template.xlsx",
@@ -254,6 +256,7 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
         "/api/initiatives",
         "/api/initiatives/{initiative_id}/discover",
         "/api/initiatives/{initiative_id}/discover/pages/{source_id}/{page}.png",
+        "/api/initiatives/{initiative_id}/discover/refine",
         "/api/initiatives/{initiative_id}/discover/steps/{step_id}",
         "/api/initiatives/{initiative_id}/frame",
         "/api/initiatives/{initiative_id}/frame/export.pdf",
@@ -287,7 +290,12 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
     # next version as a draft; PATCH items/{item_id} changes the disposition of one Not Supplied
     # item to Needed or Decide, with a reason that is kept. All three change stored data, need the
     # app's own Origin, and test_USR05_the_approval_routes_are_refused_without_the_apps_own_origin
-    # proves it.
+    # proves it. The four Refine with AI POSTs on the Process Map (M5b) mirror the Frame's: one
+    # stores the consultant's message and starts the one P-12 run (it only proposes; refused with
+    # the R1 text when real pages may not be sent), the other three Apply, Discard or Undo one
+    # stored proposal; Apply and Undo change the stored steps and flows through the edit rules and
+    # are refused while the baseline is frozen. The same Origin check covers them, and
+    # test_USR05_every_refine_write_is_refused_without_the_apps_own_origin proves it.
     routes = _routes_by_method()
     assert routes["patch"] == [
         "/api/initiatives/{initiative_id}",
@@ -308,6 +316,10 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/initiatives/{initiative_id}/discover/flows",
         "/api/initiatives/{initiative_id}/discover/flows/remove",
         "/api/initiatives/{initiative_id}/discover/pages/{source_id}/{page}/check",
+        "/api/initiatives/{initiative_id}/discover/refine",
+        "/api/initiatives/{initiative_id}/discover/refine/proposals/{proposal_id}/apply",
+        "/api/initiatives/{initiative_id}/discover/refine/proposals/{proposal_id}/discard",
+        "/api/initiatives/{initiative_id}/discover/refine/proposals/{proposal_id}/undo",
         "/api/initiatives/{initiative_id}/discover/sources",
         "/api/initiatives/{initiative_id}/discover/steps",
         "/api/initiatives/{initiative_id}/discover/steps/{step_id}/comments",
