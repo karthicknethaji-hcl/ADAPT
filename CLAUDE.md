@@ -42,7 +42,7 @@ Evidence-bound discovery product: Frame, Discover, Design and validate, Decide, 
 - Individual (from the repo root, using the venv's Python, for example `.venv\Scripts\python.exe -m ruff check .`): `ruff check .`, `ruff format --check .`, `mypy`, `pytest`; in `frontend/`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run format:check` (or `npm run format` to fix), `npm run style`, `npm run tokens` (after editing `tokens.json`), `npm run licences`, `npm run build`.
 - Frontend installs use `npm ci` from the committed lockfile. Add a dependency only after checking its licence (`npm run licences` fails on an unreviewed one), its age (not under about two weeks), `npm audit`, and its peers; pin the exact version.
 - The catalogue page is at `/catalogue` in the running app. A new component needs a catalogue entry in every state and Designer approval first. The manual visual check is `docs/checks/M1b-manual-visual-checklist.md`, done in Edge.
-- API smoke test (one live call with synthetic input; not part of the gate): `scripts/smoke-api.ps1`. It needs `.env` with the key, the model names and `LIVE_AI_ENABLED=true`.
+- API smoke test (four live calls with synthetic input: chat, structured output, vision and a planted instruction; not part of the gate): `scripts/smoke-api.ps1`. It needs `.env` with the key, the model names and `LIVE_AI_ENABLED=true`.
 
 ## Definition of done (every milestone)
 1. The milestone's stories pass, with tests that name their story ID.

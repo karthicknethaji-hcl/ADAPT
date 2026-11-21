@@ -208,3 +208,19 @@ describe("RunCard", () => {
     }
   });
 });
+
+describe("RunCard, found by the code review", () => {
+  it("A4: a failed run with no reason still says it failed, and never shows nothing", () => {
+    render(
+      <RunCard
+        title="Generating Your Capability Map"
+        detail="The map is built in stages, then checked."
+        mode="live"
+        status="failed"
+        stages={[{ name: "Ask", status: "failed" }]}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("This run failed");
+    expect(screen.getByRole("alert")).toHaveTextContent("No reason was recorded");
+  });
+});

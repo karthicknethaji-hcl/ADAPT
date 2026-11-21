@@ -255,7 +255,11 @@ class RunService:
         if active is None:
             record = self.get(initiative_id, run_id)
             raise RunNotActive(f"The run has already ended ({record.status}). Nothing was changed.")
-        return active.context.request_cancel()
+        asked = active.context.request_cancel()
+        if asked.status not in ACTIVE_STATUSES:
+            # The run ended between the lookup and the request: say so, as for any ended run.
+            raise RunNotActive(f"The run has already ended ({asked.status}). Nothing was changed.")
+        return asked
 
     def wait(self, initiative_id: str, run_id: str, timeout: float = 10.0) -> bool:
         """Wait for a run's thread to end. For tests and shutdown; returns False on timeout."""

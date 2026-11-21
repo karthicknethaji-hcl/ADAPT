@@ -407,6 +407,9 @@ class RunContext:
                     ParseFailure(call=number, reason=reason[:MAX_PARSE_REASON]),
                 ]
             self.update(parse_failures=failures)
+            # An instruction the model reported is still reported when the rest of the reply
+            # did not fit: a document that also upsets the schema must not hide its own flag.
+            self._note_flags(value)
             return ParsedReply(call=number, text=text, value=None, findings=findings)
         self._note_flags(value)
         return ParsedReply(call=number, text=text, value=value, findings=[])

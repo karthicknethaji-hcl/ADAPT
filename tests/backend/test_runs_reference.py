@@ -297,3 +297,13 @@ def test_A1_a_failed_call_is_in_the_log_and_the_run_names_it(tmp_path: Path) -> 
     done = rig.finish(rig.service.start(rig.id, demo_pipeline()).run_id)
     assert done.error is not None and done.error.kind == "authentication"
     assert [r["error_type"] for r in harness.log_rows()] == ["authentication"]
+
+
+def test_A4_a_run_record_that_cannot_be_read_is_not_a_recording_and_says_so(
+    tmp_path: Path,
+) -> None:
+    rig = Rig(tmp_path, FakeGateway(result(reply_text([GOOD_QUOTE]))))
+    source = a_completed_live_run(rig)
+    rig.repository.write_run_file(rig.id, source, "run", {"not": "a run record"})
+    with pytest.raises(RecordingUnusable, match="cannot be read"):
+        recording_from_run(rig.repository, rig.id, source)

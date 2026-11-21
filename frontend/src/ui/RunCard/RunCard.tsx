@@ -151,6 +151,14 @@ interface OutcomeProps {
 
 /** What a run that has ended says: what failed, what was kept, and what to do next (AIS-13). */
 function Outcome({ status, error, keptText, onRetry, onOpenReference }: OutcomeProps) {
+  if (status === "failed" && !error) {
+    // A failed run always has a reason. If one did not arrive, say so; never show nothing.
+    return (
+      <Banner variant="error" title="This run failed">
+        No reason was recorded for the failure.
+      </Banner>
+    );
+  }
   if (status === "failed" && error) {
     const canRetry = error.retryable && onRetry !== undefined;
     return (

@@ -522,7 +522,9 @@ class JsonFileRepository:
             raise RecordUnreadable(
                 self._layout.display(runs), error.strerror or type(error).__name__
             ) from None
-        return sorted(name for name in names if RUN_ID_PATTERN.fullmatch(name))
+        # By number, not as text: as text run-10000 would sort before run-9999.
+        found = [name for name in names if RUN_ID_PATTERN.fullmatch(name)]
+        return sorted(found, key=lambda name: int(name[4:]))
 
     def read_run_file(self, initiative_id: str, run_id: str, name: str) -> JsonValue:
         path = self._layout.run_file(initiative_id, check_run_id(run_id), check_run_file(name))

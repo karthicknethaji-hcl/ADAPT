@@ -9,7 +9,7 @@ Which recording a screen offers is a decision for the module and for Nethaji. M3
 mechanism and tests it with synthetic recordings; it records nothing from BASF material.
 """
 
-from pydantic import JsonValue
+from pydantic import JsonValue, ValidationError
 
 from ai.runs.context import RecordedCall, Recording
 from ai.runs.models import RunRecord
@@ -25,7 +25,10 @@ def recording_from_run(repository: Repository, initiative_id: str, run_id: str) 
     """The replies of a finished run, in call order. A run that failed, was cancelled, or has a
     call without a reply is not a recording: a replay of it would show something that never
     completed as if it had."""
-    record = RunRecord.model_validate(repository.read_run_file(initiative_id, run_id, "run"))
+    try:
+        record = RunRecord.model_validate(repository.read_run_file(initiative_id, run_id, "run"))
+    except ValidationError:
+        raise RecordingUnusable(f"Run {run_id} has a record that cannot be read.") from None
     if record.status != "completed":
         raise RecordingUnusable(
             f"Run {run_id} ended as {record.status}, so it cannot be replayed. "

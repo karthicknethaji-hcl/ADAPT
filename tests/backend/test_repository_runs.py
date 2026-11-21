@@ -180,3 +180,12 @@ def test_S_F6_a_change_function_cannot_write_a_run_file_or_start_a_run(
         with pytest.raises(InvalidRecord):
             repository.update_initiative(initiative.id, change)
     assert repository.list_runs(initiative.id) == [run_id]
+
+
+def test_S_F6_run_ids_sort_by_number_so_run_10000_comes_after_run_9999(
+    repository: JsonFileRepository, initiative: InitiativeRecord, data_dir: Path
+) -> None:
+    runs = data_dir / "initiatives" / initiative.id / "runs"
+    for name in ("run-10000", "run-9999", "run-0002"):
+        (runs / name).mkdir(parents=True)
+    assert repository.list_runs(initiative.id) == ["run-0002", "run-9999", "run-10000"]
