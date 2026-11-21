@@ -173,15 +173,16 @@ class ComputedOpenItems:
 
 @dataclass(frozen=True, slots=True)
 class RecordedHandover:
-    """A handover as the reference file records it. `from_lane` and `to_lane` are lane ids. `at` is
+    """A handover as the reference file records it. `from_role` and `to_role` are the recorded
+    words: sometimes a lane id and sometimes free text, so they are not read as lanes. `at` is
     the recorded text; `edge` is the (from step, to step) pair when `at` reads "A > B" with both
     ends known steps of the variant; `step_ids` are the known step ids `at` names; `control_paths`
     are the control path ids it names."""
 
     id: str
     variant: str
-    from_lane: str
-    to_lane: str
+    from_role: str
+    to_role: str
     at: str
     edge: tuple[str, str] | None
     step_ids: tuple[str, ...]
