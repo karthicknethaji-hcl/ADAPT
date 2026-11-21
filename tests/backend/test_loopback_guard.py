@@ -281,10 +281,17 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
     # comment on one, add a step, connect two steps, remove a flow, and mark the image-read units of
     # one page as checked. Each is covered by the same Origin check, and
     # test_USR05_every_new_post_and_patch_is_refused_without_the_apps_own_origin and
-    # test_USR05_every_edit_route_is_refused_without_the_apps_own_origin prove it.
+    # test_USR05_every_edit_route_is_refused_without_the_apps_own_origin prove it. Three more
+    # (M5b, approval): POST approve freezes the Process Map baseline as a version and writes its
+    # version record (refused with a plain reason when the rules say so); POST versions opens the
+    # next version as a draft; PATCH items/{item_id} changes the disposition of one Not Supplied
+    # item to Needed or Decide, with a reason that is kept. All three change stored data, need the
+    # app's own Origin, and test_USR05_the_approval_routes_are_refused_without_the_apps_own_origin
+    # proves it.
     routes = _routes_by_method()
     assert routes["patch"] == [
         "/api/initiatives/{initiative_id}",
+        "/api/initiatives/{initiative_id}/discover/items/{item_id}",
         "/api/initiatives/{initiative_id}/discover/sources/{source_id}",
         "/api/initiatives/{initiative_id}/discover/steps/{step_id}",
         "/api/initiatives/{initiative_id}/frame/nodes/{node_id}",
@@ -297,6 +304,7 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/initiatives/{initiative_id}/discover/acknowledge",
         "/api/initiatives/{initiative_id}/discover/analyse",
         "/api/initiatives/{initiative_id}/discover/analyse/retry",
+        "/api/initiatives/{initiative_id}/discover/approve",
         "/api/initiatives/{initiative_id}/discover/flows",
         "/api/initiatives/{initiative_id}/discover/flows/remove",
         "/api/initiatives/{initiative_id}/discover/pages/{source_id}/{page}/check",
@@ -304,6 +312,7 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/initiatives/{initiative_id}/discover/steps",
         "/api/initiatives/{initiative_id}/discover/steps/{step_id}/comments",
         "/api/initiatives/{initiative_id}/discover/steps/{step_id}/review",
+        "/api/initiatives/{initiative_id}/discover/versions",
         "/api/initiatives/{initiative_id}/frame/baseline",
         "/api/initiatives/{initiative_id}/frame/generate",
         "/api/initiatives/{initiative_id}/frame/import",
