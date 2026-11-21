@@ -50,9 +50,38 @@ FRAME_MAP_CHECKS = {
 }
 
 
+# The Discover checks (M5 slice 2, ai/verifiers/discover_*.py): the ones the Discover prompts name,
+# and the ones the M5 plan adds (section 6). Written out here, not derived.
+DISCOVER_CHECKS = {
+    "mode_matches_page",
+    "temp_ids_unique",
+    "unit_id_page_matches_location",
+    "status_forced_to_vision_spot_check_pending_by_code",
+    "scope_scan_if_profile_sets_terms",
+    "variant_appears_in_page_heading",
+    "subject_appears_in_page_text",
+    "lane_name_is_substring_of_a_cited_unit",
+    "stage_source_wording_is_substring_of_a_cited_unit",
+    "stated_matches_source_wording",
+    "lane_in_list",
+    "stage_in_list",
+    "floated_has_no_order",
+    "cut_keeps_negation",
+    "control_unit_cites_control_word",
+    "low_if_only_unchecked_vision",
+    "order_has_no_cycle",
+    "units_accounted",
+    "l4_requires_l3",
+    "two_distinct_units",
+    "precedence_matches_table",
+    "precedence_inputs_present",
+}
+
+
 def test_A2_every_verifier_the_spec_defines_is_built_and_nothing_else_is_claimed() -> None:
-    """Spec 4.3 plus the Frame map checks; a name added to BUILT must be added here too."""
-    assert BUILT == SPEC_4_3 | FRAME_MAP_CHECKS
+    """Spec 4.3, the Frame map checks and the Discover checks; a name added to BUILT must be
+    added here too."""
+    assert BUILT == SPEC_4_3 | FRAME_MAP_CHECKS | DISCOVER_CHECKS
 
 
 def test_A2_the_not_built_list_is_what_the_prompts_name_minus_what_exists(tmp_path: Path) -> None:

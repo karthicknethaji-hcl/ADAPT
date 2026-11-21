@@ -29,6 +29,8 @@ _CONDITION: Final = re.compile(
     re.IGNORECASE,
 )
 _NUMBER: Final = re.compile(r"\d")
+#: How a dropped negation is named in a reason. `cut_keeps_negation` reads it back.
+NEGATION_NAME: Final = "a negation"
 
 _SEQUENCE_CUE: Final = re.compile(
     r"\b(?:then|after|before|next|followed|following|once|first|second|third|fourth|finally|"
@@ -46,7 +48,7 @@ def _cut_findings(dropped: str, ref: str | None, where: str) -> list[Finding]:
     reasons = [
         name
         for name, pattern in (
-            ("a negation", _NEGATION),
+            (NEGATION_NAME, _NEGATION),
             ("a condition", _CONDITION),
             ("a number", _NUMBER),
         )
@@ -88,6 +90,14 @@ def _find_whole(part: str, quote: str, start: int) -> int:
             return at
         at = quote.find(part, at + 1)
     return -1
+
+
+def exact_words_in_any(words: str, quotes: Sequence[str]) -> bool:
+    """The words are in one of the quotes exactly as a label is compared: line breaks and repeated
+    spaces ignored, case and spelling kept, and starting and ending on a word boundary. A cut with
+    an ellipsis is not allowed here: the words are one run. False for no words."""
+    wanted = _tidy(words)
+    return bool(wanted) and any(_find_whole(wanted, _tidy(quote), 0) >= 0 for quote in quotes)
 
 
 def label_is_substring_of_cited_unit(

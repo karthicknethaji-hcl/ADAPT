@@ -41,6 +41,34 @@ BUILT: Final = frozenset(
         "targets_within_scope",
         "unique_ids",
         "why_present",
+        # Named by the Discover prompts, or added by the M5 plan (ai/verifiers/discover_*.py).
+        # Units (p02, p03.extract_evidence_units):
+        "mode_matches_page",
+        "temp_ids_unique",
+        "unit_id_page_matches_location",
+        "status_forced_to_vision_spot_check_pending_by_code",
+        "scope_scan_if_profile_sets_terms",
+        "variant_appears_in_page_heading",
+        "subject_appears_in_page_text",
+        # Stages and lanes (p03.propose_stages_and_lanes):
+        "lane_name_is_substring_of_a_cited_unit",
+        "stage_source_wording_is_substring_of_a_cited_unit",
+        "stated_matches_source_wording",
+        # Steps (p03.extract_steps, p12.refine_process):
+        "lane_in_list",
+        "stage_in_list",
+        "floated_has_no_order",
+        "cut_keeps_negation",
+        "control_unit_cites_control_word",
+        "low_if_only_unchecked_vision",
+        "order_has_no_cycle",
+        # Linking (p06):
+        "units_accounted",
+        "l4_requires_l3",
+        # Open items (p07):
+        "two_distinct_units",
+        "precedence_matches_table",
+        "precedence_inputs_present",
     }
 )
 
