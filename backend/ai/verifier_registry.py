@@ -29,6 +29,18 @@ BUILT: Final = frozenset(
         "not_supplied_is_not_a_source",
         "name_appears_in_cited_unit",
         "forbidden_terms_absent",
+        # Named by the Frame prompts, not defined in spec 4.3 (M4; ai/verifiers/mapchecks.py).
+        "evidence_quotes_verified_if_present",
+        "framework_null_or_named_with_why",
+        "levels_preserved",
+        "no_duplicate_names_under_one_parent",
+        "parent_exists_one_level_up",
+        "parents_exist_one_level_up",
+        "removes_node_count_matches",
+        "single_root",
+        "targets_within_scope",
+        "unique_ids",
+        "why_present",
     }
 )
 

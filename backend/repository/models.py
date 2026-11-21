@@ -186,6 +186,9 @@ class InitiativeRecord(BaseModel):
     reference: bool = False
     synthetic: bool = False
     load: dict[str, JsonValue] | None = None
+    #: What the Frame form holds, so opening an initiative with no map shows what was entered
+    #: (M4, spec 04, HOM-09). The shape is frame.models.FrameData; a record without it still reads.
+    frame: dict[str, JsonValue] | None = None
 
     @model_validator(mode="after")
     def _not_both_reference_and_synthetic(self) -> Self:

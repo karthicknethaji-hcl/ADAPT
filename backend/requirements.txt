@@ -10,12 +10,18 @@
 #                      schema sent to the API is a reduced copy, so the full one is checked here
 #                      It brings attrs, jsonschema-specifications, referencing and rpds-py, all MIT
 #                      (checked from their installed metadata, 21 Nov 2026); pip resolves them
-# Not added yet: pymupdf, python-multipart, openpyxl, python-docx. Each arrives with the milestone that uses it.
+#   openpyxl           MIT. Reads the import workbook and writes the import template and the Excel
+#                      export of the capability map (FRM-06 to 08, FRM-21; backend/frame/workbook.py).
+#                      3.1.5 is the newest release, from 28 Jun 2024. It brings et-xmlfile 2.0.0,
+#                      MIT (both checked from installed metadata and PyPI, 21 Nov 2026). pip-audit
+#                      was not installed, so no audit ran
+# Not added yet: pymupdf, python-multipart, python-docx. Each arrives with the milestone that uses it.
 # pymupdf is dual-licensed AGPL-3.0 or commercial: it is not added without Nethaji's explicit approval.
 anthropic==2.12.0
 fastapi==0.165.0
 httpx2==2.16.2
 jsonschema==4.26.0
+openpyxl==3.1.5
 pydantic==2.14.4
 pydantic-settings==2.16.3
 uvicorn==0.54.0

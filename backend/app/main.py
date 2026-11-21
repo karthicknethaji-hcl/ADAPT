@@ -24,16 +24,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from ai.gateway import Gateway
-from ai.prompt_loader import PromptLibrary
+from ai.prompt_loader import PromptError, PromptLibrary
 from ai.runs import ModelGateway, RunService
 from app import config
 from app.actor import Actor, local_actor
 from app.config import Settings, load_settings
 from app.loopback_guard import LoopbackGuard
+from app.routes.frame import router as frame_router
 from app.routes.initiatives import router as initiatives_router
 from app.routes.runs import router as runs_router
 from app.services.initiatives import InitiativeService
 from app.synced_folder import warn_if_synced
+from frame.pipeline import PROMPT_ID as FRAME_PROMPT_ID
+from frame.pipeline import ReviewBounds, review_bounds_from
+from frame.service import FrameService
 from loaders.reference_loader import ProgressCallback, ReferenceLoader
 from loaders.reference_manifest import Manifest
 from loaders.reference_status import StatusHolder, start_reference_load
@@ -65,9 +69,10 @@ def create_app(
     warn_if_synced(cfg.data_dir)
     repository = JsonFileRepository(cfg.data_dir)
     status = StatusHolder()
+    library = PromptLibrary(cfg.prompt_dir)
     runs = RunService(
         repository,
-        PromptLibrary(cfg.prompt_dir),
+        library,
         gateway if gateway is not None else Gateway(cfg),
         live_ai_enabled=cfg.live_ai_enabled,
         live_ai_on_reference_data=cfg.live_ai_on_reference_data,
@@ -96,9 +101,18 @@ def create_app(
     )
     application.state.initiatives = InitiativeService(repository, is_busy=runs.has_active_run)
     application.state.runs = runs
+
+    def frame_bounds() -> ReviewBounds | None:
+        try:
+            return review_bounds_from(library.load(FRAME_PROMPT_ID).meta)
+        except PromptError:
+            return None  # the bounds only add review warnings; the run reports a broken prompt
+
+    application.state.frame = FrameService(repository, runs, review_bounds=frame_bounds)
     application.state.reference_status = status
     application.include_router(initiatives_router)
     application.include_router(runs_router)
+    application.include_router(frame_router)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[cfg.frontend_origin],

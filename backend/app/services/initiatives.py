@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
 from app.schemas import HomeEntry, LoadSummary, UnreadableEntry
 from app.services import progress
+from frame.store import MapStore
 from repository.errors import RecordNotFound, RecordUnreadable, RepositoryError, WriteFailed
 from repository.interface import Repository, UnreadableInitiative
 from repository.models import InitiativeRecord
@@ -27,7 +28,7 @@ from repository.models import InitiativeRecord
 logger = logging.getLogger(__name__)
 
 INDEX_NAME: Final = "home_index"
-INDEX_VERSION: Final = 4  # 2: has_map. 3: the change marker. 4: capabilities
+INDEX_VERSION: Final = 5  # 2: has_map. 3: the change marker. 4: capabilities. 5: Frame (M4)
 MAX_NAME_CHARS: Final = 120
 
 PROTECTED_MESSAGE: Final = (
@@ -217,17 +218,22 @@ class InitiativeService:
 
     def _facts(self, record: InitiativeRecord) -> progress.InitiativeFacts:
         initiative_id = record.id
-        try:
-            nodes = self._repository.read_records(initiative_id, "capability_nodes")
-        except RecordNotFound:
-            nodes = None
-        has_map = isinstance(nodes, list) and len(nodes) > 0
+        store = MapStore(self._repository)
+        capability_map = store.read_map(initiative_id)
+        has_map = capability_map is not None
+        confirmed = capability_map is not None and (
+            capability_map.state == "confirmed" or bool(store.read_versions(initiative_id))
+        )
         return progress.InitiativeFacts(
             has_map=has_map,
-            capabilities=_capabilities(nodes) if has_map else None,
-            # M2 can only hold a supplied map in the reference initiative. M4 adds imported maps.
-            map_supplied=has_map and record.reference,
-            baseline_confirmed=False,  # M4 writes the baseline version record (FRM-18)
+            capabilities=len(capability_map.nodes) if capability_map is not None else None,
+            # A map that was imported or supplied and is not confirmed shows Frame as "Supplied".
+            map_supplied=(
+                capability_map is not None
+                and capability_map.mode in ("imported", "reference")
+                and not confirmed
+            ),
+            baseline_confirmed=confirmed,  # a version record exists (FRM-18, M4)
             has_documents=bool(self._repository.list_uploads(initiative_id)),
             has_evidence=bool(self._repository.list_units(initiative_id, "evidence_unit")),
             open_items=len(self._repository.list_units(initiative_id, "open_item")),
@@ -262,20 +268,6 @@ class InitiativeService:
         entries = self._read_index()
         if entries.pop(initiative_id, None) is not None:
             self._write_index(entries)
-
-
-# The capability levels that count as capabilities: the map's own root is level 0 (spec 04).
-CAPABILITY_LEVELS: Final = frozenset({1, 2, 3, 4})
-
-
-def _capabilities(nodes: JsonValue) -> int:
-    """How many nodes of the stored map are capabilities: those at levels 1 to 4. A node's level is
-    its `lv`, as recorded. A node without a readable level is not counted."""
-    if not isinstance(nodes, list):
-        return 0
-    return sum(
-        1 for node in nodes if isinstance(node, dict) and node.get("lv") in CAPABILITY_LEVELS
-    )
 
 
 def _load_summary(load: dict[str, JsonValue] | None) -> LoadSummary | None:

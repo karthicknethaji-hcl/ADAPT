@@ -33,8 +33,26 @@ SPEC_4_3 = {
 }
 
 
+# The map checks the Frame prompts (p04, p12.refine_map) name one by one, built in M4 in
+# ai/verifiers/mapchecks.py. The spec does not define them; the prompts do.
+FRAME_MAP_CHECKS = {
+    "single_root",
+    "parent_exists_one_level_up",
+    "unique_ids",
+    "no_duplicate_names_under_one_parent",
+    "why_present",
+    "framework_null_or_named_with_why",
+    "parents_exist_one_level_up",
+    "levels_preserved",
+    "targets_within_scope",
+    "removes_node_count_matches",
+    "evidence_quotes_verified_if_present",
+}
+
+
 def test_A2_every_verifier_the_spec_defines_is_built_and_nothing_else_is_claimed() -> None:
-    assert BUILT == SPEC_4_3
+    """Spec 4.3 plus the Frame map checks; a name added to BUILT must be added here too."""
+    assert BUILT == SPEC_4_3 | FRAME_MAP_CHECKS
 
 
 def test_A2_the_not_built_list_is_what_the_prompts_name_minus_what_exists(tmp_path: Path) -> None:
