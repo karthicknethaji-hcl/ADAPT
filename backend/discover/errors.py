@@ -32,3 +32,11 @@ class AllowListUnreadable(DiscoverError):
             "The list of synthetic files could not be read, so no file counts as synthetic. "
             "Nothing was sent."
         )
+
+
+class PageNotRendered(DiscoverError):
+    """One page could not be loaded or drawn. The other pages are unaffected."""
+
+    def __init__(self, page_no: int) -> None:
+        super().__init__(f"Page {page_no} could not be drawn as an image.")
+        self.page_no = page_no
