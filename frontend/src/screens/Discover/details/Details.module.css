@@ -26,7 +26,10 @@
 }
 
 .flowStep {
+  display: flex;
   flex: 1 1 var(--size-flow-step);
+  flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
 }
 

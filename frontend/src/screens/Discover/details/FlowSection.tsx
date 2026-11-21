@@ -98,8 +98,10 @@ export function FlowSection({
                   <LinkButton onClick={() => onSelect(chip.step_id)}>
                     {chip.step_id} {chip.label}
                   </LinkButton>
+                  {/* Under the link, so the remove button stays beside it: in the narrow panel the
+                      chip beside the link pushed the button onto a line of its own. */}
+                  {chip.added_by_you ? <Chip variant="purple">Added by You</Chip> : null}
                 </div>
-                {chip.added_by_you ? <Chip variant="purple">Added by You</Chip> : null}
                 <Button
                   variant="secondary"
                   iconOnly

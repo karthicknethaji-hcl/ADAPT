@@ -138,3 +138,16 @@ describe("the look of the step card on the process map (plan R13, M5 slice 5)", 
     expect(rule(swim, ".removeDot")).toMatch(/width:\s*var\(--size-port\)/);
   });
 });
+
+describe("the Process Map and the sources table at real sizes (the M5 end-to-end check, 22 Nov)", () => {
+  it("DIS-03: a table column that is not fit-to-content breaks a long word, so a file name written with underscores does not give the Assess table a scroll bar of its own", () => {
+    const css = read("ui/DataTable/DataTable.module.css");
+    expect(rule(css, ".cell:not(.fit)")).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it("DIS-10: the least height of the Process Map's content is below the body of the screen at 1525 x 792 (551 px measured with the Refine bar), so the body does not scroll by itself", () => {
+    const tokens = JSON.parse(readFileSync(join(src, "ui/tokens/tokens.json"), "utf8"));
+    const floor = Number.parseInt(tokens.size["fill-min"].value, 10);
+    expect(floor).toBeLessThanOrEqual(551);
+  });
+});

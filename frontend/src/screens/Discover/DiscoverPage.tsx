@@ -329,7 +329,12 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
   if (view === "collect" && !state.reference) {
     return (
       <ScreenFrame centerBody header={header} dock={foot}>
-        <CollectEvidence onFiles={(files) => void addFiles(files)} busy={adding} notes={notes} />
+        <CollectEvidence
+          onFiles={(files) => void addFiles(files)}
+          busy={adding}
+          notes={notes}
+          locked={state.findings !== null}
+        />
       </ScreenFrame>
     );
   }
@@ -347,6 +352,7 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
           onAcknowledge={() => void acknowledge()}
           onEditItem={changeItem}
           lockedReason={state.phase.approved ? frozenReason(state.approval.version) : null}
+          rolesLocked={state.findings !== null}
         />
       </Stack>
     </ScreenFrame>

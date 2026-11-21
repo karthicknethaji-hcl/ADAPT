@@ -80,6 +80,14 @@
   white-space: nowrap;
 }
 
+/* A column that does not fit-to-content may break inside a long word with no space in it, such as a
+   file name written with underscores. Without this the word sets the column's least width, the table
+   outgrows a narrow panel and gets a horizontal scroll bar of its own (found with real file names
+   on the Assess screen at 1440 px). */
+.cell:not(.fit) {
+  overflow-wrap: anywhere;
+}
+
 /* A choosable row: the button in its first cell is stretched over the whole row (the row is at
    least 44 px high, the control size), so the row is one target for a mouse and one tab stop for a
    keyboard. The chosen row takes the tint, and the button

@@ -45,6 +45,24 @@ describe("SidePanel", () => {
     expect(opener).toHaveFocus();
   });
 
+  it("FND-17: a panel that stays open while another item is chosen puts focus back on the item chosen last, not the first (M5 end-to-end check)", () => {
+    const page = (open: boolean) => (
+      <>
+        <button type="button">First card</button>
+        <button type="button">Second card</button>
+        <SidePanel open={open} mode="help" id="p" onClose={() => {}} />
+      </>
+    );
+    const { rerender } = render(page(false));
+    const first = screen.getByRole("button", { name: "First card" });
+    const second = screen.getByRole("button", { name: "Second card" });
+    first.focus();
+    rerender(page(true));
+    second.focus(); // a click on another card while the panel is open
+    rerender(page(false));
+    expect(second).toHaveFocus();
+  });
+
   it("FND-17: Escape closes it after a click in the page has taken focus out of the panel", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

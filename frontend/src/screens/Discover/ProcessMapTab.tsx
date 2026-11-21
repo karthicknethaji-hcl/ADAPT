@@ -211,6 +211,17 @@ function MapBody({
     if (gone) closeDetails?.();
   }, [gone, closeDetails]);
 
+  // After a step is added the form is gone and the panel shows the new step: focus goes to the panel
+  // (as it does when Review Next opens it), or it would fall to the page and a keyboard user would
+  // start again from the top (found in the M5 end-to-end check).
+  const focusPanelOnSelect = useRef(false);
+  const panelSlot = side?.slot ?? null;
+  useEffect(() => {
+    if (!focusPanelOnSelect.current || !selected || adding) return;
+    focusPanelOnSelect.current = false;
+    panelSlot?.closest("aside")?.focus({ preventScroll: true });
+  }, [selected, adding, panelSlot]);
+
   const select = (stepId: string, bringIntoView = false) => {
     setSelectedId(stepId);
     if (bringIntoView) setReveal({ stepId });
@@ -468,6 +479,7 @@ function MapBody({
               onAdded={(details: StepDetails) => {
                 setAdding(false);
                 void onChanged().then(() => {
+                  focusPanelOnSelect.current = true;
                   select(details.id);
                   toast.show({ message: `Added ${details.id}. The change is logged.` });
                 });

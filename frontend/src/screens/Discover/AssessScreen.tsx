@@ -2,6 +2,7 @@
 // As-Is Sources table at the left, Reading Coverage at the right. The table is a real table. The role
 // is a select that saves at once; there is no delete. On the reference initiative the same panels
 // are shown read-only, as the file recorded them: no role to change and no counts it did not record.
+import { Fragment, type ReactNode } from "react";
 import {
   acknowledgeUnreadWhere,
   acknowledgeLabel,
@@ -43,6 +44,9 @@ interface AssessScreenProps {
   onEditItem: (itemId: string, disposition: Disposition, reason: string) => Promise<void>;
   /** Why the Not Supplied items cannot be changed (an approved baseline), or null. */
   lockedReason: string | null;
+  /** The analysis has built the map: the backend refuses any change of a role, so the selects are
+   * off and say why (DIS-03, FND-17: a control that cannot work is disabled with its reason). */
+  rolesLocked?: boolean;
 }
 
 const COVERAGE_NOTE =
@@ -60,6 +64,19 @@ function totalCoverage(state: DiscoverState): CoverageNumbers | null {
   return { read_as_text, read_from_images, cannot_be_read };
 }
 
+const ROLES_LOCKED_NOTE = "Documents and roles are fixed once the analysis has built the map.";
+
+/** A file name with its underscores as places where a narrow column may break the line, so
+ * "synthetic_s1_loan_procedure.pdf" wraps between words, not in the middle of one. */
+function breakAfterUnderscores(name: string): ReactNode {
+  return name.split(/(?<=_)/).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 ? <wbr /> : null}
+      {part}
+    </Fragment>
+  ));
+}
+
 export function AssessScreen({
   state,
   readOnly,
@@ -67,6 +84,7 @@ export function AssessScreen({
   onAcknowledge,
   onEditItem,
   lockedReason,
+  rolesLocked = false,
 }: AssessScreenProps) {
   const columns: Column<SourceItem>[] = [
     {
@@ -79,7 +97,12 @@ export function AssessScreen({
     {
       key: "file",
       header: "File",
-      render: (source) => <Value value={source.file_name} />,
+      render: (source) =>
+        source.file_name === null ? (
+          <Value value={null} />
+        ) : (
+          <>{breakAfterUnderscores(source.file_name)}</>
+        ),
     },
     {
       key: "role",
@@ -95,6 +118,7 @@ export function AssessScreen({
                 <Select
                   {...control}
                   value={source.role ?? ""}
+                  disabled={rolesLocked}
                   options={roleOptions(source.role)}
                   onChange={(event) => onRole(source.id, event.target.value)}
                 />
@@ -126,6 +150,7 @@ export function AssessScreen({
             compact
             empty="No source is recorded."
           />
+          {rolesLocked ? <Text small>{ROLES_LOCKED_NOTE}</Text> : null}
         </Panel>
       }
       side={

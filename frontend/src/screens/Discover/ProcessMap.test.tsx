@@ -510,6 +510,8 @@ describe("DIS-13: Add Step", () => {
       await screen.findByRole("heading", { level: 2, name: "Stamp the copy" }),
     ).toBeInTheDocument();
     expect(stepButton("ST-07")).toHaveAttribute("aria-current", "true");
+    // FND-17, M5 end-to-end check: the form that had focus is gone, so focus goes to the panel.
+    expect(side()).toHaveFocus();
   });
 
   it("the Role and Stage lists are the data's, and Comes After offers the step ids", async () => {

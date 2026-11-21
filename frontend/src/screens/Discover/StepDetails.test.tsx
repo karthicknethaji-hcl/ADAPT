@@ -211,13 +211,23 @@ describe("DIS-15 to DIS-18: the Details of a text step", () => {
     expect(
       panel.getByText("“The clerk receives the application and logs it.”"),
     ).toBeInTheDocument();
-    await user.click(panel.getByRole("button", { name: "Show Page 3" }));
+    await user.click(panel.getByRole("button", { name: "Show Page 3 of S1" }));
     expect(panel.getByAltText("Page 3 of S1")).toHaveAttribute(
       "src",
       `/api/initiatives/${ID}/discover/pages/S1/3.png`,
     );
-    await user.click(panel.getByRole("button", { name: "Hide Page 3" }));
+    await user.click(panel.getByRole("button", { name: "Hide Page 3 of S1" }));
     expect(panel.queryByAltText("Page 3 of S1")).toBeNull();
+  });
+
+  it("DIS-17, FND-17: the Show Page button names its source, so two evidence items on page 2 of different sources are two different buttons (M5 end-to-end check)", async () => {
+    const { user } = open();
+    await select(user, "ST-01");
+    const button = within(side()).getByRole("button", { name: "Show Page 3 of S1" });
+    // The visible words are inside the name (WCAG label in name).
+    expect(button).toHaveTextContent("Show Page 3");
+    expect(button.getAttribute("aria-label")).toContain(button.textContent ?? "");
+    await user.click(button);
   });
 
   it("DIS-17 (A2): a quote on a drawn arrow says the relation was read from the arrow", async () => {

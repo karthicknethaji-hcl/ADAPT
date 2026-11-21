@@ -39,14 +39,26 @@ export function SidePanel({ open, mode, id, onClose, heading, chip, children }: 
   // when it closes, so a keyboard user is never left on a control that has just disappeared. A panel
   // that is already open on first render (the catalogue) takes no focus from the page. The last
   // value is compared, not a run count: React's development mode runs every effect twice on load.
+  //
+  // "The button that opened it" follows the person: a panel that stays open while another item is
+  // chosen (a click on another card) returns focus to the control used last outside the panel, not
+  // to the first one, which may be a different card (found in the M5 end-to-end check).
   const wasOpen = useRef(open);
   useEffect(() => {
     const opening = open && !wasOpen.current;
     wasOpen.current = open;
     if (!opening) return;
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    let back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    function onFocusIn(event: FocusEvent) {
+      const target = event.target;
+      if (target instanceof HTMLElement && !panel.current?.contains(target)) back = target;
+    }
+    document.addEventListener("focusin", onFocusIn);
     panel.current?.focus();
-    return () => before?.focus();
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      if (back?.isConnected) back.focus();
+    };
   }, [open]);
 
   // On the document, as for the dialog: after a click in the page, focus is outside the panel and

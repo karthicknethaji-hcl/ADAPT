@@ -352,7 +352,13 @@ function Loaded({
               </QuoteBox>
               {item.page !== null ? (
                 <div>
-                  <Button variant="secondary" onClick={() => setShownPage(shown ? null : key)}>
+                  <Button
+                    variant="secondary"
+                    // The source is in the name: two evidence items can show the same page number of
+                    // different sources, and a screen reader would hear two identical buttons.
+                    aria-label={`${shown ? "Hide" : "Show"} Page ${item.page} of ${item.source_id}`}
+                    onClick={() => setShownPage(shown ? null : key)}
+                  >
                     {shown ? `Hide Page ${item.page}` : `Show Page ${item.page}`}
                   </Button>
                 </div>

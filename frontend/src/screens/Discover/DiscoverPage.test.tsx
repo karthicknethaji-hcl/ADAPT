@@ -729,6 +729,39 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
     expect(await screen.findByRole("tab", { name: "Process Map" })).toBeInTheDocument();
   });
 
+  it("DIS-02, DIS-03, FND-17: once the analysis has built the map the role selects and the file zone are off and say why, because the backend refuses both (M5 end-to-end check)", async () => {
+    const { user, container } = open(findingsState());
+    await ready();
+    const NOTE = "Documents and roles are fixed once the analysis has built the map.";
+    await user.click(screen.getByRole("button", { name: /^Assess/ }));
+    const roles = await screen.findAllByRole("combobox", { name: /^Role of S/ });
+    expect(roles.length).toBeGreaterThan(0);
+    for (const role of roles) expect(role).toBeDisabled();
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Collect Evidence/ }));
+    expect(await screen.findByRole("button", { name: "Browse Files" })).toBeDisabled();
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("DIS-03: a file name written with underscores may break at them, and its text is unchanged (M5 end-to-end check)", async () => {
+    const name = "synthetic_s1_equipment_loan_procedure.pdf";
+    const { container } = open(assessState({ sources: [source({ file_name: name })] }));
+    await ready();
+    const cell = await screen.findByText(name);
+    expect(cell.querySelectorAll("wbr").length).toBe(4);
+    expect(cell.textContent).toBe(name);
+    expect(container.querySelector("table")).not.toBeNull();
+  });
+
+  it("DIS-03: before the map is built the role selects are on", async () => {
+    open(assessState());
+    await ready();
+    const roles = await screen.findAllByRole("combobox", { name: /^Role of S/ });
+    for (const role of roles) expect(role).toBeEnabled();
+    expect(screen.queryByText(/fixed once the analysis has built the map/)).toBeNull();
+  });
+
   it("FND-17: opening the page from the rail moves focus to its title", async () => {
     const { user } = open(referenceDiscoverState(), REF_ID);
     await ready();
