@@ -17,7 +17,7 @@ Rules worth knowing (each is tested):
 import hashlib
 import re
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Final, Literal
 
 from ai.runs import RunRecord, RunService
@@ -69,6 +69,13 @@ MAX_REASON_CHARS: Final = 300
 MODEL_SOURCE_ID: Final = "MODEL-1"
 ACTOR: Final = "local"
 EXPORT_CONFIDENTIAL_NOTE: Final = "BASF-confidential working data; not hosted"
+
+
+def _is_placed(extra: Mapping[str, object]) -> bool:
+    """A unit sits on a level 3 capability of the map: its stored placement names one (M2 stored
+    kinds, K1: `placement.l3_id`)."""
+    placement = extra.get("placement")
+    return isinstance(placement, dict) and bool(placement.get("l3_id"))
 
 
 def _plural(count: int, one: str, many: str) -> str:
@@ -368,7 +375,7 @@ class FrameService:
             units = self._repository.list_units(initiative_id, "evidence_unit")
         except RecordNotFound:
             return []
-        placed = sum(1 for unit in units if (unit.model_extra or {}).get("l3"))
+        placed = sum(1 for unit in units if _is_placed(unit.model_extra or {}))
         return [f"{placed} evidence units placed on the map"] if placed else []
 
     # --- changing the map ---------------------------------------------------------------------
