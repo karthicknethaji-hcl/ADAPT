@@ -48,8 +48,9 @@ Verification = Literal[
 ]
 Review = Literal["not_reviewed", "accepted", "edited", "rejected"]
 #: "page_checked" is a person marking the image-read units of one page as checked (M5 plan, R2 and
-#: V8). Review behaviour for it is built with the Discover screens; the entry only accepts it here.
-HistoryAction = Literal["accept", "edit", "reject", "reset", "comment", "page_checked"]
+#: V8). "restore" is a person bringing a rejected unit back to the review state it had before the
+#: rejection (DIS-16, M5b). Both are built in app/services/review.py.
+HistoryAction = Literal["accept", "edit", "reject", "reset", "comment", "page_checked", "restore"]
 
 TIMESTAMP_PATTERN: Final = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z"

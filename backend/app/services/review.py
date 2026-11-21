@@ -26,7 +26,13 @@ The rules, as decided in change request 2026-11-21-m1-foundation-spec-gaps (item
   cleared; the content stays as it is and provenance stays Edited if the unit was edited. The
   history keeps who reviewed and when.
 - Comment adds a history entry and changes nothing else.
-- Restore (DIS-16) is not built: no spec yet says how it differs from Reset.
+- Restore (DIS-16, M5b) is for a unit a PERSON rejected: it brings the unit back to the review state
+  it had just before that rejection (the prototype's Restore un-rejects and nothing more), where
+  Reset always goes to not reviewed. A unit a verifier rejected cannot be restored. [P]
+- Mark page checked (M5 plan R2, V8) sets an image-read unit that waits for a check to
+  verified_by_human and stamps the reviewer; the review state is unchanged and ONE history entry
+  with the action page_checked is added. Withdrawing the check (Reset Review of a step) puts the
+  unit back to waiting and adds a reset entry; both entries stay.
 - Every history entry names the actor. v1 has one actor, "local" (USR-03).
 """
 
@@ -214,6 +220,100 @@ def reset(unit: Unit, *, actor: str = LOCAL_ACTOR, clock: Clock = utc_now) -> Un
         actor=actor,
         at=clock(),
         updates={"reviewed_by": None, "reviewed_at": None},
+    )
+
+
+def restore(unit: Unit, *, actor: str = LOCAL_ACTOR, clock: Clock = utc_now) -> Unit:
+    """Bring a unit a person rejected back to the review state it had before. Refused for a unit a
+    verifier rejected, and for a unit that is not rejected."""
+    _refuse_if_failed_verifier(unit, "Restore")
+    if unit.review != "rejected":
+        raise ReviewRuleViolation(f"Restore refused: the unit is not rejected. {UNCHANGED_NOTE}")
+    earlier: Review = next(
+        (
+            entry.review_before
+            for entry in reversed(unit.history)
+            if entry.review_after == "rejected" and entry.review_before != "rejected"
+        ),
+        "not_reviewed",
+    )
+    at = clock()
+    updates: dict[str, JsonValue] = (
+        {"reviewed_by": None, "reviewed_at": None}
+        if earlier == "not_reviewed"
+        else _stamp(actor, at)
+    )
+    return _apply(
+        unit,
+        action="restore",
+        review_after=earlier,
+        note=None,
+        actor=actor,
+        at=at,
+        updates=updates,
+    )
+
+
+PENDING_PAGE_CHECK: Final = "vision_spot_check_pending"
+PAGE_CHECKED: Final = "verified_by_human"
+
+
+def awaits_page_check(unit: Unit) -> bool:
+    """An image-read unit that no person has checked, and that no verifier rejected."""
+    return (unit.model_extra or {}).get(
+        "mode"
+    ) == "vision" and unit.verification == PENDING_PAGE_CHECK
+
+
+def was_page_checked(unit: Unit) -> bool:
+    """An image-read unit a person marked as checked (its last history entry says so)."""
+    return (
+        (unit.model_extra or {}).get("mode") == "vision"
+        and unit.verification == PAGE_CHECKED
+        and bool(unit.history)
+        and unit.history[-1].action == "page_checked"
+    )
+
+
+def mark_page_checked(unit: Unit, *, actor: str = LOCAL_ACTOR, clock: Clock = utc_now) -> Unit:
+    """One person's check of the page this unit is on (M5 plan R2, V8). Refused for a unit that is
+    not waiting for a check, and never for one a verifier rejected."""
+    if not awaits_page_check(unit):
+        raise ReviewRuleViolation(
+            f"Mark checked refused: the unit does not wait for a page check. {UNCHANGED_NOTE}"
+        )
+    at = clock()
+    return _apply(
+        unit,
+        action="page_checked",
+        review_after=unit.review,
+        note=None,
+        actor=actor,
+        at=at,
+        updates={"verification": PAGE_CHECKED, **_stamp(actor, at)},
+        before={"verification": unit.verification},
+        after={"verification": PAGE_CHECKED},
+    )
+
+
+def withdraw_page_check(
+    unit: Unit, note: str, *, actor: str = LOCAL_ACTOR, clock: Clock = utc_now
+) -> Unit:
+    """Put a unit whose page a person checked back to waiting. The earlier entry stays."""
+    if not was_page_checked(unit):
+        raise ReviewRuleViolation(
+            f"Withdraw refused: the unit's page was not checked by a person. {UNCHANGED_NOTE}"
+        )
+    return _apply(
+        unit,
+        action="reset",
+        review_after=unit.review,
+        note=note,
+        actor=actor,
+        at=clock(),
+        updates={"verification": PENDING_PAGE_CHECK, "reviewed_by": None, "reviewed_at": None},
+        before={"verification": PAGE_CHECKED},
+        after={"verification": PENDING_PAGE_CHECK},
     )
 
 
