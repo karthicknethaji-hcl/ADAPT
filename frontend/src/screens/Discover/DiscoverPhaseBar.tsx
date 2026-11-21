@@ -17,11 +17,7 @@ export function DiscoverPhaseBar({ state, onOpen }: DiscoverPhaseBarProps) {
   return (
     <PhaseBar
       title="Discover"
-      status={
-        state.phase.approved
-          ? `${state.phase.chip}, Version ${state.phase.version}`
-          : state.phase.chip
-      }
+      status={state.phase.chip}
       statusVariant={state.phase.approved ? "green" : "purple"}
       stepsLabel="Steps in Discover"
       badge={state.badge ?? undefined}

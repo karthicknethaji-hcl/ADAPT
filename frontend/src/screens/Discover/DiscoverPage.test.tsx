@@ -680,10 +680,11 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
     await expectNoAxeViolations(container, { wholePage: true });
   });
 
-  it("the Process Map tab says it is built in the next slice, and tabs 2 to 5 say Built in milestone M6", async () => {
+  it("DIS-10: the Process Map tab draws the map, and tabs 2 to 5 say Built in milestone M6", async () => {
     const { user } = open(referenceDiscoverState(), REF_ID);
     await ready();
-    expect(screen.getByText("Built in the next slice")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Process map, swimlane" })).toBeInTheDocument();
+    expect(screen.queryByText("Built in the next slice")).toBeNull();
     for (const name of [
       "Roles and RACI",
       "Map vs Evidence",

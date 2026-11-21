@@ -8,6 +8,8 @@ import { useOutletContext } from "react-router";
 import {
   acknowledgeUnread,
   addSource,
+  approveBaseline,
+  openNextVersion,
   retryAssessment,
   setRole,
   startAssessment,
@@ -229,7 +231,52 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
     </>
   );
 
-  if (view === "findings") return <FindingsScreen state={state} header={header} />;
+  const changed = async () => {
+    await refresh();
+  };
+
+  // Approving freezes version 0.1. The button that was pressed is gone afterwards, so focus goes to
+  // the page title, and the foot says what is frozen (R6).
+  const approve = async () => {
+    if (starting) return;
+    setStarting(true);
+    setProblem(null);
+    try {
+      const approved = await approveBaseline(entry.id);
+      apply(approved);
+      focusPageTitle();
+      toast.show({
+        message: `Process Map baseline approved. Version ${approved.phase.version} is frozen.`,
+      });
+    } catch (error: unknown) {
+      setProblem({
+        title: "The baseline was not approved",
+        text: reasonOf(error, "The baseline could not be approved."),
+      });
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const openNext = async () => {
+    const next = await openNextVersion(entry.id);
+    apply(next);
+    toast.show({ message: `Version ${next.phase.version} is open. Version 0.1 stays frozen.` });
+  };
+
+  if (view === "findings") {
+    return (
+      <FindingsScreen
+        state={state}
+        header={header}
+        problem={problem}
+        approving={starting}
+        onChanged={changed}
+        onApprove={approve}
+        onOpenNextVersion={openNext}
+      />
+    );
+  }
 
   if (view === "run" && state.run !== null) {
     return (
