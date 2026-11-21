@@ -37,6 +37,22 @@ REASON_FAILED: Final = "Extraction failed after retries."
 REASON_NO_PLACEMENT: Final = "None of the step's evidence units is placed on a capability."
 
 
+#: The parameters of rule R3, written to the golden report so a change to the rule is visible and
+#: is never made to fit recorded data (M5 plan R3). A change here is a recorded decision.
+HANDOVER_RULE: Final = {
+    "edge": "a flow from step A to its successor B",
+    "both_ends_not_rejected": True,
+    "both_ends_have_a_named_lane": True,
+    "lanes_must_differ": True,
+    "flow_kinds_counted": ("stated", "added", "reference"),
+    "removed_flows_counted": False,
+    "repeated_edge_counts_once": True,
+    "order": "from-step (stage, lane, stack position), then to-step",
+    "numbered": "H1 onward, restarting per variant",
+    "backward_edges_counted": True,
+}
+
+
 # --- R3: handovers --------------------------------------------------------------------------------
 
 
