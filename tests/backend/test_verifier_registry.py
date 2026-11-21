@@ -1,0 +1,104 @@
+"""The verifier registry and the independence of the library. Story: A2 (AIS-09); spec 02 4.3."""
+
+import ast
+import json
+from pathlib import Path
+
+from ai import verifier_registry
+from ai.verifier_registry import BUILT, named_by_prompts, not_built
+from tests.backend.test_structure import BACKEND, NETWORK_MODULES, _imported_modules
+
+PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
+
+# The verifiers spec 02 section 4.3 defines, plus the schema check of AIS-07. A change to the
+# spec's list is a decision, so this list is written out here and not derived.
+SPEC_4_3 = {
+    "quote_ok",
+    "words_ok",
+    "location_ok",
+    "id_resolves",
+    "count_equals",
+    "one_parent",
+    "structure_four_levels",
+    "label_is_substring_of_cited_unit",
+    "order_source_present",
+    "coverage_pages_accounted",
+    "units_are_as_is_sources_only",
+    "not_supplied_is_not_a_source",
+    "name_appears_in_cited_unit",
+    "forbidden_terms_absent",
+    "schema_valid",
+}
+
+
+def test_A2_every_verifier_the_spec_defines_is_built_and_nothing_else_is_claimed() -> None:
+    assert BUILT == SPEC_4_3
+
+
+def test_A2_the_not_built_list_is_what_the_prompts_name_minus_what_exists(tmp_path: Path) -> None:
+    for prompt_id, names in {
+        "p03.a": ["schema_valid", "quote_ok", "role_named_in_unit"],
+        "p03.b": ["quote_ok", "role_named_in_unit", "a_trigger_allowed"],
+    }.items():
+        folder = tmp_path / prompt_id / "v1"
+        folder.mkdir(parents=True)
+        (folder / "meta.json").write_text(
+            json.dumps({"id": prompt_id, "verifiers": names}), encoding="utf-8"
+        )
+    assert named_by_prompts(tmp_path)["quote_ok"] == ["p03.a", "p03.b"]
+    assert not_built(tmp_path) == {
+        "a_trigger_allowed": ["p03.b"],
+        "role_named_in_unit": ["p03.a", "p03.b"],
+    }
+
+
+def test_A2_the_real_prompts_name_verifiers_that_are_not_built_and_the_list_is_readable() -> None:
+    gaps = not_built(PROMPTS)
+    assert gaps, "the prompt drafts name verifiers beyond spec 4.3; the gap must be listed"
+    assert not set(gaps) & BUILT
+    assert all(ids for ids in gaps.values())
+    assert list(gaps) == sorted(gaps)
+
+
+def test_A2_a_malformed_meta_is_skipped_not_fatal(tmp_path: Path) -> None:
+    folder = tmp_path / "p01.x" / "v1"
+    folder.mkdir(parents=True)
+    (folder / "meta.json").write_text("[1, 2]", encoding="utf-8")
+    other = tmp_path / "p01.y" / "v1"
+    other.mkdir(parents=True)
+    (other / "meta.json").write_text(
+        json.dumps({"id": "p01.y", "verifiers": "quote_ok"}), encoding="utf-8"
+    )
+    assert named_by_prompts(tmp_path) == {}
+    assert verifier_registry.BUILT
+
+
+# --- AIS-09: the verifiers share no code with the model call -------------------------------------
+
+ALLOWED_OUTSIDE = {"jsonschema", "pydantic", "ai.verifiers"}
+
+
+def _verifier_files() -> list[Path]:
+    return sorted((BACKEND / "ai" / "verifiers").glob("*.py"))
+
+
+def test_A2_the_verifier_library_imports_nothing_from_the_model_call_or_the_network() -> None:
+    for path in _verifier_files():
+        for module in _imported_modules(path):
+            top = module.split(".")[0]
+            assert top != "anthropic", path.name
+            assert module not in {"ai.gateway", "ai.prompt_loader", "ai.call_log"}, path.name
+            assert not module.startswith(("ai.runs", "app", "repository", "loaders")), path.name
+            assert not any(
+                module == net or module.startswith(net + ".") for net in NETWORK_MODULES
+            ), f"{path.name} imports {module}"
+
+
+def test_A2_the_verifier_library_reads_no_file_and_writes_none() -> None:
+    forbidden_calls = {"open", "read_text", "read_bytes", "write_text", "write_bytes", "mkdir"}
+    for path in _verifier_files():
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call):
+                func = node.func
+                name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+                assert name not in forbidden_calls, f"{path.name} calls {name}"

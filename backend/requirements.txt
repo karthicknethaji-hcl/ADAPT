@@ -6,10 +6,14 @@
 #   fastapi, uvicorn   the API server (spec 00 section 6)
 #   pydantic           typed models for every payload and record (backend rules)
 #   pydantic-settings  typed loading of .env with SecretStr for the key (AIS-02, AIS-04)
+#   jsonschema         MIT. Checks every model reply against its prompt's own schema (AIS-07). The
+#                      schema sent to the API is a reduced copy, so the full one is checked here
 # Not added yet: pymupdf, python-multipart, openpyxl, python-docx. Each arrives with the milestone that uses it.
+# pymupdf is dual-licensed AGPL-3.0 or commercial: it is not added without Nethaji's explicit approval.
 anthropic==2.12.0
 fastapi==0.165.0
 httpx2==2.16.2
+jsonschema==4.26.0
 pydantic==2.14.4
 pydantic-settings==2.16.3
 uvicorn==0.54.0

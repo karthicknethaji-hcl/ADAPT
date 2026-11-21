@@ -1,0 +1,56 @@
+"""Which verifiers exist, and which the prompts name that are not built yet (spec 02 section 4.3).
+
+Each prompt's meta.json lists the verifiers it needs by name. Spec 02 section 4.3 defines 14 of
+them (plus the schema check, AIS-07). The rest are named by the prompts and defined nowhere; each is
+built in the milestone that first runs its prompt, with its planted faults (M3 plan, question 3).
+This module reads the prompt folders so the gap is a list a person can read, not a guess.
+"""
+
+import json
+from pathlib import Path
+from typing import Final
+
+from pydantic import JsonValue
+
+BUILT: Final = frozenset(
+    {
+        "schema_valid",
+        "quote_ok",
+        "words_ok",
+        "location_ok",
+        "id_resolves",
+        "count_equals",
+        "one_parent",
+        "structure_four_levels",
+        "label_is_substring_of_cited_unit",
+        "order_source_present",
+        "coverage_pages_accounted",
+        "units_are_as_is_sources_only",
+        "not_supplied_is_not_a_source",
+        "name_appears_in_cited_unit",
+        "forbidden_terms_absent",
+    }
+)
+
+
+def named_by_prompts(prompt_dir: Path) -> dict[str, list[str]]:
+    """Every verifier a prompt's meta.json names, with the prompts that name it (sorted)."""
+    named: dict[str, list[str]] = {}
+    for meta_path in sorted(prompt_dir.glob("p*/v*/meta.json")):
+        meta: JsonValue = json.loads(meta_path.read_text(encoding="utf-8"))
+        if not isinstance(meta, dict):
+            continue
+        prompt_id = str(meta.get("id", meta_path.parent.parent.name))
+        verifiers = meta.get("verifiers", [])
+        if not isinstance(verifiers, list):
+            continue
+        for name in verifiers:
+            if isinstance(name, str) and prompt_id not in named.setdefault(name, []):
+                named[name].append(prompt_id)
+    return dict(sorted(named.items()))
+
+
+def not_built(prompt_dir: Path) -> dict[str, list[str]]:
+    """The verifiers the prompts name that this build does not have, with the prompts that need
+    each. A prompt that runs before its verifiers exist is a gap, not a pass."""
+    return {name: ids for name, ids in named_by_prompts(prompt_dir).items() if name not in BUILT}
