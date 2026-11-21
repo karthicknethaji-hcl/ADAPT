@@ -31,3 +31,11 @@ class VerifierRun:
             self._names.append(name)
         self.findings.extend(found)
         return found
+
+    def run_over_nothing(self, *verifiers: Callable[..., list[Finding]]) -> None:
+        """Record that these verifiers ran over an empty set (a call that proposed no unit), so an
+        empty reply is a valid empty result and not a missing check. It calls nothing and finds
+        nothing; use it only when there is genuinely nothing for the verifier to look at."""
+        for verifier in verifiers:
+            if verifier.__name__ not in self._names:
+                self._names.append(verifier.__name__)

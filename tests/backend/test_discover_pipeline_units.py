@@ -523,3 +523,15 @@ def test_D2_every_verifier_the_prompt_names_ran(tmp_path: Path) -> None:
         "coverage_pages_accounted",
         "scope_scan_if_profile_sets_terms",
     }
+
+
+def test_D2_a_call_that_proposes_no_unit_is_a_valid_empty_result() -> None:
+    """The per-unit checks have nothing to look at, so they are recorded as run over nothing and
+    the call does not fail with verifier_missing; coverage still accounts for every page."""
+    from ai.verifiers.ran import VerifierRun
+    from ai.verifiers.text import location_ok, quote_ok
+
+    run = VerifierRun()
+    run.run_over_nothing(quote_ok, location_ok)
+    assert run.names == ["quote_ok", "location_ok"]
+    assert run.findings == []

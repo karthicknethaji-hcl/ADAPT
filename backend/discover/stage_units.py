@@ -183,6 +183,10 @@ def _unit_findings(
     here = {(call.source_id, location): text for location, text in locations.items()}
     pairs = list(zip(ids, page.units, strict=True))
     run = VerifierRun()
+    if not pairs:
+        # A call that proposed no unit is a valid empty result (a page of no content). Coverage
+        # still has to account for its pages; the per-unit checks have nothing to look at.
+        run.run_over_nothing(quote_ok, location_ok)
     for uid, unit in pairs:
         run.run(quote_ok, unit.quote, locations[unit.location], unit_ref=uid)
         run.run(location_ok, unit.quote, unit.location, locations, unit_ref=uid)
