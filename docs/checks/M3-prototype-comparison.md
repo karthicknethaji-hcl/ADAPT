@@ -53,6 +53,7 @@
 | **Counts** (Proposed, Verified, Rejected) under the list when a run counts units; a blank reads Not recorded | Spec 02 AIS-11 asks for them; spec 01 FND-06 for the blank. The prototype has no counts. The position is my proposal | Nethaji, the Designer |
 | Small icon size (14 px) and the 24 px step marker and 720 px card width are new tokens, marked proposed | The prototype draws these sizes and the token set had no step for them | The Designer |
 | **Found while measuring, not caused by M3:** the Cancel button is the library's `Button`: its text is purple `#5F1EBE` and weight 500 where the prototype's `.btn2` is deep purple `#411482` and weight 700, and its radius is 8 px where the prototype's is 6 px | This has been the library's `Button` since M1 and every Home button shows it. It is not changed here, because it would change every screen. No spec or rule forces it, so it is a **question for Nethaji and the Designer**, not a settled difference | Nethaji, the Designer |
+| The check mark is the icon library's check (14 px), where the prototype draws its own path; Retry carries a reset icon, which the prototype does not draw | Spec 01 FND-25: one icon component and one set. The reset icon marks the one action that repeats the run; it is the Designer's to keep or drop | The Designer |
 | Narrow screens: at 400 px the card keeps its sides and shows no horizontal scroll, and long stage names wrap onto more lines | Spec 01 FND-17 (reflow). The prototype is drawn at 1440 only | The Designer |
 
 ## 4. The states the prototype does not draw

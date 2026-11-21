@@ -438,7 +438,12 @@ class RunContext:
 
     def account(self, proposed: Sequence[str], findings: Sequence[Finding]) -> list[str]:
         """Count the units a model proposed against what the verifiers found. A unit is verified
-        when no verifier rejected it. Returns the verified ids. Counts add up over several calls."""
+        when no verifier rejected it. Returns the verified ids. Counts add up over several calls.
+
+        A finding that names no unit, or a unit that was not proposed here, is listed in the
+        record's rejections and changes no count: it is about the reply as a whole (a map with
+        no single root, say). A stage that must not go on after one raises RunFailed; this
+        method never decides that for it."""
         ids = list(dict.fromkeys(proposed))
         listed = set(ids)
         rejected = {
@@ -490,6 +495,10 @@ class RunContext:
         with self._lock:
             record = self._record
             verified = record.counts.verified or 0
+            # Kept means stored: a unit counted as verified but never written to the result
+            # is not kept, and the run must not say it is.
+            stored = record.result_ref is not None
+            kept = verified > 0 and stored
             stages = [
                 stage.model_copy(update={"status": self._ended_stage(stage, failure)})
                 for stage in record.stages
@@ -506,7 +515,7 @@ class RunContext:
             if failure is not None:
                 status = "failed"
             elif cancelled:
-                status = "partial" if verified else "cancelled"
+                status = "partial" if kept else "cancelled"
             else:
                 status = "completed"
             error = (
@@ -514,7 +523,7 @@ class RunContext:
                     kind=failure.kind,
                     message=failure.message,
                     retryable=failure.retryable,
-                    kept=self._kept(verified),
+                    kept=self._kept(verified, stored=stored),
                 )
                 if failure is not None
                 else None
@@ -541,7 +550,12 @@ class RunContext:
         return stage.status
 
     @staticmethod
-    def _kept(verified: int) -> str:
-        if verified:
+    def _kept(verified: int, *, stored: bool) -> str:
+        if verified and stored:
             return f"{verified} verified unit(s) were kept."
+        if verified:
+            return (
+                f"{verified} unit(s) passed their checks, but no result was stored, so none "
+                "was kept."
+            )
         return "No unit was kept."

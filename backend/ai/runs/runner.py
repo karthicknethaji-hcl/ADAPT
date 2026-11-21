@@ -42,7 +42,12 @@ def execute(context: RunContext, pipeline: PipelineDef) -> RunRecord:
             retryable=True,
         )
     except Exception as error:  # a stage with a bug must end the run visibly, not vanish
-        logger.exception("A stage of run %s failed unexpectedly.", context.run_id)
+        # The type only. A traceback can carry exception text, and a stage handles document
+        # text, which is never logged (data-and-security rules). The full trace is at DEBUG.
+        logger.error(
+            "A stage of run %s failed unexpectedly (%s).", context.run_id, type(error).__name__
+        )
+        logger.debug("Trace of the failure in run %s.", context.run_id, exc_info=True)
         failure = RunFailed(
             "unexpected",
             f"A step failed unexpectedly ({type(error).__name__}). "

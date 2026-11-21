@@ -146,3 +146,22 @@ def test_A2_a_not_supplied_name_must_appear_in_a_cited_unit() -> None:
     found = name_appears_in_cited_unit("Insurance certificate", texts, unit_ref="ns-2")
     assert found[0].verifier == "name_appears_in_cited_unit"
     assert name_appears_in_cited_unit("", texts) != []
+
+
+def test_A2_a_parent_two_levels_up_is_rejected_when_that_is_the_only_fault() -> None:
+    """The one-level-above rule alone: all four levels exist, one root, unique ids and names."""
+    nodes = [*good_map(), MapNode("1.1.9", 4, "Skips a level", "1.1", "reason")]
+    found = structure_four_levels(nodes)
+    assert [(f.unit_ref, "one level above" in f.reason) for f in found] == [("1.1.9", True)]
+
+
+def test_A2_each_node_fault_names_its_node() -> None:
+    nodes = good_map()
+    by_fault = {
+        "its parent 1.9 does not exist": MapNode("1.1.8", 3, "Orphan", "1.9", "x"),
+        "the id 1.1 is used more than once": MapNode("1.1", 2, "Same id", "1", "x"),
+        "it gives no reason": MapNode("1.1.7", 3, "No reason", "1.1", " "),
+    }
+    for expected, extra in by_fault.items():
+        refs = {f.unit_ref for f in structure_four_levels([*nodes, extra]) if expected in f.reason}
+        assert extra.id in refs, expected

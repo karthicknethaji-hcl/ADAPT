@@ -111,3 +111,15 @@ def test_A1_only_the_gateway_imports_the_sdk() -> None:
     assert files, "no backend files found: the test would pass for the wrong reason"
     importers = [path.relative_to(BACKEND).as_posix() for path in files if _imports_sdk(path)]
     assert importers == ["ai/gateway.py"]
+
+
+def test_A1_the_sdk_import_check_catches_both_forms_of_import(tmp_path: Path) -> None:
+    """A control: the structure test above would pass for ever if _imports_sdk saw nothing."""
+    plain = tmp_path / "plain.py"
+    plain.write_text("import anthropic\n", encoding="utf-8")
+    from_form = tmp_path / "from_form.py"
+    from_form.write_text("from anthropic.types import Message\n", encoding="utf-8")
+    clean = tmp_path / "clean.py"
+    clean.write_text("import json\nfrom pathlib import Path\n", encoding="utf-8")
+    assert _imports_sdk(plain) and _imports_sdk(from_form)
+    assert not _imports_sdk(clean)

@@ -196,9 +196,10 @@ class RunService:
         except RepositoryError:
             saved = False
             logger.error("The final record of run %s could not be written.", key[1])
-        except Exception:  # execute handles a stage's errors; this is a bug in the runner itself
+        except Exception as error:  # execute handles a stage's errors; this is a runner bug
             saved = False
-            logger.exception("Run %s ended unexpectedly.", key[1])
+            logger.error("Run %s ended unexpectedly (%s).", key[1], type(error).__name__)
+            logger.debug("Trace of the failure in run %s.", key[1], exc_info=True)
         finally:
             with self._lock:
                 self._active.pop(key, None)
@@ -320,7 +321,11 @@ class RunService:
             kind="interrupted",
             message="The app stopped while this run was in progress, so the run did not finish.",
             retryable=True,
-            kept=f"{verified} verified unit(s) were kept." if verified else "No unit was kept.",
+            kept=(
+                f"{verified} verified unit(s) were kept."
+                if verified and record.result_ref is not None
+                else "No unit was kept."
+            ),
         )
         ended = record.model_copy(
             update={"status": "failed", "stages": stages, "error": error, "ended_at": self._clock()}

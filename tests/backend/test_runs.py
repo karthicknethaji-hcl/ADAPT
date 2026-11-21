@@ -609,3 +609,63 @@ def test_A3_a_cancel_that_lands_as_the_run_ends_is_refused_like_any_cancel_of_an
     rig.service._active[(rig.id, done.run_id)] = _Active(context, "P-DEMO")
     with pytest.raises(RunNotActive, match=r"already ended \(completed\)"):
         rig.service.cancel(rig.id, done.run_id)
+
+
+# --- found by the conformance review ----------
+
+
+def accounting_without_a_result(rig: Rig, *, then: str) -> RunRecord:
+    """A stage that counts two units verified and never stores a result, then ends the run."""
+    from ai.runs.context import RunContext
+    from ai.runs.pipeline import PipelineDef, StageDef
+
+    def stage(ctx: RunContext) -> None:
+        ctx.account(["u-1", "u-2"], [])
+        if then == "fail":
+            raise RunFailed("structure", "The map failed its check.", retryable=False)
+        rig.service.cancel(rig.id, ctx.run_id)
+        ctx.checkpoint()
+
+    pipeline = PipelineDef("P-NOKEEP", (StageDef("Count", stage),))
+    return rig.finish(rig.service.start(rig.id, pipeline).run_id)
+
+
+def test_A4_a_failed_run_does_not_say_units_were_kept_that_were_counted_but_never_stored(
+    tmp_path: Path,
+) -> None:
+    rig = Rig(tmp_path, FakeGateway(result("{}")))
+    done = accounting_without_a_result(rig, then="fail")
+    assert done.counts.verified == 2 and done.error is not None
+    assert "no result was stored" in done.error.kept
+    assert done.error.kept.endswith("so none was kept.")
+
+
+def test_A3_a_cancelled_run_is_partial_only_when_a_result_was_stored(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, FakeGateway(result("{}")))
+    assert accounting_without_a_result(rig, then="cancel").status == "cancelled"
+
+
+def test_A2_a_finding_about_the_whole_reply_is_listed_and_changes_no_count(tmp_path: Path) -> None:
+    from ai.runs.context import RunContext
+    from ai.runs.pipeline import PipelineDef, StageDef
+    from ai.verifiers import Finding
+
+    def stage(ctx: RunContext) -> None:
+        ctx.account(
+            ["n-1", "n-2"],
+            [
+                Finding("structure_four_levels", "there is no single root"),  # no unit named
+                Finding("id_resolves", "refers to nothing", "n-404"),  # a unit not proposed here
+                Finding("quote_ok", "not found", "n-2"),
+            ],
+        )
+
+    rig = Rig(tmp_path, FakeGateway(result("{}")))
+    pipeline = PipelineDef("P-WHOLE", (StageDef("Check", stage),))
+    done = rig.finish(rig.service.start(rig.id, pipeline).run_id)
+    assert (done.counts.proposed, done.counts.verified, done.counts.rejected) == (2, 1, 1)
+    assert [(r.unit, r.verifier) for r in done.rejections] == [
+        (None, "structure_four_levels"),
+        ("n-404", "id_resolves"),
+        ("n-2", "quote_ok"),
+    ]
