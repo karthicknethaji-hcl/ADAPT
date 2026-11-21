@@ -5,6 +5,9 @@ import styles from "./Banner.module.css";
 
 export type BannerVariant = "info" | "warning" | "error" | "success";
 
+/** default is the icon of the variant; none draws no icon; check is a teal tick. */
+type BannerIcon = "default" | "none" | "check";
+
 const ICONS: Record<BannerVariant, IconName> = {
   info: "info",
   warning: "warning",
@@ -12,25 +15,53 @@ const ICONS: Record<BannerVariant, IconName> = {
   success: "success",
 };
 
-interface BannerProps {
+type BannerProps = {
   variant: BannerVariant;
-  title?: string;
   /** What the reader can do about it, such as a Retry button (spec 01 section 5.4, Error). */
   action?: ReactNode;
+  /** A banner with a lead has no icon unless it asks for one. Without a lead it keeps its icon. */
+  icon?: BannerIcon;
   children: ReactNode;
-}
+} & (
+  | {
+      /** A title on a line of its own, above the message. */
+      title?: string;
+      lead?: undefined;
+    }
+  | {
+      /** A bold run-in first words, followed by the message in the same paragraph (the prototype's
+       * notes). A lead and a title are not used together. */
+      lead: string;
+      title?: undefined;
+    }
+);
 
 /** A message in the page. An error is announced at once; the rest wait their turn. */
-export function Banner({ variant, title, action, children }: BannerProps) {
+export function Banner({ variant, title, lead, icon, action, children }: BannerProps) {
+  const hasLead = lead !== undefined;
+  const shown: BannerIcon = icon ?? (hasLead ? "none" : "default");
   return (
     <div
-      className={cx(styles.banner, styles[variant])}
+      className={cx(styles.banner, styles[variant], hasLead && styles.runIn)}
       role={variant === "error" ? "alert" : "status"}
     >
-      <Icon name={ICONS[variant]} />
+      {shown === "default" ? <Icon name={ICONS[variant]} /> : null}
+      {shown === "check" ? (
+        <span className={styles.check}>
+          <Icon name="check" />
+        </span>
+      ) : null}
       <div className={styles.body}>
         {title ? <strong className={styles.title}>{title}</strong> : null}
-        <div>{children}</div>
+        <div>
+          {hasLead ? (
+            <>
+              <strong className={styles.title}>{lead}</strong> {children}
+            </>
+          ) : (
+            children
+          )}
+        </div>
         {action}
       </div>
     </div>

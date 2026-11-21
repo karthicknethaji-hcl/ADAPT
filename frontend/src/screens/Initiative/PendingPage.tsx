@@ -4,7 +4,7 @@
 import { useOutletContext } from "react-router";
 import type { HomeEntry } from "../../api/client";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
-import { Badge, Banner, Page, PageHeader, Stack, Text, Value } from "../../ui";
+import { Badge, Banner, Page, PageHeader, Stack } from "../../ui";
 import { REFERENCE_HANDLING_NOTE } from "../Home/EntryNotice";
 import type { PendingPageSpec } from "./pages";
 
@@ -25,12 +25,6 @@ export function PendingPage({ page }: { page: PendingPageSpec }) {
         <Banner variant="info" title={`Built in milestone ${page.milestone}`}>
           This screen is not built yet. It will hold: {page.holds}
         </Banner>
-        {page.segment === "frame" && !entry.has_map ? (
-          <Text>
-            What you entered is kept with the initiative. Name: {entry.name}. Industry:{" "}
-            <Value value={entry.industry} />.
-          </Text>
-        ) : null}
       </Stack>
     </Page>
   );

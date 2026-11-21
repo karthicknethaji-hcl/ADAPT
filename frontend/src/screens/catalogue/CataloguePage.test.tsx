@@ -32,11 +32,35 @@ const REQUIRED_STATES: Record<string, string[]> = {
     "Select, with an error",
     "Select, disabled",
   ],
+  segmented: ["Cards and List", "Joined, the first chosen", "Joined, the second chosen"],
+  textarea: ["Plain, four rows", "With a hint, required", "With an error", "Disabled"],
+  pickortype: ["Plain, with a hint", "With a value from outside the list", "With an error"],
+  taginput: [
+    "Empty",
+    "With tags",
+    "Focused",
+    "Refused, with the error shown by the Field",
+    "At the most",
+    "Disabled",
+  ],
+  filedrop: [
+    "Empty",
+    "A file held over the zone",
+    "Checking the file",
+    "Disabled",
+    "With a link under the row",
+  ],
+  actionrow: ["Hint and a disabled action", "Hint and the action ready", "No hint"],
   tabs: ["Three tabs", "The second tab selected"],
   menu: ["Closed", "Open", "Open, with a disabled item"],
   page: ["A page with a header and a panel", "A panel on the surface tone"],
   empty: ["With an action", "Without an action"],
-  banner: ["Error with Retry"],
+  banner: [
+    "Error with Retry",
+    "Run-in note, amber, no icon",
+    "Run-in note, teal, with a check",
+    "Run-in note, teal, no icon",
+  ],
   stat: ["Not recorded", "A bar, not recorded"],
   strip: [
     "Every state",
@@ -72,6 +96,7 @@ const REQUIRED_STATES: Record<string, string[]> = {
   topbar: [
     "No initiative open",
     "An initiative open",
+    "A page name after Blueprint Studio",
     "Help open",
     "The local user is still loading",
   ],
@@ -86,8 +111,45 @@ const REQUIRED_STATES: Record<string, string[]> = {
     "An initiative, a page current",
     "An initiative, collapsed",
   ],
-  sidepanel: ["Help, with nothing to say yet", "Help, with content"],
-  phasebar: ["Live, with Download"],
+  sidepanel: [
+    "Help, with nothing to say yet",
+    "Help, with content",
+    "Details, with a chip and a detail list",
+    "Details, a long name on one line",
+    "Details, without a chip",
+  ],
+  phasebar: [
+    "In Progress, Describe current",
+    "Map to Confirm, Review and Confirm current",
+    "Baseline Version 0.1, all done, with Download",
+    "With the Live badge",
+    "With the Reference run badge",
+    "Without a badge",
+  ],
+  stepnav: [
+    "First step current",
+    "Second step current, the done step is a button",
+    "Third step current",
+    "All done",
+  ],
+  downloadmenu: [
+    "Closed",
+    "Open, one format",
+    "Open, two formats",
+    "Open, a format that is not available",
+  ],
+  idchip: ["A group number", "A sub-capability number"],
+  detaillist: ["Status, basis and why", "A value not recorded"],
+  sectionlabel: ["The first label and a later one"],
+  screenframe: ["Header, scrolling body and dock", "Centred body", "No dock"],
+  dock: ["Hint and action", "Hint only", "With a chat slot"],
+  capabilitytree: [
+    "Collapsed",
+    "One group expanded",
+    "Fully expanded",
+    "A row selected",
+    "With chips",
+  ],
   icon: ["Every icon"],
   button: ["Inverse (on a navy bar)", "Pill, pressed and not pressed"],
   chip: ["All variants"],
@@ -146,7 +208,9 @@ describe("S-F8 the catalogue", () => {
         expect(headings, `${entry.title}: ${state.name}`).toContain(state.name);
       }
     }
-  });
+    // Every entry is rendered at once, so the page grows with the library: it needs more than the
+    // default 5 s when the whole suite runs in parallel.
+  }, 30_000);
 
   it("S-F8: every state the design defines is still in the catalogue (deleting one fails here)", () => {
     for (const [id, names] of Object.entries(REQUIRED_STATES)) {

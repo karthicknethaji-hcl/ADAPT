@@ -17,13 +17,24 @@ interface FieldProps {
    * search box shows "Search initiatives" as its placeholder and the selects show their value.
    * The label is still there, wired to the control, so the name is never only a placeholder. */
   labelHidden?: boolean;
+  /** Under the control, in the smallest text, as the prototype draws it. */
   hint?: string;
   error?: string;
   required?: boolean;
+  /** Says "(optional)" beside the label, as the prototype does for the fields it marks so. */
+  optional?: boolean;
   children: (control: FieldControlProps) => ReactNode;
 }
 
-export function Field({ label, labelHidden = false, hint, error, required, children }: FieldProps) {
+export function Field({
+  label,
+  labelHidden = false,
+  hint,
+  error,
+  required,
+  optional,
+  children,
+}: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -33,18 +44,19 @@ export function Field({ label, labelHidden = false, hint, error, required, child
       <label htmlFor={id} className={labelHidden ? "visually-hidden" : styles.label}>
         {label}
         {required ? <span className={styles.required}> (required)</span> : null}
+        {optional && !required ? <span className={styles.required}> (optional)</span> : null}
       </label>
-      {hint ? (
-        <p id={hintId} className={styles.hint}>
-          {hint}
-        </p>
-      ) : null}
       {children({
         id,
         "aria-describedby": describedBy || undefined,
         "aria-invalid": error ? true : undefined,
         required: required || undefined,
       })}
+      {hint ? (
+        <p id={hintId} className={styles.hint}>
+          {hint}
+        </p>
+      ) : null}
       {error ? (
         <p id={errorId} role="alert" className={styles.error}>
           <Icon name="error" />

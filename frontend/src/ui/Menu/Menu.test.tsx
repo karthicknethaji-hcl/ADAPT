@@ -192,4 +192,52 @@ describe("Menu", () => {
     await user.click(screen.getByRole("button", { name: "Elsewhere" }));
     expect(screen.queryByRole("menu")).toBeNull();
   });
+
+  it("S-F8, F5: a heading is a title line above the items, is not an item, and names the menu", async () => {
+    const user = userEvent.setup();
+    render(
+      <Menu
+        triggerLabel="Download"
+        triggerContent="Download"
+        heading="Capability Map, Version 0.1"
+        items={items()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Download" }));
+    expect(screen.getByRole("menu", { name: "Capability Map, Version 0.1" })).toBeInTheDocument();
+    expect(screen.getByText("Capability Map, Version 0.1")).toBeVisible();
+    expect(screen.getAllByRole("menuitem")).toHaveLength(3);
+  });
+
+  it("S-F8: without a heading the menu is named by the button's label", async () => {
+    const user = userEvent.setup();
+    render(<KebabMenu label="Actions for Alpha" items={items()} />);
+    await user.click(screen.getByRole("button", { name: "Actions for Alpha" }));
+    expect(screen.getByRole("menu")).toHaveAccessibleName("Actions for Alpha");
+  });
+
+  it("S-F8, F5: a trigger the caller draws gets the menu's props and keeps the menu's behaviour", async () => {
+    const user = userEvent.setup();
+    render(
+      <Menu
+        triggerLabel="Download"
+        items={items()}
+        renderTrigger={(trigger) => (
+          <button type="button" {...trigger}>
+            Download
+          </button>
+        )}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Download" });
+    expect(button).toHaveAttribute("aria-haspopup", "menu");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(button).toHaveAttribute("aria-controls", screen.getByRole("menu").id);
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(button).toHaveFocus();
+  });
 });

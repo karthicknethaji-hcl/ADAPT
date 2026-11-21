@@ -9,6 +9,9 @@ import type { ActorState } from "./useActor";
 
 interface TopBarProps {
   initiativeName: string | null;
+  /** The name of the page when no initiative is open and the page is not Home, for example "New
+   * Initiative" (the prototype's breadcrumb on the form). An open initiative's name wins. */
+  pageName?: string;
   actor: ActorState;
   helpOpen: boolean;
   helpPanelId: string;
@@ -20,6 +23,7 @@ interface TopBarProps {
 
 export function TopBar({
   initiativeName,
+  pageName,
   actor,
   helpOpen,
   helpPanelId,
@@ -27,12 +31,14 @@ export function TopBar({
   onRetryActor,
   breadcrumbLabel = "Breadcrumb",
 }: TopBarProps) {
+  // The second crumb is the open initiative, or else the page. Home has neither.
+  const trail = initiativeName ?? pageName ?? null;
   return (
     <header className={styles.bar}>
       <nav aria-label={breadcrumbLabel}>
         <ol className={styles.crumbs}>
           <li className={styles.crumb}>
-            {initiativeName === null ? (
+            {trail === null ? (
               <span className={styles.product} aria-current="page">
                 Blueprint Studio
               </span>
@@ -42,12 +48,12 @@ export function TopBar({
               </Link>
             )}
           </li>
-          {initiativeName === null ? null : (
+          {trail === null ? null : (
             <li className={styles.crumb} aria-current="page">
               <span aria-hidden="true" className={styles.separator}>
                 /
               </span>
-              {initiativeName}
+              {trail}
             </li>
           )}
         </ol>

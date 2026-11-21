@@ -1,0 +1,46 @@
+/* The prototype's drop zone: a 2 px dashed purple edge on the tint, the words and the row centred.
+   Its 28 px padding is 24 (28 is as near 24 as 32, and 24 keeps the prototype's line break in the
+   description) and its 14 px gap is 16, the nearest step; the radius 8 is the same. */
+.zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  color: var(--color-text);
+  background: var(--color-tint);
+  border: var(--border-width-focus) dashed var(--color-purple-border);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+/* A file is held over the zone: the edge goes solid and darker. Not colour alone: dashed to solid. */
+.over {
+  border-style: solid;
+  border-color: var(--color-purple);
+}
+
+.disabled {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: var(--border-width-focus) dashed var(--color-control-border);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* Empty, the message takes no room: its own gap is taken back. */
+.status:empty {
+  margin-inline-end: calc(var(--space-2) * -1);
+}

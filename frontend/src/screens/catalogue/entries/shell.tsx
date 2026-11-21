@@ -1,8 +1,16 @@
 // Catalogue entries for the shell components. AppShell is the page the reader is looking at, so it
 // has no preview of its own (see SELF_HOSTING in the catalogue test). Synthetic content only.
-import { PhaseBar, Rail, SidePanel, TopBar, UserMenu, type PhaseStatus } from "../../../shell";
+import {
+  DetailsContent,
+  PhaseBar,
+  Rail,
+  SidePanel,
+  TopBar,
+  UserMenu,
+  useSidePanel,
+} from "../../../shell";
 import type { ActorState } from "../../../shell/useActor";
-import { Stack, Text, type Step } from "../../../ui";
+import { Button, Chip, DetailList, SectionLabel, Stack, Text, type StepNavStep } from "../../../ui";
 import type { CatalogueEntry } from "../types";
 
 const READY: ActorState = {
@@ -16,25 +24,53 @@ const FAILED: ActorState = {
 };
 const INITIATIVE = { id: "ini-00000001", name: "Synthetic initiative" };
 
-const STATUSES: Record<PhaseStatus, Step[]> = {
-  "Not Started": [
-    { label: "Step 1", state: "todo" },
-    { label: "Step 2", state: "todo" },
-  ],
-  "In Progress": [
-    { label: "Step 1", state: "done" },
-    { label: "Step 2", state: "current" },
-    { label: "Step 3", state: "todo" },
-  ],
-  Approved: [
-    { label: "Step 1", state: "done" },
-    { label: "Step 2", state: "done" },
-  ],
-};
-
 const noop = () => undefined;
 
+/** Opens the real shell's right-hand panel for a synthetic item, and fills it with DetailsContent. */
+function DetailsDemo() {
+  const side = useSidePanel();
+  return (
+    <Stack gap="3">
+      <Text>
+        The catalogue page sits inside the shell, so this opens the real panel at the right of the
+        window and draws its content there.
+      </Text>
+      <div>
+        <Button
+          variant="secondary"
+          onClick={() => side?.openDetails({ chip: "1.1", heading: "Define the job and hazards" })}
+        >
+          Show details of a synthetic item
+        </Button>
+      </div>
+      <DetailsContent>
+        <DetailList items={[{ label: "Status", value: <Chip variant="blue">Hypothesis</Chip> }]} />
+      </DetailsContent>
+    </Stack>
+  );
+}
+
+const STEP_LABELS = ["Describe", "Generate", "Review and Confirm"];
+
+/** The three steps of Frame, the one at `current` (0 to 2) current; 3 means every step is done. A
+ * done step goes back to its screen, so it is a button, as on the screen. */
+function steps(current: number): StepNavStep[] {
+  return STEP_LABELS.map((label, index) => ({
+    label,
+    state: index < current ? "done" : index === current ? "current" : "upcoming",
+    onSelect: index < current ? noop : undefined,
+  }));
+}
+
 export const SHELL_ENTRIES: CatalogueEntry[] = [
+  {
+    id: "detailscontent",
+    title: "DetailsContent",
+    covers: ["DetailsContent"],
+    description:
+      "How a screen fills the right-hand panel with the item that is selected. The content is drawn inside the panel but stays in the screen's own tree, so a form in it keeps its text while the screen redraws. It draws nothing while the panel is closed or shows Help. Press the button to open it.",
+    states: [{ name: "Opened from a screen", render: () => <DetailsDemo /> }],
+  },
   {
     id: "topbar",
     title: "TopBar",
@@ -64,6 +100,20 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
             helpOpen={false}
             helpPanelId="p2"
             breadcrumbLabel="Breadcrumb, preview p2"
+            onToggleHelp={noop}
+          />
+        ),
+      },
+      {
+        name: "A page name after Blueprint Studio",
+        render: () => (
+          <TopBar
+            initiativeName={null}
+            pageName="New Initiative"
+            actor={READY}
+            helpOpen={false}
+            helpPanelId="p5"
+            breadcrumbLabel="Breadcrumb, preview p5"
             onToggleHelp={noop}
           />
         ),
@@ -176,29 +226,87 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
     title: "PhaseBar",
     covers: ["PhaseBar"],
     description:
-      "The phase title, a status chip, a progress strip, the Reference run or Live badge, and Download where the screen has output.",
+      "The phase header, one row: the phase title, a status chip, the Reference run or Live badge where the content has one, the phase's steps, and at the right whatever the screen offers, such as Download. An imported map has neither badge.",
     states: [
-      ...(Object.keys(STATUSES) as PhaseStatus[]).map((status) => ({
-        name: status,
+      {
+        name: "In Progress, Describe current",
         render: () => (
           <PhaseBar
-            title="Synthetic phase"
-            status={status}
-            steps={STATUSES[status]}
+            title="Frame"
+            status="In Progress"
+            statusVariant="purple"
+            steps={steps(0)}
+            stepsLabel="Steps in Frame, Describe current"
+            badge="live"
+          />
+        ),
+      },
+      {
+        name: "Map to Confirm, Review and Confirm current",
+        render: () => (
+          <PhaseBar
+            title="Frame"
+            status="Map to Confirm"
+            statusVariant="purple"
+            steps={steps(2)}
+            stepsLabel="Steps in Frame, Review and Confirm current"
+            badge="live"
+          />
+        ),
+      },
+      {
+        name: "Baseline Version 0.1, all done, with Download",
+        render: () => (
+          <PhaseBar
+            title="Frame"
+            status="Baseline Version 0.1"
+            statusVariant="purple"
+            steps={steps(3)}
+            stepsLabel="Steps in Frame, all done"
+            badge="live"
+            actions={
+              <Button variant="secondary" aria-haspopup="menu">
+                Download
+              </Button>
+            }
+          />
+        ),
+      },
+      {
+        name: "With the Live badge",
+        render: () => (
+          <PhaseBar
+            title="Frame"
+            status="In Progress"
+            statusVariant="purple"
+            steps={steps(1)}
+            stepsLabel="Steps in Frame, with the Live badge"
+            badge="live"
+          />
+        ),
+      },
+      {
+        name: "With the Reference run badge",
+        render: () => (
+          <PhaseBar
+            title="Frame"
+            status="Map to Confirm"
+            statusVariant="purple"
+            steps={steps(2)}
+            stepsLabel="Steps in Frame, with the Reference run badge"
             badge="reference"
           />
         ),
-      })),
+      },
       {
-        name: "Live, with Download",
+        name: "Without a badge",
         render: () => (
           <PhaseBar
-            title="Synthetic phase"
-            status="In Progress"
-            steps={STATUSES["In Progress"]}
-            badge="live"
-            onDownload={noop}
-            downloadLabel="Download Map"
+            title="Frame"
+            status="Map to Confirm"
+            statusVariant="purple"
+            steps={steps(2)}
+            stepsLabel="Steps in Frame, with no badge"
           />
         ),
       },
@@ -209,7 +317,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
     title: "SidePanel",
     covers: ["SidePanel"],
     description:
-      "One panel, one mode at a time, with a label naming the mode. Only Help is built in M1; Refine with AI and Evidence arrive with M4 and M5.",
+      "One panel, one mode at a time, with a label naming the mode. Help (M1) and Details (M4, the selected item of a screen, with an id chip, its name on one line, and what is known about it) are built; Refine with AI and Evidence arrive with M4b and M5.",
     states: [
       {
         name: "Help, with nothing to say yet",
@@ -222,6 +330,58 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
             <Stack gap="2">
               <Text>Synthetic help for a synthetic screen.</Text>
             </Stack>
+          </SidePanel>
+        ),
+      },
+      {
+        name: "Details, with a chip and a detail list",
+        render: () => (
+          <SidePanel
+            open
+            mode="details"
+            id="side-3"
+            chip="1.1"
+            heading="Synthetic capability one"
+            onClose={noop}
+          >
+            <SectionLabel first>Where It Sits</SectionLabel>
+            <Text>Level 3, capability. Synthetic group one / Synthetic capability one</Text>
+            <SectionLabel>Status and Basis</SectionLabel>
+            <DetailList
+              items={[
+                { label: "Status", value: <Chip variant="blue">Hypothesis</Chip> },
+                {
+                  label: "Basis",
+                  value: "Inferred from industry knowledge. Not from your documents.",
+                },
+                { label: "Why It Is Here", value: "Not recorded" },
+              ]}
+            />
+          </SidePanel>
+        ),
+      },
+      {
+        name: "Details, a long name on one line",
+        render: () => (
+          <SidePanel
+            open
+            mode="details"
+            id="side-4"
+            chip="1.1.2"
+            heading="A synthetic sub-capability whose name is far too long to fit on one line of the panel"
+            onClose={noop}
+          >
+            <Text tone="muted">
+              The name is cut with an ellipsis; its full text is the tooltip.
+            </Text>
+          </SidePanel>
+        ),
+      },
+      {
+        name: "Details, without a chip",
+        render: () => (
+          <SidePanel open mode="details" id="side-5" heading="Synthetic item" onClose={noop}>
+            <Text>Synthetic content.</Text>
           </SidePanel>
         ),
       },

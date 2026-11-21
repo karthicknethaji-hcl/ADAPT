@@ -2,18 +2,25 @@
 // not restyle them. A pattern that is not here needs a catalogue entry and Designer approval first
 // (FND-23). Every component below appears in the catalogue page in every state.
 export { cx } from "./cx";
+export { ActionRow } from "./ActionRow/ActionRow";
 export { Badge, type BadgeKind } from "./Badge/Badge";
 export { Banner, type BannerVariant } from "./Banner/Banner";
 export { Button, type ButtonVariant } from "./Button/Button";
+export { CapabilityTree, type TreeNode } from "./CapabilityTree/CapabilityTree";
 export { Card } from "./Card/Card";
 export { Chip, type ChipVariant } from "./Chip/Chip";
 export { ConfirmDialog } from "./ConfirmDialog/ConfirmDialog";
 export { DataTable, type Column } from "./DataTable/DataTable";
+export { DetailList, type DetailItem } from "./DetailList/DetailList";
+export { Dock } from "./Dock/Dock";
+export { DownloadMenu, type DownloadFormat } from "./DownloadMenu/DownloadMenu";
 export { EmptyState } from "./EmptyState/EmptyState";
 export { EvidenceBlock } from "./EvidenceBlock/EvidenceBlock";
 export { Field, type FieldControlProps } from "./Field/Field";
+export { FileDrop } from "./FileDrop/FileDrop";
 export { Heading } from "./Heading/Heading";
 export { Icon, ICON_NAMES, type IconName } from "./Icon/Icon";
+export { IdChip } from "./IdChip/IdChip";
 export {
   InitiativeCard,
   PHASE_NAMES,
@@ -24,25 +31,33 @@ export {
 export { KebabMenu } from "./KebabMenu/KebabMenu";
 export { Cluster } from "./layout/Cluster";
 export { Columns } from "./layout/Columns";
+export { FormColumns } from "./layout/FormColumns";
+export { FormPage } from "./layout/FormPage";
 export { Grid } from "./layout/Grid";
+export { ScreenFrame } from "./layout/ScreenFrame";
 export { Stack } from "./layout/Stack";
-export { Menu, type MenuItem } from "./Menu/Menu";
+export { Menu, type MenuItem, type MenuTriggerRenderProps } from "./Menu/Menu";
 export { NameButton } from "./NameButton/NameButton";
 export { Page } from "./Page/Page";
 export { PhaseBar, type PhaseBarSegment } from "./PhaseBar/PhaseBar";
 export { PageHeader } from "./PageHeader/PageHeader";
 export { Panel } from "./Panel/Panel";
+export { PickOrType } from "./PickOrType/PickOrType";
 export { ProgressBar } from "./ProgressBar/ProgressBar";
 export { ProgressStrip, type Step, type StepState } from "./ProgressStrip/ProgressStrip";
 export { ReviewActions, type ReviewState } from "./ReviewActions/ReviewActions";
 export { RowButton } from "./RowButton/RowButton";
 export { RunCard, type RunCardError, type RunCardStatus, type RunCounts } from "./RunCard/RunCard";
+export { SectionLabel } from "./SectionLabel/SectionLabel";
 export { SegmentedControl, type SegmentOption } from "./SegmentedControl/SegmentedControl";
 export { Select, type SelectOption } from "./Select/Select";
 export { StageList, STAGE_WORDS, type StageItem, type StageStatus } from "./StageList/StageList";
 export { StatTile } from "./StatTile/StatTile";
+export { StepNav, type StepNavState, type StepNavStep } from "./StepNav/StepNav";
 export { Tabs, type TabItem } from "./Tabs/Tabs";
+export { TagInput } from "./TagInput/TagInput";
 export { Text } from "./Text/Text";
+export { TextArea } from "./TextArea/TextArea";
 export { TextInput } from "./TextInput/TextInput";
 export { ToastProvider } from "./Toast/ToastProvider";
 export { useToast } from "./Toast/useToast";

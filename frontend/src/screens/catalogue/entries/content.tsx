@@ -304,7 +304,7 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
     title: "Banner",
     covers: ["Banner"],
     description:
-      "A message in the page. An error is announced at once; the others wait their turn.",
+      "A message in the page. An error is announced at once; the others wait their turn. With a lead it is the prototype's run-in note: bold first words and the message in one paragraph, no icon unless it asks for one (default, none, or a teal check).",
     states: [
       ...(Object.keys(BANNERS) as BannerVariant[]).map((variant) => ({
         name: variant,
@@ -314,6 +314,45 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
           </Banner>
         ),
       })),
+      {
+        name: "Run-in note, amber, no icon",
+        render: () => (
+          <Banner variant="warning" lead="This synthetic map is a hypothesis.">
+            It comes from general knowledge, not from evidence. Review it, then confirm it as the
+            baseline.
+          </Banner>
+        ),
+      },
+      {
+        name: "Run-in note, teal, with a check",
+        render: () => (
+          <Banner variant="success" lead="Model added." icon="check">
+            1 top level, 5 groups, 15 capabilities, 33 sub-capabilities. The counts match the totals
+            declared in the file.
+          </Banner>
+        ),
+      },
+      {
+        name: "Run-in note, teal, no icon",
+        render: () => (
+          <Banner variant="success" lead="Baseline confirmed. Version 0.1 is frozen.">
+            A later change creates version 0.2 and marks what depends on it as stale.
+          </Banner>
+        ),
+      },
+      {
+        name: "Run-in note, error, with an action",
+        render: () => (
+          <Banner
+            variant="error"
+            lead="Could not read the file."
+            icon="default"
+            action={<Button variant="secondary">Choose a different file</Button>}
+          >
+            Nothing was kept.
+          </Banner>
+        ),
+      },
       {
         name: "Error with Retry",
         render: () => (

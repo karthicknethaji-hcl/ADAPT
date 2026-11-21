@@ -16,6 +16,11 @@ export interface InitiativesApi {
   rename: (id: string, name: string) => Promise<HomeEntry>;
   /** Delete an initiative and its uploads. Rejects with an ApiError. */
   remove: (id: string) => Promise<DeleteResult>;
+  /** Add an initiative the screen has just made, or replace one that changed (Frame, M4). */
+  upsert: (entry: HomeEntry) => void;
+  /** Read the list again without showing a waiting state, so a screen that changed an initiative
+   * keeps Home, the rail and the open path right. A failed read leaves the list as it was. */
+  refresh: () => Promise<void>;
 }
 
 /** Null where no provider is above, so a screen that works without the list can ask for it. */

@@ -77,6 +77,15 @@
   border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 
+/* The prototype's small title line at the top of a menu (the thing the menu is about). It is not an
+   item. Its 16 px of side room puts its words over the words of the items below it (12 px of item
+   padding and 4 px of menu padding). */
+.heading {
+  padding: var(--space-2) var(--space-4) 0;
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
 .menu {
   display: flex;
   flex-direction: column;

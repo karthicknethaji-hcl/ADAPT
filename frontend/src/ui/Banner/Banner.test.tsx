@@ -51,6 +51,101 @@ describe("Banner", () => {
   });
 });
 
+describe("Banner, run-in note", () => {
+  it("S-F8: a lead is bold and runs into the message in the same paragraph, with no title line", async () => {
+    const { container } = render(
+      <Banner variant="warning" lead="This map is a hypothesis.">
+        It comes from industry knowledge, not from evidence.
+      </Banner>,
+    );
+    const note = screen.getByRole("status");
+    const lead = screen.getByText("This map is a hypothesis.");
+    expect(lead.tagName).toBe("STRONG");
+    expect(note).toHaveTextContent(
+      "This map is a hypothesis. It comes from industry knowledge, not from evidence.",
+    );
+    // the lead and the message share one block: the lead's parent holds the message too
+    expect(lead.parentElement).toHaveTextContent("It comes from industry knowledge");
+    expect(container.querySelectorAll("strong")).toHaveLength(1);
+    await expectNoAxeViolations(container);
+  });
+
+  it("S-F8: a banner with a lead draws no icon unless it asks for one", () => {
+    const { container, rerender } = render(
+      <Banner variant="warning" lead="Note.">
+        Words.
+      </Banner>,
+    );
+    expect(container.querySelector("svg")).toBeNull();
+    rerender(
+      <Banner variant="warning" lead="Note." icon="default">
+        Words.
+      </Banner>,
+    );
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("S-F8: a banner with no lead keeps the icon of its variant, as before", () => {
+    const { container, rerender } = render(<Banner variant="info">Words.</Banner>);
+    expect(container.querySelector("svg")).not.toBeNull();
+    rerender(
+      <Banner variant="info" icon="none">
+        Words.
+      </Banner>,
+    );
+    expect(container.querySelector("svg")).toBeNull();
+  });
+
+  it("F3: the teal success note has a tick on its left, then the bold lead and the counts", async () => {
+    const { container } = render(
+      <Banner variant="success" lead="Model added." icon="check">
+        1 top level, 5 groups, 15 capabilities. The counts match the totals declared in the file.
+      </Banner>,
+    );
+    const note = screen.getByRole("status");
+    expect(note).toHaveTextContent("Model added. 1 top level, 5 groups, 15 capabilities.");
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    const tick = container.querySelector("svg")?.parentElement;
+    expect(tick?.className).toContain("check");
+    // the tick comes first, to the left of the words
+    expect(note.firstElementChild).toBe(tick);
+    await expectNoAxeViolations(container);
+  });
+
+  it("S-F8: a note with a lead is announced the same way as any other banner, and an error at once", () => {
+    const { rerender } = render(
+      <Banner variant="success" lead="Done.">
+        Saved.
+      </Banner>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Done. Saved.");
+    rerender(
+      <Banner variant="error" lead="Could not read the file.">
+        Nothing was kept.
+      </Banner>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Could not read the file. Nothing was kept.",
+    );
+  });
+
+  it("S-F8: an action still sits under the message of a note with a lead", async () => {
+    const onRetry = vi.fn();
+    render(
+      <Banner
+        variant="error"
+        lead="Could not read the file."
+        action={<Button onClick={onRetry}>Choose a different file</Button>}
+      >
+        Nothing was kept.
+      </Banner>,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Choose a different file" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("EmptyState", () => {
   it("HOM-02 (the component): it says what belongs here, why, and offers the one action", async () => {
     const { container } = render(

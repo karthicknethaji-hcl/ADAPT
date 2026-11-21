@@ -13,6 +13,13 @@
   padding: var(--space-5);
 }
 
+/* The New Initiative form's panel: the prototype's 28 and 36 px padding and 16 px corners, at the
+   nearest steps of the scales (24 and 32 px, 12 px). */
+.form {
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+}
+
 /* A heading with something at its right, wrapping when there is no room. */
 .head {
   display: flex;

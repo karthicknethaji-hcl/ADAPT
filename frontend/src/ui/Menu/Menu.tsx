@@ -18,6 +18,7 @@ import { Icon, type IconName } from "../Icon/Icon";
 import { Floating } from "../layout/Floating";
 import styles from "./Menu.module.css";
 import { placeMenu, type Placement } from "./placement";
+import { TriggerSlot, type MenuTriggerRenderProps } from "./TriggerSlot";
 
 export interface MenuItem {
   id: string;
@@ -30,36 +31,58 @@ export interface MenuItem {
   onSelect?: () => void;
 }
 
-interface MenuProps {
-  /** Names the menu button, for example "Actions for SWIFT PTW". */
+export type { MenuTriggerRenderProps } from "./TriggerSlot";
+
+/** The menu draws its own button, or the caller draws one with renderTrigger. Not both. */
+type MenuTriggerProps =
+  | {
+      /** What the trigger shows: an icon, or the initials in an avatar. */
+      triggerContent: ReactNode;
+      /** icon is a bordered square; avatar a round initials button; ghost an icon with no border,
+       * as on the prototype's cards and rows. */
+      triggerShape?: "icon" | "avatar" | "ghost";
+      /** onDark is for a trigger that sits on the navy top bar: a white circle with navy initials. */
+      triggerTone?: "default" | "onDark";
+      renderTrigger?: undefined;
+    }
+  | {
+      /** Draws the trigger, for a button the library already has (the Download button). Spread the
+       * props it is given onto one button. */
+      renderTrigger: (props: MenuTriggerRenderProps) => ReactNode;
+      triggerContent?: undefined;
+      triggerShape?: undefined;
+      triggerTone?: undefined;
+    };
+
+type MenuProps = MenuTriggerProps & {
+  /** Names the menu button, for example "Actions for SWIFT PTW". With renderTrigger the button
+   * has its own words, and this names the menu (unless there is a heading). */
   triggerLabel: string;
-  /** What the trigger shows: an icon, or the initials in an avatar. */
-  triggerContent: ReactNode;
-  /** icon is a bordered square; avatar a round initials button; ghost an icon with no border, as
-   * on the prototype's cards and rows. */
-  triggerShape?: "icon" | "avatar" | "ghost";
-  /** onDark is for a trigger that sits on the navy top bar: a white circle with navy initials. */
-  triggerTone?: "default" | "onDark";
   items: MenuItem[];
   align?: "start" | "end";
   /** A narrower panel, for a short list of actions on a card or row. */
   compact?: boolean;
   /** Text above the items that is not itself an action, such as the user's name. */
   header?: ReactNode;
+  /** A title line above the items, drawn as the prototype's small line ("Capability Map, Version
+   * 0.1"). It is not an item, and it is the menu's accessible name. */
+  heading?: string;
   /** Open on first render and kept open: it takes no focus and ignores a press outside, so the
    * catalogue can keep showing it. A screen leaves it closed. Using the trigger ends it. */
   initiallyOpen?: boolean;
-}
+};
 
 export function Menu({
   triggerLabel,
   triggerContent,
   triggerShape = "icon",
   triggerTone = "default",
+  renderTrigger,
   items,
   align = "end",
   compact = false,
   header,
+  heading,
   initiallyOpen = false,
 }: MenuProps) {
   const base = useId();
@@ -67,7 +90,11 @@ export function Menu({
   const pinned = useRef(initiallyOpen);
   const focusFirstItem = useRef(false);
   const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  // A trigger the caller draws takes this as its ref, so the menu can measure it and return focus.
+  const setTrigger = useCallback((element: HTMLButtonElement | null) => {
+    trigger.current = element;
+  }, []);
   const panel = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [placement, setPlacement] = useState<Placement>({ top: 0, left: 0 });
@@ -92,7 +119,7 @@ export function Menu({
 
   useLayoutEffect(() => {
     if (open) place();
-  }, [open, place, items.length, header]);
+  }, [open, place, items.length, header, heading]);
 
   useEffect(() => {
     if (!open) return;
@@ -178,31 +205,47 @@ export function Menu({
     item.onSelect?.();
   }
 
+  function onTriggerClick() {
+    pinned.current = false;
+    focusFirstItem.current = !open;
+    setOpen(!open);
+  }
+
+  const headingId = `${base}-heading`;
+
   return (
     <div ref={root} className={styles.root}>
-      <button
-        ref={trigger}
-        type="button"
-        aria-label={triggerLabel}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? `${base}-menu` : undefined}
-        className={cx(
-          styles.trigger,
-          triggerShape === "avatar" && styles.avatar,
-          triggerShape === "icon" && styles.icon,
-          triggerShape === "ghost" && styles.ghost,
-          triggerShape === "avatar" && triggerTone === "onDark" && styles.avatarOnDark,
-        )}
-        onClick={() => {
-          pinned.current = false;
-          focusFirstItem.current = !open;
-          setOpen(!open);
-        }}
-        onKeyDown={onTriggerKeyDown}
-      >
-        {triggerContent}
-      </button>
+      {renderTrigger ? (
+        <TriggerSlot
+          render={renderTrigger}
+          ref={setTrigger}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? `${base}-menu` : undefined}
+          onClick={onTriggerClick}
+          onKeyDown={onTriggerKeyDown}
+        />
+      ) : (
+        <button
+          ref={trigger}
+          type="button"
+          aria-label={triggerLabel}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? `${base}-menu` : undefined}
+          className={cx(
+            styles.trigger,
+            triggerShape === "avatar" && styles.avatar,
+            triggerShape === "icon" && styles.icon,
+            triggerShape === "ghost" && styles.ghost,
+            triggerShape === "avatar" && triggerTone === "onDark" && styles.avatarOnDark,
+          )}
+          onClick={onTriggerClick}
+          onKeyDown={onTriggerKeyDown}
+        >
+          {triggerContent}
+        </button>
+      )}
       {open ? (
         <Floating
           ref={panel}
@@ -211,10 +254,16 @@ export function Menu({
           className={cx(styles.panel, compact && styles.compact)}
         >
           {header ? <div className={styles.header}>{header}</div> : null}
+          {heading ? (
+            <div id={headingId} className={styles.heading}>
+              {heading}
+            </div>
+          ) : null}
           <div
             id={`${base}-menu`}
             role="menu"
-            aria-label={triggerLabel}
+            aria-label={heading ? undefined : triggerLabel}
+            aria-labelledby={heading ? headingId : undefined}
             className={styles.menu}
             onKeyDown={onMenuKeyDown}
           >

@@ -1,17 +1,47 @@
-// The New Initiative form is built in milestone M4 (spec 04). This is where Home's New Initiative
-// button goes until then.
+// The New Initiative screen (spec 04 FRM-01 to FRM-08): the form on a page of its own, before the
+// initiative exists. Submitting creates the initiative with what was entered, then starts the map
+// (Generate) or keeps the workbook (Import), and goes to its Frame page. An initiative that exists
+// but has no map shows the same form on its own Frame page.
+import { useNavigate } from "react-router";
+import { createByImport, createInitiative, startGeneration, type FrameForm } from "../../api/frame";
+import { useInitiatives } from "../../initiatives/useInitiatives";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
-import { Banner, Page, PageHeader } from "../../ui";
+import { ScreenFrame } from "../../ui";
+import { DescribeForm } from "../Frame/DescribeForm";
+import { FramePhaseBar } from "../Frame/FramePhaseBar";
+import { DESCRIBE_HEADER } from "../Frame/frameModel";
 
 export function NewInitiativePage() {
   useDocumentTitle("New Initiative");
+  const navigate = useNavigate();
+  const { upsert, refresh } = useInitiatives();
+
+  const generate = async (form: FrameForm) => {
+    const entry = await createInitiative(form);
+    upsert(entry);
+    // The initiative exists now. If the run cannot start (live AI is switched off, say), the person
+    // goes to its Frame page with the reason, so a second try does not make a second initiative.
+    let notice: string | null = null;
+    try {
+      await startGeneration(entry.id, form);
+    } catch (error: unknown) {
+      notice = error instanceof Error ? error.message : "The map could not be started.";
+    }
+    void refresh();
+    navigate(`/initiatives/${encodeURIComponent(entry.id)}/frame`, {
+      state: notice === null ? undefined : { notice },
+    });
+  };
+
+  const importModel = async (file: File, name: string, industry: string) => {
+    const entry = await createByImport(file, name, industry);
+    upsert(entry);
+    navigate(`/initiatives/${encodeURIComponent(entry.id)}/frame`);
+  };
+
   return (
-    <Page>
-      <PageHeader title="New Initiative" />
-      <Banner variant="info" title="Built in milestone M4">
-        The form that creates an initiative is not built yet. It will ask for the name, the industry
-        and what the exercise is about, then generate or import the capability map (spec 04).
-      </Banner>
-    </Page>
+    <ScreenFrame header={<FramePhaseBar model={DESCRIBE_HEADER} titleLevel={2} />}>
+      <DescribeForm onGenerate={generate} onImport={importModel} />
+    </ScreenFrame>
   );
 }

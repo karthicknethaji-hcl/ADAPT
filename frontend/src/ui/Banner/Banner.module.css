@@ -16,6 +16,19 @@
   font-weight: var(--font-weight-bold);
 }
 
+/* The prototype's amber note is tighter than its teal one: 8 px above and below, 14 px at the
+   sides (the nearest steps are 8 and 16). Every other banner keeps the padding it has. */
+.warning.runIn {
+  padding: var(--space-2) var(--space-4);
+}
+
+/* The tick of "Model added.": teal on the pale green, as the prototype draws it. */
+.check {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-teal);
+}
+
 .info {
   color: var(--color-text);
   background: var(--color-white);

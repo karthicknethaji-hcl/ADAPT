@@ -1,0 +1,30 @@
+/* The look of TextInput (the prototype draws both with one class), taller, and resizable up and
+   down only so a person can open it without breaking the column. */
+.textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-control-border);
+  border-radius: var(--radius-md);
+  resize: vertical;
+}
+
+.textarea::placeholder {
+  color: var(--color-muted);
+}
+
+.textarea:disabled {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-control-border);
+  resize: none;
+}
+
+.textarea[aria-invalid="true"] {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-red);
+}

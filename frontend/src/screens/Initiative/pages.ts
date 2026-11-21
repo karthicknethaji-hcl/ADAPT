@@ -19,13 +19,6 @@ export const PENDING_PAGES: PendingPageSpec[] = [
       "The next action, the pipeline, what is in this initiative, what needs your decision and recent activity (spec 07).",
   },
   {
-    segment: "frame",
-    title: "Frame",
-    milestone: "M4",
-    holds:
-      "The New Initiative form, the capability map and the baseline. An initiative with no generated map opens here (spec 04).",
-  },
-  {
     segment: "discover",
     title: "Discover",
     milestone: "M5 and M6",

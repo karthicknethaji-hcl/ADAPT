@@ -1,0 +1,41 @@
+/* The frame fills the height of the main column of the shell (a grid area that is stretched to the
+   row, so a percentage height resolves). The header and the dock keep their own height; the body
+   takes the rest and is the one part that scrolls. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.header,
+.dock {
+  flex: 0 0 auto;
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The prototype's content area: 16 px above and below, 24 px at the sides, and a gap between its
+   blocks of 14 px, which is set to the nearest step of the space scale (12 px). The width is 100%
+   with a maximum, because an auto margin on a flex item would otherwise shrink it to its content. */
+.content {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5);
+}
+
+.centered {
+  align-items: center;
+  justify-content: center;
+}

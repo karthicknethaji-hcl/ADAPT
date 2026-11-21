@@ -52,6 +52,37 @@ describe("ShellRoute", () => {
     expect(await screen.findByRole("heading", { name: "Second screen" })).toHaveFocus();
   });
 
+  it("FND-01, FRM-01: on the New Initiative form the breadcrumb is Blueprint Studio / New Initiative", async () => {
+    mockActor();
+    render(
+      <MemoryRouter initialEntries={["/initiatives/new"]}>
+        <Routes>
+          <Route element={<ShellRoute />}>
+            <Route path="/initiatives/new" element={<h1>New Initiative</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(crumbs).toHaveTextContent("Blueprint Studio/New Initiative");
+    expect(screen.getByRole("link", { name: "Blueprint Studio" })).toBeInTheDocument();
+  });
+
+  it("FND-01: on Home and on other pages the breadcrumb is Blueprint Studio alone", async () => {
+    mockActor();
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route element={<ShellRoute />}>
+            <Route path="/" element={<h1>Home screen</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(crumbs).toHaveTextContent(/^Blueprint Studio$/);
+  });
+
   it("FND-17: a screen with no title gets focus on the content area instead", async () => {
     mockActor();
     const user = userEvent.setup();

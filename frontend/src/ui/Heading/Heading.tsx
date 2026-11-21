@@ -13,16 +13,32 @@ interface HeadingProps {
   /** A heading at the 14 px label size whatever its level, for a panel title that the prototype
    * sets as a bold label while the outline still needs the level. */
   small?: boolean;
+  /** The page-title look (22 px navy) at any level, for a title that is not the page's level-one
+   * heading: the phase header's "Frame" above a form that has its own page title. */
+  title?: boolean;
 }
 
 const TAGS = { 1: "h1", 2: "h2", 3: "h3", 4: "h4" } as const;
 
-export function Heading({ level, children, id, large = false, small = false }: HeadingProps) {
+export function Heading({
+  level,
+  children,
+  id,
+  large = false,
+  small = false,
+  title = false,
+}: HeadingProps) {
   const Tag = TAGS[level];
   return (
     <Tag
       id={id}
-      className={cx(styles.heading, styles[Tag], large && styles.large, small && styles.small)}
+      className={cx(
+        styles.heading,
+        styles[Tag],
+        title && styles.title,
+        large && styles.large,
+        small && styles.small,
+      )}
     >
       {children}
     </Tag>

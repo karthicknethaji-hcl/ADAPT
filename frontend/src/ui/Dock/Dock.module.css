@@ -1,0 +1,26 @@
+.dock {
+  color: var(--color-text);
+  background: var(--color-white);
+  border-top: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+/* The prototype's foot: 24 px at the sides, a row that wraps. Its 10 px above and below is set to
+   the nearest step of the space scale (12 px), and so is its 14 px column gap (12 px). */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-5);
+}
+
+.hint {
+  flex: 1 1 auto;
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+/* With no hint the action still sits at the right. */
+.action {
+  margin-left: auto;
+}

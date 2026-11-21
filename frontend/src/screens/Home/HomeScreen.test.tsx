@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import { expectNoAxeViolations } from "../../test/axe";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
+import { frameState, stubFrame } from "../../test/frameFixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
 
 afterEach(() => {
@@ -59,14 +60,15 @@ describe("H1 First visit", () => {
     expect(screen.queryByRole("list", { name: "Initiatives" })).toBeNull();
   });
 
-  it("H1 scenario 2 (partial, M4): the button opens the page where the New Initiative form will be", async () => {
+  it("H1 scenario 2: the button opens the New Initiative form", async () => {
     stubBackend(response([]));
     renderApp();
     await userEvent
       .setup()
       .click(await screen.findByRole("button", { name: "Create Your First Initiative" }));
     expect(screen.getByRole("heading", { level: 1, name: "New Initiative" })).toBeInTheDocument();
-    expect(screen.getByText("Built in milestone M4")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Initiative Name/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Generate Capability Map" })).toBeDisabled();
   });
 
   it("HOM-01: the title, the line and a New Initiative button are there with and without initiatives", async () => {
@@ -287,14 +289,19 @@ describe("H3 Find an initiative", () => {
 });
 
 describe("H4 Open an initiative", () => {
-  it("one with no stored map opens the page where the New Initiative form will be, with what was entered", async () => {
+  it("H4: one with no stored map opens the New Initiative form with what was entered", async () => {
     stubBackend(response([alpha, bravo]));
+    stubFrame(frameState({ name: "Alpha", industry: "Insurance" }));
     renderApp();
     await screen.findByRole("list", { name: "Initiatives" });
     await userEvent.setup().click(within(cards()).getByRole("button", { name: "Alpha" }));
-    expect(screen.getByRole("heading", { level: 1, name: "Frame" })).toBeInTheDocument();
-    expect(screen.getByText("Built in milestone M4")).toBeInTheDocument();
-    expect(screen.getByText(/Name: Alpha\. Industry: Insurance\./)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "New Initiative" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 2, name: "Frame" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Initiative Name/ })).toHaveValue("Alpha");
+    expect(screen.getByRole("combobox", { name: /Industry/ })).toHaveValue("Insurance");
+    expect(screen.getByRole("textbox", { name: /What the Exercise Is About/ })).toHaveValue(
+      "Understand how loans are requested.",
+    );
   });
 
   it("one with a stored map opens Overview", async () => {

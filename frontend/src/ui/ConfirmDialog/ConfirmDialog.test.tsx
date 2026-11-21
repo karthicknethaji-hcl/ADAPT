@@ -197,4 +197,25 @@ describe("ConfirmDialog", () => {
     expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
     expect(screen.getByRole("main")).toHaveFocus();
   });
+
+  it("F5: an action that deletes nothing says its effect, and its confirm is not a danger button", () => {
+    render(
+      <ConfirmDialog
+        open
+        title="Create version 0.2?"
+        effect="Nothing is removed. Version 0.1 stays frozen as it is."
+        confirmVariant="primary"
+        canUndo={false}
+        confirmLabel="Create Version 0.2"
+        onConfirm={() => undefined}
+        onCancel={() => undefined}
+      />,
+    );
+    expect(
+      screen.getByText("Nothing is removed. Version 0.1 stays frozen as it is."),
+    ).toBeVisible();
+    expect(screen.queryByText(/This removes/)).toBeNull();
+    expect(screen.getByText("This cannot be undone.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Create Version 0.2" })).toBeEnabled();
+  });
 });

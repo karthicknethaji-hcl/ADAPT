@@ -10,11 +10,25 @@ import { Text } from "../Text/Text";
 import { useFocusTrap, useInertOutside } from "../useFocusTrap";
 import styles from "./ConfirmDialog.module.css";
 
-interface ConfirmDialogProps {
+/** What the action does, in words: a delete names what it removes; any other action says its effect. */
+type Consequence =
+  | {
+      /** What this removes, named, for example "its capability map, documents and findings". */
+      removes: string;
+      effect?: undefined;
+      confirmVariant?: "danger";
+    }
+  | {
+      removes?: undefined;
+      /** What this does when it is not a delete, as a sentence ("Version 0.1 stays frozen ..."). */
+      effect: string;
+      /** A button that deletes nothing is not drawn as a danger. */
+      confirmVariant?: "primary" | "danger";
+    };
+
+type ConfirmDialogProps = Consequence & {
   open: boolean;
   title: string;
-  /** What this removes, named, for example "its capability map, documents and findings". */
-  removes: string;
   /** Whether the action can be undone. The dialog always says which. */
   canUndo: boolean;
   confirmLabel: string;
@@ -22,7 +36,7 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
-}
+};
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
   return props.open ? createPortal(<OpenDialog {...props} />, document.body) : null;
@@ -31,6 +45,8 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
 function OpenDialog({
   title,
   removes,
+  effect,
+  confirmVariant = "danger",
   canUndo,
   confirmLabel,
   cancelLabel = "Cancel",
@@ -80,7 +96,7 @@ function OpenDialog({
           {title}
         </Heading>
         <div id={descriptionId} className={styles.body}>
-          <Text>This removes {removes}.</Text>
+          <Text>{effect ?? `This removes ${removes}.`}</Text>
           <Text>{canUndo ? "This can be undone." : "This cannot be undone."}</Text>
           {children}
         </div>
@@ -88,7 +104,7 @@ function OpenDialog({
           <Button ref={cancelButton} variant="secondary" onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button variant="danger" onClick={onConfirm}>
+          <Button variant={confirmVariant} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

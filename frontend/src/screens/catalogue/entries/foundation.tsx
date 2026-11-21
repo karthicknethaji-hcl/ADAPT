@@ -80,7 +80,7 @@ export const FOUNDATION_ENTRIES: CatalogueEntry[] = [
     title: "Button",
     covers: ["Button"],
     description:
-      "One button with six variants. 44 px high at least. A toggle announces pressed. An icon-only button keeps its words as the accessible name and a tooltip.",
+      "One button with six variants, all bold as the prototype's buttons are; the secondary one has deep purple text. 44 px high at least. A toggle announces pressed. An icon-only button keeps its words as the accessible name and a tooltip.",
     states: [
       ...(Object.keys(BUTTON_VARIANTS) as ButtonVariant[]).map((variant) => ({
         name: `${BUTTON_VARIANTS[variant]}`,

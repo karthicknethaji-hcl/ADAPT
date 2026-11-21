@@ -23,6 +23,11 @@
   font-size: var(--font-size-sm);
 }
 
+.title {
+  color: var(--color-navy);
+  font-size: var(--font-size-xl);
+}
+
 /* After the level rules, so it wins over them. */
 .large {
   font-size: var(--font-size-2xl);

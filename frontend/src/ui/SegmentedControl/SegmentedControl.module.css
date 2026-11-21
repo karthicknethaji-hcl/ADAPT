@@ -3,3 +3,67 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* The joined switch (the prototype's mode switch): the buttons touch, and the edges of the buttons
+   make the one outline, so a focus ring is never cut off by a clipped box. The outer corners are
+   8 px (the prototype's 8). */
+.joined {
+  display: inline-flex;
+  flex-wrap: nowrap;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-deep-purple);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-purple);
+  border-radius: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  cursor: pointer;
+}
+
+/* Two neighbours share one edge. */
+.option + .option {
+  margin-inline-start: calc(var(--border-width-chip) * -1);
+}
+
+.option:first-child {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.option:last-child {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.option:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+/* The chosen one is filled, so it reads as chosen by more than its hue. */
+.on {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.on:hover {
+  color: var(--color-white);
+  background: var(--color-deep-purple);
+  border: var(--border-width-chip) solid var(--color-deep-purple);
+}
+
+/* Above its neighbour, so the whole ring shows. */
+.option:focus-visible {
+  position: relative;
+  z-index: 1;
+}

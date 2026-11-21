@@ -1,0 +1,86 @@
+/* The prototype's phase header strip. Hit areas are 44 px high (the least a control may be); the
+   2 px gap between steps is set to the nearest step of the space scale (4 px). */
+.nav {
+  display: block;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: block;
+}
+
+/* The bar under a step is always there, in the page's colour, so the current step does not make
+   the row jump. The current step turns it purple. */
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-min);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--border-width-underline) solid transparent;
+  border-radius: 0;
+  white-space: nowrap;
+}
+
+.current {
+  font-weight: var(--font-weight-bold);
+  border-bottom-color: var(--color-purple);
+}
+
+/* A step not reached yet: grey words and a grey ring. The hidden text carries the meaning. */
+.upcoming {
+  color: var(--color-muted);
+}
+
+.link {
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--color-text);
+  background: var(--color-tint);
+}
+
+.link:disabled,
+.link:disabled:hover {
+  color: var(--color-muted);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.dot {
+  display: inline-flex;
+  flex: 0 0 var(--size-step-dot);
+  align-items: center;
+  justify-content: center;
+  width: var(--size-step-dot);
+  height: var(--size-step-dot);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-muted);
+  border-radius: var(--radius-full);
+}
+
+/* Done: a teal ring with a teal check. */
+.dotDone {
+  color: var(--color-teal);
+  border-color: var(--color-teal);
+}
+
+/* Current: a solid purple disc. */
+.dotCurrent {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border-color: var(--color-purple);
+}

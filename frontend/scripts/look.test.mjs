@@ -67,3 +67,30 @@ describe("the look of the shell (prototype, review of 21 Nov)", () => {
     expect(removers).toEqual(["main:focus-visible, aside:focus-visible"]);
   });
 });
+
+describe("the look of the buttons (prototype, DR-7 of 21 Nov)", () => {
+  const css = read("ui/Button/Button.module.css");
+
+  it("S-F8: every button is bold, as the prototype's 700", () => {
+    expect(rule(css, ".button")).toMatch(/font-weight:\s*var\(--font-weight-bold\)/);
+    const tokens = JSON.parse(read("ui/tokens/tokens.json"));
+    expect(tokens["font-weight"].bold.value).toBe("700");
+    // no variant sets a lighter weight of its own
+    expect(css).not.toMatch(/font-weight:\s*var\(--font-weight-(regular|medium)\)/);
+  });
+
+  it("S-F8: the secondary button has deep purple text, the purple edge and a white fill", () => {
+    const secondary = rule(css, ".secondary");
+    expect(secondary).toMatch(/(^|[;\s])color:\s*var\(--color-deep-purple\)/);
+    expect(secondary).toMatch(/background:\s*var\(--color-white\)/);
+    expect(secondary).toMatch(/border:[^;]*var\(--color-purple\)/);
+    const tokens = JSON.parse(read("ui/tokens/tokens.json"));
+    expect(tokens.color["deep-purple"].value).toBe("#411482");
+  });
+
+  it("S-F8: the radius stays at 8, the nearest step to the prototype's 6", () => {
+    expect(rule(css, ".button")).toMatch(/border-radius:\s*var\(--radius-md\)/);
+    const tokens = JSON.parse(read("ui/tokens/tokens.json"));
+    expect(tokens.radius.md.value).toBe("8px");
+  });
+});

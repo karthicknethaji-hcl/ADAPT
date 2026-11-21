@@ -108,9 +108,36 @@ export function InitiativesProvider({ children }: { children: ReactNode }) {
     return result;
   }, []);
 
+  const upsert = useCallback((entry: HomeEntry) => {
+    changes.current += 1;
+    setState((current) =>
+      current.status === "ready"
+        ? {
+            status: "ready",
+            data: {
+              ...current.data,
+              initiatives: current.data.initiatives.some((item) => item.id === entry.id)
+                ? current.data.initiatives.map((item) => (item.id === entry.id ? entry : item))
+                : [...current.data.initiatives, entry],
+            },
+          }
+        : current,
+    );
+  }, []);
+
+  const refresh = useCallback(async (): Promise<void> => {
+    try {
+      const data = await getInitiatives();
+      changes.current += 1;
+      setState({ status: "ready", data });
+    } catch {
+      // Only a refresh: the list on screen stays, and the next change or reload reads it again.
+    }
+  }, []);
+
   const api = useMemo<InitiativesApi>(
-    () => ({ state, slow, reload, rename, remove }),
-    [state, slow, reload, rename, remove],
+    () => ({ state, slow, reload, rename, remove, upsert, refresh }),
+    [state, slow, reload, rename, remove, upsert, refresh],
   );
   return <InitiativesContext.Provider value={api}>{children}</InitiativesContext.Provider>;
 }

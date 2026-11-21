@@ -14,6 +14,7 @@
   --color-teal: #007873;
   --color-amber: #C8870A;
   --color-border-panel: #D0D5E8;
+  --color-disabled-fill: #D0D5E8;
   --color-control-border: #6b6b68;
   --color-amber-tint: #FAEEDA;
   --color-green-tint: #E1F5EE;
@@ -62,6 +63,7 @@
   --size-run-card-max: 720px;
   --size-avatar: 36px;
   --size-content-max: 1200px;
+  --size-form-max: 1080px;
   --size-menu-min: 220px;
   --size-dialog-max: 520px;
   --size-card-min: 300px;
@@ -75,14 +77,27 @@
   --size-swatch: 12px;
   --size-menu-compact: 160px;
   --size-search: 260px;
+  --size-tag-box-min: 48px;
+  --size-tag-min: 34px;
+  --size-tag-remove: 28px;
+  --size-tag-text: 120px;
   --size-aside-min: 280px;
   --size-row-min: 52px;
   --size-empty-max: 720px;
   --size-topbar: 48px;
   --size-lift: 2px;
+  --size-preview-screen: 420px;
+  --size-step-dot: 18px;
+  --size-side-head: 56px;
+  --size-detail-label: 100px;
+  --size-node-name: 220px;
+  --size-node-id-2: 30px;
+  --size-node-id-3: 34px;
+  --size-node-id-4: 42px;
   --size-focus-offset: 2px;
   /* border-width */
   --border-width-hairline: 1px;
+  --border-width-underline: 3px;
   --border-width-chip: 1.5px;
   --border-width-focus: 2px;
   /* shadow */

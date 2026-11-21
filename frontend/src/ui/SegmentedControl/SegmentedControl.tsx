@@ -1,5 +1,6 @@
 import { Button } from "../Button/Button";
-import type { IconName } from "../Icon/Icon";
+import { cx } from "../cx";
+import { Icon, type IconName } from "../Icon/Icon";
 import styles from "./SegmentedControl.module.css";
 
 export interface SegmentOption<Value extends string> {
@@ -14,6 +15,11 @@ interface SegmentedControlProps<Value extends string> {
   options: SegmentOption<Value>[];
   value: Value;
   onChange: (value: Value) => void;
+  /**
+   * pill (the default): separate rounded buttons, as the Cards and List switch.
+   * joined: one bordered group whose chosen option is filled, as the Generate and Import switch.
+   */
+  variant?: "pill" | "joined";
 }
 
 /** Two or three choices, one on at a time. Each is a toggle button that announces pressed. */
@@ -22,7 +28,29 @@ export function SegmentedControl<Value extends string>({
   options,
   value,
   onChange,
+  variant = "pill",
 }: SegmentedControlProps<Value>) {
+  if (variant === "joined") {
+    return (
+      <div role="group" aria-label={label} className={styles.joined}>
+        {options.map((option) => {
+          const on = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              className={cx(styles.option, on && styles.on)}
+              aria-pressed={on}
+              onClick={() => onChange(option.value)}
+            >
+              {option.icon ? <Icon name={option.icon} /> : null}
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div role="group" aria-label={label} className={styles.group}>
       {options.map((option) => (

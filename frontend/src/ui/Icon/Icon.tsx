@@ -1,6 +1,7 @@
 // One icon component over one icon set (spec 01 FND-25). The set is lucide, bundled with the app,
 // so nothing is fetched. Add a name here, and a catalogue entry, before using a new icon.
 import {
+  ArrowUp,
   Check,
   ChevronDown,
   ChevronRight,
@@ -17,6 +18,7 @@ import {
   List,
   Lock,
   MessageSquare,
+  Minus,
   Network,
   PanelLeftClose,
   PanelLeftOpen,
@@ -51,6 +53,7 @@ const ICONS = {
   collapse: PanelLeftClose,
   expand: PanelLeftOpen,
   plus: Plus,
+  minus: Minus,
   close: X,
   check: Check,
   warning: TriangleAlert,
@@ -69,6 +72,7 @@ const ICONS = {
   lock: Lock,
   comment: MessageSquare,
   reset: RotateCcw,
+  send: ArrowUp,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

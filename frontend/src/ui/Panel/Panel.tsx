@@ -7,7 +7,7 @@ type PanelProps = {
   titleLevel?: 2 | 3 | 4;
   tone?: "white" | "surface";
   /** roomy is the 24 px padding the prototype gives its staged-progress panel; the default is 16. */
-  size?: "default" | "roomy";
+  size?: "default" | "roomy" | "form";
   children: ReactNode;
 } & (
   | {
@@ -36,6 +36,7 @@ export function Panel({
         styles.panel,
         tone === "surface" && styles.surface,
         size === "roomy" && styles.roomy,
+        size === "form" && styles.form,
       )}
       aria-labelledby={title ? headingId : undefined}
     >

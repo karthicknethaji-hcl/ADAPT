@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import { expectNoAxeViolations } from "../../test/axe";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
+import { frameState, stubFrame } from "../../test/frameFixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
 import { PENDING_PAGES } from "./pages";
 
@@ -122,15 +123,20 @@ describe("HOM-09: /initiatives/<id> on its own", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
   });
 
-  it("goes to Frame, where the New Initiative form will be, when none is stored", async () => {
+  it("goes to Frame, where the New Initiative form is, when none is stored", async () => {
     stubBackend(
       response([
         homeEntry({ has_map: false, phases: ["current", "todo", "todo", "todo", "todo"] }),
       ]),
     );
+    stubFrame(frameState());
     renderApp("/initiatives/ini-00000002");
-    expect(await screen.findByRole("heading", { level: 1, name: "Frame" })).toBeInTheDocument();
-    expect(screen.getByText(/What you entered is kept with the initiative/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "New Initiative" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Initiative Name/ })).toHaveValue(
+      "Synthetic discovery",
+    );
   });
 });
 
@@ -193,13 +199,13 @@ describe("addresses that lead nowhere", () => {
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
-  it("New Initiative has a page that says which milestone builds the form", async () => {
+  it("New Initiative is the form, with its own title in the tab", async () => {
     stubBackend(response([]));
     renderApp("/initiatives/new");
     expect(
       await screen.findByRole("heading", { level: 1, name: "New Initiative" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Built in milestone M4")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Initiative Name/ })).toBeInTheDocument();
     expect(document.title).toBe("New Initiative - Blueprint Studio");
   });
 });

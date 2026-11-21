@@ -1,19 +1,15 @@
+/* The prototype's phase header: white, a hairline under it, 4 px above and below and 24 px at the
+   sides, one row that wraps. Its 18 px gap between the title group and the steps is set to the
+   nearest step of the space scale (16 px). The 44 px steps set the height of the row. */
 .bar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  color: var(--color-text);
-  background: var(--color-white);
-  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
-}
-
-.top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-1) var(--space-5);
+  color: var(--color-text);
+  background: var(--color-white);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
 }
 
 .title {
@@ -21,4 +17,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* Pushed to the right edge; when the row wraps it starts the next line at the right. */
+.actions {
+  margin-left: auto;
 }
