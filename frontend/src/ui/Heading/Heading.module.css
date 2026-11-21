@@ -4,8 +4,10 @@
   line-height: var(--line-height-tight);
 }
 
-/* The prototype's page title is 22 px, a section 16 and a sub-section 14. */
+/* The prototype's page title is 22 px and navy, a section 16 and a sub-section 14, both in the
+   ordinary text colour. Navy is an allowed text colour on white, the surface and the tint. */
 .h1 {
+  color: var(--color-navy);
   font-size: var(--font-size-xl);
 }
 

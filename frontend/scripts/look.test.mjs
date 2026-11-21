@@ -39,6 +39,13 @@ describe("the look of the shell (prototype, review of 21 Nov)", () => {
     expect(new Set(colours)).toEqual(new Set(["var(--color-white)"]));
   });
 
+  it("the page title is navy; sections and sub-sections keep the ordinary text colour", () => {
+    const css = read("ui/Heading/Heading.module.css");
+    expect(rule(css, ".h1")).toMatch(/color:\s*var\(--color-navy\)/);
+    for (const level of [".h2", ".h3", ".h4"]) expect(rule(css, level)).not.toMatch(/color/);
+    expect(rule(css, ".heading")).toMatch(/color:\s*var\(--color-text\)/);
+  });
+
   it("the page title is 22 px, a section 16 and a sub-section 14", () => {
     const css = read("ui/Heading/Heading.module.css");
     expect(rule(css, ".h1")).toMatch(/var\(--font-size-xl\)/);

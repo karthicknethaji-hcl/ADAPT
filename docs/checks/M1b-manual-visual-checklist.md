@@ -51,7 +51,7 @@ The pairs are proven from the token values by `contrast.test.ts`. This is the ch
 | 3.4 | Type: DM Sans, sizes 12, 14, 16, 18, 22, 26 only. The smallest text (12 px) is readable. Page titles are 22 px, sections 16 and sub-sections 14, as in the prototype (changed after the first review: titles were 26). | |
 | 3.5 | Radii: 4, 8 and 12 px and the pill. Controls are at least 44 px high. | |
 | 3.6 | Cards and chips: compare the InitiativeCard states with `03-home-cards.png` (layout, badge position, "Next:" line). Differences are expected where the spec changed the prototype: "Sample" is now "Reference run". | |
-| 3.8 | The page title colour: ours is the dark Text colour, the prototype's is navy. Say which you want. | |
+| 3.8 | The page title (level-one heading) is navy, as in the prototype, and 22 px. Section headings stay in the dark Text colour. (Navy chosen by Nethaji on 21 Nov.) | |
 | 3.7 | The tokens marked proposed (amber tint, green tint, purple border, the whole spacing scale) look right. Say whether to confirm or change them in `tokens.json`. | |
 
 ## 3b. Components that spec 01 section 5.5 does not name (FND-23: Designer approval)
