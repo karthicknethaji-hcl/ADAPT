@@ -465,6 +465,19 @@ class JsonFileRepository:
             write_bytes_atomically(path, data, display=self._layout.display(path))
             self._touch(initiative_id)
 
+    def read_cache(self, name: str) -> JsonValue | None:
+        path = self._layout.cache_file(name)
+        try:
+            return self._read_json(path, "cache", name)
+        except RecordNotFound, RecordUnreadable:
+            return None
+
+    def write_cache(self, name: str, data: JsonValue) -> None:
+        _refuse_write_inside_a_change()
+        path = self._layout.cache_file(name)
+        with _lock_for(path):
+            self._write(path, data)
+
     def list_uploads(self, initiative_id: str, *, subfolder: str | None = None) -> list[str]:
         folder = self._layout.uploads_dir(initiative_id, subfolder)
         self.get_initiative(initiative_id)  # a missing initiative is an error, not "no uploads"

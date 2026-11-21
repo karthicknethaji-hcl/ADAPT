@@ -16,6 +16,7 @@ Storage layout (spec 01 section 6; records, uploads and staging added in M2):
     <data>/initiatives/<ini-id>/uploads/<file>          source files
     <data>/initiatives/<ini-id>/uploads/<subfolder>/<file>   for example page images
     <data>/staging/                                     a load in progress, or a deletion
+    <data>/cache/<name>.json                            derived files, always rebuildable
 
 Staging is OUTSIDE initiatives/ on purpose: the repository lists every folder under initiatives/,
 including one whose name is not an initiative id, as unreadable.
@@ -197,3 +198,6 @@ class DataLayout:
 
     def staging_root(self) -> Path:
         return self._inside(self.root / "staging")
+
+    def cache_file(self, name: str) -> Path:
+        return self._inside(self.root / "cache" / f"{check_record_name(name)}.json")

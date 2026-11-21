@@ -100,6 +100,16 @@ class Repository(Protocol):
         Touches updated_at."""
         ...
 
+    def read_cache(self, name: str) -> JsonValue | None:
+        """A derived file that can always be rebuilt (the Home index). None if it is missing or
+        cannot be read: a cache is never the source of truth, so a bad one is simply rebuilt."""
+        ...
+
+    def write_cache(self, name: str, data: JsonValue) -> None:
+        """Replace a derived file atomically. Raises WriteFailed, and the caller carries on without
+        it: a cache that cannot be written only costs a rebuild next time."""
+        ...
+
     def list_uploads(self, initiative_id: str, *, subfolder: str | None = None) -> list[str]:
         """The names of the files in the initiative's uploads folder (or a subfolder of it), sorted.
         A folder with none, or that does not exist yet, returns an empty list. Raises

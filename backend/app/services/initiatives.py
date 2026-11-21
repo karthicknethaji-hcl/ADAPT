@@ -1,0 +1,234 @@
+"""The initiatives Home shows: list, rename, delete (spec 03 HOM-03 to HOM-13; M2 change request).
+
+Home reads one derived file, the index (spec 03 section 6), so it does not open every initiative's
+units on every load. The index is a CACHE: the initiative files stay the source of truth, an entry
+is used only while its updated_at equals the initiative's own, and a missing, unreadable or stale
+index is simply rebuilt. Every write to an initiative moves its updated_at (the repository touches
+it), so a stale entry cannot be mistaken for a fresh one.
+
+The reference initiative cannot be renamed or deleted (HOM-12). The check runs inside the change
+that writes, under the initiative's lock, so nothing can slip between the check and the write.
+"""
+
+import logging
+from dataclasses import dataclass
+from typing import Final
+
+from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
+
+from app.schemas import HomeEntry, LoadSummary, UnreadableEntry
+from app.services import progress
+from repository.errors import RecordNotFound, RecordUnreadable, RepositoryError, WriteFailed
+from repository.interface import Repository, UnreadableInitiative
+from repository.models import InitiativeRecord
+
+logger = logging.getLogger(__name__)
+
+INDEX_NAME: Final = "home_index"
+INDEX_VERSION: Final = 1
+MAX_NAME_CHARS: Final = 120
+
+PROTECTED_MESSAGE: Final = (
+    "{name} is the reference initiative, the fallback for the demo. It cannot be renamed or "
+    "deleted. Nothing was changed."
+)
+
+
+class InitiativeProtected(Exception):
+    """The reference initiative was asked to be renamed or deleted. Nothing was changed."""
+
+
+class NameRefused(Exception):
+    """A name was refused. The message says why and that the name was not changed."""
+
+
+@dataclass(frozen=True)
+class Listing:
+    entries: list[HomeEntry]
+    unreadable: list[UnreadableEntry]
+
+
+class _IndexRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    updated_at: str
+    entry: HomeEntry
+
+
+class _IndexFile(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    version: int
+    entries: dict[str, _IndexRecord]
+
+
+class InitiativeService:
+    def __init__(self, repository: Repository) -> None:
+        self._repository = repository
+
+    # --- listing ------------------------------------------------------------------------------
+
+    def listing(self) -> Listing:
+        """Every initiative, in id order. One that cannot be read is listed apart and never hides
+        the others (spec 03 section 5.4, Partial). Raises DataFolderUnreadable."""
+        loads = self._repository.list_initiatives()
+        cached = self._read_index()
+        entries: list[HomeEntry] = []
+        unreadable: list[UnreadableEntry] = []
+        fresh: dict[str, _IndexRecord] = {}
+        for load in loads:
+            if isinstance(load, UnreadableInitiative):
+                unreadable.append(
+                    UnreadableEntry(folder=load.folder, path=load.path, reason=load.reason)
+                )
+                continue
+            record = load.record
+            known = cached.get(record.id)
+            if known is not None and known.updated_at == record.updated_at:
+                entry: HomeEntry | None = known.entry
+            else:
+                entry = self._build_or_note(record, unreadable)
+            if entry is None:
+                continue
+            entries.append(entry)
+            fresh[record.id] = _IndexRecord(updated_at=record.updated_at, entry=entry)
+        if fresh != cached:
+            self._write_index(fresh)
+        return Listing(entries, unreadable)
+
+    def entry(self, initiative_id: str) -> HomeEntry:
+        """One initiative, rebuilt from its files (never from the cache). Raises RecordNotFound or
+        RecordUnreadable."""
+        record = self._repository.get_initiative(initiative_id)
+        entry = self._build(record)
+        self._remember(record, entry)
+        return entry
+
+    # --- changes ------------------------------------------------------------------------------
+
+    def rename(self, initiative_id: str, name: str) -> HomeEntry:
+        """Save a new name (HOM-10). Raises NameRefused (empty, too long or not printable),
+        InitiativeProtected, RecordNotFound, RecordUnreadable or WriteFailed. Nothing changed."""
+        cleaned = name.strip()
+        if not cleaned:
+            raise NameRefused("Enter a name for the initiative. The name was not changed.")
+        if len(cleaned) > MAX_NAME_CHARS:
+            raise NameRefused(
+                f"The name is longer than {MAX_NAME_CHARS} characters. The name was not changed."
+            )
+        if not cleaned.isprintable():
+            raise NameRefused(
+                "The name has a character that cannot be shown, such as a line break. "
+                "The name was not changed."
+            )
+
+        def change(record: InitiativeRecord) -> InitiativeRecord:
+            if record.reference:
+                raise InitiativeProtected(PROTECTED_MESSAGE.format(name=record.name))
+            return record.model_copy(update={"name": cleaned})
+
+        self._repository.update_initiative(initiative_id, change)
+        return self.entry(initiative_id)
+
+    def delete(self, initiative_id: str) -> str | None:
+        """Remove an initiative and its uploads (HOM-11). Returns None when all of it went, or what
+        could not be removed yet (it goes when the app next starts). Raises InitiativeProtected,
+        RecordNotFound, RecordUnreadable or DeleteFailed (then nothing was removed)."""
+        record = self._repository.get_initiative(initiative_id)
+        if record.reference:
+            raise InitiativeProtected(PROTECTED_MESSAGE.format(name=record.name))
+        leftover = self._repository.delete_initiative(initiative_id)
+        self._forget(initiative_id)
+        return leftover
+
+    # --- building an entry --------------------------------------------------------------------
+
+    def _build_or_note(
+        self, record: InitiativeRecord, unreadable: list[UnreadableEntry]
+    ) -> HomeEntry | None:
+        try:
+            return self._build(record)
+        except RecordUnreadable as error:
+            unreadable.append(
+                UnreadableEntry(folder=record.id, path=error.path, reason=error.reason)
+            )
+            return None
+
+    def _build(self, record: InitiativeRecord) -> HomeEntry:
+        facts = self._facts(record)
+        phases = progress.phase_states(facts)
+        next_step = progress.next_action(facts)
+        return HomeEntry(
+            id=record.id,
+            name=record.name,
+            industry=record.industry,
+            badge="reference" if record.reference else "synthetic" if record.synthetic else None,
+            protected=record.reference,
+            updated_at=record.updated_at,
+            phases=list(phases),
+            open_items=progress.open_item_count(facts, phases[1]),
+            deliverables=None,  # no deliverable logic until M8 (change request D5)
+            next=next_step,
+            attention=progress.attention(next_step),
+            load=_load_summary(record.load),
+        )
+
+    def _facts(self, record: InitiativeRecord) -> progress.InitiativeFacts:
+        initiative_id = record.id
+        try:
+            nodes = self._repository.read_records(initiative_id, "capability_nodes")
+        except RecordNotFound:
+            nodes = None
+        has_map = isinstance(nodes, list) and len(nodes) > 0
+        return progress.InitiativeFacts(
+            has_map=has_map,
+            # M2 can only hold a supplied map in the reference initiative. M4 adds imported maps.
+            map_supplied=has_map and record.reference,
+            baseline_confirmed=False,  # M4 writes the baseline version record (FRM-18)
+            has_documents=bool(self._repository.list_uploads(initiative_id)),
+            has_evidence=bool(self._repository.list_units(initiative_id, "evidence_unit")),
+            open_items=len(self._repository.list_units(initiative_id, "open_item")),
+        )
+
+    # --- the index ----------------------------------------------------------------------------
+
+    def _read_index(self) -> dict[str, _IndexRecord]:
+        raw: JsonValue | None = self._repository.read_cache(INDEX_NAME)
+        if raw is None:
+            return {}
+        try:
+            index = _IndexFile.model_validate(raw)
+        except ValidationError:
+            return {}  # unreadable or from another version: rebuilt below
+        return index.entries if index.version == INDEX_VERSION else {}
+
+    def _write_index(self, entries: dict[str, _IndexRecord]) -> None:
+        index = _IndexFile(version=INDEX_VERSION, entries=entries)
+        try:
+            self._repository.write_cache(INDEX_NAME, index.model_dump(mode="json"))
+        except (WriteFailed, RepositoryError) as error:
+            # Only a cache: Home still shows the right answer and rebuilds next time.
+            logger.warning("The Home index could not be written (%s).", error.__class__.__name__)
+
+    def _remember(self, record: InitiativeRecord, entry: HomeEntry) -> None:
+        entries = self._read_index()
+        entries[record.id] = _IndexRecord(updated_at=record.updated_at, entry=entry)
+        self._write_index(entries)
+
+    def _forget(self, initiative_id: str) -> None:
+        entries = self._read_index()
+        if entries.pop(initiative_id, None) is not None:
+            self._write_index(entries)
+
+
+def _load_summary(load: dict[str, JsonValue] | None) -> LoadSummary | None:
+    if load is None:
+        return None
+    state = load.get("state")
+    problems = load.get("problems")
+    return LoadSummary(
+        state="incomplete" if state == "incomplete" else "loaded",
+        problems=[item for item in problems if isinstance(item, str)]
+        if isinstance(problems, list)
+        else [],
+    )
