@@ -139,7 +139,7 @@ The product figures are with the panel closed unless said, on the reference init
 | Home tile | figure large, label under | 225 x 99; figure 26 px; the computed line 12 px beneath it |
 | Home card count | not drawn | 18 px figure, "recorded, computed: ..." 12 px beside it |
 | Card height at 1525 x 792 | not measured | card 388, map window 317; the page body does not scroll |
-| Card height at 1280 x 720 | not measured | card 371, map window 300; the body scrolls (the content is never less than 560 px high) |
+| Card height at 1280 x 720 | not measured | card 371, map window 300; the body scrolls (the content is never less than 520 px high (it was 560 px until the end-to-end check of 22 Nov, see docs/checks/M5-e2e-check.md finding 7)) |
 
 ### Differences, each with its reason
 
@@ -181,13 +181,13 @@ The product figures are with the panel closed unless said, on the reference init
 | 34 | No Download; no vertical Evidence tab; no Refine bar yet | R7; FND-04; Refine is another slice (plan section 1) |
 | 35 | Needs Review and Review Next only in the swimlane view, as drawn; Review Next runs over all bands and switches the variant to All variants when the next step is in another | DIS-19, R10 |
 | 36 | A page that is checked says so in words and its button goes | R2 (not drawn) |
-| 37 | The card fills the height of the area but the content is never less than 560 px high; below that the body scrolls | the prototype's card fills the area; a floor keeps the map usable at 1280 x 720 (new token `size-fill-min`) |
+| 37 | The card fills the height of the area but the content is never less than 520 px high (it was 560 px until the end-to-end check of 22 Nov, see docs/checks/M5-e2e-check.md finding 7); below that the body scrolls | the prototype's card fills the area; a floor keeps the map usable at 1280 x 720 (new token `size-fill-min`) |
 | 38 | Home: the card and the tile show the recorded count labelled as recorded, with the computed count beside it ("49 recorded, 3 computed"; "computed: None"; "computed: Not recorded"); the tile adds a line "plus N computed" | R12, FND-06; a listed difference from the approved M2 card |
 | 39 | Stage names are shown as the data gives them; the prototype's "Stage 1: " prefix is part of its sample data | RD-6 (no invented text) |
 
 ### New or changed library parts for this section
 
-`QuoteBox`, `PageImage`, `CheckList`, `LinkButton` (new); `DataTable` (choosable rows, bare); `ReviewActions` (Restore, lock, flags, no label); `PickOrType` (labelled options); `SwimlaneLegend` (lead sentence); `Swimlane` (fill, read-only); `ScreenFrame` and `TabPanel` (fill); `InitiativeCard` and `StatTile` (the computed line). Each has a catalogue entry in every state. New tokens: `size-fill-min` (560 px), `size-flow-label` (44 px), `size-flow-step` (140 px).
+`QuoteBox`, `PageImage`, `CheckList`, `LinkButton` (new); `DataTable` (choosable rows, bare); `ReviewActions` (Restore, lock, flags, no label); `PickOrType` (labelled options); `SwimlaneLegend` (lead sentence); `Swimlane` (fill, read-only); `ScreenFrame` and `TabPanel` (fill); `InitiativeCard` and `StatTile` (the computed line). Each has a catalogue entry in every state. New tokens: `size-fill-min` (520 px, was 560), `size-flow-label` (44 px), `size-flow-step` (140 px).
 
 ## Refine, Not Supplied editing, Home list (M5b part 2)
 
@@ -215,7 +215,7 @@ The product figures are with the panel closed unless said, on the reference init
 | Thinking bubble | not drawn | "Thinking…" and the stage name, 12 px; Cancel 54 x 44 |
 | Failed answer | not drawn | the sentence and Retry 99 x 44 |
 | Reason Apply and Undo are off | not drawn | one line, 12 px, 18 high, under the log; the buttons are disabled and described by it |
-| Dock open, the map card | not measured | the content is never less than 560 px high, so at 1440 x 960 the body scrolls (499 px visible); the map card is 371 high, and with the approved note above it very little of the map shows until the panel is minimised |
+| Dock open, the map card | not measured | the content is never less than 520 px high (it was 560 px until the end-to-end check of 22 Nov, see docs/checks/M5-e2e-check.md finding 7), so at 1440 x 960 the body scrolls (499 px visible); the map card is 371 high, and with the approved note above it very little of the map shows until the panel is minimised |
 | Not Supplied row | not drawn | the name wraps in its own column; chip, then Edit 61 x 44; a row 66 high with a one-line name |
 | Not Supplied form | not drawn | select 342 x 44, reason box 342 x 60, Save 66 x 44, Cancel 82 x 44 |
 | Home List, Open Items cell | not drawn | one line of 12 px text, column 280 wide, row 69 high ("49 recorded, computed: Not recorded") |
