@@ -135,6 +135,13 @@ class MapStore:
             initiative_id, VERSIONS_FILE, [item.model_dump(mode="json") for item in records]
         )
 
+    def remove_version(self, initiative_id: str, version: str) -> None:
+        """Take back the record of a version whose confirmation did not complete."""
+        records = [item for item in self.read_versions(initiative_id) if item.version != version]
+        self._repository.write_records(
+            initiative_id, VERSIONS_FILE, [item.model_dump(mode="json") for item in records]
+        )
+
     def read_changes(self, initiative_id: str) -> list[MapChange]:
         raw = self._read(initiative_id, CHANGES_FILE)
         if raw is None:

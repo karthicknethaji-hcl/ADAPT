@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { Badge } from "../Badge/Badge";
 import { Button } from "../Button/Button";
 import { Chip } from "../Chip/Chip";
 import { Icon } from "../Icon/Icon";
@@ -115,6 +116,8 @@ export function RefineDock({
           <Icon name="refine" />
         </span>
         <strong className={styles.title}>Refine with AI</strong>
+        {/* Every reply is made by a live model call, never replayed (FND-07). */}
+        <Badge kind="live" />
         <Chip variant="purple">{`Scope: ${scopeLabel}`}</Chip>
         {canClearScope ? <LinkButton onClick={onClearScope}>Use the Whole Map</LinkButton> : null}
         <span className={styles.minimize}>

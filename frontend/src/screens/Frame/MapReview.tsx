@@ -2,7 +2,7 @@
 // counts per level with Expand All and Collapse All, the tree, the Details panel for the selected
 // item, and the foot with Confirm as Baseline (or Continue to Discover once it is frozen). The layout
 // is the prototype's: phase header, note, counts row, tree, then the dock.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   applyProposal,
@@ -81,8 +81,6 @@ function toNodes(items: readonly TreeItem[]): TreeNode[] {
   }));
 }
 
-/** What stands behind the counts. A claim about the file or the loaded data holds only while the
- * map is as it was; after a change the counts are read from the map as it now is. */
 /** A chat message as the dock draws it. The text already holds a question the model asked. */
 function toChatMessage(message: ChatMessageView): ChatMessage {
   return {
@@ -99,6 +97,8 @@ function toChatMessage(message: ChatMessageView): ChatMessage {
   };
 }
 
+/** What stands behind the counts. A claim about the file or the loaded data holds only while the
+ * map is as it was; after a change the counts are read from the map as it now is. */
 function countsNote(map: MapView, reference: boolean): string {
   if (map.changes > 0 && (map.mode === "imported" || reference)) {
     return "Counts read from the map as changed.";
@@ -215,20 +215,40 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
 
   // --- Refine with AI: the model proposes, the person applies (FRM-16) ---------------------------
 
-  const send = async (text: string) => {
+  // The last request as it was sent, so Retry asks the same thing of the same part of the map even
+  // if the selection has moved since.
+  const lastSent = useRef<{ text: string; scopeIds: string[] } | null>(null);
+
+  // One request, Apply, Discard or Undo at a time: a second press while the first is on its way
+  // would only be refused by the backend and then show an error although the first one worked.
+  const acting = useRef(false);
+
+  const send = async (text: string, ids: string[] = scopeIds, fromBox = true) => {
+    if (acting.current) return;
+    acting.current = true;
     setSendError(null);
+    lastSent.current = { text, scopeIds: ids };
     try {
-      await startRefine(initiativeId, { message: text, scope_ids: scopeIds });
-      setDraft("");
+      await startRefine(initiativeId, { message: text, scope_ids: ids });
+      // Only what was typed in the box is cleared: Retry must not wipe a new request being typed.
+      if (fromBox) setDraft("");
       await onChanged();
     } catch (failure: unknown) {
       setSendError(failure instanceof Error ? failure.message : "The request was not sent.");
+    } finally {
+      acting.current = false;
     }
   };
 
   const retry = () => {
     const last = [...messages].reverse().find((message) => message.role === "user");
-    if (last) void send(last.text);
+    if (last === undefined) return;
+    const sent = lastSent.current;
+    void send(
+      last.text,
+      sent !== null && sent.text === last.text ? sent.scopeIds : scopeIds,
+      false,
+    );
   };
 
   const cancelAsk = async () => {
@@ -244,12 +264,18 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
   const settle = async (
     action: (id: string, proposalId: string) => Promise<FrameState>,
     id: string,
+    done: string,
   ) => {
+    if (acting.current) return;
+    acting.current = true;
     setError(null);
     try {
       await action(initiativeId, id);
+      toast.show({ message: done });
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : "Nothing was changed.");
+    } finally {
+      acting.current = false;
     }
     await onChanged();
   };
@@ -309,9 +335,19 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
                   failed={chat.failed}
                   onRetry={retry}
                   error={sendError}
-                  onApply={(id) => void settle(applyProposal, id)}
-                  onDiscard={(id) => void settle(discardProposal, id)}
-                  onUndo={(id) => void settle(undoProposal, id)}
+                  onApply={(id) =>
+                    void settle(
+                      applyProposal,
+                      id,
+                      "Applied. The change is logged and the items are marked Refined.",
+                    )
+                  }
+                  onDiscard={(id) =>
+                    void settle(discardProposal, id, "Discarded. The map was not changed.")
+                  }
+                  onUndo={(id) =>
+                    void settle(undoProposal, id, "Undone. The map is as it was before.")
+                  }
                   pendingCount={pendingCount}
                 />
               )
@@ -337,6 +373,19 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
               </>
             ) : null}
           </Banner>
+          {map.notes.length > 0 ? (
+            <Banner
+              variant="info"
+              lead={map.mode === "generated" ? "Notes from the generator." : "Notes on the model."}
+            >
+              {map.notes.map((note, index) => (
+                <Fragment key={`${index}-${note}`}>
+                  {index > 0 ? <br /> : null}
+                  {note}
+                </Fragment>
+              ))}
+            </Banner>
+          ) : null}
           {map.from_baseline ? (
             <Banner variant="info" lead={`Version ${map.version ?? ""} is a draft.`}>
               Version {frame.versions[frame.versions.length - 1]?.version ?? ""} stays frozen as it

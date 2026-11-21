@@ -9,6 +9,7 @@ basis Inferred, provenance Automated (FRM-12).
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -265,8 +266,12 @@ def build_generate_pipeline(
     industry: str,
     inputs: FrameInputs,
     bounds: ReviewBounds | None,
+    lock: AbstractContextManager[object] | None = None,
 ) -> PipelineDef:
     work = _Work()
+    # The service's lock, so the last check and the write of the map cannot interleave with an
+    # import into the same initiative.
+    guard: AbstractContextManager[object] = lock if lock is not None else nullcontext()
 
     def reading(ctx: RunContext) -> None:
         work.rendered = ctx.render(PROMPT_ID, prompt_inputs(name, industry, inputs))
@@ -319,6 +324,11 @@ def build_generate_pipeline(
         work.checks = MapChecks(run=run.names, warnings=warnings)
 
     def saving(ctx: RunContext) -> None:
+        assert work.checks is not None
+        with guard:
+            _save_map(ctx)
+
+    def _save_map(ctx: RunContext) -> None:
         assert work.checks is not None
         if store.read_stored(initiative_id) is not None:
             # A model was imported into this initiative while the map was being built (another

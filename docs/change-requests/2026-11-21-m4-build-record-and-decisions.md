@@ -56,15 +56,47 @@ The first code review (`73c7485..42280a1`) and conformance check each found prob
 | Conformance 12 Home opens the Overview stub | Left as HOM-09 says; an open question for Nethaji (decision 25) | none |
 | Conformance 14 and 15 Story IDs, S-F6, actor, event loop | Added; the shared actor constant; the routes run in the thread pool | the tests above |
 
+## 3a. The second review and conformance check (of the M4b code and the first fixes)
+
+Gate on a clean worktree of `9d27b82`: every step passed (1 570 backend tests, 932 front-end tests, 24 golden tests ran and none were skipped). The two reviewers then found more; each is closed as follows.
+
+| Finding | What became of it | Test |
+|---|---|---|
+| Conformance 1 and code review 1: Live badge missing on live content | The Refine panel carries Live; a supplied map shows Live once Refine has added items; the reference map keeps Reference run (decision 29, change request) | `test_S_F3_a_supplied_map_has_no_badge_until...`, `FND-07, A5: the open Refine panel says Live` |
+| Conformance 2: `.env.example` allowed live AI on the reference data | Now false, with the reason; a change request asks Nethaji to record D1 | `docs/change-requests/2026-11-21-live-ai-on-reference-data-and-spec-change-notes.md` |
+| Conformance 3: "All states opened" was not true | The failed, cancelled, refused, no-longer-fits, applied-without-Undo and reference-refusal states were opened and measured; the section is retitled and says what was not opened | `M4b-prototype-comparison.md` section 5 |
+| Conformance 4: the PDF brief was approved by Claude Code | Left for Nethaji (decision 16); listed below | none |
+| Conformance 5 and 6: no toast and no focus after Apply, Discard, Undo | A toast each; focus goes to Undo or the card | `FND-05, A5: %s says what happened in a toast`, `FND-17, A5: after Apply focus moves to Undo` |
+| Conformance 7, 10, 11, 12: spec change notes and the stale M4a rows | The change request lists seven notes; the M4a rows are marked superseded | the change request, the comparisons |
+| Conformance 8: Retry used the current scope | Retry sends the request as first sent, with its scope | `FRM-16: Retry asks the same of the same part of the map...` |
+| Conformance 9: no screen test for "Refined" | A screen test: after Apply the row reads Refined | `F4, FRM-16: after Apply the item reads Refined on the map` |
+| Conformance 13: composer differences | The disabled arrow is listed with its rule and left for the Designer; the focus ring is the prototype's (an edge and a ring) | `M4b-prototype-comparison.md` |
+| Conformance (M4a closure): size warnings and notes never shown | The generator's notes and an import's warnings are shown; size warnings stay unshown (decision 11, recorded in the comparison) | `FRM-22, AIS-06: the generator's notes...`, `FRM-08: the warnings of an import...` |
+| Conformance (M4a closure): generate Help untested, story IDs, threadpool untested | Help test added; 33 Refine and 3 PDF test names carry a story ID; a test proves the check runs off the event loop | `FND-04, A4: Help on a failed generation...`, `test_F3_the_workbook_check_runs_off_the_event_loop` |
+| Code review 2: split and merge cards hid deletions | The card says how many existing items below the targets will be removed, counted by code | `test_A5_a_split_or_merge_card_says...` |
+| Code review 3 and 4: a failed confirm left a false baseline; a failed restore was silent | The version record is taken back; a failed restore is logged | `test_S_F6_a_confirm_whose_log_cannot_be_written...`, `test_S_F6_a_restore_that_also_fails_is_logged...` |
+| Code review 5: a pasted no-break space blocked Refine | Whitespace of any kind is a space | `test_A5_a_request_with_a_pasted_no_break_space...` |
+| Code review 6: Retry wiped the draft; double presses | Retry keeps the draft; one press acts once | `FRM-16: Retry does not wipe...`, `A5: a double press on Apply acts once` |
+| Code review 7: Escape in the remove dialog closed the form | The dialog's Escape closes only the dialog | `F4, FND-17: Escape in the remove confirmation...` |
+| Code review 8: PDF metadata date, scripts needing shaping | The date is a decision (33); Hebrew, Arabic and the like are replaced and counted | `test_F5_FRM21_a_name_in_a_script_that_needs_shaping...` |
+| Code review 9: hex written twice | Guards: the PDF colours equal the navy and panel-border tokens; the pressed shadow draws the purple token | `test_FND18_the_pdf_colours...`, `FND-18: the pressed shadow...` |
+| Code review 10: heavy state reads | The change log is read once per state and the suggestions are cached | by construction; the existing state tests |
+| Code review 11: a PDF failure was a bare 500 | "The PDF could not be made. Nothing was changed..." | `test_A4_a_pdf_that_cannot_be_laid_out...` |
+| Code review 12: ids `.` and `..` | Refused at import | `test_F3_an_id_that_is_a_dot_segment...` |
+| Code review 13: request text unescaped; the comment about review findings | A closing tag in the request already stops it (the prompt loader; an existing test); the comment now says the finding is recorded on the run | `test_A5_AIS18_a_request_that_carries_a_closing_tag...` |
+| Code review 14: the saving guard was not atomic | The guard takes the service lock | by construction; `test_F2_a_map_that_appeared_while_the_run_was_going...` |
+| Code review 15: dead code, a detached comment, Help copy | `useFrame.replace` removed, the comment moved, Help names Refine and the PDF | the Help tests |
+
 ## 4. Open items for Nethaji
 
-1. Confirm or change decisions 1 to 28 in section 9 of the build plan. Each is reversible.
-2. Decision 25: until M8, "Open" on an initiative with a map lands on the Overview stub. Do you want the next-action link to go to its phase until then?
-3. The Details panel keeps its M1 name "Details of the selected item"; the specs call it "Evidence panel". One of the two should change.
-4. The Designer's review of the two comparison files, the catalogue page and the screens, as the rules ask. Everything here was opened and measured by Claude Code, not by a person.
-5. D1 is not recorded, so `LIVE_AI_ON_REFERENCE_DATA` stays false: Refine and Generate refuse on the reference initiative. The live Refine path was tested with recorded replies only.
-6. `p12.refine_map` v2 should name its `forbidden_terms` in the prompt's meta; the product's default list applies until it does. Prompts are not changed by Claude Code (rule 5a).
-7. `p04` names the verifier `parent_exists_one_level_up` and `p12.refine_map` names `parents_exist_one_level_up`: one check under two names. The registry accepts both; the change request to unify them in a later prompt version is in the plan review decisions.
+1. Confirm or change decisions 1 to 39 in section 9 of the build plan. Each is reversible. Decision 16 (the PDF brief, approved by Claude Code in your place) is the one the plan says you approve before the PDF is merged.
+2. Record D1 (live AI on the BASF reference data): see `2026-11-21-live-ai-on-reference-data-and-spec-change-notes.md`, which also lists seven spec change notes.
+3. Decision 25: until M8, "Open" on an initiative with a map lands on the Overview stub. Do you want the next-action link to go to its phase until then?
+4. The Details panel keeps its M1 name "Details of the selected item"; the specs call it "Evidence panel". One of the two should change.
+5. The Designer's review of the two comparison files, the catalogue page and the screens, as the rules ask. Everything here was opened and measured by Claude Code, not by a person.
+6. D1 is not recorded, so `LIVE_AI_ON_REFERENCE_DATA` stays false: Refine and Generate refuse on the reference initiative. The live Refine path was tested with recorded replies only.
+7. `p12.refine_map` v2 should name its `forbidden_terms` in the prompt's meta; the product's default list applies until it does. Prompts are not changed by Claude Code (rule 5a).
+8. `p04` names the verifier `parent_exists_one_level_up` and `p12.refine_map` names `parents_exist_one_level_up`: one check under two names. The registry accepts both; the change request to unify them in a later prompt version is in the plan review decisions.
 
 ## 5. Not done, and why
 

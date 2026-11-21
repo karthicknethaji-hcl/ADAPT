@@ -63,10 +63,18 @@ export const REVIEW_HELP = (
       Change This Item lets you edit, add below, move or remove an item. Each change needs a reason,
       is logged and keeps the original.
     </Text>
+    <SectionLabel>Ask AI to Refine This</SectionLabel>
+    <Text>
+      Describe a change in plain words. The AI offers changes and checks them with scripts first;
+      nothing changes until you press Apply, and Undo takes an applied change back while nothing
+      else has changed since. Items it changed are marked Refined. Replies are made by a live model
+      call, so they carry the Live badge.
+    </Text>
     <SectionLabel>The baseline</SectionLabel>
     <Text>
       Confirm as Baseline freezes the map as a version. A later change creates the next version and
-      lists what depends on the map, which then needs checking.
+      lists what depends on the map, which then needs checking. The frozen map downloads as an Excel
+      workbook or a PDF.
     </Text>
   </Stack>
 );

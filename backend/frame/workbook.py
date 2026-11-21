@@ -397,8 +397,8 @@ def _id_text(raw: Any, label: str, problem: Callable[[str], None]) -> str | None
     if len(text) > MAX_ID_LENGTH:
         problem(f"the {label} is longer than {MAX_ID_LENGTH} characters.")
         return None
-    if _ID_UNSAFE.search(text):
-        problem(f"the {label} cannot contain a slash, a backslash, ?, # or %.")
+    if text in (".", "..") or _ID_UNSAFE.search(text):
+        problem(f"the {label} cannot be . or .. or contain a slash, a backslash, ?, # or %.")
         return None
     return text
 

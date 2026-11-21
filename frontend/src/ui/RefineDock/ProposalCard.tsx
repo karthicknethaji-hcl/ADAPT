@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "../Button/Button";
 import { Chip } from "../Chip/Chip";
 import { LinkButton } from "./LinkButton";
@@ -21,8 +21,20 @@ interface ProposalCardProps {
 export function ProposalCard({ proposal, onApply, onDiscard, onUndo }: ProposalCardProps) {
   const titleId = useId();
   const { id, status } = proposal;
+  const card = useRef<HTMLDivElement>(null);
+  const shownStatus = useRef(status);
+
+  // Apply and Discard disappear when pressed. Focus goes to what is left to do (Undo), or to the
+  // card itself, so it is never left on a control that is gone (FND-17).
+  useEffect(() => {
+    if (shownStatus.current === status) return;
+    shownStatus.current = status;
+    const next = card.current?.querySelector<HTMLElement>("button") ?? card.current;
+    next?.focus({ preventScroll: true });
+  }, [status]);
+
   return (
-    <div className={styles.card} role="group" aria-labelledby={titleId}>
+    <div ref={card} tabIndex={-1} className={styles.card} role="group" aria-labelledby={titleId}>
       <strong id={titleId} className={styles.title}>
         {proposal.title}
       </strong>

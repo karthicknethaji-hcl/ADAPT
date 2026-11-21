@@ -1913,3 +1913,259 @@ describe("A5, F4 Refine with AI on the map review (FRM-16, AIS-18)", () => {
     expect(cancelRun).toHaveBeenCalledExactlyOnceWith(ID, "run-0002");
   });
 });
+
+describe("Conformance fixes on Refine: Live badge, toasts, focus, Retry scope, notes, Help", () => {
+  const userMessage = {
+    id: "m-1",
+    role: "user" as const,
+    text: "Use our own terminology",
+    at: "2026-11-21T09:59:00.000Z",
+    clarification: null,
+    proposals: [],
+  };
+  const assistant = (status: "pending" | "applied") => ({
+    id: "m-2",
+    role: "assistant" as const,
+    text: "I can rename that.",
+    at: "2026-11-21T10:00:00.000Z",
+    clarification: null,
+    proposals: [
+      {
+        id: "p-1",
+        op: "rename" as const,
+        title: "Rename 1.2 Issue to Hand out",
+        detail: "Clearer wording.",
+        status,
+        can_undo: true,
+      },
+    ],
+  });
+  const chatWith = (chat: Partial<NonNullable<FrameState["chat"]>>) => {
+    const base = reviewState().chat as NonNullable<FrameState["chat"]>;
+    return reviewState({ chat: { ...base, ...chat } });
+  };
+
+  it("FND-07, A5: the open Refine panel says Live: its replies are made by a model now, never replayed", async () => {
+    const { user } = open(reviewState());
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    expect(within(dock).getByText("Live")).toBeInTheDocument();
+    expect(within(dock).queryByText("Reference run")).toBeNull();
+  });
+
+  it.each([
+    [
+      "Apply",
+      "pending",
+      "applyProposal",
+      "Applied. The change is logged and the items are marked Refined.",
+    ],
+    ["Discard", "pending", "discardProposal", "Discarded. The map was not changed."],
+    ["Undo", "applied", "undoProposal", "Undone. The map is as it was before."],
+  ] as const)(
+    "FND-05, A5: %s says what happened in a toast",
+    async (button, status, call, message) => {
+      const stubs = open(chatWith({ messages: [userMessage, assistant(status)] }));
+      stubs[call].mockResolvedValue(reviewState());
+      await stubs.user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+      const dock = await screen.findByRole("region", { name: "Refine with AI" });
+      await stubs.user.click(within(dock).getByRole("button", { name: button }));
+      expect(await within(toasts()).findByText(message)).toBeVisible();
+    },
+  );
+
+  it("FND-17, A5: after Apply focus moves to Undo, so it is not left on a button that is gone", async () => {
+    const { box, read } = stateful(chatWith({ messages: [userMessage, assistant("pending")] }));
+    const { user, applyProposal } = open(read);
+    applyProposal.mockImplementation(async () => {
+      box.current = chatWith({ messages: [userMessage, assistant("applied")] });
+      return box.current;
+    });
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.click(within(dock).getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(within(dock).getByRole("button", { name: "Undo" })).toHaveFocus());
+  });
+
+  it("F4, FRM-16: after Apply the item reads Refined on the map", async () => {
+    const { box, read } = stateful(chatWith({ messages: [userMessage, assistant("pending")] }));
+    const { user, applyProposal } = open(read);
+    applyProposal.mockImplementation(async () => {
+      const nodes = mapNodes().map((node) =>
+        node.id === "1.2"
+          ? { ...node, name: "Hand out", status: "refined" as const, provenance: "Edited" as const }
+          : node,
+      );
+      box.current = reviewState({
+        map: mapView({ nodes }),
+        chat: chatWith({ messages: [userMessage, assistant("applied")] }).chat,
+      });
+      return box.current;
+    });
+    await screen.findByText("This map is a hypothesis.");
+    expect(within(pick("1.2")).queryByText("Refined")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.click(within(dock).getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(within(pick("1.2")).getByText("Refined")).toBeInTheDocument());
+    expect(within(pick("1.2")).getByText("Hand out", { exact: false })).toBeInTheDocument();
+  });
+
+  it("FRM-16: Retry asks the same of the same part of the map even after the selection moved", async () => {
+    const { box, read } = stateful(reviewState());
+    const { user, startRefine } = open(read);
+    startRefine.mockImplementation(async () => {
+      box.current = chatWith({
+        messages: [userMessage],
+        failed: {
+          run_id: "run-0002",
+          message: "The model did not answer in time.",
+          kept: "Nothing was changed.",
+          retryable: true,
+        },
+      });
+      return runView({ status: "failed" });
+    });
+    const aside = await select(user, "1.2");
+    await user.click(within(aside).getByRole("button", { name: "Ask AI to Refine This" }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.type(within(dock).getByRole("textbox"), "Use our own terminology");
+    await user.click(within(dock).getByRole("button", { name: /Send/ }));
+    await within(dock).findByText(/The model did not answer in time\./);
+    // the selection moves to another item: the scope on screen follows it
+    await select(user, "1.1");
+    expect(within(dock).getByText("Scope: 1.1 Request")).toBeInTheDocument();
+    startRefine.mockClear();
+    startRefine.mockResolvedValue(runView({ status: "running" }));
+    await user.click(within(dock).getByRole("button", { name: "Retry" }));
+    expect(startRefine).toHaveBeenCalledExactlyOnceWith(ID, {
+      message: "Use our own terminology",
+      scope_ids: ["1.2"],
+    });
+  });
+
+  it("FRM-22, AIS-06: the generator's notes, its assumptions and what it left out, are shown on the review", async () => {
+    open(reviewState({ map: mapView({ notes: ["Assumed one site.", "Left out facilities."] }) }));
+    const banner = (await screen.findByText("Notes from the generator.")).closest(
+      '[role="status"]',
+    );
+    expect(banner).toHaveTextContent("Assumed one site.");
+    expect(banner).toHaveTextContent("Left out facilities.");
+  });
+
+  it("FRM-08: the warnings of an import are shown as notes on the model", async () => {
+    open(
+      importedState({
+        map: mapView({
+          mode: "imported",
+          framework: null,
+          run_id: null,
+          nodes: suppliedNodes(),
+          notes: ["Two items in level 3 under 1.1 share a name: ids 1.1.1 and 1.1.2."],
+        }),
+      }),
+    );
+    expect(await screen.findByText("Notes on the model.")).toBeInTheDocument();
+    expect(screen.getByText(/Two items in level 3 under 1\.1 share a name/)).toBeInTheDocument();
+  });
+
+  it("FND-04, A4: Help on a failed generation explains Cancel, Retry and Open reference data", async () => {
+    const { user } = open(failedState());
+    await screen.findByText("This run failed");
+    await user.click(screen.getByRole("button", { name: "Help" }));
+    const help = await screen.findByRole("complementary", { name: "Help" });
+    expect(within(help).getByText(/Retry runs it again with what you entered/)).toBeInTheDocument();
+    expect(
+      within(help).getByText(/Open reference data opens the loaded SWIFT PTW/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Second review fixes: Escape in the remove dialog, Retry keeps the draft, one press acts once", () => {
+  it("F4, FND-17: Escape in the remove confirmation closes the dialog and keeps the form and the reason", async () => {
+    const { user, removeNode } = open(reviewState());
+    await screen.findByText("This map is a hypothesis.");
+    const aside = await select(user, "1.2");
+    await choose(user, aside, "Remove");
+    await user.type(
+      within(aside).getByLabelText("Reason for Removing It (required)"),
+      "Out of scope",
+    );
+    await user.click(within(aside).getByRole("button", { name: "Remove Item" }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    // the form is still open with what was typed, and nothing was removed
+    expect(within(aside).getByLabelText("Reason for Removing It (required)")).toHaveValue(
+      "Out of scope",
+    );
+    expect(removeNode).not.toHaveBeenCalled();
+  });
+
+  it("FRM-16: Retry does not wipe a new request being typed", async () => {
+    const userMessage = {
+      id: "m-1",
+      role: "user" as const,
+      text: "Use our own terminology",
+      at: "2026-11-21T09:59:00.000Z",
+      clarification: null,
+      proposals: [],
+    };
+    const base = reviewState().chat as NonNullable<FrameState["chat"]>;
+    const { user, startRefine } = open(
+      reviewState({
+        chat: {
+          ...base,
+          messages: [userMessage],
+          failed: {
+            run_id: "run-2",
+            message: "Timed out.",
+            kept: "Nothing was changed.",
+            retryable: true,
+          },
+        },
+      }),
+    );
+    startRefine.mockResolvedValue(runView({ status: "running" }));
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.type(within(dock).getByRole("textbox"), "Something else I am typing");
+    await user.click(within(dock).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(startRefine).toHaveBeenCalledTimes(1));
+    expect(within(dock).getByRole("textbox")).toHaveValue("Something else I am typing");
+  });
+
+  it("A5: a double press on Apply acts once", async () => {
+    const message = {
+      id: "m-2",
+      role: "assistant" as const,
+      text: "I can rename that.",
+      at: "2026-11-21T10:00:00.000Z",
+      clarification: null,
+      proposals: [
+        {
+          id: "p-1",
+          op: "rename" as const,
+          title: "Rename 1.2",
+          detail: "Clearer.",
+          status: "pending" as const,
+          can_undo: true,
+        },
+      ],
+    };
+    const base = reviewState().chat as NonNullable<FrameState["chat"]>;
+    const { user, applyProposal } = open(reviewState({ chat: { ...base, messages: [message] } }));
+    let release: (state: FrameState) => void = () => undefined;
+    applyProposal.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.dblClick(within(dock).getByRole("button", { name: "Apply" }));
+    expect(applyProposal).toHaveBeenCalledTimes(1);
+    release(reviewState());
+  });
+});

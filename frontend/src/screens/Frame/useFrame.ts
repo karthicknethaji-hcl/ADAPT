@@ -17,8 +17,6 @@ export interface FrameApi {
   refresh: () => Promise<FrameState | null>;
   /** Start again from a loading page, after a failed load. */
   retry: () => void;
-  /** Show a state a change already returned, so the screen does not read it again. */
-  replace: (frame: FrameState) => void;
 }
 
 export function useFrame(initiativeId: string): FrameApi {
@@ -93,10 +91,5 @@ export function useFrame(initiativeId: string): FrameApi {
     setAttempt((count) => count + 1);
   }, []);
 
-  const replace = useCallback((frame: FrameState) => {
-    generation.current += 1;
-    setLoad({ status: "ready", frame });
-  }, []);
-
-  return { load, refresh, retry, replace };
+  return { load, refresh, retry };
 }

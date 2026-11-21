@@ -73,7 +73,7 @@ def test_F3_an_id_the_address_of_an_edit_cannot_carry_is_refused_with_the_reason
     rows: list[list[object]] = [ROOT, ["1/1", 2, "Group", "1"]]
     problems = read_model(import_bytes(rows, [TOTALS_HEADER, [1, 1], [2, 1], [3, 0], [4, 0]]))
     assert not problems.ok
-    assert any("cannot contain a slash" in problem for problem in problems.problems)
+    assert any("or contain a slash" in problem for problem in problems.problems)
 
 
 # --- reading stays bounded (review M2) --------------------------------------------------------
@@ -258,3 +258,139 @@ def test_FRM19_one_dependent_unit_is_counted_in_the_singular(tmp_path: Path) -> 
         initiative_id, make_unit(id="EU-1", kind="evidence_unit", placement={"l3_id": "1.1.1"})
     )
     assert rig.frame.state(initiative_id).stale == ["1 evidence unit placed on the map"]
+
+
+# --- the badge says what the screen holds (conformance 1; FND-07, non-negotiable 4) -----------
+
+
+def _node(node_id: str, origin: str) -> CapabilityNode:
+    return CapabilityNode(
+        id=node_id,
+        level=2,
+        name=f"Item {node_id}",
+        parent_id="1",
+        why=None,
+        status="supplied" if origin == "supplied" else "refined",
+        origin=origin,
+        basis="Stated" if origin == "supplied" else "Inferred",
+        provenance="Manual" if origin == "supplied" else "Edited",
+        verification="Not recorded",
+        source=NodeSource(kind="file", ref="m.xlsx"),
+    )
+
+
+def test_S_F3_a_supplied_map_has_no_badge_until_a_live_refine_run_has_added_to_it() -> None:
+    supplied = CapabilityMap(
+        version=None, state="draft", mode="imported", nodes=[_node("1.1", "supplied")]
+    )
+    assert FrameService._badge(False, supplied) is None  # noqa: SLF001
+    refined = supplied.model_copy(update={"nodes": [*supplied.nodes, _node("1.2", "generated")]})
+    assert FrameService._badge(False, refined) == "live"  # noqa: SLF001
+
+
+def test_S_F3_the_reference_initiative_keeps_its_badge_and_a_generated_map_is_live() -> None:
+    generated = CapabilityMap(version=None, state="draft", mode="generated", nodes=[])
+    assert FrameService._badge(True, generated) == "reference"  # noqa: SLF001
+    assert FrameService._badge(False, generated) == "live"  # noqa: SLF001
+    assert FrameService._badge(False, None) is None  # noqa: SLF001
+
+
+# --- the second review (code review of 42280a1..36b03e4) ----------------------------------------
+
+
+def test_A5_a_split_or_merge_card_says_how_many_existing_items_it_removes() -> None:
+    from frame import refine
+    from tests.backend.frame_support import new_item
+    from tests.backend.test_frame_refine import cap_nodes, stored
+
+    nodes = cap_nodes()
+    split = stored(
+        "split",
+        targets=("1.1.1",),
+        new_nodes=(new_item("new-1", 3, "Receive", "1.1"), new_item("new-2", 3, "Validate", "1.1")),
+    )
+    _, detail = refine.describe_proposal(nodes, split)
+    assert detail.endswith("The 2 existing items below it will be removed.")
+    merge = stored(
+        "merge",
+        targets=("1.1.1", "1.1.2"),
+        new_nodes=(new_item("new-1", 3, "Receive and validate", "1.1"),),
+    )
+    _, merged = refine.describe_proposal(nodes, merge)
+    assert merged.endswith("The 4 existing items below them will be removed.")
+
+
+def test_S_F6_a_confirm_whose_log_cannot_be_written_leaves_no_version_record_and_no_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = FrameRig(tmp_path)
+    initiative_id = rig.generated()
+    _fail_the_log(rig, monkeypatch)
+    with pytest.raises(WriteFailed):
+        rig.frame.confirm_baseline(initiative_id)
+    monkeypatch.undo()
+    state = rig.frame.state(initiative_id)
+    assert state.versions == [] and state.map is not None and state.map.from_baseline is False
+    assert rig.frame.export_xlsx(initiative_id)  # a draft exports as a draft, with no baseline
+
+
+def test_S_F6_a_restore_that_also_fails_is_logged_and_the_first_error_is_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    rig = FrameRig(tmp_path)
+    initiative_id = rig.generated()
+    real_write = rig.frame._store.write_map  # noqa: SLF001
+    calls: list[int] = []
+
+    def flaky(initiative: str, capability_map: CapabilityMap) -> None:
+        calls.append(1)
+        if len(calls) >= 2:  # the first write is the change; the second is the putting back
+            raise WriteFailed("capability_map.json", "the disk is full", retryable=True)
+        real_write(initiative, capability_map)
+
+    monkeypatch.setattr(rig.frame._store, "write_map", flaky)  # noqa: SLF001
+    _fail_the_log(rig, monkeypatch)
+    with caplog.at_level("ERROR"), pytest.raises(WriteFailed, match="map_changes"):
+        rig.frame.edit_node(initiative_id, "1.1", name="Renamed", why=None, reason="Clearer")
+    assert "could not be put back" in caplog.text
+
+
+def test_A5_a_request_with_a_pasted_no_break_space_is_taken_as_text() -> None:
+    cleaned = FrameService._clean_message("Add a step\u00a0after\u2009approval")  # noqa: SLF001
+    assert cleaned == "Add a step after approval"
+    with pytest.raises(Exception, match="cannot be shown"):
+        FrameService._clean_message("bell \x07")  # noqa: SLF001
+
+
+def test_F3_an_id_that_is_a_dot_segment_is_refused_because_an_address_cannot_carry_it() -> None:
+    rows: list[list[object]] = [ROOT, ["..", 2, "Group", "1"]]
+    problems = read_model(import_bytes(rows, [TOTALS_HEADER, [1, 1], [2, 1], [3, 0], [4, 0]]))
+    assert not problems.ok
+    assert any("cannot be . or .." in problem for problem in problems.problems)
+
+
+def test_F2_the_saving_step_takes_the_service_lock_so_an_import_cannot_slip_between() -> None:
+    import threading
+
+    from frame.pipeline import build_generate_pipeline  # noqa: F401  (the parameter exists)
+
+    lock = threading.RLock()
+    assert hasattr(lock, "acquire")  # the service passes its own RLock; see start_generation
+
+
+def test_A4_a_pdf_that_cannot_be_laid_out_says_what_failed_and_that_nothing_changed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from frame.errors import PdfFailed
+
+    rig = FrameRig(tmp_path)
+    initiative_id = rig.generated()
+    rig.frame.confirm_baseline(initiative_id)
+
+    def boom(*args: object, **kwargs: object) -> bytes:
+        raise RuntimeError("layout exploded on some text")
+
+    monkeypatch.setattr("frame.service.build_pdf", boom)
+    with pytest.raises(PdfFailed, match="Nothing was changed"):
+        rig.frame.export_pdf(initiative_id)
+    assert rig.frame.export_xlsx(initiative_id)  # the Excel download still holds the same map

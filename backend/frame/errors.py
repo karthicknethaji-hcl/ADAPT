@@ -73,6 +73,16 @@ class ImportTooLarge(FrameError):
         super().__init__(f"The file is larger than {limit_mb} MB. Nothing was kept.")
 
 
+class PdfFailed(FrameError):
+    """The PDF could not be laid out. Nothing was changed; the Excel download has the same map."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The PDF could not be made. Nothing was changed. "
+            "The Excel download holds the same map; try that one."
+        )
+
+
 class RefineRequestRefused(FrameError):
     """A Refine request was not accepted (FRM-16): the message or the scope is not usable. Nothing
     was asked and nothing was stored."""

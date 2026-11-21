@@ -115,6 +115,24 @@ _fonts_lock = threading.Lock()
 _supported: frozenset[int] | None = None
 
 
+# Scripts that are written right to left or need their letters joined and reordered. The PDF library
+# draws characters one by one in the order stored, with no shaping and no bidirectional ordering, so
+# such a name would be drawn unjoined and the wrong way round. They are replaced and counted, like
+# any character the font lacks, so the page says so (the notice on page 1) instead of being wrong.
+_NEEDS_SHAPING: Final = (
+    (0x0590, 0x08FF),  # Hebrew, Arabic, Syriac, Thaana, N'Ko, Samaritan, Mandaic, Arabic Extended
+    (0x200E, 0x200F),  # left-to-right and right-to-left marks
+    (0x202A, 0x202E),  # embedding and override controls
+    (0x2066, 0x2069),  # isolates
+    (0xFB1D, 0xFDFF),  # Hebrew and Arabic presentation forms
+    (0xFE70, 0xFEFF),  # Arabic presentation forms B
+)
+
+
+def _needs_shaping(code: int) -> bool:
+    return any(low <= code <= high for low, high in _NEEDS_SHAPING)
+
+
 def _supported_characters() -> frozenset[int]:
     """Register the bundled font once, and return the characters both weights can draw."""
     global _supported
@@ -127,7 +145,8 @@ def _supported_characters() -> frozenset[int]:
             pdfmetrics.registerFontFamily(
                 REGULAR, normal=REGULAR, bold=BOLD, italic=REGULAR, boldItalic=BOLD
             )
-            _supported = frozenset(regular.face.charToGlyph) & frozenset(bold.face.charToGlyph)
+            both = frozenset(regular.face.charToGlyph) & frozenset(bold.face.charToGlyph)
+            _supported = frozenset(code for code in both if not _needs_shaping(code))
         return _supported
 
 

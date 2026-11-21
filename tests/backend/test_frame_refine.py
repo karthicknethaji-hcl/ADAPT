@@ -164,9 +164,7 @@ def by_id(nodes: list[CapabilityNode]) -> dict[str, CapabilityNode]:
 # =====================================================================================
 
 
-def test_FRM16_an_add_gets_real_ids_parents_first_and_is_marked_refined_edited_and_inferred() -> (
-    None
-):
+def test_A5_an_add_gets_real_ids_parents_first_and_is_marked_refined_edited_and_inferred() -> None:
     nodes = cap_nodes()
     # The children are listed BEFORE their parent: ids are still handed out parents first.
     plan = stored(
@@ -199,7 +197,7 @@ def test_FRM16_an_add_gets_real_ids_parents_first_and_is_marked_refined_edited_a
         assert node.confidence == "Not recorded" and node.why == "It belongs here."
 
 
-def test_FRM16_a_rename_keeps_the_id_and_level_and_marks_only_that_node_refined() -> None:
+def test_A5_FRM16_a_rename_keeps_the_id_and_level_and_marks_only_that_node_refined() -> None:
     nodes = cap_nodes()
     before = list(nodes)
     plan = stored("rename", targets=("1.1.1",), new_name="  Booking   intake ")
@@ -212,7 +210,7 @@ def test_FRM16_a_rename_keeps_the_id_and_level_and_marks_only_that_node_refined(
     assert [n for n in new if n.id != "1.1.1"] == [n for n in nodes if n.id != "1.1.1"]
 
 
-def test_FRM16_a_move_keeps_id_and_level_and_everything_below_goes_with_it() -> None:
+def test_A5_FRM16_a_move_keeps_id_and_level_and_everything_below_goes_with_it() -> None:
     nodes = cap_nodes()
     new, touched, removed = refine.apply_proposal(
         nodes, stored("move", targets=("1.1.2",), new_parent="1.2"), "r", "ref"
@@ -230,7 +228,7 @@ def test_FRM16_a_move_keeps_id_and_level_and_everything_below_goes_with_it() -> 
     )
 
 
-def test_FRM16_a_remove_takes_out_the_target_and_everything_below_and_counts_them() -> None:
+def test_A5_FRM16_a_remove_takes_out_the_target_and_everything_below_and_counts_them() -> None:
     nodes = cap_nodes()
     new, touched, removed = refine.apply_proposal(
         nodes, stored("remove", targets=("1.1.1",), removes=3), "r", "ref"
@@ -239,7 +237,9 @@ def test_FRM16_a_remove_takes_out_the_target_and_everything_below_and_counts_the
     assert [n.id for n in new] == [n.id for n in nodes if n.id not in removed]
 
 
-def test_FRM16_a_split_and_a_merge_remove_their_targets_with_subtrees_and_add_new_nodes() -> None:
+def test_A5_FRM16_a_split_and_a_merge_remove_their_targets_with_subtrees_and_add_new_nodes() -> (
+    None
+):
     nodes = cap_nodes()
     split = stored(
         "split",
@@ -271,7 +271,7 @@ def test_FRM16_a_split_and_a_merge_remove_their_targets_with_subtrees_and_add_ne
     assert [n.id for n in merged if n.level == 3 and n.parent_id == "1.1"] == ["1.1.3"]
 
 
-def test_FRM16_a_proposal_that_cannot_be_applied_raises_and_changes_nothing() -> None:
+def test_A5_FRM16_a_proposal_that_cannot_be_applied_raises_and_changes_nothing() -> None:
     nodes = cap_nodes()
     with pytest.raises(refine.ProposalError):
         refine.apply_proposal(nodes, stored("rename", targets=("1.1.1",)), "r", "ref")
@@ -287,7 +287,7 @@ GOOD_ADD = (
 )
 
 
-def test_AIS19_a_good_proposal_passes_every_check_and_every_named_verifier_ran() -> None:
+def test_A5_AIS19_a_good_proposal_passes_every_check_and_every_named_verifier_ran() -> None:
     nodes = cap_nodes()
     run = VerifierRun()
     found = refine.check_proposal(
@@ -391,7 +391,7 @@ def test_AIS19_a_good_proposal_passes_every_check_and_every_named_verifier_ran()
         ),
     ],
 )
-def test_AIS19_every_planted_fault_is_caught_by_its_verifier_and_is_about_the_proposal(
+def test_A5_AIS19_every_planted_fault_is_caught_by_its_verifier_and_is_about_the_proposal(
     plan: StoredProposal, scope: list[str], verifier: str
 ) -> None:
     found = refine.check_proposal(cap_nodes(), plan, scope)
@@ -400,7 +400,7 @@ def test_AIS19_every_planted_fault_is_caught_by_its_verifier_and_is_about_the_pr
     assert all(finding.action == "reject" for finding in found)
 
 
-def test_AIS19_a_change_of_level_is_caught_by_levels_preserved(
+def test_A5_AIS19_a_change_of_level_is_caught_by_levels_preserved(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A planted fault: an apply that moves a node to another level. The check names the node."""
@@ -423,7 +423,9 @@ def test_AIS19_a_change_of_level_is_caught_by_levels_preserved(
     ]
 
 
-def test_AIS19_evidence_is_never_offered_in_frame_because_no_document_can_verify_a_quote() -> None:
+def test_A5_AIS19_evidence_is_never_offered_in_frame_because_no_document_can_verify_a_quote() -> (
+    None
+):
     plan = stored("add", new_parent="1.1", new_nodes=GOOD_ADD)
     evidence = [{"source_id": "DOC-1", "location": "p. 3", "quote": "Returns within 30 days."}]
     found = refine.check_proposal(cap_nodes(), plan, [], evidence=evidence)
@@ -431,7 +433,9 @@ def test_AIS19_evidence_is_never_offered_in_frame_because_no_document_can_verify
     assert "not supplied" in found[0].reason
 
 
-def test_AIS19_a_reason_names_the_rule_and_the_id_and_never_repeats_what_the_model_wrote() -> None:
+def test_A5_AIS19_a_reason_names_the_rule_and_the_id_and_never_repeats_what_the_model_wrote() -> (
+    None
+):
     long_id = "9." * 60
     plan = stored(
         "rename",
@@ -447,7 +451,9 @@ def test_AIS19_a_reason_names_the_rule_and_the_id_and_never_repeats_what_the_mod
     assert {f.reason.split(":")[0] for f in forbidden} == {"new_name", "reason"}
 
 
-def test_AIS19_the_scope_check_lets_a_split_sit_where_its_target_sat_even_above_the_scope() -> None:
+def test_A5_AIS19_the_scope_check_lets_a_split_sit_where_its_target_sat_even_above_the_scope() -> (
+    None
+):
     """The new items of a split replace the target, so they hang from the target's parent, which
     lies above a scope of one node. An add under that parent is still out of scope."""
     nodes = cap_nodes()
@@ -461,7 +467,7 @@ def test_AIS19_the_scope_check_lets_a_split_sit_where_its_target_sat_even_above_
     assert "targets_within_scope" in verifiers_of(refine.check_proposal(nodes, add, ["1.1.1"]))
 
 
-def test_AIS19_a_supplied_map_that_already_repeats_a_name_does_not_block_other_changes() -> None:
+def test_A5_AIS19_a_supplied_map_that_already_repeats_a_name_does_not_block_other_changes() -> None:
     raw = synthetic_nodes()
     nodes = cap_nodes(raw)
     twin = nodes[2].model_copy(update={"id": "1.1.9", "origin": "supplied", "status": "supplied"})
@@ -476,7 +482,7 @@ def test_AIS19_a_supplied_map_that_already_repeats_a_name_does_not_block_other_c
     )
 
 
-def test_AIS19_a_reply_with_no_proposal_still_runs_every_verifier_and_the_message_is_a_review() -> (
+def test_A5_a_reply_with_no_proposal_still_runs_every_verifier_and_the_message_is_a_review() -> (
     None
 ):
     nodes = cap_nodes()
@@ -494,7 +500,7 @@ def test_AIS19_a_reply_with_no_proposal_still_runs_every_verifier_and_the_messag
     ]
 
 
-def test_AIS19_a_proposal_with_a_missing_target_still_calls_every_verifier() -> None:
+def test_A5_AIS19_a_proposal_with_a_missing_target_still_calls_every_verifier() -> None:
     run = VerifierRun()
     found = refine.check_proposal(
         cap_nodes(), stored("remove", targets=("9.9",), removes=4), [], run=run
@@ -507,7 +513,7 @@ def test_AIS19_a_proposal_with_a_missing_target_still_calls_every_verifier() -> 
 # --- describing -----------------------------------------------------------------------------------
 
 
-def test_FRM16_the_card_titles_follow_the_prototype_and_name_things_as_text_only() -> None:
+def test_A5_FRM16_the_card_titles_follow_the_prototype_and_name_things_as_text_only() -> None:
     nodes = cap_nodes()
     add = stored(
         "add",
@@ -556,7 +562,7 @@ def test_FRM16_the_card_titles_follow_the_prototype_and_name_things_as_text_only
     )
     assert refine.describe_proposal(nodes, split) == (
         "Split “Capability 1.1” into “Receive” and “Validate”",
-        "Receive: Check.",
+        "Receive: Check. The 2 existing items below it will be removed.",
     )
     merge = stored(
         "merge",
@@ -565,11 +571,13 @@ def test_FRM16_the_card_titles_follow_the_prototype_and_name_things_as_text_only
     )
     assert refine.describe_proposal(nodes, merge) == (
         "Merge “Capability 1.1” and “Capability 1.2” into “Both”",
-        "With one sub-capability: Kept step.",
+        "With one sub-capability: Kept step. The 4 existing items below them will be removed.",
     )
 
 
-def test_AIS18_the_scope_the_model_is_shown_is_the_scope_node_below_it_and_its_ancestors() -> None:
+def test_A5_AIS18_the_scope_the_model_is_shown_is_the_scope_node_below_it_and_its_ancestors() -> (
+    None
+):
     nodes = cap_nodes()
     assert refine.scope_label(nodes, ["1"]) == "Whole map"
     assert refine.scope_label(nodes, []) == "Whole map"
@@ -765,7 +773,8 @@ def test_A5_c03_a_split_in_a_one_node_scope_is_offered_and_applies_without_reusi
     )
     assert (
         card.detail == "Receive the order: Check the order is complete. "
-        "Validate the order: Confirm customer details."
+        "Validate the order: Confirm customer details. "
+        "The 2 existing items below it will be removed."
     )
     rig.frame.apply_proposal(initiative_id, card.id)
     nodes = by_id(stored_nodes(rig, initiative_id))
@@ -797,7 +806,9 @@ def test_A5_c04_a_merge_states_what_happens_to_the_children_and_removes_the_righ
         "into “Receive and validate orders”"
     )
     assert (
-        card.detail == "With two sub-capabilities: Check the order is complete, Check credit limit."
+        card.detail
+        == "With two sub-capabilities: Check the order is complete, Check credit limit. "
+        "The 3 existing items below them will be removed."
     )
     rig.frame.apply_proposal(initiative_id, card.id)
     nodes = by_id(stored_nodes(rig, initiative_id))
@@ -1004,7 +1015,7 @@ def test_A2_a_unit_that_does_not_fit_the_schema_is_rejected_on_its_own_and_the_r
 # --- Nothing changes until Apply; Apply and Undo -------------------------------------------------
 
 
-def test_AIS18_a_run_changes_nothing_and_the_user_and_assistant_messages_are_stored_in_order(
+def test_A5_AIS18_a_run_changes_nothing_and_the_user_and_assistant_messages_are_stored_in_order(
     tmp_path: Path,
 ) -> None:
     plan = proposal("rename", targets=["1.1"], new_name="Capture bookings", reason="Our word.")
@@ -1040,7 +1051,7 @@ def test_AIS18_a_run_changes_nothing_and_the_user_and_assistant_messages_are_sto
     ]
 
 
-def test_AIS18_apply_logs_the_whole_map_as_it_was_and_undo_works_only_while_the_log_has_not_grown(
+def test_A5_apply_logs_the_whole_map_as_it_was_and_undo_works_only_while_the_log_has_not_grown(
     tmp_path: Path,
 ) -> None:
     plan = proposal("rename", targets=["1.1"], new_name="Capture bookings", reason="Our word.")
@@ -1071,7 +1082,7 @@ def test_AIS18_apply_logs_the_whole_map_as_it_was_and_undo_works_only_while_the_
     assert last_reply(rig, initiative_id).proposals[0].status == "applied"
 
 
-def test_AIS18_proposal_and_message_numbers_continue_across_requests_and_never_repeat(
+def test_A5_AIS18_proposal_and_message_numbers_continue_across_requests_and_never_repeat(
     tmp_path: Path,
 ) -> None:
     first = proposal("rename", targets=["1.1"], new_name="Capture bookings")
@@ -1089,7 +1100,9 @@ def test_AIS18_proposal_and_message_numbers_continue_across_requests_and_never_r
     assert by_id(stored_nodes(rig, initiative_id))["1.1"].name == "Capture orders"
 
 
-def test_AIS18_apply_checks_the_proposal_again_against_the_map_as_it_is_now(tmp_path: Path) -> None:
+def test_A5_AIS18_apply_checks_the_proposal_again_against_the_map_as_it_is_now(
+    tmp_path: Path,
+) -> None:
     plan = proposal("rename", targets=["1.1.1"], new_name="Receive a booking")
     rig, initiative_id = refine_rig(tmp_path, refine_reply("One rename.", [plan]))
     ask(rig, initiative_id, "Rename it.")
@@ -1103,7 +1116,7 @@ def test_AIS18_apply_checks_the_proposal_again_against_the_map_as_it_is_now(tmp_
     assert last_reply(rig, initiative_id).proposals[0].status == "pending"  # still there to discard
 
 
-def test_AIS18_apply_discard_and_undo_each_refuse_a_proposal_in_the_wrong_state(
+def test_A5_AIS18_apply_discard_and_undo_each_refuse_a_proposal_in_the_wrong_state(
     tmp_path: Path,
 ) -> None:
     plans = [proposal("rename", targets=["1.1"], new_name="Capture bookings")]
@@ -1126,7 +1139,7 @@ def test_AIS18_apply_discard_and_undo_each_refuse_a_proposal_in_the_wrong_state(
         rig.frame.undo_proposal(initiative_id, card.id)
 
 
-def test_AIS18_discard_leaves_the_map_and_the_log_alone(tmp_path: Path) -> None:
+def test_A5_AIS18_discard_leaves_the_map_and_the_log_alone(tmp_path: Path) -> None:
     plan = proposal("rename", targets=["1.1"], new_name="Capture bookings")
     rig, initiative_id = refine_rig(tmp_path, refine_reply("One.", [plan]))
     ask(rig, initiative_id, "Rename it.")
@@ -1137,7 +1150,9 @@ def test_AIS18_discard_leaves_the_map_and_the_log_alone(tmp_path: Path) -> None:
     assert stored_nodes(rig, initiative_id) == nodes and log_of(rig, initiative_id) == log
 
 
-def test_FRM16_a_confirmed_map_refuses_refine_and_apply_and_shows_no_chat(tmp_path: Path) -> None:
+def test_A5_FRM16_a_confirmed_map_refuses_refine_and_apply_and_shows_no_chat(
+    tmp_path: Path,
+) -> None:
     plan = proposal("rename", targets=["1.1"], new_name="Capture bookings")
     rig, initiative_id = refine_rig(tmp_path, refine_reply("One.", [plan]))
     ask(rig, initiative_id, "Rename it.")
@@ -1162,7 +1177,7 @@ def test_FRM16_a_confirmed_map_refuses_refine_and_apply_and_shows_no_chat(tmp_pa
     "message",
     ["", "   \n ", "x" * 2001, "bad \x00 character", "bell \x07"],
 )
-def test_FRM16_a_message_that_is_blank_too_long_or_not_printable_is_refused_and_nothing_is_stored(
+def test_A5_a_message_that_is_blank_too_long_or_not_printable_is_refused_and_nothing_is_stored(
     tmp_path: Path, message: str
 ) -> None:
     rig, initiative_id = refine_rig(tmp_path, refine_reply("Never asked.", []))
@@ -1173,7 +1188,7 @@ def test_FRM16_a_message_that_is_blank_too_long_or_not_printable_is_refused_and_
     assert ChatStore(rig.repository).read(initiative_id).messages == []
 
 
-def test_FRM16_a_scope_that_is_not_on_the_map_is_refused_and_nothing_is_stored(
+def test_A5_FRM16_a_scope_that_is_not_on_the_map_is_refused_and_nothing_is_stored(
     tmp_path: Path,
 ) -> None:
     rig, initiative_id = refine_rig(tmp_path, refine_reply("Never asked.", []))
@@ -1182,7 +1197,7 @@ def test_FRM16_a_scope_that_is_not_on_the_map_is_refused_and_nothing_is_stored(
     assert ChatStore(rig.repository).read(initiative_id).messages == []
 
 
-def test_FRM16_a_message_of_exactly_2000_characters_and_one_with_a_line_break_are_accepted(
+def test_A5_FRM16_a_message_of_exactly_2000_characters_and_one_with_a_line_break_are_accepted(
     tmp_path: Path,
 ) -> None:
     rig, initiative_id = refine_rig(tmp_path, refine_reply("Fine.", []))
@@ -1192,7 +1207,7 @@ def test_FRM16_a_message_of_exactly_2000_characters_and_one_with_a_line_break_ar
     assert texts == ["x" * 2000, "First line.\nSecond line."]
 
 
-def test_FRM16_without_a_map_there_is_nothing_to_refine(tmp_path: Path) -> None:
+def test_A5_FRM16_without_a_map_there_is_nothing_to_refine(tmp_path: Path) -> None:
     rig = FrameRig(tmp_path)
     initiative_id = rig.new_initiative()
     assert rig.frame.state(initiative_id).chat is None
@@ -1200,7 +1215,7 @@ def test_FRM16_without_a_map_there_is_nothing_to_refine(tmp_path: Path) -> None:
         rig.frame.start_refine(initiative_id, "Rename it.", [])
 
 
-def test_AIS18_the_prompt_inputs_hold_the_scope_only_the_nodes_in_scope_and_their_ancestors(
+def test_A5_AIS18_the_prompt_inputs_hold_the_scope_only_the_nodes_in_scope_and_their_ancestors(
     tmp_path: Path,
 ) -> None:
     rig, initiative_id = refine_rig(tmp_path, refine_reply("Nothing to change.", []))
@@ -1231,7 +1246,7 @@ def test_AIS18_the_prompt_inputs_hold_the_scope_only_the_nodes_in_scope_and_thei
     )
 
 
-def test_AIS18_the_last_six_messages_before_this_one_are_given_one_line_each(
+def test_A5_AIS18_the_last_six_messages_before_this_one_are_given_one_line_each(
     tmp_path: Path,
 ) -> None:
     rig, initiative_id = refine_rig(tmp_path, refine_reply("Nothing to change.", []))
@@ -1254,7 +1269,7 @@ def test_AIS18_the_last_six_messages_before_this_one_are_given_one_line_each(
     assert history_lines(asked, "m-9").splitlines() == block  # the current message is left out
 
 
-def test_AIS18_angle_brackets_in_a_node_name_and_in_history_are_escaped_so_no_tag_gets_through(
+def test_A5_AIS18_angle_brackets_in_a_node_name_and_in_history_are_escaped_so_no_tag_gets_through(
     tmp_path: Path,
 ) -> None:
     base = [dict(n) for n in BASE]
@@ -1278,7 +1293,7 @@ def test_AIS18_angle_brackets_in_a_node_name_and_in_history_are_escaped_so_no_ta
     assert "\\u003c/request\\u003e" in history and "</request>" not in history
 
 
-def test_AIS18_a_request_that_carries_a_closing_tag_is_stopped_before_anything_is_sent(
+def test_A5_AIS18_a_request_that_carries_a_closing_tag_is_stopped_before_anything_is_sent(
     tmp_path: Path,
 ) -> None:
     rig, initiative_id = refine_rig(tmp_path, refine_reply("Never sent.", []))
@@ -1433,7 +1448,7 @@ def test_R4_applying_on_the_reference_initiative_stores_a_copy_and_keeps_the_loa
     assert (records / "capability_nodes.json").read_bytes() == loaded_bytes
 
 
-def test_FRM16_a_service_without_a_library_has_no_suggestions_and_still_applies_and_checks(
+def test_A5_FRM16_a_service_without_a_library_has_no_suggestions_and_still_applies_and_checks(
     tmp_path: Path,
 ) -> None:
     plan = proposal("rename", targets=["1.1"], new_name="Capture bookings")

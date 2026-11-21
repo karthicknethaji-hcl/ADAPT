@@ -1,6 +1,7 @@
 """The Frame API (spec 04, stories F1 to F5, R1, R4, S-F7; M4 plan section 5). The gateway is a
 fake and the loopback guard is in front of every route, as in the running app. Data is synthetic."""
 
+import asyncio
 import time
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from frame.service import FrameService
 from frame.workbook import MAX_IMPORT_BYTES, build_template
 from tests.backend.frame_support import PROMPT_DIR, raw_reference_nodes, reply
 from tests.backend.helpers import loopback_client, make_settings
@@ -211,6 +213,26 @@ def test_F3_importing_creates_the_initiative_with_the_supplied_map(api: Api) -> 
     state = api.frame(entry["id"])
     assert state["stage"] == "review" and state["map"]["mode"] == "imported"
     assert state["import_file"] == "my model.xlsx" and state["badge"] is None
+
+
+def test_F3_the_workbook_check_runs_off_the_event_loop(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+    real = FrameService.check_import
+
+    def spy(cls: type[FrameService], data: bytes, read: Any = None) -> Any:
+        try:
+            asyncio.get_running_loop()
+            seen.append("event loop")
+        except RuntimeError:
+            seen.append("worker thread")
+        return real(data, read)
+
+    monkeypatch.setattr(FrameService, "check_import", classmethod(spy))
+    response = api.client.post("/api/frame/import/check", content=build_template(), headers=ORIGIN)
+    assert response.status_code == 200 and response.json()["ok"] is True
+    assert seen == ["worker thread"]
 
 
 def test_F3_a_file_name_with_a_percent_sign_is_stored_as_written(api: Api) -> None:

@@ -845,7 +845,7 @@ print(hashlib.sha256(data).hexdigest())
 # --- FRM-21: the download and its route ------------------------------------------------------
 
 
-def test_FRM21_the_service_names_the_file_like_the_xlsx_and_builds_it_from_the_stored_map(
+def test_F5_FRM21_the_service_names_the_file_like_the_xlsx_and_builds_it_from_the_stored_map(
     tmp_path: Path,
 ) -> None:
     rig = FrameRig(tmp_path)
@@ -873,7 +873,7 @@ def _client(rig: FrameRig, tmp_path: Path) -> TestClient:
     )
 
 
-def test_FRM21_the_route_returns_a_pdf_attachment_and_writes_nothing(tmp_path: Path) -> None:
+def test_F5_FRM21_the_route_returns_a_pdf_attachment_and_writes_nothing(tmp_path: Path) -> None:
     rig = FrameRig(tmp_path)
     initiative_id = rig.generated()
     rig.frame.confirm_baseline(initiative_id)
@@ -897,7 +897,7 @@ def test_FRM21_the_route_returns_a_pdf_attachment_and_writes_nothing(tmp_path: P
     assert snapshot() == before  # a GET builds the file from the stored map and keeps nothing
 
 
-def test_FRM21_the_route_says_404_for_no_initiative_and_for_no_map(tmp_path: Path) -> None:
+def test_F5_FRM21_the_route_says_404_for_no_initiative_and_for_no_map(tmp_path: Path) -> None:
     rig = FrameRig(tmp_path)
     client = _client(rig, tmp_path)
     missing = client.get("/api/initiatives/ini-0000ffff/frame/export.pdf")
@@ -905,3 +905,32 @@ def test_FRM21_the_route_says_404_for_no_initiative_and_for_no_map(tmp_path: Pat
     no_map = client.get(f"/api/initiatives/{rig.new_initiative()}/frame/export.pdf")
     assert no_map.status_code == 404
     assert "%PDF" not in no_map.text
+
+
+def test_F5_FRM21_a_name_in_a_script_that_needs_shaping_is_replaced_and_counted() -> None:
+    from frame.pdf import _supported_characters, _Text
+
+    text = _Text(_supported_characters())
+    shown = text.clean("Latin, Ελληνικά, кириллица, שלום, مرحبا")
+    assert shown.startswith("Latin, Ελληνικά, кириллица, ")
+    assert text.replaced == 9  # four Hebrew and five Arabic letters
+
+
+def test_FND18_the_pdf_colours_are_the_navy_and_panel_border_tokens() -> None:
+    import json
+
+    from frame import pdf
+
+    tokens = json.loads(
+        (Path(__file__).resolve().parents[2] / "frontend/src/ui/tokens/tokens.json").read_text(
+            encoding="utf-8"
+        )
+    )["color"]
+    assert pdf._NAVY.hexval().upper().endswith(tokens["navy"]["value"].lstrip("#").upper())  # noqa: SLF001
+    assert (
+        pdf._HAIRLINE.hexval()
+        .upper()
+        .endswith(  # noqa: SLF001
+            tokens["border-panel"]["value"].lstrip("#").upper()
+        )
+    )

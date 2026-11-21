@@ -101,7 +101,7 @@ def prompt_inputs(
         "scope_ids": json_input(list(scope_ids)),
         "map_json": map_json(refine.nodes_for_prompt(nodes, scope_ids)),
         "recent_messages": history_lines(chat, current_id),
-        "user_message": user_message,
+        "user_message": user_message,  # a closing tag in it stops the request (prompt loader)
     }
 
 

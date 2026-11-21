@@ -44,11 +44,11 @@ Card of 720 px in the middle of the content area; title "Generating Your Capabil
 | Counts row | bold counts, "Counts checked by a script.", Expand All and Collapse All | the same, with "1 top level," added in front (FRM-14) |
 | Tree | group rows (tinted, 44 px "+" or "-" button, number, bold name, "3 capabilities", chip), capability rows indented, sub-capability rows indented further | the same, drawn by the new `CapabilityTree` |
 | Foot | hint at the left, "Confirm as Baseline" at the right | the same, in the new `Dock` |
-| Details panel | 380 px, tinted header with the id chip and the name, Where It Sits, Status and Basis, "Ask AI to Refine This" | the same, with "What Supports It" and "Change This Item" added; "Ask AI to Refine This" arrives in M4b |
+| Details panel | 380 px, tinted header with the id chip and the name, Where It Sits, Status and Basis, "Ask AI to Refine This" | the same, with "What Supports It" and "Change This Item" added; "Ask AI to Refine This" is in M4b (see `M4b-prototype-comparison.md`) |
 
 ### Baseline confirmed (`04-map-baseline-confirmed.png`)
 
-Chip "Baseline Version 0.1", all three steps done, Download at the right, the amber note, the teal note "Baseline confirmed. Version 0.1 is frozen.", the tree, and the foot "Baseline version 0.1 is frozen." with "Continue to Discover". The product is the same; the Download opens a menu titled "Capability Map, Version 0.1" with one format, "Excel Workbook (.xlsx)".
+Chip "Baseline Version 0.1", all three steps done, Download at the right, the amber note, the teal note "Baseline confirmed. Version 0.1 is frozen.", the tree, and the foot "Baseline version 0.1 is frozen." with "Continue to Discover". The product is the same; the Download opens a menu titled "Capability Map, Version 0.1" with the Excel workbook and, from M4b, the PDF.
 
 ## 2. Measured at 1440 x 960
 
@@ -96,7 +96,7 @@ Chip "Baseline Version 0.1", all three steps done, Download at the right, the am
 | Numbers are the stored ids (1.1 for the first group), the prototype's 1 | Spec 04 5.2 and FRM-08: generated maps are numbered 1, 1.1, 1.1.1, 1.1.1.1; a supplied map keeps its ids | Nethaji |
 | "Hypothesis" is shown for a generated node, "Supplied" for a supplied one, and Refined, Edited or Stale beside it | DR-6; never from the basis | Nethaji |
 | The amber note after the baseline is confirmed no longer says "review, refine, then confirm it" | Spec 04 FRM-18: the map is read-only | Nethaji |
-| The amber note does not mention "refine it with AI" in M4a | Refine arrives in M4b; the note does not promise what is absent | Nethaji |
+| The amber note mentions "refine it with AI" only when the map can be refined (a draft with a Refine conversation); otherwise it does not promise it | The note never promises what is absent (FND-13); superseded for M4b, where Refine ships | Nethaji |
 | The prototype's "Sample Data" tab and button are not built | Spec 09 section 3.2, known difference 3 | Nethaji |
 | The generation title still reads "Generating Your Capability Map" after a failure | M3's card; the prototype draws only the running state | The Designer |
 | The generation card shows Proposed, Verified and Rejected counts (a count not known says "Not recorded") | Spec 02 AIS-11: counts come from the verifiers | Nethaji |
@@ -115,6 +115,7 @@ Chip "Baseline Version 0.1", all three steps done, Download at the right, the am
 | The framework line carries the model's reason for the choice | Spec 04 FRM-22: the framework "and why" | Nethaji |
 | Focus goes into a form when it opens, back to "Change This Item" when it closes, to the tree after a removal and to the page title after Confirm as Baseline | `frontend.md` and FND-17: focus is never left on a control that is gone | The Designer |
 | A removed item is no longer listed anywhere on the screen; the change history holds it | Spec 04 5.6 draws no list of removed items; recorded as a non-goal (FND-13 Rejected) | Nethaji |
+| The generator's notes (its assumptions and what it left out on purpose) and the warnings of an import are shown in an info note under the amber note, "Notes from the generator." or "Notes on the model." The review-bounds size warnings are stored and not shown (decision 11: the prompt says they are for the reviewer, never a target) | AIS-06, FRM-08, FND-13: nothing the model said it assumed is hidden | Nethaji |
 | Opening an initiative with a map goes to Overview, which says "Built in milestone M8", so Frame is reached from the rail until M8 | HOM-09 (M2, approved); **open question for Nethaji**: send the next-action link to its phase until M8 | Nethaji |
 
 ## 4. States the prototype does not draw (composed, for Nethaji's screenshot review)

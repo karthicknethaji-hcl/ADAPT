@@ -47,7 +47,15 @@
 | The closed bar shows "<n> to review" | A waiting proposal must not be missed with the chat closed (FND-13) | Nethaji |
 | No Refine bar on a confirmed baseline | Spec 04 FRM-18: a frozen map is read-only; the prototype draws none | Nethaji |
 | Refine on the reference map says the live-AI switch is off until D1 is recorded | M4 plan review: no live run on BASF data until D1; `LIVE_AI_ON_REFERENCE_DATA` stays false | Nethaji |
-| The Download menu has "PDF (.pdf)" after "Excel Workbook (.xlsx)" | Spec 04 FRM-21, DR-1 | Nethaji |
+| The Download menu has "PDF (.pdf)" after "Excel Workbook (.xlsx)" | Spec 04 FRM-21, DR-1; spec 07 DLV-05 still says Option A (change note 5) | Nethaji |
+| The panel header carries the **Live** badge | Spec 01 FND-07, non-negotiable 4: every reply is made by a live model call. On the reference screen both "Reference run" (the loaded map) and "Live" (the replies) show; see the change request | Nethaji |
+| Apply, Discard and Undo each show a toast ("Applied. The change is logged and the items are marked Refined.", "Discarded. The map was not changed.", "Undone. The map is as it was before.") | Spec 01 FND-05: an action is announced; the prototype draws none | Nethaji |
+| Focus moves to Undo (or the card) after Apply or Discard | FND-17: focus is never left on a control that is gone | The Designer |
+| A split or merge card says "The n existing items below it will be removed." | A person must be told what goes before agreeing (FRM-16); the number is counted by code, never by the model | Nethaji |
+| The disabled Send arrow is dark on the grey fill, the prototype's white | `design-system.md`: text contrast 4.5:1, applied to the arrow as the button's only visible content (white on `#D0D5E8` is about 1.5:1); the Designer may rule that a disabled control is exempt and restore the white arrow | The Designer |
+| "Ask AI to Refine This" is not shown on a confirmed map | Spec 04 FRM-18: a frozen map is read-only | Nethaji |
+| Refine is in the dock, not in the right-hand panel | The prototype draws the dock; spec 01 FND-04 and spec 04 5.1 say the panel (change note 2) | Nethaji |
+| "Open reference data" instead of "Use Reference run" after a failure | No replay exists (change note 3) | Nethaji |
 
 ## 4. States the prototype does not draw (composed, for Nethaji's screenshot review)
 
@@ -61,11 +69,11 @@
 | The reference map's Refine, switched off | the backend's reason in the line under the box | M4 plan review |
 | The PDF | a cover block, the counts line, the map as nested groups, "Page n of N" | `M4b-pdf-design-brief.md` |
 
-## 5. All states opened
+## 5. States opened
 
-Opened at 1440 x 960 on a synthetic initiative: the closed bar; the open panel with no conversation; with a waiting proposal; thinking; with an applied proposal; Ask AI to Refine This setting the scope; Use the Whole Map. The failed, cancelled and refused states are covered by the dock's component tests and the screen's tests (`RefineDock.test.tsx`, `FramePage.test.tsx`), and by the catalogue entries that show every state. The PDF was checked page by page as an image by the engineer who built it and by its tests; the browser pane cannot open a local PDF, so its pages were not opened in the browser.
+Opened at 1440 x 960 on a synthetic initiative, by answering the Frame state and the Refine requests with prepared answers (no live call and no call on the reference data was made): the closed bar; the open panel with no conversation (218 px); with a waiting proposal and with an applied one (360 px); thinking (277 px); a failed answer, a cancelled request and a failure a repeat may not fix (306 px each, with Retry and the note); an applied proposal with no Undo (359 px); a send the backend refuses, with the text kept in the box; a proposal that no longer fits, as an error banner on the page; the Refine panel on the reference initiative, refused with the switch's reason; Ask AI to Refine This setting the scope; Use the Whole Map. Every button measured 44 px high. The catalogue shows every state of the dock as well.
 
-**Not opened, and why:** a live Refine reply on real model output was not made; one live call was spent on the map generation earlier and the plan allows no more outside the gate. The live Refine path is covered by the backend tests with a recorded reply.
+**Not opened, and why:** the PDF was checked page by page as an image by the engineer who built it and by its tests; the browser pane cannot open a local PDF, so its pages were not opened in the browser. A live Refine reply on real model output was not made: one live call was spent on the map generation earlier and the plan allows no more outside the gate. The live Refine path is covered by the backend tests with a recorded reply.
 
 ## 6. New or changed library parts that need the Designer
 

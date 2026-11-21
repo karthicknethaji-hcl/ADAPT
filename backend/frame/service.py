@@ -14,8 +14,8 @@ Rules worth knowing (each is tested):
 - Every change is logged with a reason and keeps the original in `before` (FRM-17).
 """
 
-import contextlib
 import hashlib
+import logging
 import re
 import threading
 from collections.abc import Callable, Mapping, Sequence
@@ -39,6 +39,7 @@ from frame.errors import (
     NoSuchMap,
     NoSuchProposal,
     NothingToConfirm,
+    PdfFailed,
     ProposalRefused,
     ReasonRefused,
     ReasonRequired,
@@ -97,6 +98,7 @@ CANNOT_UNDO: Final = "Other changes were made after this one, so it cannot be un
 _NODES: Final = TypeAdapter(list[CapabilityNode])
 MODEL_SOURCE_ID: Final = "MODEL-1"
 ACTOR: Final = LOCAL_ACTOR
+logger = logging.getLogger(__name__)
 EXPORT_CONFIDENTIAL_NOTE: Final = "BASF-confidential working data; not hosted"
 
 
@@ -180,6 +182,7 @@ class FrameService:
         #: there are no suggestions and the product's default excluded terms apply.
         self._library = library
         self._lock = threading.RLock()
+        self._suggestion_cache: list[str] | None = None
 
     # --- creating and generating --------------------------------------------------------------
 
@@ -224,6 +227,7 @@ class FrameService:
                 industry=clean_industry,
                 inputs=clean_inputs,
                 bounds=self._bounds(),
+                lock=self._lock,
             )
             return self._runs.start(initiative_id, pipeline)
 
@@ -386,14 +390,13 @@ class FrameService:
                 stage = "failed"
             else:
                 run = None
-        view = self._view(initiative_id, capability_map, versions) if capability_map else None
-        badge = (
-            "reference"
-            if record.reference
-            else "live"
-            if capability_map is not None and capability_map.mode == "generated"
-            else None
+        # The change log is read once for the whole state (it can be long: every Apply logs the
+        # whole map as it was).
+        changes = self._store.read_changes(initiative_id) if capability_map is not None else []
+        view = (
+            self._view(initiative_id, capability_map, versions, changes) if capability_map else None
         )
+        badge = self._badge(record.reference, capability_map)
         return FrameState(
             stage=stage,
             mode=frame.mode if frame else None,
@@ -412,8 +415,25 @@ class FrameService:
             stale=self._dependents(initiative_id) if capability_map is not None else [],
             reference=record.reference,
             badge=badge,
-            chat=self._chat_view(initiative_id, capability_map),
+            chat=self._chat_view(initiative_id, capability_map, len(changes)),
         )
+
+    @staticmethod
+    def _badge(
+        reference: bool, capability_map: CapabilityMap | None
+    ) -> Literal["reference", "live"] | None:
+        """The badge of what the screen shows (FND-07, non-negotiable 4). The reference initiative
+        is replayed content. A generated map is live. A supplied map has none, until a live Refine
+        run has added items to it: then it holds live content and says so."""
+        if reference:
+            return "reference"
+        if capability_map is None:
+            return None
+        if capability_map.mode == "generated":
+            return "live"
+        if any(node.origin == "generated" for node in capability_map.nodes):
+            return "live"
+        return None
 
     def _latest_run(self, initiative_id: str) -> RunRecord | None:
         runs = [r for r in self._runs.list_runs(initiative_id).runs if r.pipeline == PIPELINE_ID]
@@ -424,8 +444,10 @@ class FrameService:
         initiative_id: str,
         capability_map: CapabilityMap,
         versions: Sequence[VersionRecord],
+        changes: Sequence[MapChange] | None = None,
     ) -> MapView:
-        changes = self._store.read_changes(initiative_id)
+        if changes is None:
+            changes = self._store.read_changes(initiative_id)
         since = 0
         for change in reversed(changes):
             if change.action in ("confirm", "new_version", "import"):
@@ -482,16 +504,26 @@ class FrameService:
         previous: CapabilityMap,
         updated: CapabilityMap,
         changes: Sequence[MapChange],
+        undo_also: Callable[[], None] | None = None,
     ) -> None:
         """Keep the new map and log it. The map and its log never disagree: when the log cannot be
-        written the map is put back as it was and the error is raised, so a change that is not in
-        the log is not on the map."""
+        written the map is put back as it was (and `undo_also` takes back anything written for the
+        same change) and the error is raised, so a change that is not in the log is not on the map.
+        If the putting back fails too, that is logged here: the caller only sees the first error."""
         self._store.write_map(initiative_id, updated)
         try:
             self._store.append_changes(initiative_id, changes)
         except RepositoryError:
-            with contextlib.suppress(RepositoryError):
+            try:
                 self._store.write_map(initiative_id, previous)
+                if undo_also is not None:
+                    undo_also()
+            except RepositoryError as restore_error:
+                logger.error(
+                    "The map could not be put back after its change log failed (%s). "
+                    "The map and its log may disagree until the next successful change.",
+                    type(restore_error).__name__,
+                )
             raise
 
     def _apply(
@@ -591,6 +623,8 @@ class FrameService:
     @staticmethod
     def _clean_message(message: str) -> str:
         cleaned = message.replace("\r\n", "\n").replace("\r", "\n").strip()
+        # A space pasted from a document or an email (no-break, thin, ideographic) is a space.
+        cleaned = "".join(" " if ch.isspace() and ch != "\n" else ch for ch in cleaned)
         if not cleaned:
             raise RefineRequestRefused("Write what you want changed.")
         if len(cleaned) > MAX_REFINE_MESSAGE_CHARS:
@@ -809,13 +843,12 @@ class FrameService:
     # --- the conversation in the state --------------------------------------------------------
 
     def _chat_view(
-        self, initiative_id: str, capability_map: CapabilityMap | None
+        self, initiative_id: str, capability_map: CapabilityMap | None, logged: int
     ) -> ChatView | None:
         """The Refine conversation, or None when there is no map or it is confirmed."""
         if capability_map is None or capability_map.state == "confirmed":
             return None
         chat = self._chats.read(initiative_id)
-        logged = len(self._store.read_changes(initiative_id))
         messages = [
             ChatMessageView(
                 id=message.id,
@@ -886,11 +919,16 @@ class FrameService:
         """The prompt's suggested requests (its meta `suggested_prompt_chips`), or none."""
         if self._library is None:
             return []
+        if self._suggestion_cache is not None:  # the state is read every second while pending
+            return self._suggestion_cache
         try:
             chips = self._library.load(REFINE_PROMPT_ID).meta.get("suggested_prompt_chips")
         except PromptError:
             return []
-        return [chip for chip in chips if isinstance(chip, str)] if isinstance(chips, list) else []
+        self._suggestion_cache = (
+            [chip for chip in chips if isinstance(chip, str)] if isinstance(chips, list) else []
+        )
+        return self._suggestion_cache
 
     # --- baseline and versions ----------------------------------------------------------------
 
@@ -950,7 +988,8 @@ class FrameService:
                 initiative_id,
                 capability_map,
                 frozen,
-                [
+                undo_also=lambda: self._store.remove_version(initiative_id, label),
+                changes=[
                     MapChange(
                         at=at,
                         actor=ACTOR,
@@ -1098,5 +1137,11 @@ class FrameService:
         """The PDF of the map and its file name (DR-1, FRM-21, DLV-06): the same nodes, counts,
         state, badge and version words as the .xlsx; the layout is the design brief's."""
         export = self._export(initiative_id)
-        data = build_pdf(export.nodes, export.about, export.framework_line, export.counts)
+        try:
+            data = build_pdf(export.nodes, export.about, export.framework_line, export.counts)
+        except Exception as error:
+            # A boundary: the PDF library raises many kinds of error on text it cannot lay out.
+            # Only the type is logged, since the message may quote the map.
+            logger.error("The PDF could not be made (%s).", type(error).__name__)
+            raise PdfFailed from None
         return data, f"{export.file_stem}.pdf"

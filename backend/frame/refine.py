@@ -447,8 +447,9 @@ def check_reply_texts(
 ) -> list[Finding]:
     """The excluded-term check over the reply's own words (its message and its question). A finding
     here is a REVIEW, not a rejection: the message that explains why a request was refused has to
-    name what was asked for ("I did not add a maturity score"), so it is kept, and a person is
-    told. It is a finding about the reply, not about one proposal."""
+    name what was asked for ("I did not add a maturity score"), so it is kept, and the finding is
+    recorded on the run for whoever reviews it (the chat does not show it). It is a finding about
+    the reply, not about one proposal."""
     return [
         Finding(f.verifier, f"{f.unit_ref}: {f.reason}", f.unit_ref, "review")
         for f in run.run(forbidden_terms_absent, texts, forbidden)
@@ -516,6 +517,20 @@ def _division(proposal: StoredProposal, roots: Sequence[StoredNewNode]) -> str |
     return " ".join(parts) or None
 
 
+def _removal_note(nodes: Sequence[CapabilityNode], proposal: StoredProposal) -> str:
+    """A split or a merge takes out its targets with everything below them, and the person must be
+    told before they agree. The number is counted from the map by this code, never by the model."""
+    lookup = tree.by_id(nodes)
+    below = len(_removed_ids(nodes, proposal.target_ids)) - sum(
+        1 for target in proposal.target_ids if target in lookup
+    )
+    if below <= 0:
+        return ""
+    noun = "item" if below == 1 else "items"
+    pronoun = "it" if len(proposal.target_ids) == 1 else "them"
+    return f" The {below} existing {noun} below {pronoun} will be removed."
+
+
 def describe_proposal(nodes: Sequence[CapabilityNode], proposal: StoredProposal) -> tuple[str, str]:
     """The card's title and detail, in the prototype's words: Add “X” to 1.3 Control the work (With
     two sub-capabilities: A, B.); Rename “Old” to “New”; Move “X” under 1.2 Y; Remove “X” and the 2
@@ -552,10 +567,12 @@ def describe_proposal(nodes: Sequence[CapabilityNode], proposal: StoredProposal)
             )
             return f"Remove {names}{tail}", reason
         case "split":
-            return f"Split “{first}” into {_quoted(root_names)}", _division(
-                proposal, roots
-            ) or reason
+            return f"Split “{first}” into {_quoted(root_names)}", (
+                _division(proposal, roots) or reason
+            ) + _removal_note(nodes, proposal)
         case "merge":
             names = _quoted([_name_of(lookup, t) for t in targets])
-            return f"Merge {names} into {_quoted(root_names)}", _below(proposal, roots) or reason
+            return f"Merge {names} into {_quoted(root_names)}", (
+                _below(proposal, roots) or reason
+            ) + _removal_note(nodes, proposal)
     return "Change the map", reason  # unreachable: every operation is listed above

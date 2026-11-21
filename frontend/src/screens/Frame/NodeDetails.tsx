@@ -139,7 +139,11 @@ export function NodeDetails({
   // Escape in an open form gives the form up first, with nothing typed kept; only then does it
   // close the panel (the panel ignores an Escape that something already used).
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape" && mode !== "view" && !asking) {
+    // A dialog drawn from here (the remove confirmation) lives in a portal, but its key events
+    // still bubble to this wrapper: its own Escape closes the dialog and nothing more.
+    const fromDialog =
+      event.target instanceof Element && event.target.closest('[role="alertdialog"]') !== null;
+    if (event.key === "Escape" && mode !== "view" && !asking && !fromDialog) {
       event.preventDefault();
       back();
     }

@@ -119,3 +119,10 @@ describe("tokens that are not in spec 01 are marked proposed until the Designer 
     expect(tokens.size["side-panel"].value).toBe("380px");
   });
 });
+
+describe("values written twice outside the colour list stay in step with it", () => {
+  it("FND-18: the pressed shadow draws the purple token", () => {
+    const shadow = (tokens.shadow as Record<string, { value: string }>).pressed?.value ?? "";
+    expect(shadow.toUpperCase()).toContain((colours.purple?.value ?? "none").toUpperCase());
+  });
+});
