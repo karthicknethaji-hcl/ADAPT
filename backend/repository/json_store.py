@@ -17,11 +17,13 @@ leaves the units written and updated_at one write stale, which is harmless, and 
 fails the error says so.
 """
 
+import contextlib
+import hashlib
 import os
 import secrets
 import stat
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -162,6 +164,28 @@ class JsonFileRepository:
 
     def _write(self, path: Path, data: JsonValue) -> None:
         write_json_atomically(path, data, display=self._layout.display(path))
+
+    @contextlib.contextmanager
+    def _writing(self, initiative_id: str, path: Path) -> Iterator[None]:
+        """The initiative's lock, then the file's. Every write takes the initiative's first, and so
+        does delete_initiative, so a delete never moves the folder out from under a write that has
+        started, and a write that comes after it finds the initiative gone before it writes."""
+        with _lock_for(self._layout.initiative_file(initiative_id)), _lock_for(path):
+            yield
+
+    @staticmethod
+    def _refuse_a_foreign_import(record: InitiativeRecord, units: Iterable[Unit]) -> None:
+        """A unit marked reference_import may live only in the reference initiative (non-negotiable
+        4: replayed content is the Reference run, never mixed with anything else)."""
+        if record.reference:
+            return
+        for unit in units:
+            if unit.origin == "reference_import":
+                raise InvalidRecord(
+                    "unit",
+                    f"unit {unit.id}: origin reference_import is allowed only in the reference "
+                    "initiative",
+                )
 
     # --- initiatives --------------------------------------------------------------------------
 
@@ -398,8 +422,9 @@ class JsonFileRepository:
     def put_unit(self, initiative_id: str, unit: Unit) -> None:
         _refuse_write_inside_a_change()
         path = self._layout.units_file(initiative_id, unit.kind)
-        with _lock_for(path):
-            self.get_initiative(initiative_id)  # fail before writing if the initiative is gone
+        with self._writing(initiative_id, path):
+            record = self.get_initiative(initiative_id)  # fail before writing if it is gone
+            self._refuse_a_foreign_import(record, [unit])
             units = self._read_units(initiative_id, unit.kind)
             index = next((i for i, existing in enumerate(units) if existing.id == unit.id), None)
             if index is None:
@@ -418,7 +443,7 @@ class JsonFileRepository:
         _refuse_write_inside_a_change()
         check_unit_id(unit_id)
         path = self._layout.units_file(initiative_id, kind)
-        with _lock_for(path):
+        with self._writing(initiative_id, path):
             self.get_initiative(initiative_id)
             units = self._read_units(initiative_id, kind)
             index = next((i for i, existing in enumerate(units) if existing.id == unit_id), None)
@@ -427,6 +452,10 @@ class JsonFileRepository:
             updated = self._apply_change(change, units[index])
             if (updated.id, updated.kind) != (unit_id, kind):
                 raise InvalidRecord("unit", "a change must not alter the unit's id or kind")
+            if updated.origin != units[index].origin:
+                raise InvalidRecord(
+                    "unit", "a change must not alter the unit's origin: it says where it came from"
+                )
             units[index] = updated
             self._write_units(initiative_id, kind, units)
             self._touch(initiative_id)
@@ -435,8 +464,9 @@ class JsonFileRepository:
     def replace_units(self, initiative_id: str, kind: str, units: Sequence[Unit]) -> None:
         _refuse_write_inside_a_change()
         path = self._layout.units_file(initiative_id, kind)
-        with _lock_for(path):
-            self.get_initiative(initiative_id)
+        with self._writing(initiative_id, path):
+            record = self.get_initiative(initiative_id)
+            self._refuse_a_foreign_import(record, units)
             self._write_units(initiative_id, kind, units)
             self._touch(initiative_id)
 
@@ -450,7 +480,7 @@ class JsonFileRepository:
     def write_records(self, initiative_id: str, name: str, data: JsonValue) -> None:
         _refuse_write_inside_a_change()
         path = self._layout.records_file(initiative_id, name)
-        with _lock_for(path):
+        with self._writing(initiative_id, path):
             self.get_initiative(initiative_id)
             self._write(path, data)
             self._touch(initiative_id)
@@ -460,7 +490,7 @@ class JsonFileRepository:
     ) -> None:
         _refuse_write_inside_a_change()
         path = self._layout.upload_file(initiative_id, filename, subfolder)
-        with _lock_for(path):
+        with self._writing(initiative_id, path):
             self.get_initiative(initiative_id)
             write_bytes_atomically(path, data, display=self._layout.display(path))
             self._touch(initiative_id)
@@ -489,6 +519,34 @@ class JsonFileRepository:
             raise RecordUnreadable(
                 self._layout.display(folder), error.strerror or type(error).__name__
             ) from None
+
+    def change_marker(self, initiative_id: str) -> str:
+        """Text that changes whenever any file of the initiative changes on disk (its path, size or
+        modification time), including a hand edit that left updated_at alone. A derived view, such
+        as the Home index, is kept only while this and updated_at both still match. It reads file
+        information only, never file content. Raises RecordNotFound or RecordUnreadable."""
+        directory = self._layout.initiative_dir(initiative_id)
+        found: list[tuple[str, int, int]] = []
+
+        def collect(folder: Path) -> None:
+            with os.scandir(folder) as scan:
+                for entry in sorted(scan, key=lambda item: item.name):
+                    if entry.is_dir(follow_symlinks=False):
+                        collect(Path(entry.path))
+                        continue
+                    info = entry.stat(follow_symlinks=False)
+                    relative = Path(entry.path).relative_to(directory).as_posix()
+                    found.append((relative, info.st_mtime_ns, info.st_size))
+
+        try:
+            collect(directory)
+        except FileNotFoundError:
+            raise RecordNotFound("initiative", initiative_id) from None
+        except OSError as error:
+            raise RecordUnreadable(
+                self._layout.display(directory), error.strerror or type(error).__name__
+            ) from None
+        return hashlib.sha256(repr(found).encode("utf-8")).hexdigest()
 
     def delete_initiative(self, initiative_id: str) -> str | None:
         _refuse_write_inside_a_change()

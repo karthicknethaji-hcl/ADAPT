@@ -409,12 +409,25 @@ def test_USR05_a_reading_request_still_needs_no_origin(method: str) -> None:
     assert reached
 
 
-def test_USR05_the_guard_logs_origin_required_without_the_value(
+def test_USR05_the_guard_logs_origin_required_as_the_reason(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.WARNING, logger="app.loopback_guard"):
         _http_with("DELETE", LOOPBACK_CLIENT, GOOD_HOST)
     assert "origin_required" in caplog.text
+
+
+def test_USR05_the_guard_never_logs_the_value_of_an_origin_it_refuses(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A refused request names the check that failed and the client address, not what the caller
+    # sent: a header value is the caller's text, and a log is not the place for it.
+    sent_value = b"https://marker-origin-value.example"
+    with caplog.at_level(logging.WARNING, logger="app.loopback_guard"):
+        reached, _ = _http_with("DELETE", LOOPBACK_CLIENT, [*GOOD_HOST, (b"origin", sent_value)])
+    assert not reached
+    assert "origin_header" in caplog.text
+    assert "marker-origin-value" not in caplog.text
 
 
 def test_USR05_a_cors_preflight_for_patch_and_delete_is_answered_for_the_app_origin_only() -> None:

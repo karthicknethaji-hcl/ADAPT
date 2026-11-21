@@ -2,9 +2,10 @@
 
 Home reads one derived file, the index (spec 03 section 6), so it does not open every initiative's
 units on every load. The index is a CACHE: the initiative files stay the source of truth, an entry
-is used only while its updated_at equals the initiative's own, and a missing, unreadable or stale
-index is simply rebuilt. Every write to an initiative moves its updated_at (the repository touches
-it), so a stale entry cannot be mistaken for a fresh one.
+is used only while its updated_at AND the repository's change marker both equal the initiative's
+own, and a missing, unreadable or stale index is simply rebuilt. Every write by the app moves
+updated_at (the repository touches it); the marker also moves when a file is edited by hand, so a
+damaged file shows as unreadable at once instead of being hidden behind a cached entry.
 
 The reference initiative cannot be renamed or deleted (HOM-12). The check runs inside the change
 that writes, under the initiative's lock, so nothing can slip between the check and the write.
@@ -25,7 +26,7 @@ from repository.models import InitiativeRecord
 logger = logging.getLogger(__name__)
 
 INDEX_NAME: Final = "home_index"
-INDEX_VERSION: Final = 2  # 2: an entry gained has_map
+INDEX_VERSION: Final = 3  # 2: an entry gained has_map. 3: an entry gained the change marker
 MAX_NAME_CHARS: Final = 120
 
 PROTECTED_MESSAGE: Final = (
@@ -52,6 +53,7 @@ class _IndexRecord(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     updated_at: str
+    marker: str
     entry: HomeEntry
 
 
@@ -83,15 +85,29 @@ class InitiativeService:
                 )
                 continue
             record = load.record
+            try:
+                marker = self._repository.change_marker(record.id)
+            except RecordNotFound:
+                continue  # deleted while the list was being built: it is gone, so it is not listed
+            except RecordUnreadable as error:
+                unreadable.append(
+                    UnreadableEntry(folder=record.id, path=error.path, reason=error.reason)
+                )
+                continue
             known = cached.get(record.id)
-            if known is not None and known.updated_at == record.updated_at:
+            if known is not None and (known.updated_at, known.marker) == (
+                record.updated_at,
+                marker,
+            ):
                 entry: HomeEntry | None = known.entry
             else:
                 entry = self._build_or_note(record, unreadable)
             if entry is None:
                 continue
             entries.append(entry)
-            fresh[record.id] = _IndexRecord(updated_at=record.updated_at, entry=entry)
+            fresh[record.id] = _IndexRecord(
+                updated_at=record.updated_at, marker=marker, entry=entry
+            )
         if fresh != cached:
             self._write_index(fresh)
         return Listing(entries, unreadable)
@@ -100,8 +116,9 @@ class InitiativeService:
         """One initiative, rebuilt from its files (never from the cache). Raises RecordNotFound or
         RecordUnreadable."""
         record = self._repository.get_initiative(initiative_id)
+        marker = self._repository.change_marker(initiative_id)  # before building: never newer
         entry = self._build(record)
-        self._remember(record, entry)
+        self._remember(record, marker, entry)
         return entry
 
     # --- changes ------------------------------------------------------------------------------
@@ -148,6 +165,10 @@ class InitiativeService:
     ) -> HomeEntry | None:
         try:
             return self._build(record)
+        except RecordNotFound:
+            # Deleted between the listing and now: it is gone, so it is not listed. The other
+            # initiatives are still answered.
+            return None
         except RecordUnreadable as error:
             unreadable.append(
                 UnreadableEntry(folder=record.id, path=error.path, reason=error.reason)
@@ -211,9 +232,9 @@ class InitiativeService:
             # Only a cache: Home still shows the right answer and rebuilds next time.
             logger.warning("The Home index could not be written (%s).", error.__class__.__name__)
 
-    def _remember(self, record: InitiativeRecord, entry: HomeEntry) -> None:
+    def _remember(self, record: InitiativeRecord, marker: str, entry: HomeEntry) -> None:
         entries = self._read_index()
-        entries[record.id] = _IndexRecord(updated_at=record.updated_at, entry=entry)
+        entries[record.id] = _IndexRecord(updated_at=record.updated_at, marker=marker, entry=entry)
         self._write_index(entries)
 
     def _forget(self, initiative_id: str) -> None:

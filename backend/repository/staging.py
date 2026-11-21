@@ -104,8 +104,13 @@ class StagingArea:
             flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0)
             descriptor = os.open(lock_path, flags, 0o600)
             try:
-                if os.fstat(descriptor).st_size == 0:
-                    os.write(descriptor, b"L")  # a region to lock; the content means nothing
+                try:
+                    if os.fstat(descriptor).st_size == 0:
+                        os.write(descriptor, b"L")  # a region to lock; the content means nothing
+                except OSError:
+                    # Two starts made the file at the same instant and the other already holds the
+                    # lock on its only byte, so this write is refused (busy, not a failure).
+                    raise LoaderBusy from None
                 deadline = time.monotonic() + wait_seconds
                 while not _try_lock(descriptor):
                     if time.monotonic() >= deadline:

@@ -1,6 +1,8 @@
 """Tests for records, uploads and deletion in the repository (M2 change request, decision D2 and
 gap 9; spec 01 FND-14 and FND-15; spec 03 HOM-11; stories S-F6 and H5). Test data is synthetic."""
 
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,7 @@ from repository.errors import DeleteFailed, InvalidRecord, RecordNotFound, Unsaf
 from repository.interface import LoadedInitiative
 from repository.json_store import JsonFileRepository
 from repository.models import InitiativeRecord
-from tests.backend.helpers import sequential_ids, ticking_clock
+from tests.backend.helpers import make_unit, sequential_ids, ticking_clock
 
 
 @pytest.fixture
@@ -207,3 +209,99 @@ def test_H5_delete_inside_a_change_function_is_refused(
     with pytest.raises(InvalidRecord):
         repository.update_initiative(initiative.id, sneaky)
     assert repository.get_initiative(initiative.id).id == initiative.id
+
+
+def test_H5_a_delete_waits_for_a_write_that_has_started_and_leaves_no_stray_folder(
+    repository: JsonFileRepository,
+    data_dir: Path,
+    initiative: InitiativeRecord,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every write takes the initiative's lock first, so a delete never moves the folder out from
+    under a write in progress (it would have recreated the folder with no initiative.json)."""
+    started = threading.Event()
+    release = threading.Event()
+    real = JsonFileRepository._write_units
+
+    def slow(self: JsonFileRepository, initiative_id: str, kind: str, units: object) -> None:
+        started.set()
+        assert release.wait(timeout=10)
+        real(self, initiative_id, kind, units)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(JsonFileRepository, "_write_units", slow)
+    errors: list[Exception] = []
+    deleted: list[str | None] = []
+
+    def write() -> None:
+        try:
+            repository.put_unit(initiative.id, make_unit())
+        except Exception as error:  # noqa: BLE001  (collected, then asserted on below)
+            errors.append(error)
+
+    writer = threading.Thread(target=write)
+    writer.start()
+    assert started.wait(timeout=10)
+    deleter = threading.Thread(
+        target=lambda: deleted.append(repository.delete_initiative(initiative.id))
+    )
+    deleter.start()
+    deleter.join(timeout=0.5)
+    assert deleter.is_alive()  # it is waiting for the write, not racing it
+    release.set()
+    writer.join(timeout=10)
+    deleter.join(timeout=10)
+    assert errors == [] and deleted == [None]
+    assert not (data_dir / "initiatives" / initiative.id).exists()
+    assert repository.list_initiatives() == []
+
+
+def test_H5_a_write_that_comes_after_a_delete_finds_the_initiative_gone_and_creates_nothing(
+    repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
+) -> None:
+    repository.delete_initiative(initiative.id)
+    with pytest.raises(RecordNotFound):
+        repository.put_unit(initiative.id, make_unit())
+    with pytest.raises(RecordNotFound):
+        repository.write_upload(initiative.id, "late.pdf", b"x")
+    with pytest.raises(RecordNotFound):
+        repository.write_records(initiative.id, "late", [])
+    assert not (data_dir / "initiatives" / initiative.id).exists()
+
+
+def test_H5_a_folder_rename_and_removal_are_retried_for_seconds_not_a_blink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A scanner holding a fresh file on Windows can block a folder rename for a few seconds."""
+    assert atomic.DIRECTORY_ATTEMPTS * atomic.DIRECTORY_RETRY_SECONDS >= 4
+    sleeps: list[float] = []
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+    source = tmp_path / "from"
+    source.mkdir()
+    calls: list[int] = []
+    real_rename = Path.rename
+
+    def flaky(self: Path, target: Path) -> Path:
+        calls.append(1)
+        if len(calls) < atomic.DIRECTORY_ATTEMPTS:
+            raise PermissionError("held open")
+        return real_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", flaky)
+    atomic.rename_with_retries(source, tmp_path / "to")
+    assert (tmp_path / "to").is_dir()
+    assert len(calls) == atomic.DIRECTORY_ATTEMPTS and len(sleeps) == atomic.DIRECTORY_ATTEMPTS - 1
+
+
+def test_H5_the_change_marker_moves_when_any_file_of_the_initiative_changes_even_by_hand(
+    repository: JsonFileRepository, data_dir: Path, initiative: InitiativeRecord
+) -> None:
+    first = repository.change_marker(initiative.id)
+    assert repository.change_marker(initiative.id) == first  # nothing changed: the same text
+    repository.put_unit(initiative.id, make_unit())
+    second = repository.change_marker(initiative.id)
+    assert second != first
+    units_file = data_dir / "initiatives" / initiative.id / "units" / "process_step.json"
+    units_file.write_text("[]  ", encoding="utf-8")  # a hand edit; updated_at is untouched
+    assert repository.change_marker(initiative.id) != second
+    with pytest.raises(RecordNotFound):
+        repository.change_marker("ini-0000ffff")

@@ -14,7 +14,8 @@ middleware that checks five things on every HTTP and websocket request:
 4. A request the browser marks `Sec-Fetch-Site: cross-site` is refused. Browsers send no Origin on
    a cross-site GET or HEAD that is not a CORS request (an <img>, a <script>, a link), so check 3
    alone does not stop those. Every GET route must therefore stay free of side effects, and a test
-   pins the list of GET routes so that adding one is a decision. The Vite dev proxy makes the
+   pins the list of GET routes so that adding one is a decision. The one write a GET makes is the
+   rebuildable Home index (routes/initiatives.py), a derived cache. The Vite dev proxy makes the
    browser's calls same-origin, so it is not affected.
 5. A request whose method changes something (anything but GET, HEAD or OPTIONS) must carry exactly
    one Origin header equal to the configured one. A browser always sends Origin on such a request,

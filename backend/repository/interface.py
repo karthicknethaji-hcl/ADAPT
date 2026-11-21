@@ -116,6 +116,12 @@ class Repository(Protocol):
         UnsafeIdentifier or RecordNotFound (no such initiative)."""
         ...
 
+    def change_marker(self, initiative_id: str) -> str:
+        """Text that changes whenever any file of the initiative changes (path, size or time),
+        including a hand edit that left updated_at alone. A derived view is kept only while it and
+        updated_at both match. Raises UnsafeIdentifier, RecordNotFound or RecordUnreadable."""
+        ...
+
     def delete_initiative(self, initiative_id: str) -> str | None:
         """Remove the initiative and everything under it, uploads included (spec 03 HOM-11).
         The folder is moved aside in one step, so the initiative disappears at once and is never

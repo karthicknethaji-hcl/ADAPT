@@ -379,5 +379,17 @@ class ReferenceLoader:
             repository.list_uploads(initiative_id, subfolder=PAGES_SUBFOLDER)
         )
         counts["source_files"] = len(repository.list_uploads(initiative_id))
-        counts["stated_sources_unresolved"] = 0  # an unresolved source rejects the load earlier
+        # Read back from what was written: a unit that names a source the stored sources record does
+        # not hold. An unresolved source also rejects the load earlier; this proves the stored data.
+        stored_sources = (
+            {entry.get("id") for entry in _entries(sources.get("sources"))}
+            if isinstance(sources, dict)
+            else set()
+        )
+        counts["stated_sources_unresolved"] = sum(
+            1
+            for kind in built.units
+            for unit in repository.list_units(initiative_id, kind)
+            if unit.source_id and unit.source_id not in stored_sources
+        )
         return counts

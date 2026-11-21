@@ -600,13 +600,14 @@ def _open_items(blocks: Blocks, evidence: dict[str, Unit], builder: _UnitBuilder
 
 def _priority(
     recorded: str, where: str, field: str, *, blocking_word: bool
-) -> tuple[str | None, bool | None]:
+) -> tuple[str, bool | None]:
     """The product's priority and blocking flag for a recorded priority word. "Blocking" is a fourth
-    word in the Q log: the product keeps it as blocking = true and records no priority for it."""
+    word in the Q log: the product keeps it as blocking = true and records the priority as "Not
+    recorded", rather than choose High (M2 change request, gap 25)."""
     if recorded in HIGH_MEDIUM_LOW:
         return recorded, None
     if blocking_word and recorded == "Blocking":
-        return None, True
+        return NOT_RECORDED, True
     raise ReferenceValueNotMapped(
         f"{where}: the recorded value of {field} has no meaning in the product, so nothing was "
         "loaded. It was not guessed."

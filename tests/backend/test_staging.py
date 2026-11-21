@@ -4,6 +4,7 @@ A load is built in staging and renamed into place in one step; one loader runs a
 are removed at startup. Test data is synthetic.
 """
 
+import os
 import subprocess
 import sys
 import textwrap
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from repository import staging as staging_module
 from repository.errors import LoaderBusy, WriteFailed
 from repository.interface import LoadedInitiative
 from repository.json_store import JsonFileRepository
@@ -195,4 +197,27 @@ def test_R1_a_second_start_in_another_process_is_refused_and_a_killed_one_frees_
     # Windows frees a killed process's lock a moment after it ends, so a start right after a crash
     # asks to wait for it. Without the wait this can fail for a few milliseconds.
     with StagingArea(data_dir).exclusive(wait_seconds=10):
+        pass
+
+
+class _OsThatRefusesTheFirstWrite:
+    """The os module, except that writing the lock file's one byte is refused, as it is when another
+    start made the file at the same instant and already holds the lock on that byte."""
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(os, name)
+
+    @staticmethod
+    def write(descriptor: int, data: bytes) -> int:
+        raise PermissionError(13, "the process cannot access the file")
+
+
+def test_R1_a_refused_write_to_the_lock_file_is_busy_not_a_failure_and_frees_the_in_process_lock(
+    staging: StagingArea, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(staging_module, "os", _OsThatRefusesTheFirstWrite())
+    with pytest.raises(LoaderBusy), staging.exclusive():
+        pass
+    monkeypatch.undo()
+    with staging.exclusive():  # the in-process lock was released: a later start can load
         pass

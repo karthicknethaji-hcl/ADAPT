@@ -238,6 +238,21 @@ def _file_values(env_file: Path) -> dict[str, object]:
     return dict(source())
 
 
+def configured_data_dir(env_file: Path | None = None) -> Path:
+    """The data folder the app would use: DATA_DIR from the process environment, else from the env
+    file, else the default, made absolute against the repository root as the settings do.
+
+    Nothing else is validated, so a tool that only needs to know which folder is the real one (the
+    dev seed script refuses to write there) can ask while other settings are unfinished. The real
+    .env is refused when the tripwire is set, like load_settings."""
+    _refuse_the_real_env_file_if_forbidden(env_file)
+    value: object = os.environ.get("DATA_DIR", "").strip()
+    if not value and env_file is not None and env_file.is_file():
+        value = _file_values(env_file).get("data_dir")
+    path = Path(str(value)) if value else Path(str(Settings.model_fields["data_dir"].default))
+    return path if path.is_absolute() else REPO_ROOT / path
+
+
 def _refuse_a_key_that_disagrees(env_file: Path | None) -> None:
     """A shell key that differs from the file's key is refused, never silently picked."""
     if env_file is None or not env_file.is_file():

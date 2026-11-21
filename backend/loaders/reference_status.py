@@ -8,12 +8,13 @@ whether the initiative is there is a fact of the repository, not of this holder.
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, Literal
 
 from loaders.errors import ReferenceFileMissing, ReferenceLoadError
-from loaders.reference_loader import ProgressCallback, ReferenceLoader
+from loaders.reference_loader import LoadOutcome, ProgressCallback, ReferenceLoader
 from repository.errors import LoaderBusy, RepositoryError
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,17 @@ logger = logging.getLogger(__name__)
 ReferenceState = Literal[
     "idle", "loading", "loaded", "incomplete", "failed", "file_missing", "busy"
 ]
+
+# While another start holds the loader lock, this start waits for it in turns of BUSY_WAIT_SECONDS
+# (plus the wait inside ensure) and looks again, so a load that finishes elsewhere is picked up and
+# the status never stays "busy" for good. About two minutes in all, then it gives up and says so.
+BUSY_ATTEMPTS: Final = 40
+BUSY_WAIT_SECONDS: Final = 2.0
+
+BUSY_GAVE_UP_MESSAGE: Final = (
+    "Another start of the app has held the reference data load for too long. Nothing was created "
+    "by this start. Close any other copy of the app, then restart it."
+)
 
 UNEXPECTED_MESSAGE: Final = (
     "The reference data stopped loading for a reason the app did not expect. Nothing was created. "
@@ -55,40 +67,64 @@ class StatusHolder:
 
 
 def run_reference_load(
-    make_loader: Callable[[ProgressCallback], ReferenceLoader], holder: StatusHolder
+    make_loader: Callable[[ProgressCallback], ReferenceLoader],
+    holder: StatusHolder,
+    *,
+    busy_attempts: int = BUSY_ATTEMPTS,
+    busy_wait_seconds: float = BUSY_WAIT_SECONDS,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> None:
     """Load the reference initiative if it is missing and record how it went. Never raises: this is
-    the boundary of a background thread, so every outcome becomes a status the screen can show."""
+    the boundary of a background thread, so every outcome becomes a status the screen can show.
+
+    If another start holds the loader lock the status reads "busy" and this start tries again, up to
+    `busy_attempts` times, so it ends loaded (the other start made it) or failed, never busy for
+    good."""
 
     def progress(step: str, index: int, total: int) -> None:
         holder.set(ReferenceStatus("loading", step, index, total))
 
     holder.set(ReferenceStatus("loading"))
-    try:
-        outcome = make_loader(progress).ensure()
-    except LoaderBusy as error:
-        # Another start holds the lock and is loading; the initiative appears when it finishes.
-        holder.set(ReferenceStatus("busy", message=str(error)))
-    except ReferenceFileMissing as error:
+    for attempt in range(1, busy_attempts + 1):
+        try:
+            outcome = make_loader(progress).ensure()
+        except LoaderBusy as error:
+            # Another start holds the lock and is loading: say so, wait, and look again.
+            holder.set(ReferenceStatus("busy", message=str(error)))
+            if attempt < busy_attempts:
+                sleep(busy_wait_seconds)
+            continue
+        except Exception as error:  # the edge of a thread: every outcome becomes a status
+            _record_failure(holder, error)
+        else:
+            _record_outcome(holder, outcome)
+        return
+    holder.set(ReferenceStatus("failed", message=BUSY_GAVE_UP_MESSAGE))
+
+
+def _record_failure(holder: StatusHolder, error: Exception) -> None:
+    if isinstance(error, ReferenceFileMissing):
         holder.set(ReferenceStatus("file_missing", message=error.message))
-    except ReferenceLoadError as error:
+    elif isinstance(error, ReferenceLoadError):
         holder.set(ReferenceStatus("failed", message=error.message))
-    except RepositoryError as error:
+    elif isinstance(error, RepositoryError):
         holder.set(ReferenceStatus("failed", message=str(error)))
-    except Exception:  # the edge of a thread: log the cause, show a plain message
-        logger.exception("The reference load stopped unexpectedly.")
+    else:  # the edge of a thread: log the cause, show a plain message
+        logger.error("The reference load stopped unexpectedly.", exc_info=error)
         holder.set(ReferenceStatus("failed", message=UNEXPECTED_MESSAGE))
-    else:
-        holder.set(
-            ReferenceStatus(
-                outcome.state,
-                problems=outcome.problems,
-                message=None
-                if outcome.state == "loaded"
-                else "The reference initiative could not be fully loaded. "
-                "The differences are listed on its card.",
-            )
+
+
+def _record_outcome(holder: StatusHolder, outcome: LoadOutcome) -> None:
+    holder.set(
+        ReferenceStatus(
+            outcome.state,
+            problems=outcome.problems,
+            message=None
+            if outcome.state == "loaded"
+            else "The reference initiative could not be fully loaded. "
+            "The differences are listed on its card.",
         )
+    )
 
 
 def start_reference_load(

@@ -48,7 +48,7 @@ def _load_reference(data_dir: Path, tmp_path: Path) -> None:
 def _evidence(repository: JsonFileRepository, initiative_id: str) -> None:
     repository.put_unit(
         initiative_id,
-        make_unit(id="EU-1", kind="evidence_unit", origin="reference_import", basis="Not recorded"),
+        make_unit(id="EU-1", kind="evidence_unit"),
     )
 
 
@@ -107,11 +107,33 @@ def test_H2_an_initiative_in_discover_with_no_open_items_shows_a_recorded_zero(
     assert entry.phases[1] == "current" and entry.open_items == 0
 
 
-def test_H3_the_listing_is_in_id_order_and_holds_every_readable_initiative(
+def test_FND14_the_listing_is_in_id_order_and_holds_every_readable_initiative(
     repository: JsonFileRepository, service: InitiativeService
 ) -> None:
     ids = [repository.create_initiative(f"Synthetic {number}").id for number in (3, 1, 2)]
     assert [entry.id for entry in service.listing().entries] == sorted(ids)
+
+
+def test_H3_an_initiative_deleted_while_the_list_is_being_built_is_left_out_not_an_error(
+    repository: JsonFileRepository,
+    service: InitiativeService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    keep = repository.create_initiative("Synthetic kept")
+    gone = repository.create_initiative("Synthetic deleted meanwhile")
+    real = JsonFileRepository.list_uploads
+
+    def vanishing(
+        self: JsonFileRepository, initiative_id: str, *, subfolder: str | None = None
+    ) -> list[str]:
+        if initiative_id == gone.id:
+            raise RecordNotFound("initiative", initiative_id)
+        return real(self, initiative_id, subfolder=subfolder)
+
+    monkeypatch.setattr(JsonFileRepository, "list_uploads", vanishing)
+    listing = service.listing()
+    assert [entry.id for entry in listing.entries] == [keep.id]
+    assert listing.unreadable == []
 
 
 # --- Partial state: one bad initiative does not hide the others ---------------------------------
@@ -171,6 +193,19 @@ def test_spec03_a_change_to_the_initiative_makes_its_index_entry_stale_and_it_is
     assert service.listing().entries[0].open_items is None
     _evidence(repository, record.id)  # reaching Discover changes the count
     assert service.listing().entries[0].open_items == 0
+
+
+def test_spec03_a_unit_file_damaged_by_hand_shows_as_unreadable_not_hidden_by_the_index(
+    repository: JsonFileRepository, service: InitiativeService, data_dir: Path
+) -> None:
+    record = repository.create_initiative("Synthetic hand edit")
+    _evidence(repository, record.id)
+    assert len(service.listing().entries) == 1  # now it is in the index
+    units_file = data_dir / "initiatives" / record.id / "units" / "evidence_unit.json"
+    units_file.write_text("{ damaged by hand, and longer than the file was", encoding="utf-8")
+    listing = service.listing()  # updated_at did not move; the change marker did
+    assert listing.entries == []
+    assert [item.folder for item in listing.unreadable] == [record.id]
 
 
 @pytest.mark.parametrize(

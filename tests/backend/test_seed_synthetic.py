@@ -87,9 +87,46 @@ def test_ruling_H_main_refuses_with_a_message_and_writes_nothing(
 ) -> None:
     data = tmp_path / "data"
     monkeypatch.setenv("DATA_DIR", str(data))
-    assert seed_script.main(["--target", str(data)]) == 2
+    assert seed_script.main(["--target", str(data)], env_file=tmp_path / "no.env") == 2
     assert "Nothing was written" in capsys.readouterr().err
     assert not data.exists()
+
+
+def test_ruling_H_main_refuses_the_folder_only_the_env_file_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """DATA_DIR is normally set in .env, not in the shell: the guard must still see it."""
+    monkeypatch.delenv("DATA_DIR", raising=False)
+    real = tmp_path / "real-data"
+    env_file = tmp_path / "test.env"
+    env_file.write_text(f"DATA_DIR={real}\n", encoding="utf-8")
+    for target in (real, real / "initiatives"):
+        assert seed_script.main(["--target", str(target)], env_file=env_file) == 2
+        assert "Nothing was written" in capsys.readouterr().err
+        assert not real.exists()
+
+
+def test_ruling_H_main_writes_to_a_separate_folder_when_the_env_file_names_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DATA_DIR", raising=False)
+    env_file = tmp_path / "test.env"
+    env_file.write_text(f"DATA_DIR={tmp_path / 'real-data'}\n", encoding="utf-8")
+    demo = tmp_path / "demo-data"
+    assert seed_script.main(["--target", str(demo), "--count", "1"], env_file=env_file) == 0
+    assert len(JsonFileRepository(demo).list_initiatives()) == 1
+    assert not (tmp_path / "real-data").exists()
+
+
+def test_ruling_H_main_refuses_when_the_apps_data_folder_cannot_be_worked_out(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The gate forbids reading the real .env, so the default env file is a refusal: a guess could
+    write into real data."""
+    demo = tmp_path / "demo-data"
+    assert seed_script.main(["--target", str(demo)]) == 2
+    assert "Nothing was written" in capsys.readouterr().err
+    assert not demo.exists()
 
 
 # --- 2. Every synthetic initiative is badged Synthetic, never Reference run ---------------------

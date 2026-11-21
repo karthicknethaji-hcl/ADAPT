@@ -75,9 +75,50 @@ def test_REF04_a_rejected_live_unit_is_not_repaired_into_a_stored_one(
 def test_REF04_a_reference_unit_with_not_recorded_is_stored_and_read_back_unchanged(
     repository: JsonFileRepository, initiative: InitiativeRecord
 ) -> None:
+    repository.update_initiative(initiative.id, lambda r: r.model_copy(update={"reference": True}))
     unit = _imported(basis=NOT_RECORDED, confidence=NOT_RECORDED, provenance=NOT_RECORDED)
     repository.put_unit(initiative.id, unit)
     assert repository.get_unit(initiative.id, "process_step", "STEP-0001") == unit
+
+
+def test_REF04_an_imported_unit_is_refused_outside_the_reference_initiative(
+    repository: JsonFileRepository, initiative: InitiativeRecord
+) -> None:
+    # Non-negotiable 4: replayed content is never mixed with anything else.
+    with pytest.raises(InvalidRecord, match="only in the reference initiative"):
+        repository.put_unit(initiative.id, _imported())
+    with pytest.raises(InvalidRecord, match="only in the reference initiative"):
+        repository.replace_units(initiative.id, "process_step", [_imported()])
+    assert repository.list_units(initiative.id, "process_step") == []
+
+
+def test_REF04_an_edit_function_cannot_change_a_stored_units_origin(
+    repository: JsonFileRepository, initiative: InitiativeRecord
+) -> None:
+    repository.put_unit(initiative.id, make_unit())
+    with pytest.raises(InvalidRecord, match="origin"):
+        repository.update_unit(
+            initiative.id,
+            "process_step",
+            "STEP-0001",
+            lambda unit: unit.model_copy(update={"origin": "reference_import"}),
+        )
+    assert repository.get_unit(initiative.id, "process_step", "STEP-0001").origin == "live"
+
+
+@pytest.mark.parametrize("origin", ["live", "manual"])
+@pytest.mark.parametrize("source", ["", "   "])
+def test_FND09_a_unit_from_the_live_pipeline_or_a_person_must_name_its_source(
+    origin: str, source: str
+) -> None:
+    # Non-negotiable 2: every unit has a source ID.
+    with pytest.raises(ValidationError) as caught:
+        make_unit(origin=origin, source_id=source)
+    assert "source_id" in str(caught.value) and "reference_import" in str(caught.value)
+
+
+def test_REF04_a_reference_import_may_have_no_source_because_the_file_states_none() -> None:
+    assert _imported(source_id="").source_id == ""
 
 
 def test_REF04_changing_a_stored_units_origin_cannot_launder_a_live_unit(

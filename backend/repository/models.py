@@ -130,6 +130,18 @@ class Unit(BaseModel):
         return None if value is None else _timestamp(value)
 
     @model_validator(mode="after")
+    def _a_live_or_manual_unit_names_its_source(self) -> Self:
+        """Non-negotiable 2: every unit has a source ID. Only a unit loaded from the reference data
+        may have none, because the file states none for it; it then carries the flag
+        no-source-recorded, and the load record counts them."""
+        if self.origin != "reference_import" and not self.source_id.strip():
+            raise ValueError(
+                "source_id: a unit from the live pipeline or a person must name its source; only "
+                "a unit whose origin is reference_import may have none"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _not_recorded_only_on_a_reference_import(self) -> Self:
         if self.origin == "reference_import":
             return self

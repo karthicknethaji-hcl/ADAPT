@@ -322,11 +322,10 @@ def test_FND09_a_unit_missing_a_section_6_key_is_refused(missing: str) -> None:
 def test_FND09_the_repository_stores_a_unit_without_judging_it(
     repository: JsonFileRepository, initiative: InitiativeRecord
 ) -> None:
-    # No source, no location, no quote, no label, a link to nothing: the shape is right, so it is
-    # stored as given. Whether it is acceptable is for a verifier, not for storage.
-    odd = make_unit(
-        label="", source_id="", location="", excerpt="", links=[{"kind": "step", "id": "NOPE-9"}]
-    )
+    # No location, no quote, no label, a link to nothing: the shape is right, so it is stored as
+    # given. Whether it is acceptable is for a verifier, not for storage. (A source is not optional:
+    # non-negotiable 2, tested in test_unit_origin.py.)
+    odd = make_unit(label="", location="", excerpt="", links=[{"kind": "step", "id": "NOPE-9"}])
     repository.put_unit(initiative.id, odd)
     assert repository.get_unit(initiative.id, "process_step", "STEP-0001") == odd
 

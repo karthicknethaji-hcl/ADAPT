@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from app.services.initiatives import InitiativeService
 from loaders.reference_blocks import read_blocks
 from loaders.reference_loader import LoadOutcome, ReferenceLoader
 from loaders.reference_manifest import FILE_NAME, INITIATIVE_ID, Manifest
@@ -203,6 +204,18 @@ def test_REF04_the_records_that_state_no_source_are_counted_on_the_load_record(
         "responsibility": 63,
         "role": 14,
     }
+
+
+def test_H6_the_home_service_on_the_real_file_gives_the_values_the_card_was_planned_with(
+    loaded: tuple[Path, LoadOutcome],
+) -> None:
+    data_dir, _ = loaded
+    entry = InitiativeService(JsonFileRepository(data_dir)).entry(INITIATIVE_ID)
+    assert entry.phases == ["supplied", "current", "todo", "todo", "todo"]
+    assert entry.open_items == 49  # 27 differences and 22 items not supplied, none "closed"
+    assert entry.next == "Confirm the baseline" and entry.attention == "Confirm the baseline"
+    assert entry.industry == "Manufacturing" and entry.badge == "reference" and entry.protected
+    assert entry.deliverables is None and entry.load is not None and entry.load.state == "loaded"
 
 
 def test_REF08_75_page_images_and_8_source_files_are_stored(

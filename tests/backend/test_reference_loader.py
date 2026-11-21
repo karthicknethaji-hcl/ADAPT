@@ -20,7 +20,8 @@ from loaders.errors import (
 )
 from loaders.reference_loader import STEPS, ReferenceLoader
 from loaders.reference_manifest import INDUSTRY, INITIATIVE_ID, Manifest
-from repository.errors import LoaderBusy, WriteFailed
+from loaders.reference_mapping import SourceResolver
+from repository.errors import DuplicateUnit, LoaderBusy, WriteFailed
 from repository.interface import LoadedInitiative
 from repository.json_store import JsonFileRepository
 from repository.models import Unit
@@ -219,7 +220,11 @@ def test_REF04_the_q_log_word_blocking_is_kept_as_blocking_and_no_priority_is_ch
     _loader(data_dir, folder, manifest).ensure()
     clarifications = _units(data_dir, "clarification")
     blocked = clarifications["Q-01"].model_extra
-    assert blocked is not None and blocked["priority"] is None and blocked["blocking"] is True
+    assert (
+        blocked is not None
+        and blocked["priority"] == "Not recorded"
+        and blocked["blocking"] is True
+    )
     assert clarifications["Q-02"].model_extra["priority"] == "High"  # type: ignore[index]
     assert clarifications["OQ-01"].links == [{"kind": "open_item", "id": "DF-01"}]
     assert clarifications["RQ-01"].links == [{"kind": "role", "id": "R-01"}]
@@ -271,6 +276,32 @@ def test_gap3_a_stated_source_that_does_not_resolve_rejects_the_load_and_creates
         _loader(data_dir, folder, manifest).ensure()
     assert "does not resolve" in caught.value.message
     assert "ZZ-UNKNOWN" not in caught.value.message  # the value is not echoed
+    assert _listed(data_dir) == [] and _staging_entries(data_dir) == []
+
+
+def test_REF06_a_unit_whose_source_is_not_in_the_stored_sources_is_counted_and_marks_it_incomplete(
+    data_dir: Path, demo: tuple[Path, Manifest], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check reads the STORED data: force every unit to name a source nobody stored."""
+    folder, manifest = demo
+    monkeypatch.setattr(SourceResolver, "resolve", lambda self, doc, where: "ZZ-NOT-STORED")
+    outcome = _loader(data_dir, folder, manifest).ensure()
+    assert outcome.state == "incomplete"
+    unresolved = [check for check in outcome.checks if check.name == "stated_sources_unresolved"]
+    assert len(unresolved) == 1 and unresolved[0].expected == 0 and not unresolved[0].ok
+    assert (unresolved[0].actual or 0) > 0
+    assert any(problem.startswith("stated_sources_unresolved:") for problem in outcome.problems)
+
+
+def test_gap24_two_cells_with_the_same_row_role_and_letter_reject_the_load_and_create_nothing(
+    data_dir: Path, tmp_path: Path
+) -> None:
+    blocks = synthetic_blocks()
+    first_row = blocks["rm"]["rows"][0]
+    first_row["cells"].append(dict(first_row["cells"][0]))
+    folder, manifest = write_demo_folder(tmp_path / "demo", blocks)
+    with pytest.raises(DuplicateUnit):
+        _loader(data_dir, folder, manifest).ensure()
     assert _listed(data_dir) == [] and _staging_entries(data_dir) == []
 
 

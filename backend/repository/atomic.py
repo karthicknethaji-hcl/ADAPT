@@ -35,6 +35,11 @@ from repository.errors import RecordUnreadable, WriteFailed
 REPLACE_ATTEMPTS: Final = 5
 REPLACE_RETRY_SECONDS: Final = 0.05
 READ_ATTEMPTS: Final = 5
+# A folder rename or removal is retried for longer than a file replace: a virus scanner or an
+# indexer on Windows can hold a freshly written file for a few seconds, and the loader's install
+# and a delete would otherwise fail until the app restarts. About five seconds in all.
+DIRECTORY_ATTEMPTS: Final = 20
+DIRECTORY_RETRY_SECONDS: Final = 0.25
 
 
 class _NonFiniteNumber(ValueError):
@@ -117,13 +122,13 @@ def remove_tree_with_retries(path: Path) -> bool:
         Path(target).chmod(stat.S_IWRITE)
         function(target)
 
-    for attempt in range(1, REPLACE_ATTEMPTS + 1):
+    for attempt in range(1, DIRECTORY_ATTEMPTS + 1):
         try:
             shutil.rmtree(path, onexc=make_writable_and_retry)
         except OSError:
-            if attempt == REPLACE_ATTEMPTS:
+            if attempt == DIRECTORY_ATTEMPTS:
                 break
-            time.sleep(REPLACE_RETRY_SECONDS)
+            time.sleep(DIRECTORY_RETRY_SECONDS)
         else:
             break
     return not path.exists()
@@ -133,13 +138,13 @@ def rename_with_retries(source: Path, target: Path) -> None:
     """Rename a folder. The target must not exist. On Windows a rename raises PermissionError while
     another program has something inside the folder open, so it is retried a few times, then the
     last error is raised."""
-    for attempt in range(1, REPLACE_ATTEMPTS + 1):
+    for attempt in range(1, DIRECTORY_ATTEMPTS + 1):
         try:
             source.rename(target)
         except PermissionError:
-            if attempt == REPLACE_ATTEMPTS:
+            if attempt == DIRECTORY_ATTEMPTS:
                 raise
-            time.sleep(REPLACE_RETRY_SECONDS)
+            time.sleep(DIRECTORY_RETRY_SECONDS)
         else:
             return
 
