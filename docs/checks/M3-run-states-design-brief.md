@@ -15,7 +15,7 @@ One state: **running**. A card at most 720 px wide, a title, one line, the named
 | State | When | Proposed look | Why |
 |---|---|---|---|
 | Cancelling | the user chose Cancel, and the run has not stopped yet | the Cancel button stays, disabled, reading "Cancelling…", with one small line saying it stops at the next safe point | A request already sent to the model cannot be recalled, so Cancel can take up to a minute or two. Pressing a button and seeing nothing is the failure to avoid |
-| Failed | an API error, a timeout, a reply that did not fit | the same card: stages kept, the failed one with a red cross, the ones after it "Not run"; an error banner under the list naming **what failed and what was kept**; **Retry** (only when it can help) and **Open reference data** | AIS-13. The consultant needs the cause, the loss and the next step in one place |
+| Failed | an API error, a timeout, a reply that did not fit | the same card: stages kept, the failed one with a red cross, the ones after it "Not run"; an error banner under the list naming **what failed and what was kept**; **Retry** (every failure offers it, AIS-13; one a repeat may not fix says so beside it) and **Open reference data** | AIS-13. The consultant needs the cause, the loss and the next step in one place |
 | Partial | the user stopped it after some units were verified | a warning banner: "Stopped by you: this result is partial", and what was kept | AIS-12: nothing partial is shown as complete |
 | Cancelled | stopped, nothing kept | an information banner: "Stopped by you. Nothing was kept." | |
 | Completed with a warning | it finished, with something worth saying | the card as running, with the warning in a banner, for example "Every unit was rejected, so none was kept." | Spec 02 section 4.6 |
@@ -27,12 +27,12 @@ One state: **running**. A card at most 720 px wide, a title, one line, the named
 - **Honest state (the project's central rule):** the badge, the line (a live run never says "Replaying a recorded run"), and counts that say "Not recorded" before they are known.
 - **Visibility of system status:** every stage has a word; a failed stage says Failed; stages that did not run say Not run, never Waiting.
 - **Meaning is never colour alone (WCAG 1.4.1):** a failed stage has a cross and the word Failed; a stopped stage has a dashed edge and the word Stopped.
-- **Error recovery:** an error says what failed, what was kept, and offers Retry only when a retry could succeed. A rejected key does not offer one.
+- **Error recovery:** an error says what failed, what was kept, and offers Retry (AIS-13). A failure a repeat may not fix, such as a rejected key, still offers it and adds "A repeat may fail the same way until the cause is fixed."
 - **Fitts and the 44 px rule:** every control is 44 px high.
 
 ## What is faked
 
-Nothing is faked. The card takes a run record as it comes from the backend. The catalogue's examples are synthetic.
+Nothing is faked. The card takes plain props (title, mode, status, stages, counts, error, warnings). The backend's run record has the same facts, but no frontend code turns one into the other yet: that mapper, and the client that reads the record, are built with the first screen that shows a run (M4). The catalogue's examples are synthetic.
 
 ## Questions for you
 

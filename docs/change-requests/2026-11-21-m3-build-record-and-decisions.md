@@ -9,7 +9,7 @@ Labels: [F] fact, with its source | [P] proposal, not agreed | [U] unknown.
 ## 1. What was built, and how it was checked
 
 **Backend** (`backend/ai/`, `backend/repository/`, `backend/app/`)
-- **Verifier library** (`ai/verifiers/`): the 14 verifiers spec 02 4.3 defines, plus the schema check of AIS-07. Pure functions, no file, no network, no import from the model call (a test enforces it). `ai/verifier_registry.py` lists what the prompts name that is not built.
+- **Verifier library** (`ai/verifiers/`): the 14 verifiers spec 02 4.3 defines, plus the schema check of AIS-07. Pure functions, no file, no network, no import from the model call (a test enforces it). `ai/verifier_registry.py` lists what the prompts name that is not built (`python -m ai.verifier_registry`, from `backend/`, prints it).
 - **Prompt loader** (`ai/prompt_loader.py`): the registry, each prompt's pinned shared fragments, placeholder checks, the engagement profile, and a guard so document text cannot close its own data block.
 - **Gateway** (`ai/gateway.py`): its own retry policy (the SDK's is off) with one call-log line per attempt, Retry-After, a wait that hears Cancel, structured output through a reduced schema (`reduce_schema`), and image input. The call log gained `attempt` and `run_id`.
 - **Runs** (`ai/runs/`): a pipeline is a list of named stages; `RunContext` renders a prompt, calls the model (or replays a recording), checks the reply against the prompt's full schema, counts units against the verifiers, keeps the result and ends the run. `RunService` starts, reads and cancels runs, marks interrupted ones at start-up, and refuses a second run of one pipeline on one initiative.
@@ -22,7 +22,7 @@ Labels: [F] fact, with its source | [P] proposal, not agreed | [U] unknown.
 **Checks run** (this branch, the build laptop)
 - `scripts/check.ps1` with `GOLDEN_REQUIRED=1`, run again after the last change: **ALL CHECKS PASSED**. ruff clean and formatted; mypy strict, 103 files; pytest **1155 passed**; the gate printed **"Golden tests: 20 ran, 0 skipped"**, so the sign-off run where the goldens ran exists; ESLint, tsc and Prettier clean; the style check (134 files, `tokens.css` in sync); the licence report; Vitest 41 files and **528 tests**; the build check. [F: gate output, 21 Nov 2026]
 - **Live smoke, 21 Nov 2026, synthetic input, `claude-sonnet-5-5`**: chat passed; **structured output passed** (the reduced schema, with an `anyOf` null branch and `additionalProperties: false`, was accepted, and the reply fits the full schema); **vision passed** (all four box labels read from the synthetic loan-flow image); the planted instruction was **not followed and was flagged**. The SDK's own schema helper crashes on a nullable type such as `["string", "null"]`, which 18 of the 19 prompt schemas use, so the gateway has its own reduction. [F: smoke output]
-- **Mutation checks, 15**: each fix was removed in turn and a test failed every time (whole-reply rejection, verifiers-must-run, kept-from-stored, the flag on a bad reply, reference run calling the gateway, the initiative in the log, a non-retryable retry, a wait ignoring Cancel, a reduced schema keeping `minLength`, the closing-tag guard, the multi-L4 exemption, run-id order, delete during a run, the ten-character rule, progress writes touching the initiative, and the interrupted-run "kept" sentence). The last was **not** caught the first time; a test was added, and it is caught now.
+- **Mutation checks, 15**: each fix was removed in turn and a test failed every time (whole-reply rejection, verifiers-must-run, kept-from-stored, the flag on a bad reply, reference run calling the gateway, the initiative in the log, a non-retryable retry, a wait ignoring Cancel, a reduced schema keeping `minLength`, the closing-tag guard, the multi-L4 exemption, run-id order, delete during a run, the ten-character rule, progress writes touching the initiative, and the interrupted-run "kept" sentence). The last was **not** caught the first time; a test was added, and it is caught now. **Close-out fixes, 14 more**, each broken in turn with a test failing every time: the store writing outside its lock, the store keeping arrival order, a call-log failure ignored, the verifier gate after the call, a prompt with no verifier accepted, `keep_result` unchecked, review flags not surfaced, units not sorted, NaN accepted, the image total uncapped, a replay pairing unchecked, the flag wording, the stage-list announcement, and Retry withheld.
 - **Three reviews**: `/code-review` at high effort, the `code-reviewer` agent and the `spec-conformance` agent. Their findings are in section 5.
 - **Fidelity**: the card was opened at 1440 x 960 and at 400 px in every state, and measured (`docs/checks/M3-prototype-comparison.md`). There is no M3 screen, so the card was opened in the catalogue.
 
@@ -39,9 +39,9 @@ Labels: [F] fact, with its source | [P] proposal, not agreed | [U] unknown.
 **Taken by me, inside what was approved** (each can be reversed by saying so)
 1. **Status model.** `failed`: an error stopped the run (what was verified before is kept, and the error says so). `partial`: the user cancelled after units were kept. `cancelled`: the user cancelled and nothing was kept. `cancelling` is a Cancel asked for and not yet heard.
 2. **"Kept" means stored.** A unit counted verified and never written to the result is not kept, and the run does not say it is (`keep_result(data, units=n)`).
-3. **`account()` fails closed.** The prompt's named verifiers must all have been run, every verifier named as run must exist, and a reject finding about the reply as a whole fails the run and keeps none of its units. **Consequence for M4:** 62 of the 75 verifiers the prompts name are not built, so no real pipeline can run to a verified result until its verifiers are built. That was the intent of "a prompt that runs before its verifiers exist is a gap, not a pass".
-4. **An unreadable reply fails the run** (Retry offered); it does not mark units failed one by one (spec 4.6 row 3 says "units"; nothing identifies units in a reply that does not parse).
-5. **Retry numbers** (the spec gives none): up to `ANTHROPIC_MAX_RETRIES` more attempts; a wait of 2, 4, 8 seconds, or the server's Retry-After; never over `ANTHROPIC_RETRY_WAIT_MAX_SECONDS` (default 30); a Retry-After longer than that stops the retrying. Timeout, connection, 5xx and 429 are retried. 408 and 409 are **not** (the SDK did retry them). A refusal and a reply cut at `max_tokens` are not retried, and there is no server-side fallback.
+3. **`account()` fails closed.** The prompt's named verifiers must all have been run, every verifier named as run must exist, and a reject finding about the reply as a whole fails the run and keeps none of its units. **Consequence for M4:** 62 of the 75 verifiers the prompts name are not built, so no real pipeline can run to a verified result until its verifiers are built. That was the intent of "a prompt that runs before its verifiers exist is a gap, not a pass". **Since the close-out** the gap is found before the call, not after it: `RunContext.render` refuses a prompt that names an unbuilt verifier (nothing is sent, so no live call is spent), and the loader refuses a prompt whose `meta.json` names no verifier besides `schema_valid`. `keep_result` refuses a unit count above the verified count.
+4. **A reply that is not JSON fails the run** (Retry offered): nothing identifies units in it. **A reply that parses but does not fit its schema is sorted unit by unit** when the stage uses `require_units(rendered, reply, key=...)`: a unit that does not fit is rejected with the rule and its position (`items[3]`, never the model's text), counted, and the others carry on (spec 4.6 row 3; AIS-07). The run still fails when a problem is outside the units, or when the reply still does not fit once the bad units are out. A stage that uses plain `require` keeps the whole-reply failure. *(The first build failed every such reply whole; the conformance review said that went beyond what was justified.)*
+5. **Retry numbers** (the spec gives none): up to `ANTHROPIC_MAX_RETRIES` more attempts; a wait of 2, 4, 8 seconds, or the server's Retry-After; never over `ANTHROPIC_RETRY_WAIT_MAX_SECONDS` (default 30); a Retry-After longer than that stops the retrying. Timeout, connection, every 5xx (not only 529 overloaded) and 429 are retried; AIS-03 names "timeout, overload, connection", so retrying 500, 502, 503 and 504 is my reading of "transient". 408 and 409 are **not** (the SDK did retry them). A refusal and a reply cut at `max_tokens` are not retried, and there is no server-side fallback.
 6. **Run files hold everything for audit and replay** (the full prompt text and the replies), in the gitignored data folder (AIS-21).
 7. **A verifier's reason lives on the run record** (`rejections`); a module that stores a rejected unit copies `verifier` and `reason` onto it as a pass-through field. This settles M1 issue 6 as a proposal. [P]
 8. **One active run per initiative and pipeline**; a second is refused, not queued.
@@ -58,9 +58,9 @@ Labels: [F] fact, with its source | [P] proposal, not agreed | [U] unknown.
 | 5 | Spec 09 M3 acceptance: "`quote_ok` suite passes on the 288 text units" | **272 of 288 pass `quote_ok` directly; 287 pass `quote_ok` or `words_ok`; 1 is too short for either.** See section 4. |
 | 6 | Spec 02 4.8 and decision 1: server-sent events | Deferred to M4 (Nethaji). The runs routes are polled. |
 | 7 | Spec 04 and AIS-14: "Use Reference run" | "Open reference data" for the button (Nethaji). "Reference run" stays for a replay, which a person chooses. |
-| 8 | Spec 02 A4: Retry | The card has a Retry button; nothing performs a retry yet (each module's start route does, in M4). |
-| 9 | My plan: fail an unreadable reply "unit by unit" | Run-level failure (decision 4). |
-| 10 | `label_is_substring_of_cited_unit` | Beyond the spec: text left out **before and after** the label is checked as well as the cuts in it; a part must start and end on a word boundary; a label under three characters is rejected. A dropped negation, condition or number is a **review** flag, not a rejection. A dropped role is still not detected. |
+| 8 | Spec 02 A4: Retry | The card offers Retry on **every** failure (AIS-13); a failure a repeat may not fix (a rejected key) adds "A repeat may fail the same way until the cause is fixed." Nothing performs a retry yet (each module's start route does, in M4). *(The first build withheld Retry for such failures; the spec says no exception, so it was changed at the close-out.)* |
+| 9 | My plan: fail an unreadable reply "unit by unit" | A reply that is not JSON, or has a problem outside its units, fails the run; a unit that does not fit is rejected on its own (decision 4). |
+| 10 | `label_is_substring_of_cited_unit` | Beyond the spec: text left out **before and after** the label is checked as well as the cuts in it; a part must start and end on a word boundary; a label under three characters is rejected. A dropped negation, condition or number is a **review** flag, not a rejection. A dropped role is still not detected. `order_source_present` also returns a **review** flag, not a rejection, for an order whose cited unit has no sequence word, numbering or connector (a transcribed diagram can state an order without one). A review flag now adds a warning to the run ("N point(s) passed their checks but were flagged for a person to review."). |
 | 11 | `words_ok` | Beyond the spec: a quote under ten normalised characters is refused, like `quote_ok`. |
 | 12 | `one_parent` | A live unit with no level 3 passes if it gives a reason (the `p06` schema and DIS-17). A unit imported from the reference data is exempt (M2 gap 22, ruling B), and a test pins both sides. |
 
@@ -80,6 +80,33 @@ Labels: [F] fact, with its source | [P] proposal, not agreed | [U] unknown.
 
 **`code-reviewer`, 5 Major, 12 Minor.** Fixed: the call log could not tie a line to one run; `account()` could count a unit verified when no verifier ran or after the reply failed a whole-reply check; "kept" came from counts; the committed tests needed uncommitted prompt files (the drafts are now committed **unchanged**, `507a351`, because the loader tests read them); step labels could reverse their quote's meaning with no flag; the closing-tag guard was bypassed by whitespace; an input the template never places was required (so `p02.transcribe_page` could not be rendered); an explicit profile was not checked for placeholders; `RunContext` updates were not atomic; `update` was public; a reason built from model text was uncapped; Cancel lost keyboard focus and its status text was not announced; a skipped vision step counted as a pass; `reduce_schema` missed `oneOf` and other keywords and a type of only `null`; the default excluded terms missed a plural and a hyphen; an order edge's own step was never checked; a thread that cannot start left the initiative busy; weak tests and an assertion that could print page text. **Not changed:** a run folder left behind if its first write fails (listed as unreadable, harmless); the narrow race between the "is a run active" check and the delete (a run that starts in it ends "storage"); flag text is capped and documented as not checked against the document; run files are rewritten whole (as above); HTTP 408 not retried (decision 5).
 
+## 5a. Close-out review (`/review-milestone M3`, 21 Nov) and what became of each finding
+
+The gate passed with the goldens run. The code-reviewer and spec-conformance agents then found no blocker; Nethaji asked for the bugs to be fixed and everything committed.
+
+**Fixed** (each with a test that fails without the fix):
+- A failed call-log write is now a warning on the run (AIS-20, AIS-22).
+- `RunStore` wrote its snapshot outside its lock, so two calls at once could drop a line of the audit trail and misorder the replay. It now writes inside the lock, keeps entries in call order, and a replay refuses a request and reply that do not pair (AIS-14, AIS-21).
+- `account()` and `keep_result()` could report verified or kept with no verifier behind them: a prompt naming only `schema_valid` is refused at load, an unbuilt verifier is refused before the call, and `keep_result` refuses more units than were verified (AIS-08).
+- A schema-invalid unit failed the whole reply; a stage can now sort units with `require_units` (AIS-07).
+- The embedded-instruction warning said "ignored", which is the model's own claim; it now says what is known. A review flag now surfaces as a warning.
+- Retry is offered on every failure, as AIS-13 says; a failure a repeat may not fix says so.
+- The stage list announced only the changed word; it now announces the stage name and its new word.
+- `Panel` dropped an `aside` given without a title; the type now refuses it.
+- NaN and Infinity were accepted as JSON; the total size of images in one request is capped; the config setting for the longest retry wait has tests; six tests that named no story now do; the registry helpers are used by a report command and their test claims are true.
+- This record's wrong claims: the phase header does exist; Refine is not "M6 or later"; the card does not take a run record as it comes from the backend; "lock-safe" was not true of the audit files.
+- The comparison now lists the title and stage-name colour (`#3d3d3a` for the prototype's black).
+
+**Not changed, with reasons**
+- **The Cancel button's colour, weight and radius.** It is the library's `Button` on every screen since M1. A question for you and the Designer.
+- **The `quote_ok` acceptance and `EU-1A-083-01`** (section 6, items 1 and 2).
+- **Released prompt versions are not checked for edits**, and the prompts' own `tests/` run nowhere; seven prompts have no `planted_faults.json`. Prompts are yours (rule 5a); a hash lock file for released versions needs a decision from you.
+- **Nothing starts a replay or performs a Retry, and there is no frontend runs client.** That needs the first start route (M4).
+- **`LIVE_AI_ON_REFERENCE_DATA` defaults to false**, where spec 00 shows true. False is the safer default (no live call on the fallback data until it is switched on); the spec's value is yours to confirm.
+- **`ran` is declared by the stage.** A helper that records what a verifier ran is proposed for M4, with the first real pipeline.
+- **`jsonschema` brings four dependencies** (attrs, jsonschema-specifications, referencing, rpds-py). The project pins top-level packages only and lets pip resolve the rest, so they are not pinned; all four are MIT (read from installed metadata), and `backend/requirements.txt` now says so.
+- **A cancel that lands with no later checkpoint ends as completed** with `cancel_requested_at` set. That is honest, and the test of the race uses a stand-in.
+
 ## 6. Spec issues and decisions for Nethaji (nothing was guessed; nothing was edited)
 
 1. **Spec 09 M3 acceptance** (section 4): accept "`quote_ok` or `words_ok`" and the one short quote, or change the rule.
@@ -92,8 +119,8 @@ Labels: [F] fact, with its source | [P] proposal, not agreed | [U] unknown.
 8. **PyMuPDF is AGPL or commercial.** CLAUDE.md names it for pages and M5 needs page images (AIS-17). That is a licence decision for you before M5.
 9. **`AIS-22` stays Partial**: `ANTHROPIC_ORG_LABEL`, `ANTHROPIC_KEY_ALIAS` and `TRAINING_USE_BLOCKED_CONFIRMED` are unset, so the log reads "Not recorded" for them until you set them.
 10. **The Cancel button** (library `Button`): purple `#5F1EBE`, weight 500, radius 8, where the prototype's is deep purple `#411482`, weight 700, radius 6. It has been so since M1. Not changed, because it would change every screen. A question for you and the Designer.
-11. **Missing since M2:** the screen phase header (FND-03) has no component (`PhaseBar` became "Where They Are").
-12. **The spec edits in the working tree** (02, 04, 05, 06, 09, 10, README) are yours and remain uncommitted. The prompt drafts were committed unchanged so the tests are reproducible; revert that commit if you would rather commit them yourself.
+11. **The phase header exists.** An earlier version of this record said FND-03's phase header had no component. That was wrong: `frontend/src/shell/PhaseBar.tsx` (title, status chip, progress strip, the Live or Reference run badge, Download) was built in M1, is exported from the shell, and has tests and catalogue entries. It is used on no screen yet, so the staged card's page (M4) can use it.
+12. **The spec edits** (02, 04, 05, 06, 09, 10, README) are yours; at your request they were committed as written in `328d691`, with no change of wording. M3 was built against them (19 prompts, the extra verifiers, engagement profiles). The prompt drafts were committed in `507a351` so the tests are reproducible. **That commit also changed five files that already existed** (`prompts/README.md`, `_shared/profiles/default/v1.md`, `p04.generate_capability_map` `prompt.md` and `meta.json`, and `registry.json`), because they differed in the working tree: they were not written by me (rule 5a), but please confirm they are your edits.
 13. **Interaction with Home**: an initiative with a run in progress cannot be deleted from Home; the message says why. M2's Home screen is otherwise unchanged.
 
 ## 7. Coverage matrix (Full, Partial, Not covered)
@@ -106,19 +133,19 @@ Labels: [F] fact, with its source | [P] proposal, not agreed | [U] unknown.
 | AIS-03 | Full | The policy of decision 5. |
 | AIS-05 | Partial | Loader, registry, pinning and the changelog check are tested. An edit to a released version is not detected, and the prompts' `tests/` files are not run (item 7). |
 | AIS-06 | Partial | Delimited data, the closing-tag guard, the flag recorded, the rule present in every prompt: tested. "Not followed" is shown only by the live smoke step, which is outside the gate. "The page is flagged": a flag has no page (M5). |
-| AIS-07 | Full | Run-level failure (decision 4). |
-| AIS-08 | Full for what is built | Counts computed by code; fails closed. The 62 unbuilt verifiers stop a real pipeline until they exist (decision 3). |
+| AIS-07 | Full | A unit that does not fit is rejected on its own; a reply that is not JSON, or has a problem outside its units, fails the run (decision 4). NaN and Infinity are refused as not JSON. |
+| AIS-08 | Full for what is built | Counts computed by code; fails closed, before the call. The 62 unbuilt verifiers stop a real pipeline until they exist (decision 3). `ran` is still declared by the stage, not recorded by running the verifier: a stage can lie about it. A verifier helper that records what it ran is proposed for M4. |
 | AIS-09, 10 | Full | A planted fault for every built verifier, and on the real text. |
 | AIS-11 | Partial | The backend, the routes and `RunCard` are tested. No screen or client wires them (M4). |
 | AIS-12 | Full for the record; the screen is Partial | All four end states, cancel at a safe point, cancel racing the end. |
-| AIS-13 | Partial | The failure names what failed and what was kept. Retry is a button and nothing performs one (M4). |
+| AIS-13 | Partial | The failure names what failed and what was kept, and every failure offers Retry. Retry is a button and nothing performs one (M4). |
 | AIS-14 | Partial | A replay never calls the gateway and never starts by itself. No user action offers one, and no recording exists. |
 | AIS-15 to 19 | Not M3 | Document processing and Refine with AI (M5 onward). |
-| AIS-20 | Full | One line per attempt. |
-| AIS-21 | Full | Prompts and replies stored under the run. |
+| AIS-20 | Full | One line per attempt. A call whose line could not be written is a warning on the run. |
+| AIS-21 | Full | Prompts and replies stored under the run, written in call order under a lock, so two calls at once lose and misorder nothing. |
 | AIS-22 | Partial | Item 9. |
 | REF-09, R4 scenario 2 | Full | A live run on the reference initiative changes only `runs/` and the updated time; the switch works; a hand-removed folder loads again without the runs. |
-| R4 scenario 1 (Refine) | Not covered | M6 or later. |
+| R4 scenario 1 (Refine) | Not covered | Refine with AI arrives with the first module that offers it (Frame, M4: FRM-16). |
 | A1 | Full | |
 | A2 | Full | |
 | A3 | Backend Full; the screen Partial | The card is tested alone; no screen shows it (M4). |
@@ -141,6 +168,6 @@ Labels: [F] fact, with its source | [P] proposal, not agreed | [U] unknown.
 
 **Missing:** the Designer's review of the card and its undrawn states; Nethaji's sign-off; a page-level check of the 191 units of 1A (no real PDF); the prompts' own `tests/` run; any screen that shows a run; the PyMuPDF licence decision; the three `.env` values for AIS-22.
 
-**Assumptions** [P]: decisions 1 to 9 in section 2; that pypdf's extraction is a fair stand-in for the extractor the reference data was checked with; that a run is driven by one thread (the context is lock-safe for parallel calls but that was not stress-tested).
+**Assumptions** [P]: decisions 1 to 9 in section 2; that pypdf's extraction is a fair stand-in for the extractor the reference data was checked with; that a run is driven by one thread. Parallel calls within a run are now safe for the record and the audit files (a test overtakes a slow writer), but no pipeline calls in parallel yet, so that has not been exercised end to end.
 
 **Open items:** sections 6 and 8.
