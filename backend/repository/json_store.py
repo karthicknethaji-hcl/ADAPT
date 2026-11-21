@@ -28,10 +28,17 @@ from typing import Final
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from app.actor import LOCAL_ACTOR
-from repository.atomic import read_json, write_json_atomically
+from repository.atomic import (
+    read_json,
+    remove_tree_with_retries,
+    rename_with_retries,
+    write_bytes_atomically,
+    write_json_atomically,
+)
 from repository.clock import Clock, utc_now
 from repository.errors import (
     DataFolderUnreadable,
+    DeleteFailed,
     DuplicateUnit,
     InvalidRecord,
     KindMismatch,
@@ -432,3 +439,59 @@ class JsonFileRepository:
             self.get_initiative(initiative_id)
             self._write_units(initiative_id, kind, units)
             self._touch(initiative_id)
+
+    # --- records, uploads, deletion -----------------------------------------------------------
+
+    def read_records(self, initiative_id: str, name: str) -> JsonValue:
+        path = self._layout.records_file(initiative_id, name)
+        self.get_initiative(initiative_id)  # a missing initiative is an error, not "no records"
+        return self._read_json(path, "records", name)
+
+    def write_records(self, initiative_id: str, name: str, data: JsonValue) -> None:
+        _refuse_write_inside_a_change()
+        path = self._layout.records_file(initiative_id, name)
+        with _lock_for(path):
+            self.get_initiative(initiative_id)
+            self._write(path, data)
+            self._touch(initiative_id)
+
+    def write_upload(
+        self, initiative_id: str, filename: str, data: bytes, *, subfolder: str | None = None
+    ) -> None:
+        _refuse_write_inside_a_change()
+        path = self._layout.upload_file(initiative_id, filename, subfolder)
+        with _lock_for(path):
+            self.get_initiative(initiative_id)
+            write_bytes_atomically(path, data, display=self._layout.display(path))
+            self._touch(initiative_id)
+
+    def delete_initiative(self, initiative_id: str) -> str | None:
+        _refuse_write_inside_a_change()
+        directory = self._layout.initiative_dir(initiative_id)
+        with _lock_for(self._layout.initiative_file(initiative_id)):
+            if not directory.is_dir():
+                raise RecordNotFound("initiative", initiative_id)
+            aside = self._move_aside(directory, initiative_id)
+        # The initiative is already gone from every listing. What is left to do is clean-up, and
+        # a file a scanner is holding open only delays it until the app next starts.
+        if remove_tree_with_retries(aside):
+            return None
+        return self._layout.display(aside)
+
+    def _move_aside(self, directory: Path, initiative_id: str) -> Path:
+        """Move the folder to staging in one rename, so it is never listed half deleted."""
+        display = self._layout.display(directory)
+        try:
+            staging = self._layout.staging_root()
+            staging.mkdir(parents=True, exist_ok=True)
+            aside = staging / f"removed-{initiative_id}-{secrets.token_hex(4)}"
+            rename_with_retries(directory, aside)
+        except PermissionError:
+            raise DeleteFailed(
+                display, "another program is holding a file in it open", retryable=True
+            ) from None
+        except OSError as error:
+            raise DeleteFailed(
+                display, error.strerror or type(error).__name__, retryable=False
+            ) from None
+        return aside

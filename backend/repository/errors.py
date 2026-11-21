@@ -64,6 +64,30 @@ class WriteFailed(RepositoryError):
         self.kept = kept
 
 
+class DeleteFailed(RepositoryError):
+    """An initiative could not be removed. Nothing was removed: it is still listed and readable."""
+
+    def __init__(self, path: str, reason: str, *, retryable: bool) -> None:
+        advice = "Retrying may work." if retryable else "Retrying will not help until it is fixed."
+        super().__init__(
+            f"{path} could not be deleted: {reason}. Nothing was removed and the initiative is "
+            f"unchanged. {advice}"
+        )
+        self.path = path
+        self.reason = reason
+        self.retryable = retryable
+
+
+class LoaderBusy(RepositoryError):
+    """Another load already holds the loader lock. This one did nothing."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The reference data is already being loaded by another start of the app. "
+            "This start did nothing. Wait for that one to finish."
+        )
+
+
 class InvalidRecord(RepositoryError):
     """A record built in memory does not fit its shape, so it was not written."""
 

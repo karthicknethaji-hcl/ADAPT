@@ -6,6 +6,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from pydantic import JsonValue
+
 from repository.models import InitiativeRecord, Unit
 
 
@@ -79,4 +81,29 @@ class Repository(Protocol):
 
     def replace_units(self, initiative_id: str, kind: str, units: Sequence[Unit]) -> None:
         """Replace every unit of one kind, in the order given. Touches updated_at."""
+        ...
+
+    def read_records(self, initiative_id: str, name: str) -> JsonValue:
+        """A structural record file, stored as recorded (M2 change request, decision D2).
+        Raises UnsafeIdentifier, RecordNotFound (no initiative, or no such file) or
+        RecordUnreadable."""
+        ...
+
+    def write_records(self, initiative_id: str, name: str, data: JsonValue) -> None:
+        """Replace a records file atomically. Touches updated_at."""
+        ...
+
+    def write_upload(
+        self, initiative_id: str, filename: str, data: bytes, *, subfolder: str | None = None
+    ) -> None:
+        """Store a source file or a page image under the initiative's uploads folder, atomically.
+        Touches updated_at."""
+        ...
+
+    def delete_initiative(self, initiative_id: str) -> str | None:
+        """Remove the initiative and everything under it, uploads included (spec 03 HOM-11).
+        The folder is moved aside in one step, so the initiative disappears at once and is never
+        listed half deleted. Returns None when everything was removed, or the name of what could
+        not be removed yet (it is removed when the app next starts). Raises UnsafeIdentifier,
+        RecordNotFound or DeleteFailed (the move failed: nothing was removed)."""
         ...

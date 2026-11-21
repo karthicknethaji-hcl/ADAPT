@@ -20,8 +20,11 @@ turned into null on the next write.
 import json
 import math
 import os
+import shutil
+import stat
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -72,6 +75,12 @@ def write_json_atomically(path: Path, data: JsonValue, *, display: str) -> None:
         ) from None
     except RecursionError:
         raise WriteFailed(display, "the record is nested too deeply", retryable=False) from None
+    write_bytes_atomically(path, payload, display=display)
+
+
+def write_bytes_atomically(path: Path, payload: bytes, *, display: str) -> None:
+    """Write bytes to path atomically: a temporary file in the same folder, fsynced, then renamed
+    over the target. The previous file, if there was one, is intact if this fails."""
     temporary: Path | None = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,6 +102,46 @@ def write_json_atomically(path: Path, data: JsonValue, *, display: str) -> None:
         raise WriteFailed(
             display, error.strerror or type(error).__name__, retryable=False
         ) from None
+
+
+def remove_tree_with_retries(path: Path) -> bool:
+    """Remove a folder and everything in it. A read-only file is made writable and retried, and a
+    sharing violation (a virus scanner or an indexer holding a file) is retried a few times.
+    True if the folder is gone. It never raises: the caller says what is left."""
+
+    def make_writable_and_retry(
+        function: Callable[..., object], target: str, error: BaseException
+    ) -> None:
+        if not isinstance(error, PermissionError):
+            raise error
+        Path(target).chmod(stat.S_IWRITE)
+        function(target)
+
+    for attempt in range(1, REPLACE_ATTEMPTS + 1):
+        try:
+            shutil.rmtree(path, onexc=make_writable_and_retry)
+        except OSError:
+            if attempt == REPLACE_ATTEMPTS:
+                break
+            time.sleep(REPLACE_RETRY_SECONDS)
+        else:
+            break
+    return not path.exists()
+
+
+def rename_with_retries(source: Path, target: Path) -> None:
+    """Rename a folder. The target must not exist. On Windows a rename raises PermissionError while
+    another program has something inside the folder open, so it is retried a few times, then the
+    last error is raised."""
+    for attempt in range(1, REPLACE_ATTEMPTS + 1):
+        try:
+            source.rename(target)
+        except PermissionError:
+            if attempt == REPLACE_ATTEMPTS:
+                raise
+            time.sleep(REPLACE_RETRY_SECONDS)
+        else:
+            return
 
 
 def _replace_with_retries(temporary: Path, target: Path, display: str) -> None:

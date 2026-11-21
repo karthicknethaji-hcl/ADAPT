@@ -9,9 +9,16 @@ Identifiers become folder and file names, so they are checked before any path is
 - Every built path is resolved and must stay inside the resolved data folder, which also stops a
   junction or symbolic link inside it from leading out.
 
-Storage layout (spec 01 section 6):
+Storage layout (spec 01 section 6; records, uploads and staging added in M2):
     <data>/initiatives/<ini-id>/initiative.json
     <data>/initiatives/<ini-id>/units/<kind>.json
+    <data>/initiatives/<ini-id>/records/<name>.json     structural records, stored as recorded
+    <data>/initiatives/<ini-id>/uploads/<file>          source files
+    <data>/initiatives/<ini-id>/uploads/<subfolder>/<file>   for example page images
+    <data>/staging/                                     a load in progress, or a deletion
+
+Staging is OUTSIDE initiatives/ on purpose: the repository lists every folder under initiatives/,
+including one whose name is not an initiative id, as unreadable.
 """
 
 import re
@@ -25,6 +32,10 @@ KIND_PATTERN: Final = re.compile(r"[a-z][a-z0-9_]{0,63}")
 # Ids in the specs are STEP-0001, REQ-001, SD-01, DF-01 and QA#12. They are never path parts, but
 # they will appear in URLs, so separators, spaces and control characters are refused.
 UNIT_ID_PATTERN: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._#-]{0,127}")
+
+# A file under uploads/. Letters, digits, dots, hyphens and underscores only, so a name taken from
+# a source file cannot carry a separator, a space or a control character into a path.
+UPLOAD_NAME_PATTERN: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 
 RESERVED_NAMES: Final = frozenset(
     {"con", "prn", "aux", "nul"}
@@ -57,6 +68,42 @@ def unit_id_problem(value: object) -> str | None:
     if not isinstance(value, str) or not UNIT_ID_PATTERN.fullmatch(value):
         return "it must be 1 to 128 letters, digits, dots, hyphens, underscores or #"
     return None
+
+
+def upload_name_problem(value: object) -> str | None:
+    if not isinstance(value, str) or not UPLOAD_NAME_PATTERN.fullmatch(value):
+        return (
+            "it must be 1 to 128 letters, digits, dots, hyphens or underscores, "
+            "starting with a letter or digit"
+        )
+    if value.endswith("."):
+        return "it must not end with a dot, which Windows drops"
+    if is_reserved_name(value):
+        return "it is a reserved Windows device name"
+    return None
+
+
+def check_record_name(value: object) -> str:
+    """A records file name follows the same slug rule as a unit kind."""
+    problem = kind_problem(value)
+    if problem is not None or not isinstance(value, str):
+        raise UnsafeIdentifier("record name", problem or "it must be text")
+    return value
+
+
+def check_upload_name(value: object) -> str:
+    problem = upload_name_problem(value)
+    if problem is not None or not isinstance(value, str):
+        raise UnsafeIdentifier("upload file name", problem or "it must be text")
+    return value
+
+
+def check_upload_subfolder(value: object) -> str:
+    """An uploads subfolder follows the slug rule too (for example pages)."""
+    problem = kind_problem(value)
+    if problem is not None or not isinstance(value, str):
+        raise UnsafeIdentifier("uploads subfolder", problem or "it must be text")
+    return value
 
 
 def check_initiative_id(value: object) -> str:
@@ -134,3 +181,19 @@ class DataLayout:
     def units_file(self, initiative_id: str, kind: str) -> Path:
         directory = self.initiative_dir(initiative_id) / "units"
         return self._inside(directory / f"{check_kind(kind)}.json")
+
+    def records_file(self, initiative_id: str, name: str) -> Path:
+        directory = self.initiative_dir(initiative_id) / "records"
+        return self._inside(directory / f"{check_record_name(name)}.json")
+
+    def uploads_dir(self, initiative_id: str, subfolder: str | None = None) -> Path:
+        base = self.initiative_dir(initiative_id) / "uploads"
+        return self._inside(base if subfolder is None else base / check_upload_subfolder(subfolder))
+
+    def upload_file(self, initiative_id: str, filename: str, subfolder: str | None = None) -> Path:
+        return self._inside(
+            self.uploads_dir(initiative_id, subfolder) / check_upload_name(filename)
+        )
+
+    def staging_root(self) -> Path:
+        return self._inside(self.root / "staging")
