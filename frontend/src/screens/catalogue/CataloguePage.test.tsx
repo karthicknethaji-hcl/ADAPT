@@ -44,6 +44,12 @@ const REQUIRED_STATES: Record<string, string[]> = {
     "Five phases",
   ],
   badge: ["reference", "live", "illustrative", "synthetic"],
+  stages: ["Mid-run, as the prototype draws it", "Every state"],
+  run: [
+    "Running, live",
+    "Running, a reference run, worded as the prototype words it",
+    "With counts, some not recorded",
+  ],
   card: [
     "Card",
     "Initiative card, no phase recorded",

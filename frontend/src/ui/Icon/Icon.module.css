@@ -4,6 +4,11 @@
   vertical-align: middle;
 }
 
+.sm {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
 .md {
   width: var(--size-icon);
   height: var(--size-icon);

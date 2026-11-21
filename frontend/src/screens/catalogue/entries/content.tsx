@@ -19,13 +19,17 @@ import {
   ProgressBar,
   ProgressStrip,
   ReviewActions,
+  RunCard,
   RowButton,
+  StageList,
   StatTile,
   Text,
   type BannerVariant,
   type Column,
   type PhaseStates,
   type ReviewState,
+  type StageItem,
+  type StageStatus,
   type StepState,
 } from "../../../ui";
 import type { CatalogueEntry } from "../types";
@@ -95,6 +99,27 @@ const card = (overrides: Partial<Parameters<typeof InitiativeCard>[0]> = {}) => 
     {...overrides}
   />
 );
+
+// The prototype's own stage names (synthetic), for the run entries.
+const GENERATION_STAGES = [
+  "Reading what you wrote",
+  "Choosing a way to structure the industry",
+  "Building the value chain",
+  "Adding capabilities and sub-capabilities",
+  "Checking the structure",
+];
+
+function stagesAt(current: number, last: StageStatus = "in_progress"): StageItem[] {
+  return GENERATION_STAGES.map((name, index) => {
+    if (index < current) return { name, status: "done" as const };
+    if (index === current) return { name, status: last };
+    return { name, status: last === "in_progress" ? ("waiting" as const) : ("not_run" as const) };
+  });
+}
+
+const RUN_DETAIL = "The map is built in stages, then checked.";
+const RUN_TITLE = "Generating Your Capability Map";
+const PROPOSED = "proposed, not approved";
 
 export const CONTENT_ENTRIES: CatalogueEntry[] = [
   {
@@ -232,6 +257,14 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         render: () => (
           <Panel title="Surface panel" tone="surface">
             <Text>Content.</Text>
+          </Panel>
+        ),
+      },
+      {
+        name: "A roomy panel with a badge beside its heading",
+        render: () => (
+          <Panel title="Roomy panel" size="roomy" aside={<Badge kind="live" />}>
+            <Text>The staged-progress card uses this padding, as the prototype does.</Text>
           </Panel>
         ),
       },
@@ -598,6 +631,180 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
       {
         name: "A verifier rejected the unit",
         render: () => <ReviewActions review="not_reviewed" failedVerifier />,
+      },
+    ],
+  },
+  {
+    id: "stages",
+    title: "StageList",
+    covers: ["StageList"],
+    description:
+      "The named steps of a run, each with a marker and one word at the right. Waiting, In progress and Done are drawn by the prototype. Failed, Stopped and Not run are not in the prototype: they are proposed, not approved, and wait for the Designer. The state is always a word, never only a colour.",
+    states: [
+      {
+        name: "Mid-run, as the prototype draws it",
+        render: () => <StageList label="Progress of this run" stages={stagesAt(3)} />,
+      },
+      {
+        name: "Every state",
+        render: () => (
+          <StageList
+            label="Every state of a stage"
+            stages={(
+              ["waiting", "in_progress", "done", "failed", "stopped", "not_run"] as const
+            ).map((status) => ({ name: `A stage that is ${status.replace("_", " ")}`, status }))}
+          />
+        ),
+      },
+      {
+        name: `A failed run (${PROPOSED})`,
+        render: () => <StageList label="Progress of a failed run" stages={stagesAt(3, "failed")} />,
+      },
+    ],
+  },
+  {
+    id: "run",
+    title: "RunCard",
+    covers: ["RunCard"],
+    description:
+      "The staged-progress card, as the prototype draws it for a map being generated and an as-is assessment: a title, one line, the named stages and Cancel, in a card at most 720 px wide. Added to the prototype, each for a rule: the Live or Reference run badge (FND-07), a line that speaks of a replay only when it is one (AIS-14), and the counts (AIS-11). The states the prototype does not draw (cancelling, failed, partial, cancelled, completed with a warning) are proposed, not approved, and wait for the Designer.",
+    states: [
+      {
+        name: "Running, live",
+        render: () => (
+          <RunCard
+            title={RUN_TITLE}
+            detail={RUN_DETAIL}
+            mode="live"
+            status="running"
+            stages={stagesAt(3)}
+            onCancel={() => {}}
+          />
+        ),
+      },
+      {
+        name: "Running, a reference run, worded as the prototype words it",
+        render: () => (
+          <RunCard
+            title={RUN_TITLE}
+            detail={RUN_DETAIL}
+            mode="reference"
+            status="running"
+            stages={stagesAt(3)}
+            onCancel={() => {}}
+          />
+        ),
+      },
+      {
+        name: "With counts, some not recorded",
+        render: () => (
+          <RunCard
+            title="Running the As-Is Assessment"
+            detail="Each step is checked against its source page."
+            mode="live"
+            status="running"
+            stages={stagesAt(1)}
+            counts={{ proposed: 12, verified: null, rejected: null }}
+            onCancel={() => {}}
+          />
+        ),
+      },
+      {
+        name: `Cancelling (${PROPOSED})`,
+        render: () => (
+          <RunCard
+            title={RUN_TITLE}
+            detail={RUN_DETAIL}
+            mode="live"
+            status="cancelling"
+            stages={stagesAt(3)}
+          />
+        ),
+      },
+      {
+        name: `Failed, with Retry and Open reference data (${PROPOSED})`,
+        render: () => (
+          <RunCard
+            title={RUN_TITLE}
+            detail={RUN_DETAIL}
+            mode="live"
+            status="failed"
+            stages={stagesAt(3, "failed")}
+            error={{
+              message: "No reply within the configured time.",
+              kept: "No unit was kept.",
+              retryable: true,
+            }}
+            onRetry={() => {}}
+            onOpenReference={() => {}}
+          />
+        ),
+      },
+      {
+        name: `Failed, Retry cannot help (${PROPOSED})`,
+        render: () => (
+          <RunCard
+            title={RUN_TITLE}
+            detail={RUN_DETAIL}
+            mode="live"
+            status="failed"
+            stages={stagesAt(1, "failed")}
+            error={{
+              message: "The API rejected the credentials.",
+              kept: "No unit was kept.",
+              retryable: false,
+            }}
+            onRetry={() => {}}
+            onOpenReference={() => {}}
+          />
+        ),
+      },
+      {
+        name: `Partial after Cancel (${PROPOSED})`,
+        render: () => (
+          <RunCard
+            title="Running the As-Is Assessment"
+            detail="Each step is checked against its source page."
+            mode="live"
+            status="partial"
+            stages={[
+              { name: "Reading the documents", status: "done" },
+              { name: "Extracting steps and roles", status: "stopped" },
+              { name: "Building the process map", status: "not_run" },
+            ]}
+            counts={{ proposed: 14, verified: 12, rejected: 2 }}
+            keptText="12 verified unit(s) were kept."
+          />
+        ),
+      },
+      {
+        name: `Cancelled, nothing kept (${PROPOSED})`,
+        render: () => (
+          <RunCard
+            title={RUN_TITLE}
+            detail={RUN_DETAIL}
+            mode="live"
+            status="cancelled"
+            stages={stagesAt(1, "stopped")}
+          />
+        ),
+      },
+      {
+        name: `Completed with a warning (${PROPOSED})`,
+        render: () => (
+          <RunCard
+            title="Running the As-Is Assessment"
+            detail="Each step is checked against its source page."
+            mode="live"
+            status="completed"
+            stages={GENERATION_STAGES.slice(0, 3).map((name) => ({
+              name,
+              status: "done" as const,
+            }))}
+            counts={{ proposed: 3, verified: 0, rejected: 3 }}
+            warnings={["Every unit was rejected, so none was kept."]}
+          />
+        ),
       },
     ],
   },

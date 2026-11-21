@@ -57,6 +57,9 @@
   --size-control-min: 44px;
   --size-icon: 20px;
   --size-icon-lg: 28px;
+  --size-icon-sm: 14px;
+  --size-step-marker: 24px;
+  --size-run-card-max: 720px;
   --size-avatar: 36px;
   --size-content-max: 1200px;
   --size-menu-min: 220px;

@@ -78,7 +78,7 @@ interface IconProps {
   name: IconName;
   /** Give a label only when the icon stands alone. Beside text it is decorative. */
   label?: string;
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
 }
 
 export function Icon({ name, label, size = "md" }: IconProps) {

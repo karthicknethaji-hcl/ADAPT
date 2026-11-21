@@ -1,0 +1,65 @@
+/* The prototype's staged list: a row is the marker, the stage name and, at the right, one word. Rows
+   are ruled with a hairline in the panel border colour. The row padding is the prototype's 10 px,
+   set to the nearest step of the space scale (12 px). */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.name {
+  flex: 1 1 auto;
+}
+
+.state {
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+.marker {
+  display: inline-flex;
+  flex: 0 0 var(--size-step-marker);
+  align-items: center;
+  justify-content: center;
+  width: var(--size-step-marker);
+  height: var(--size-step-marker);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-muted);
+  border-radius: var(--radius-full);
+}
+
+/* Done: a teal edge and a teal check. */
+.done {
+  color: var(--color-teal);
+  border-color: var(--color-teal);
+}
+
+/* In progress: a solid purple disc with the number in white. */
+.in_progress {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border-color: var(--color-purple);
+}
+
+/* Proposed, not drawn by the prototype. Failed is a red edge and a cross; a stage the user stopped
+   has a dashed edge; a stage that did not run looks like one still waiting, and its word says
+   "Not run". Each says its state in words beside it. */
+.failed {
+  color: var(--color-red);
+  border-color: var(--color-red);
+}
+
+.stopped {
+  border-style: dashed;
+}
