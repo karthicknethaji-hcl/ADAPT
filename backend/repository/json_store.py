@@ -58,8 +58,11 @@ from repository.interface import (
 from repository.models import SCHEMA_VERSION, InitiativeRecord, Unit
 from repository.paths import (
     INITIATIVE_ID_PATTERN,
+    RUN_ID_PATTERN,
     DataLayout,
     check_kind,
+    check_run_file,
+    check_run_id,
     check_unit_id,
 )
 
@@ -484,6 +487,66 @@ class JsonFileRepository:
             self.get_initiative(initiative_id)
             self._write(path, data)
             self._touch(initiative_id)
+
+    # --- runs (M3) ----------------------------------------------------------------------------
+
+    def create_run(self, initiative_id: str) -> str:
+        _refuse_write_inside_a_change()
+        runs = self._layout.runs_dir(initiative_id)
+        with self._writing(initiative_id, runs):
+            self.get_initiative(initiative_id)
+            number = max((int(run_id[4:]) for run_id in self._run_ids(runs)), default=0) + 1
+            run_id = f"run-{number:04d}"
+            folder = self._layout.run_dir(initiative_id, run_id)
+            try:
+                folder.mkdir(parents=True, exist_ok=False)
+            except OSError as error:
+                raise WriteFailed(
+                    self._layout.display(folder),
+                    error.strerror or type(error).__name__,
+                    retryable=False,
+                ) from None
+            return run_id
+
+    def list_runs(self, initiative_id: str) -> list[str]:
+        runs = self._layout.runs_dir(initiative_id)
+        self.get_initiative(initiative_id)  # a missing initiative is an error, not "no runs"
+        return self._run_ids(runs)
+
+    def _run_ids(self, runs: Path) -> list[str]:
+        try:
+            names = [entry.name for entry in runs.iterdir() if entry.is_dir()]
+        except FileNotFoundError:
+            return []
+        except OSError as error:
+            raise RecordUnreadable(
+                self._layout.display(runs), error.strerror or type(error).__name__
+            ) from None
+        return sorted(name for name in names if RUN_ID_PATTERN.fullmatch(name))
+
+    def read_run_file(self, initiative_id: str, run_id: str, name: str) -> JsonValue:
+        path = self._layout.run_file(initiative_id, check_run_id(run_id), check_run_file(name))
+        self.get_initiative(initiative_id)
+        return self._read_json(path, "run file", f"{run_id}/{name}")
+
+    def write_run_file(
+        self,
+        initiative_id: str,
+        run_id: str,
+        name: str,
+        data: JsonValue,
+        *,
+        touch: bool = False,
+    ) -> None:
+        _refuse_write_inside_a_change()
+        path = self._layout.run_file(initiative_id, check_run_id(run_id), check_run_file(name))
+        with self._writing(initiative_id, path):
+            self.get_initiative(initiative_id)
+            if not path.parent.is_dir():
+                raise RecordNotFound("run", run_id)
+            self._write(path, data)
+            if touch:
+                self._touch(initiative_id)
 
     def write_upload(
         self, initiative_id: str, filename: str, data: bytes, *, subfolder: str | None = None

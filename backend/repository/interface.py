@@ -93,6 +93,37 @@ class Repository(Protocol):
         """Replace a records file atomically. Touches updated_at."""
         ...
 
+    def create_run(self, initiative_id: str) -> str:
+        """Reserve the next run id of the initiative (run-0001, run-0002, ...) and make its folder.
+        Two callers never get the same id. Raises UnsafeIdentifier, RecordNotFound (no such
+        initiative), RecordUnreadable or WriteFailed."""
+        ...
+
+    def list_runs(self, initiative_id: str) -> list[str]:
+        """The run ids of the initiative, oldest first. None yet returns an empty list. Raises
+        UnsafeIdentifier or RecordNotFound (no such initiative)."""
+        ...
+
+    def read_run_file(self, initiative_id: str, run_id: str, name: str) -> JsonValue:
+        """One file of a run (run, request, response or result). Raises UnsafeIdentifier,
+        RecordNotFound (no initiative, no run or no such file) or RecordUnreadable."""
+        ...
+
+    def write_run_file(
+        self,
+        initiative_id: str,
+        run_id: str,
+        name: str,
+        data: JsonValue,
+        *,
+        touch: bool = False,
+    ) -> None:
+        """Replace a file of an existing run atomically. The initiative's updated_at is touched
+        only when `touch` is true: a run writes its record at every stage, and that is not a change
+        to the initiative until the run ends. Raises RecordNotFound when the initiative or the run
+        is gone (for example the initiative was deleted meanwhile)."""
+        ...
+
     def write_upload(
         self, initiative_id: str, filename: str, data: bytes, *, subfolder: str | None = None
     ) -> None:

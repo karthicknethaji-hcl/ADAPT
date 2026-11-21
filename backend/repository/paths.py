@@ -15,6 +15,7 @@ Storage layout (spec 01 section 6; records, uploads and staging added in M2):
     <data>/initiatives/<ini-id>/records/<name>.json     structural records, stored as recorded
     <data>/initiatives/<ini-id>/uploads/<file>          source files
     <data>/initiatives/<ini-id>/uploads/<subfolder>/<file>   for example page images
+    <data>/initiatives/<ini-id>/runs/<run-id>/<name>.json    a run record and what it kept (M3)
     <data>/staging/                                     a load in progress, or a deletion
     <data>/cache/<name>.json                            derived files, always rebuildable
 
@@ -37,6 +38,11 @@ UNIT_ID_PATTERN: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._#-]{0,127}")
 # A file under uploads/. Letters, digits, dots, hyphens and underscores only, so a name taken from
 # a source file cannot carry a separator, a space or a control character into a path.
 UPLOAD_NAME_PATTERN: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+
+# A run is run-0001, run-0002 and so on within one initiative (spec 02 section 4.4). The four files
+# of a run: its record, the requests sent, the replies kept, and the verified result.
+RUN_ID_PATTERN: Final = re.compile(r"run-[0-9]{4,}")
+RUN_FILE_NAMES: Final = ("run", "request", "response", "result")
 
 RESERVED_NAMES: Final = frozenset(
     {"con", "prn", "aux", "nul"}
@@ -104,6 +110,18 @@ def check_upload_subfolder(value: object) -> str:
     problem = kind_problem(value)
     if problem is not None or not isinstance(value, str):
         raise UnsafeIdentifier("uploads subfolder", problem or "it must be text")
+    return value
+
+
+def check_run_id(value: object) -> str:
+    if not isinstance(value, str) or not RUN_ID_PATTERN.fullmatch(value):
+        raise UnsafeIdentifier("run id", "it must be run- followed by at least four digits")
+    return value
+
+
+def check_run_file(value: object) -> str:
+    if not isinstance(value, str) or value not in RUN_FILE_NAMES:
+        raise UnsafeIdentifier("run file", f"it must be one of {', '.join(RUN_FILE_NAMES)}")
     return value
 
 
@@ -195,6 +213,15 @@ class DataLayout:
         return self._inside(
             self.uploads_dir(initiative_id, subfolder) / check_upload_name(filename)
         )
+
+    def runs_dir(self, initiative_id: str) -> Path:
+        return self._inside(self.initiative_dir(initiative_id) / "runs")
+
+    def run_dir(self, initiative_id: str, run_id: str) -> Path:
+        return self._inside(self.runs_dir(initiative_id) / check_run_id(run_id))
+
+    def run_file(self, initiative_id: str, run_id: str, name: str) -> Path:
+        return self._inside(self.run_dir(initiative_id, run_id) / f"{check_run_file(name)}.json")
 
     def staging_root(self) -> Path:
         return self._inside(self.root / "staging")
