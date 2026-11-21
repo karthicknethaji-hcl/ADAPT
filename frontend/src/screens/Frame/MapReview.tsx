@@ -36,7 +36,6 @@ import {
   type ChatMessage,
   type TreeNode,
 } from "../../ui";
-import { REFERENCE_HANDLING_NOTE } from "../Home/EntryNotice";
 import { FramePhaseBar } from "./FramePhaseBar";
 import {
   buildTree,
@@ -49,6 +48,7 @@ import {
   type TreeItem,
 } from "./frameModel";
 import { NodeDetails } from "./NodeDetails";
+import { useDismissed } from "./useDismissed";
 
 /** The line on the closed Refine bar (the prototype's words). */
 const REFINE_HINT = "Ask for changes to the map in plain words.";
@@ -137,6 +137,7 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
   const chat = frame.chat;
   const refineAvailable = chat !== null;
   const note = noteFor(map, refineAvailable);
+  const [noteClosed, closeNote] = useDismissed(`note.${initiativeId}`, note.lead);
   const scopeNode = selected !== null && !wholeMap ? selected : null;
   const scopeIds = scopeNode === null ? [] : [scopeNode.id];
   const messages = useMemo(() => (chat?.messages ?? []).map(toChatMessage), [chat]);
@@ -353,21 +354,22 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
         }
       >
         <Stack gap="4">
-          {frame.reference ? <Banner variant="info">{REFERENCE_HANDLING_NOTE}</Banner> : null}
           {error ? (
             <Banner variant="error" title="That did not work">
               {error}
             </Banner>
           ) : null}
-          <Banner variant={note.tone} lead={note.lead}>
-            {note.text}
-            {note.framework ? (
-              <>
-                <br />
-                {note.framework}
-              </>
-            ) : null}
-          </Banner>
+          {noteClosed ? null : (
+            <Banner variant={note.tone} lead={note.lead} onDismiss={closeNote}>
+              {note.text}
+              {note.framework ? (
+                <>
+                  <br />
+                  {note.framework}
+                </>
+              ) : null}
+            </Banner>
+          )}
           {map.notes.length > 0 ? (
             <Banner
               variant="info"

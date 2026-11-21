@@ -190,3 +190,22 @@ describe("Page, PageHeader and Panel", () => {
     expect(screen.queryByRole("region")).toBeNull();
   });
 });
+
+describe("a banner that can be closed", () => {
+  it("FND-13: a close button named Dismiss calls onDismiss and the banner passes axe", async () => {
+    const onDismiss = vi.fn();
+    const { container } = render(
+      <Banner variant="warning" lead="Supplied model, imported as given." onDismiss={onDismiss}>
+        Review it, then confirm it as the baseline.
+      </Banner>,
+    );
+    await expectNoAxeViolations(container);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("FND-13: without onDismiss there is no button", () => {
+    render(<Banner variant="info">Nothing to close.</Banner>);
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+  });
+});

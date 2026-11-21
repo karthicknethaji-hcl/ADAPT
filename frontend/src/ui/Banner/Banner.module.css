@@ -10,6 +10,36 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  flex: 1;
+}
+
+/* A banner with a close button: the 44 px button sets the height, so the banner takes no padding
+   above and below and is no taller than one without it. */
+.dismissible,
+.warning.runIn.dismissible {
+  align-items: center;
+  padding-block: 0;
+  padding-inline-end: var(--space-1);
+}
+
+.dismiss {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control-min);
+  height: var(--size-control-min);
+  color: var(--color-text);
+  background: transparent;
+  border: var(--border-width-chip) solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.dismiss:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border-color: var(--color-purple);
 }
 
 .title {

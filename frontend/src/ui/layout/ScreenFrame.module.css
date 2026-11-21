@@ -13,7 +13,12 @@
   flex: 0 0 auto;
 }
 
+/* Positioned, so that text that is only for a screen reader (position: absolute, left where it
+   falls in the content) is placed against this scrolling box and clipped by it. Left to the shell's
+   main column, which is positioned, such a line sat below the visible area, made the whole column
+   scroll as well, and gave the screen two vertical scroll bars. */
 .body {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;

@@ -8,6 +8,7 @@ Retry is offered. A map that passes is stored as a hypothesis: origin generated,
 basis Inferred, provenance Automated (FRM-12).
 """
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
@@ -30,6 +31,7 @@ from ai.verifiers import (
     unique_ids,
     why_present,
 )
+from ai.verifiers.findings import REJECT
 from ai.verifiers.ran import VerifierRun
 from frame.models import (
     CapabilityMap,
@@ -45,6 +47,10 @@ from frame.store import MapStore
 PROMPT_ID: Final = "p04.generate_capability_map"
 PIPELINE_ID: Final = "P-04"
 MAX_TOKENS: Final = 16000
+# The model is asked at most this many times for one map. A reply that fails its checks is never
+# repaired (non-negotiable 3); it is thrown away and the model is asked again, because another reply
+# usually fits: one stray character in one of a hundred items is a common way for a reply to fail.
+MAX_ASKS: Final = 3
 
 STAGE_READING: Final = "Reading what you wrote"
 STAGE_BUILDING: Final = "Building the map"
@@ -163,6 +169,26 @@ def _unit_count(value: JsonValue | None) -> int:
     return len(items) if isinstance(items, list) else 0
 
 
+def _dropped_ids(raw: JsonValue | None, kept: JsonValue) -> str:
+    """ " (ids 1.1.2 and 1.1.5)" for the items taken out of the reply, or "" when none can be named.
+    Only characters an id can hold are shown: the id comes from the model."""
+    before = raw.get("nodes") if isinstance(raw, dict) else None
+    after = kept.get("nodes") if isinstance(kept, dict) else None
+    if not isinstance(before, list) or not isinstance(after, list):
+        return ""
+    kept_items = [id(item) for item in after]
+    ids: list[str] = []
+    for item in before:
+        if id(item) in kept_items:
+            continue
+        raw_id = item.get("id") if isinstance(item, dict) else None
+        ids.append(re.sub(r"[^0-9A-Za-z._-]", "", str(raw_id))[:20] or "?")
+    if not ids:
+        return ""
+    shown = ", ".join(ids[:3]) + (f" and {len(ids) - 3} more" if len(ids) > 3 else "")
+    return f" ({'id' if len(ids) == 1 else 'ids'} {shown})"
+
+
 def _framework(value: Mapping[str, JsonValue]) -> Framework | None:
     raw = value.get("framework")
     if not isinstance(raw, dict):
@@ -171,6 +197,36 @@ def _framework(value: Mapping[str, JsonValue]) -> Framework | None:
     return Framework(
         name=name if isinstance(name, str) else None, why=why if isinstance(why, str) else ""
     )
+
+
+def _reply_problem(rendered: RenderedPrompt, reply: ParsedReply) -> str | None:
+    """Why this reply cannot become a map, in a few words (rules and item ids, never the model's
+    text), or None when every check passes. The same checks run again in the later stages; running
+    them here decides whether to ask again, and records nothing."""
+    if reply.value is None or reply.findings:
+        raw = reply.raw
+        nodes = raw.get("nodes") if isinstance(raw, dict) else None
+        if isinstance(nodes, list) and reply.findings:
+            first = reply.findings[0]
+            where = first.unit_ref or "the reply"
+            return f"{where} {first.reason}"[:160]
+        return "it did not fit the expected form"
+    value = _as_dict(reply.value)
+    framework = value.get("framework")
+    raw_notes = value.get("notes")
+    notes = [n for n in raw_notes if isinstance(n, str)] if isinstance(raw_notes, list) else []
+    run = check_generated(
+        _nodes_from_reply(value, "check", "check"),
+        framework if isinstance(framework, dict) else {},
+        notes,
+        rendered.forbidden_terms,
+    )
+    rejected = [f for f in run.findings if f.action == REJECT]
+    if rejected:
+        first = rejected[0]
+        where = f"{first.verifier}: " + (f"{first.unit_ref} " if first.unit_ref else "")
+        return f"{where}{first.reason}"[:160]
+    return None
 
 
 def size_warnings(nodes: Sequence[CapabilityNode], bounds: ReviewBounds | None) -> list[str]:
@@ -278,7 +334,17 @@ def build_generate_pipeline(
 
     def building(ctx: RunContext) -> None:
         assert work.rendered is not None  # stage 1 ran and either set it or failed the run
-        work.reply = ctx.call(work.rendered, max_tokens=MAX_TOKENS, unit="map")
+        reply = ctx.call(work.rendered, max_tokens=MAX_TOKENS, unit="map")
+        for attempt in range(2, MAX_ASKS + 1):
+            problem = _reply_problem(work.rendered, reply)
+            if problem is None:
+                break
+            ctx.warn(
+                f"The reply did not pass its checks ({problem}). "
+                f"It was not repaired; the model was asked again (attempt {attempt} of {MAX_ASKS})."
+            )
+            reply = ctx.call(work.rendered, max_tokens=MAX_TOKENS, unit="map")
+        work.reply = reply
 
     def parsing(ctx: RunContext) -> None:
         assert work.rendered is not None and work.reply is not None
@@ -290,8 +356,9 @@ def build_generate_pipeline(
         if dropped > 0:
             raise RunFailed(
                 "structure",
-                f"{dropped} proposed item(s) did not fit the expected form, so the map would be "
-                "incomplete. Nothing was kept. Retrying may give a complete map.",
+                f"{dropped} proposed item(s){_dropped_ids(work.reply.raw, work.value)} did not fit "
+                "the expected form (schema_valid), so the map would be incomplete. Nothing was "
+                f"kept. The model was asked {MAX_ASKS} times. Retrying may give a complete map.",
                 retryable=True,
             )
         where = f"{work.rendered.prompt_id} v{work.rendered.version}"

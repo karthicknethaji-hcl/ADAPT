@@ -522,3 +522,64 @@ def test_S_F3_a_download_of_a_supplied_map_that_holds_live_items_says_live_like_
     lead, rest = _band(export.about, "Not confirmed", "", "")
     assert lead == "Supplied model, with items added by Refine with AI."
     assert "Not validated" in rest
+
+
+# --- a reply that fails its checks is thrown away and the model is asked again ------------------
+
+
+def _reply_with(mutate: Any) -> str:
+    import json
+
+    value = json.loads(reply())
+    mutate(value)
+    return json.dumps(value)
+
+
+def _stray_comma(value: dict[str, Any]) -> None:
+    value["nodes"][1]["parent_id"] = "1,"  # one stray character in one item, as a model does
+
+
+def _excluded_term(value: dict[str, Any]) -> None:
+    value["notes"] = ["Nothing about big rocks was added."]
+
+
+def test_F2_a_reply_with_one_stray_character_is_not_repaired_the_model_is_asked_again(
+    tmp_path: Path,
+) -> None:
+    gateway = FakeGateway(result(_reply_with(_stray_comma)), result(reply()))
+    rig = FrameRig(tmp_path, gateway)
+    initiative_id = rig.new_initiative()
+    done = rig.generate(initiative_id)
+    assert done.status == "completed" and done.kept == 15
+    assert len(gateway.requests) == 2
+    assert any("asked again (attempt 2 of 3)" in warning for warning in done.warnings)
+    assert any("parent_id" in warning for warning in done.warnings)
+    assert [f.call for f in done.parse_failures] == [1]  # the first reply is on the record
+    state = rig.frame.state(initiative_id)
+    assert state.map is not None and len(state.map.nodes) == 15
+
+
+def test_F2_a_reply_holding_an_excluded_term_is_thrown_away_and_the_model_is_asked_again(
+    tmp_path: Path,
+) -> None:
+    gateway = FakeGateway(result(_reply_with(_excluded_term)), result(reply()))
+    rig = FrameRig(tmp_path, gateway)
+    initiative_id = rig.new_initiative()
+    done = rig.generate(initiative_id)
+    assert done.status == "completed" and len(gateway.requests) == 2
+    assert any("big rocks" in warning for warning in done.warnings)
+    state = rig.frame.state(initiative_id)
+    assert state.map is not None and state.map.notes == ["A note."]
+
+
+def test_F2_when_every_ask_fails_the_run_fails_names_the_item_and_keeps_nothing(
+    tmp_path: Path,
+) -> None:
+    gateway = FakeGateway(result(_reply_with(_stray_comma)))  # the same bad reply every time
+    rig = FrameRig(tmp_path, gateway)
+    initiative_id = rig.new_initiative()
+    done = rig.generate(initiative_id)
+    assert done.status == "failed" and done.error is not None
+    assert len(gateway.requests) == 3
+    assert "(id 1.1)" in done.error.message and "asked 3 times" in done.error.message
+    assert rig.frame.state(initiative_id).map is None

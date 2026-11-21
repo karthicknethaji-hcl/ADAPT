@@ -324,6 +324,18 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "Run-in note, amber, with a close button",
+        render: () => (
+          <Banner
+            variant="warning"
+            lead="Supplied model, imported as given."
+            onDismiss={() => undefined}
+          >
+            Review it, then confirm it as the baseline. Discover tests it against your documents.
+          </Banner>
+        ),
+      },
+      {
         name: "Run-in note, teal, with a check",
         render: () => (
           <Banner variant="success" lead="Model added." icon="check">

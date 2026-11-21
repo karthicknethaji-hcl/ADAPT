@@ -142,7 +142,7 @@ def test_F2_generation_runs_and_the_state_moves_from_describe_to_review(api: Api
 def test_S_F7_a_failed_generation_names_what_failed_and_offers_a_retry_that_works(
     tmp_path: Path,
 ) -> None:
-    api = Api(tmp_path, FakeGateway(result("not json"), result(reply())))
+    api = Api(tmp_path, FakeGateway(*[result("not json")] * 3, result(reply())))
     initiative_id = api.create()
     run = api.generate(initiative_id)
     assert run["status"] == "failed" and run["error"]["retryable"] is True

@@ -21,6 +21,9 @@ type BannerProps = {
   action?: ReactNode;
   /** A banner with a lead has no icon unless it asks for one. Without a lead it keeps its icon. */
   icon?: BannerIcon;
+  /** Adds a close button at the right that calls this: for a note a person reads once and then
+   * wants the room back. Nothing is lost by it: the banner is only a message in the page. */
+  onDismiss?: () => void;
   children: ReactNode;
 } & (
   | {
@@ -37,12 +40,17 @@ type BannerProps = {
 );
 
 /** A message in the page. An error is announced at once; the rest wait their turn. */
-export function Banner({ variant, title, lead, icon, action, children }: BannerProps) {
+export function Banner({ variant, title, lead, icon, action, onDismiss, children }: BannerProps) {
   const hasLead = lead !== undefined;
   const shown: BannerIcon = icon ?? (hasLead ? "none" : "default");
   return (
     <div
-      className={cx(styles.banner, styles[variant], hasLead && styles.runIn)}
+      className={cx(
+        styles.banner,
+        styles[variant],
+        hasLead && styles.runIn,
+        onDismiss && styles.dismissible,
+      )}
       role={variant === "error" ? "alert" : "status"}
     >
       {shown === "default" ? <Icon name={ICONS[variant]} /> : null}
@@ -64,6 +72,12 @@ export function Banner({ variant, title, lead, icon, action, children }: BannerP
         </div>
         {action}
       </div>
+      {onDismiss ? (
+        <button type="button" className={styles.dismiss} onClick={onDismiss}>
+          <Icon name="close" />
+          <span className="visually-hidden">Dismiss</span>
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -245,7 +245,9 @@ def test_A4_with_live_ai_off_no_run_starts_and_the_form_is_kept(tmp_path: Path) 
 def test_F2_the_form_can_be_corrected_and_generation_run_again_after_a_failure(
     tmp_path: Path,
 ) -> None:
-    gateway = FakeGateway(result("not json"), result(reply()))
+    gateway = FakeGateway(
+        *[result("not json")] * 3, result(reply())
+    )  # three asks fail, then a good one
     rig = FrameRig(tmp_path, gateway)
     initiative_id = rig.new_initiative()
     assert rig.generate(initiative_id).status == "failed"

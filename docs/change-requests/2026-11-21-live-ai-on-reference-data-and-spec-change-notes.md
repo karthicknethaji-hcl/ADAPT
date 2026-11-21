@@ -31,3 +31,4 @@
 - `p12.refine_map` v2 should name `forbidden_terms` in its meta; the product's default list applies until it does.
 - `p04` names `parent_exists_one_level_up` and `p12.refine_map` names `parents_exist_one_level_up`: one check, two names. The registry accepts both.
 - `p12.refine_map` v1 is untested on a live model: its quality is unknown until D1 and a live run on synthetic input.
+- `p04.generate_capability_map`: two live runs failed on the model's own slips, not on the product. One reply had `"parent_id": "1.1,"` (a stray comma) on one of 112 items; another named the excluded term "big rocks" in a note while saying it left it out. The product now asks again, up to three times, and never repairs a reply. A prompt v2 could tell the model to keep `parent_id` to digits and dots and to keep its notes free of the excluded terms; that is yours to write (rule 5a).

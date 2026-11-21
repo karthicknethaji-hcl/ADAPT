@@ -527,7 +527,7 @@ describe("A4, S-F7 A run that failed", () => {
     expect(await screen.findByText("Supplied model, imported as given.")).toBeInTheDocument();
     expect(within(main()).getByText("Reference run")).toBeInTheDocument();
     expect(within(main()).queryByText("Live")).toBeNull();
-    expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
+    expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull(); // removed on request
   });
 
   it("A4: with no reference initiative loaded, there is no Open reference data button", async () => {
@@ -781,7 +781,7 @@ describe("F4 Review the map", () => {
     expect(await screen.findByText("Supplied model, imported as given.")).toBeInTheDocument();
     expect(within(main()).getByText("Reference run")).toBeInTheDocument();
     expect(within(main()).queryByText("Live")).toBeNull();
-    expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
+    expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull(); // removed on request
     expect(
       screen.getByText("Counts checked when the reference data was loaded."),
     ).toBeInTheDocument();
@@ -2236,5 +2236,49 @@ describe("Second review fixes: Escape in the remove dialog, Retry keeps the draf
     await user.click(apply);
     expect(applyProposal).toHaveBeenCalledTimes(1);
     release(first);
+  });
+});
+
+describe("The amber note can be closed (user request)", () => {
+  it("FND-13, F4: the note has a Dismiss button; closing it gives the room back and it stays closed on the next visit", async () => {
+    window.localStorage.clear();
+    const { user, unmount } = open(reviewState());
+    expect(await screen.findByText("This map is a hypothesis.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("This map is a hypothesis.")).toBeNull();
+    // the chips still say Hypothesis on every item, so nothing is hidden by closing the note
+    expect(within(pick("1.1")).getByText("Hypothesis")).toBeInTheDocument();
+    unmount();
+    open(reviewState());
+    await screen.findByRole("button", { name: /Refine with AI/ });
+    expect(screen.queryByText("This map is a hypothesis.")).toBeNull();
+    window.localStorage.clear();
+  });
+
+  it("FND-13: a different note, such as the one after the baseline is confirmed, shows again", async () => {
+    window.localStorage.clear();
+    const first = open(reviewState());
+    await first.user.click(await screen.findByRole("button", { name: "Dismiss" }));
+    first.unmount();
+    open(confirmedState());
+    expect(await screen.findByText("Baseline confirmed.")).toBeInTheDocument();
+    window.localStorage.clear();
+  });
+
+  it("FND-13: a browser that refuses storage still closes the note for this visit", async () => {
+    window.localStorage.clear();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const { user } = open(reviewState());
+    await user.click(await screen.findByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("This map is a hypothesis.")).toBeNull();
+  });
+
+  it("REF-10: the reference map has no handling note on the Frame screen", async () => {
+    window.localStorage.clear();
+    open(referenceState(), [referenceEntry()], REF_ID);
+    await screen.findByText("Supplied model, imported as given.");
+    expect(screen.queryByText(/BASF-confidential/)).toBeNull();
   });
 });
