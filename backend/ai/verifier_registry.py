@@ -69,6 +69,12 @@ BUILT: Final = frozenset(
         "two_distinct_units",
         "precedence_matches_table",
         "precedence_inputs_present",
+        # Process refinement (p12.refine_process):
+        "label_unchanged",
+        "evidence_unit_exists_if_present",
+        "op_fields_consistent",
+        "flow_runs_left_to_right",
+        "refine_add_step_is_cited",
     }
 )
 
