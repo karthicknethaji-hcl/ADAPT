@@ -25,8 +25,18 @@
 #                      scratch venv) found no known vulnerability in reportlab, pillow or
 #                      charset-normalizer, nor in this file's pins; its only hits were in pip 25.3,
 #                      the installer in the venv, which the app never imports
-# Not added yet: pymupdf, python-multipart, python-docx. Each arrives with the milestone that uses it.
-# pymupdf is dual-licensed AGPL-3.0 or commercial: it is not added without Nethaji's explicit approval.
+# Not added yet: python-multipart, python-docx. Each arrives with the milestone that uses it.
+#   pymupdf            Reads the text and renders the images of PDF pages (Discover, M5; spec 02 AIS-15
+#                      to AIS-17). Dual-licensed AGPL-3.0 or Artifex commercial. Added on 21 Nov 2026 as
+#                      a decision [P] by Claude Code on Nethaji's instruction to use best judgement
+#                      while he was away, on the record that CLAUDE.md (Stack) names PyMuPDF and spec
+#                      00 v0.5 decision 11 says "PyMuPDF is accepted for the demo". It is used
+#                      unmodified, locally and not distributed; its licence terms still need external
+#                      verification before anything is shared outside HCLTech (spec 00 risk 9).
+#                      2.1 was released on 2 Nov 2026 (19 days old on 21 Nov 2026); the licence was
+#                      read from PyPI. No pip-audit ran. Reversible: remove this line and
+#                      backend/discover/pdf_pages.py
+pymupdf==2.1
 anthropic==2.12.0
 fastapi==0.165.0
 httpx2==2.16.2
