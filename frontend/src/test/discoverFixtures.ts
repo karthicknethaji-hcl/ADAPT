@@ -5,12 +5,13 @@ import * as discoverApi from "../api/discover";
 import type { CoverageView, DiscoverState, PhaseStepState, SourceItem } from "../api/discover";
 import * as frameApi from "../api/frame";
 import type { RunView } from "../api/frame";
+import { syntheticFindings } from "./mapFixtures";
 
 export const STEP_NAMES = ["Collect Evidence", "Assess", "Validate Findings", "Approve Baseline"];
 
 function phase(states: PhaseStepState[], approved = false): DiscoverState["phase"] {
   return {
-    chip: approved ? "Process Map approved" : "In Progress",
+    chip: approved ? "Process Map approved, Version 0.1" : "In Progress",
     version: "0.1",
     approved,
     steps: STEP_NAMES.map((name, index) => ({ name, state: states[index] ?? "todo" })),
@@ -35,6 +36,43 @@ export function source(overrides: Partial<SourceItem> = {}): SourceItem {
     synthetic: true,
     coverage: covered(10),
     slice_of_another_source: false,
+    ...overrides,
+  };
+}
+
+export const FROZEN_LIST = [
+  "Sources and page inventory",
+  "Evidence units",
+  "Stages and lanes",
+  "Process steps and flows",
+  "Capability links (with the map version used)",
+  "Handovers and control points, computed from the above",
+];
+export const NOT_BUILT_LIST = [
+  "Roles and RACI",
+  "Map vs Evidence",
+  "Gaps and Questions",
+  "Solution Options",
+];
+
+/** The approval part of the state before any approval. */
+export function approvalParts(
+  overrides: Partial<Pick<DiscoverState, "approval" | "approval_blockers" | "can_approve">> = {},
+): Pick<DiscoverState, "approval" | "approval_blockers" | "can_approve"> {
+  return {
+    approval: {
+      version: "0.1",
+      date: null,
+      frozen: FROZEN_LIST,
+      not_built: NOT_BUILT_LIST,
+      not_built_text: "not built in this version",
+      approved: false,
+      draft: false,
+      footer: null,
+      versions: [],
+    },
+    approval_blockers: { unchecked_image_steps: 0, other: null, footer: null },
+    can_approve: false,
     ...overrides,
   };
 }
@@ -73,6 +111,13 @@ export function discoverState(overrides: Partial<DiscoverState> = {}): DiscoverS
     can_retry: false,
     run: null,
     findings: null,
+    ...approvalParts({
+      approval_blockers: {
+        unchecked_image_steps: 0,
+        other: "There is no process map to approve yet. Nothing was changed.",
+        footer: "There is no process map to approve yet. Nothing was changed.",
+      },
+    }),
     ...overrides,
   };
 }
@@ -183,14 +228,47 @@ export function findingsState(overrides: Partial<DiscoverState> = {}): DiscoverS
       stages: RUN_STAGE_NAMES.map((name) => ({ name, status: "done" as const })),
     }),
     mentioned_not_supplied: [],
-    findings: {
-      needs_review: 0,
-      map_version: "0.1",
-      open_counts: { not_read: 0, outside_the_map: 0, total: 0 },
-    },
+    findings: syntheticFindings(),
     can_start: false,
     cannot_start_reason:
       "The analysis of this initiative has already completed. Nothing was started.",
+    ...approvalParts({
+      approval_blockers: {
+        unchecked_image_steps: 1,
+        other: null,
+        footer:
+          "1 image-read step needs a Review before approval. Select a step marked “To check”.",
+      },
+    }),
+    ...overrides,
+  });
+}
+
+/** The same findings after the baseline was approved: version 0.1 is frozen. */
+export function approvedState(overrides: Partial<DiscoverState> = {}): DiscoverState {
+  return findingsState({
+    phase: phase(["done", "done", "done", "done"], true),
+    ...approvalParts({
+      approval: {
+        version: "0.1",
+        date: "2026-11-22",
+        frozen: FROZEN_LIST,
+        not_built: NOT_BUILT_LIST,
+        not_built_text: "not built in this version",
+        approved: true,
+        draft: false,
+        footer: "Process Map baseline approved. Version 0.1 is frozen.",
+        versions: [
+          {
+            version: "0.1",
+            date: "2026-11-22",
+            confirmed_by: "local",
+            mode: "live",
+            map_version: "0.1",
+          },
+        ],
+      },
+    }),
     ...overrides,
   });
 }
@@ -249,14 +327,14 @@ export function referenceDiscoverState(overrides: Partial<DiscoverState> = {}): 
     ],
     baseline: { status: "supplied", confirmed: false, version: null, current_version: "0.1" },
     live_ai: null,
+    ...approvalParts({ can_approve: true }),
     can_start: false,
     cannot_start_reason:
       "The loaded reference data is not analysed again; it is shown as it was recorded. Nothing was started.",
-    findings: {
-      needs_review: 0,
+    findings: syntheticFindings({
       map_version: null,
       open_counts: { not_read: null, outside_the_map: null, total: null },
-    },
+    }),
     ...overrides,
   });
 }
@@ -274,6 +352,8 @@ export function stubDiscover(state: DiscoverState | (() => Promise<DiscoverState
     acknowledgeUnread: vi.spyOn(discoverApi, "acknowledgeUnread"),
     startAssessment: vi.spyOn(discoverApi, "startAssessment"),
     retryAssessment: vi.spyOn(discoverApi, "retryAssessment"),
+    approveBaseline: vi.spyOn(discoverApi, "approveBaseline"),
+    openNextVersion: vi.spyOn(discoverApi, "openNextVersion"),
     cancelRun: vi.spyOn(frameApi, "cancelRun"),
   };
 }

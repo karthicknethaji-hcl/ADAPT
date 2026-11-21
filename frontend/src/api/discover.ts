@@ -3,11 +3,20 @@
 // bytes, one PDF per call. A value the backend did not record is null and the screen words it "Not
 // recorded" (non-negotiable 1); nothing here turns a null into a 0.
 //
-// Only the parts of the process-map findings that the Collect Evidence and Assess screens use are
-// typed here (the counts and the map version). The Process Map slice extends `DiscoverFindings`
-// with the rest.
+// The process-map findings and the calls that change a step are in discoverMap.ts; the state carries
+// the findings as that file types them.
 import { ApiError, isCountOrNull, isRecord, isStringOrNull, request, understood } from "./client";
+import {
+  isApproval,
+  isApprovalBlockers,
+  isFindings,
+  type ApprovalBlockers,
+  type ApprovalView,
+  type DiscoverFindings,
+} from "./discoverMap";
 import { isRun, type RunView } from "./frame";
+
+export type { ApprovalBlockers, ApprovalView, DiscoverFindings } from "./discoverMap";
 
 export type DiscoverScreen = "collect" | "assess" | "running" | "process_map";
 export type PhaseStepState = "done" | "current" | "todo";
@@ -88,16 +97,12 @@ export interface LiveAiView {
 }
 
 export interface PhaseHeaderView {
-  chip: "In Progress" | "Process Map approved";
+  /** "In Progress", "Process Map approved, Version 0.1" or "Version 0.2, Draft", as the backend
+   * words it. */
+  chip: string;
   version: string;
   approved: boolean;
   steps: { name: string; state: PhaseStepState }[];
-}
-
-export interface DiscoverFindings {
-  needs_review: number;
-  map_version: string | null;
-  open_counts: { not_read: number | null; outside_the_map: number | null; total: number | null };
 }
 
 export interface DiscoverState {
@@ -123,6 +128,11 @@ export interface DiscoverState {
   can_retry: boolean;
   run: RunView | null;
   findings: DiscoverFindings | null;
+  /** The approval of the Process Map baseline (R6): nothing here closes Discover. */
+  approval: ApprovalView;
+  approval_blockers: ApprovalBlockers;
+  /** True when "Approve Process Map Baseline" may be pressed now. */
+  can_approve: boolean;
 }
 
 // --- guards ---------------------------------------------------------------------------------
@@ -233,7 +243,7 @@ function isLiveAi(value: unknown): value is LiveAiView {
 function isPhase(value: unknown): value is PhaseHeaderView {
   return (
     isRecord(value) &&
-    (value.chip === "In Progress" || value.chip === "Process Map approved") &&
+    typeof value.chip === "string" &&
     typeof value.version === "string" &&
     typeof value.approved === "boolean" &&
     Array.isArray(value.steps) &&
@@ -244,18 +254,6 @@ function isPhase(value: unknown): value is PhaseHeaderView {
         typeof step.state === "string" &&
         STEP_STATES.includes(step.state),
     )
-  );
-}
-
-function isFindings(value: unknown): value is DiscoverFindings {
-  return (
-    isRecord(value) &&
-    isCount(value.needs_review) &&
-    isStringOrNull(value.map_version) &&
-    isRecord(value.open_counts) &&
-    isCountOrNull(value.open_counts.not_read) &&
-    isCountOrNull(value.open_counts.outside_the_map) &&
-    isCountOrNull(value.open_counts.total)
   );
 }
 
@@ -283,7 +281,10 @@ export function isDiscoverState(value: unknown): value is DiscoverState {
     isStringOrNull(value.cannot_start_reason) &&
     typeof value.can_retry === "boolean" &&
     (value.run === null || isRun(value.run)) &&
-    (value.findings === null || isFindings(value.findings))
+    (value.findings === null || isFindings(value.findings)) &&
+    isApproval(value.approval) &&
+    isApprovalBlockers(value.approval_blockers) &&
+    typeof value.can_approve === "boolean"
   );
 }
 
@@ -322,6 +323,16 @@ export async function startAssessment(id: string): Promise<void> {
 /** Run again only what failed or was stopped (AIS-13). The screen reads the state again. */
 export async function retryAssessment(id: string): Promise<void> {
   await request("POST", `${base(id)}/analyse/retry`);
+}
+
+/** Approve the Process Map baseline (R6): version 0.1 is frozen. Answers with the new state. */
+export async function approveBaseline(id: string): Promise<DiscoverState> {
+  return understood(await request("POST", `${base(id)}/approve`), isDiscoverState);
+}
+
+/** Open the next version (0.2) of an approved Process Map. Answers with the new state. */
+export async function openNextVersion(id: string): Promise<DiscoverState> {
+  return understood(await request("POST", `${base(id)}/versions`), isDiscoverState);
 }
 
 /** Where a page is drawn from the stored file (AIS-17). Used as an image address, never fetched
