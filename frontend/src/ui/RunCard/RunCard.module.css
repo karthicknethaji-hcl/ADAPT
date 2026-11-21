@@ -1,0 +1,14 @@
+/* The prototype's staged card: at most 720 px wide, centred in the page. The prototype centres it
+   with an auto margin in a column that fills the height, so it sits in the middle of the screen. */
+.wrap {
+  width: 100%;
+  max-width: var(--size-run-card-max);
+  margin: auto;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}

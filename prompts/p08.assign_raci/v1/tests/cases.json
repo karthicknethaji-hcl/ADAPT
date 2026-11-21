@@ -1,0 +1,50 @@
+{
+  "note": "Uses the synthetic steps and roles. Semantic correctness cannot be script-verified: a person reads a stratified sample of rows.",
+  "cases": [
+    {
+      "id": "p08c-c01-loan",
+      "expect": {
+        "one_row_per_step": true,
+        "department_head_on_approval_step": "R and A, Stated (approval wording)",
+        "borrower_on_request_step": "R, Stated (lane)",
+        "store_keeper_on_request_step": "I or blank; if I then Inferred with a quoted verb such as 'to the store keeper' only if a verb supports it",
+        "finance_partner": "A Stated only if the unit's approval wording applies; the approval limit is not given a value",
+        "no_role_outside_the_roles_list": true,
+        "every_cell_cites_a_unit": true
+      }
+    },
+    {
+      "id": "p08c-c02-no-role",
+      "input": "a step whose units name no actor",
+      "expect": {
+        "cells": [],
+        "row_note": "No role stated in source",
+        "question_hint_present": true
+      }
+    },
+    {
+      "id": "p08c-c03-joint-a",
+      "input": "two roles each stated to approve the same step",
+      "expect": {
+        "both_A_given": true,
+        "no_choice_made": true
+      }
+    },
+    {
+      "id": "p08c-c04-inferred-needs-verb",
+      "input": "a step where a role is only mentioned",
+      "expect": {
+        "C_or_I_only_with_a_quoted_verb": true,
+        "else_blank": true
+      }
+    },
+    {
+      "id": "p08c-c05-lane-is-not-A",
+      "input": "a step with a lane and no approval wording",
+      "expect": {
+        "A_absent": true,
+        "R_present": true
+      }
+    }
+  ]
+}

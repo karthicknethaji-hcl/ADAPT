@@ -1,0 +1,20 @@
+import type { CatalogueEntry } from "../types";
+import { CONTENT_ENTRIES } from "./content";
+import { CONTROL_ENTRIES } from "./controls";
+import { DETAIL_PART_ENTRIES } from "./detailParts";
+import { FOUNDATION_ENTRIES } from "./foundation";
+import { REFINE_DOCK_ENTRIES } from "./refineDock";
+import { SCREEN_PART_ENTRIES } from "./screenParts";
+import { SHELL_ENTRIES } from "./shell";
+import { SWIMLANE_ENTRIES } from "./swimlane";
+
+export const CATALOGUE_ENTRIES: CatalogueEntry[] = [
+  ...FOUNDATION_ENTRIES,
+  ...CONTROL_ENTRIES,
+  ...CONTENT_ENTRIES,
+  ...SHELL_ENTRIES,
+  ...SCREEN_PART_ENTRIES,
+  ...REFINE_DOCK_ENTRIES,
+  ...SWIMLANE_ENTRIES,
+  ...DETAIL_PART_ENTRIES,
+];

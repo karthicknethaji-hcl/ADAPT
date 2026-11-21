@@ -1,0 +1,48 @@
+{
+  "id": "p08.assign_raci",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "extract",
+  "pipeline": "P-08",
+  "pattern": "Augmented LLM workflow with tagged judgement",
+  "model_task": "ANTHROPIC_MODEL_EXTRACT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "units_json",
+    "steps_json",
+    "roles_json"
+  ],
+  "derived_by_code": [
+    "No A",
+    "Joint A",
+    "No Role flags",
+    "Accountable Role Coverage bar and sentence",
+    "letter counts",
+    "a stratified sample of rows for hand review"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "every_step_has_a_row",
+    "role_in_list",
+    "a_trigger_allowed",
+    "c_and_i_are_inferred",
+    "inferred_has_verb",
+    "verb_is_substring_of_cited_unit"
+  ],
+  "open_question": "Whether a lane alone earns A in the BASF reference run. This draft says lane earns R only; to be checked against the 13 rows that were hand-read.",
+  "golden_reference": "The approved BASF RACI rows (read from engagements\\ at test time). Semantic correctness is checked by a person on a stratified sample.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

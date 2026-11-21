@@ -1,0 +1,37 @@
+{
+  "note": "Uses a small synthetic equipment-loan capability map (made in the test) and the synthetic units.",
+  "cases": [
+    {
+      "id": "p06-c01-basic",
+      "expect": {
+        "every_unit_placed_or_has_unplaced_reason": true,
+        "every_l4_is_child_of_its_l3": true,
+        "exactly_one_l3_per_placed_unit": true,
+        "no_ids_outside_the_map": true
+      }
+    },
+    {
+      "id": "p06-c02-no-force",
+      "input": "a unit about something no capability covers",
+      "expect": {
+        "l3_id": null,
+        "unplaced_reason_present": true
+      }
+    },
+    {
+      "id": "p06-c03-missing-l4",
+      "input": "three units about a sub-capability the map lacks",
+      "expect": {
+        "proposed_l4_present": true,
+        "map_unchanged": true
+      }
+    },
+    {
+      "id": "p06-c04-target-unit",
+      "input": "a unit from the Target source",
+      "expect": {
+        "not_in_input_or_not_counted_as_as_is": true
+      }
+    }
+  ]
+}

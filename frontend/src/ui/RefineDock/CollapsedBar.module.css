@@ -1,0 +1,46 @@
+/* The prototype's bar: one full-width row, at least 52 px high, white, with 10 px (12 px, the
+   nearest step) above and below and 24 px at the sides. The row wraps when the width is short, so
+   nothing is cut off. A hairline under it parts it from the foot of the dock. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+  min-height: var(--size-row-min);
+  padding: var(--space-3) var(--space-5);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: 0;
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bar:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.sparkle {
+  display: inline-flex;
+  color: var(--color-purple);
+}
+
+.title {
+  font-weight: var(--font-weight-bold);
+}
+
+.hint {
+  min-width: 0;
+  font-size: var(--font-size-xs);
+}
+
+/* The chips sit at the right; when the row wraps they go to the next line, still at the right. */
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}

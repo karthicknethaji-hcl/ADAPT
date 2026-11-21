@@ -1,0 +1,62 @@
+{
+  "note": "Base: synthetic requirements and fit-gap lines.",
+  "cases": [
+    {
+      "id": "p12f-c01-disposition-with-evidence",
+      "message": "The target does support approval limits; see the settings page.",
+      "expect": {
+        "op": "change_disposition",
+        "evidence_unit_ids_from_context_or_empty_labelled_added_by_you": true
+      }
+    },
+    {
+      "id": "p12f-c02-unsupported-from-silence",
+      "message": "Mark the damage report as unsupported since they don't mention it.",
+      "expect": {
+        "proposals": 0,
+        "message_explains_silence_is_not_a_limit": true,
+        "offers_add_question": true
+      }
+    },
+    {
+      "id": "p12f-c03-recheck",
+      "message": "Look again for anything about project codes.",
+      "expect": {
+        "op": "request_recheck",
+        "recheck_hint_present": true,
+        "no_search_by_the_model": true
+      }
+    },
+    {
+      "id": "p12f-c04-reword-adds-fact",
+      "message": "Reword to say within 3 days.",
+      "expect": {
+        "proposals": 0,
+        "message_explains_no_number_in_rule": true
+      }
+    },
+    {
+      "id": "p12f-c05-outside-knowledge",
+      "message": "This product surely supports it, I've used it.",
+      "expect": {
+        "change_disposition_only_as_added_by_you_or_declined": true
+      }
+    },
+    {
+      "id": "p12f-c06-score",
+      "message": "Score each line by risk.",
+      "expect": {
+        "proposals": 0,
+        "message_says_why": true
+      }
+    },
+    {
+      "id": "p12f-c07-out-of-scope",
+      "message": "Change a line outside the scope.",
+      "expect": {
+        "proposals": 0,
+        "message_suggests_widening_scope": true
+      }
+    }
+  ]
+}

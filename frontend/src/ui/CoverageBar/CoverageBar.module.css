@@ -1,0 +1,67 @@
+/* The prototype's stacked bar: a rounded track with a hairline edge, filled with three parts. Its 10 px
+   (a row) and 18 px (the total) are tokens of their own. The hatch of the part that cannot be read
+   is 4 px of red and 4 px of white at 135 degrees (the prototype's 3 and 5, and 4 and 7: nearest
+   step of the space scale). The three colours only fill shapes that hold no text: the words are
+   the legend and the accessible name. */
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: var(--size-coverage-bar-min);
+}
+
+.bar {
+  display: flex;
+  height: var(--size-coverage-bar);
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-control-border);
+  border-radius: var(--radius-full);
+}
+
+.total {
+  height: var(--size-coverage-bar-lg);
+}
+
+.asText {
+  background: var(--color-teal);
+}
+
+.asImages {
+  background: var(--color-amber);
+}
+
+.unread {
+  color: var(--color-text);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-red) 0 var(--space-1),
+    var(--color-white) var(--space-1) calc(var(--space-1) * 2)
+  );
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text);
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: var(--size-swatch);
+  height: var(--size-swatch);
+  border: var(--border-width-hairline) solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+}

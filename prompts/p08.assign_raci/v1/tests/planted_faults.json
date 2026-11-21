@@ -1,0 +1,39 @@
+{
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "add an Inferred C with a verb that is not in the cited unit's quote",
+      "expect_fail": "verb_is_substring_of_cited_unit"
+    },
+    {
+      "id": "f02",
+      "mutation": "give a Stated A with trigger_kind lane",
+      "expect_fail": "a_trigger_allowed"
+    },
+    {
+      "id": "f03",
+      "mutation": "add a role that is not in the roles list",
+      "expect_fail": "role_in_list"
+    },
+    {
+      "id": "f04",
+      "mutation": "leave a step out of rows",
+      "expect_fail": "every_step_has_a_row"
+    },
+    {
+      "id": "f05",
+      "mutation": "set tag Stated on a C letter",
+      "expect_fail": "c_and_i_are_inferred"
+    },
+    {
+      "id": "f06",
+      "mutation": "Inferred letter with no verb",
+      "expect_fail": "inferred_has_verb"
+    },
+    {
+      "id": "f07",
+      "mutation": "two A letters in one row, one of them Inferred",
+      "expect_fail": "joint_a_both_stated (flag for review)"
+    }
+  ]
+}

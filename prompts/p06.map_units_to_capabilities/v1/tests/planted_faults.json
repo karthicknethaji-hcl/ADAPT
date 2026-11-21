@@ -1,0 +1,29 @@
+{
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "give a unit two level 3 placements",
+      "expect_fail": "one_parent"
+    },
+    {
+      "id": "f02",
+      "mutation": "set l4_id to a node that is not a child of the unit's l3_id",
+      "expect_fail": "one_parent"
+    },
+    {
+      "id": "f03",
+      "mutation": "use an id that is not in the capability list",
+      "expect_fail": "id_resolves"
+    },
+    {
+      "id": "f04",
+      "mutation": "leave a unit out of placements entirely",
+      "expect_fail": "units_accounted"
+    },
+    {
+      "id": "f05",
+      "mutation": "set l3_id null with no unplaced_reason",
+      "expect_fail": "schema_or_reason_required"
+    }
+  ]
+}

@@ -1,0 +1,189 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p12.refine_roles output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "message",
+    "needs_clarification",
+    "proposals",
+    "flags"
+  ],
+  "properties": {
+    "message": {
+      "type": "string"
+    },
+    "needs_clarification": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "row_id",
+          "role",
+          "letter",
+          "evidence_unit_id",
+          "verb",
+          "rule_id",
+          "new_type",
+          "actors",
+          "must_have",
+          "new_role_name",
+          "comment",
+          "reason"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "set_letter",
+              "clear_letter",
+              "change_rule_type",
+              "set_must_have",
+              "set_rule_actors",
+              "reject_rule",
+              "add_role",
+              "add_comment"
+            ]
+          },
+          "row_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "letter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "R",
+              "A",
+              "C",
+              "I",
+              null
+            ]
+          },
+          "evidence_unit_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verb": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actors": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "must_have": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "criteria",
+              "trigger_words"
+            ],
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "Yes",
+                  "Unsure",
+                  "No"
+                ]
+              },
+              "criteria": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "trigger_words": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "new_role_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

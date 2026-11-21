@@ -1,0 +1,115 @@
+/* The prototype's tag box: one bordered box, the tags and a text box in a wrapping row. Its values
+   in px are the prototype's; where a token is not the same step, the nearest is used (the radius
+   10 is 12, the gaps 6 are 8, the padding 5 is 4). */
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-tag-box-min);
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-control-border);
+  border-radius: var(--radius-lg);
+}
+
+/* The ring is on the whole box, so the text box inside shows none of its own. */
+.box:focus-within {
+  border-color: var(--color-purple);
+  outline: var(--border-width-focus) solid var(--color-purple);
+  outline-offset: var(--size-focus-offset);
+}
+
+.invalid,
+.invalid:focus-within {
+  border-color: var(--color-red);
+}
+
+.disabled {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-control-border);
+}
+
+/* The list takes no box of its own: the tags sit in the box's row, beside the text box. */
+.tags {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--size-tag-min);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-hairline) solid var(--color-purple-border);
+  border-radius: var(--radius-lg);
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The visible button is 28 px; the invisible area around it is 8 px more on every side, which
+   makes the 44 px a finger needs. */
+.remove {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-tag-remove);
+  min-height: var(--size-tag-remove);
+  padding: 0;
+  color: var(--color-deep-purple);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+.remove::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--space-2) * -1);
+}
+
+.remove:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-white);
+}
+
+.remove:disabled,
+.remove:disabled:hover {
+  color: var(--color-muted);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.text {
+  flex: 1 1 var(--size-tag-text);
+  min-width: 0;
+  min-height: var(--size-tag-min);
+  padding: 0 var(--space-1);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+}
+
+.text:focus-visible {
+  outline: none;
+}
+
+.text:disabled {
+  color: var(--color-muted);
+}

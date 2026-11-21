@@ -1,0 +1,20 @@
+/* The prototype's link button: blue, underlined, medium weight, 6 px above and below and 4 px at the
+   sides. It is 36 px high there; the 44 px control rule makes it 44, and 6 px above and below is
+   set to the nearest step of the space scale (8 px). */
+.link {
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-1);
+  color: var(--color-blue);
+  background: transparent;
+  border: 0;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link:disabled,
+.link:disabled:hover {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}

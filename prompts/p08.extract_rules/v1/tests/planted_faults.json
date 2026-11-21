@@ -1,0 +1,49 @@
+{
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "change a word in a statement so it is not a substring of the cited quote",
+      "expect_fail": "statement_is_substring_of_cited_unit"
+    },
+    {
+      "id": "f02",
+      "mutation": "leave a unit out of both rules and not_a_rule",
+      "expect_fail": "units_accounted"
+    },
+    {
+      "id": "f03",
+      "mutation": "set a rule type that is not in the profile list and not 'other'",
+      "expect_fail": "type_in_profile_list"
+    },
+    {
+      "id": "f04",
+      "mutation": "set must_have Yes with no criteria",
+      "expect_fail": "must_have_has_criteria"
+    },
+    {
+      "id": "f05",
+      "mutation": "trigger_words not found in the cited unit's quote",
+      "expect_fail": "trigger_words_in_unit"
+    },
+    {
+      "id": "f06",
+      "mutation": "put a number in condition that does not appear in the unit",
+      "expect_fail": "condition_in_unit"
+    },
+    {
+      "id": "f07",
+      "mutation": "actor not in the roles list and not 'Not stated in source'",
+      "expect_fail": "actor_in_list"
+    },
+    {
+      "id": "f08",
+      "mutation": "cite a unit from the Target source",
+      "expect_fail": "units_are_as_is_sources_only"
+    },
+    {
+      "id": "f09",
+      "mutation": "legal_reference true on the unit but verify_externally false",
+      "expect_fail": "verify_externally_follows_unit"
+    }
+  ]
+}

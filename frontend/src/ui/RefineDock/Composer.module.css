@@ -1,0 +1,89 @@
+/* The prototype's box: a 1.5 px edge in the control colour, 16 px radius (12, the nearest step),
+   6 px of padding (4 px, so the box is as high as the prototype's with a 44 px Send button) and
+   14 px at the left (12 px). When anything in it has focus the edge turns purple and a 2 px ring
+   is drawn round the whole box. */
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-control-border);
+  border-radius: var(--radius-lg);
+}
+
+.composer:focus-within {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-purple);
+  outline: var(--border-width-focus) solid var(--color-purple);
+  outline-offset: var(--size-focus-offset);
+}
+
+/* Not drawn by the prototype: a refused send. The error line under the box says why; the red edge
+   only adds to it. The purple ring still shows where the focus is. */
+.composer.invalid,
+.composer.invalid:focus-within {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-red);
+}
+
+/* No box of its own: the composer is the box. It is as high as the Send button when it holds one
+   line (12 px above and below the 14 px text), grows with the text and then scrolls. */
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  field-sizing: content;
+  min-height: var(--size-control-min);
+  max-height: var(--size-composer-max);
+  padding: var(--space-3) 0;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-body);
+  resize: none;
+  overflow: auto;
+}
+
+/* The ring is drawn round the whole composer, so the box inside does not draw a second one. */
+.input:focus-visible {
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--color-muted);
+}
+
+/* The prototype's round Send button, 40 px there and 44 px here (the 44 px control rule). */
+.send {
+  display: inline-flex;
+  flex: 0 0 var(--size-control-min);
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control-min);
+  height: var(--size-control-min);
+  padding: 0;
+  color: var(--color-white);
+  background: var(--color-purple);
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.send:hover:enabled {
+  color: var(--color-white);
+  background: var(--color-deep-purple);
+}
+
+/* The prototype draws a white arrow on a light grey disc. The arrow is the text colour here, so it
+   can be seen; a disabled control is exempt from the contrast rules, and the button is also
+   disabled in the page, not by colour alone. */
+.send:disabled {
+  color: var(--color-text);
+  background: var(--color-disabled-fill);
+  cursor: not-allowed;
+}

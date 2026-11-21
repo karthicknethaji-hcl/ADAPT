@@ -1,0 +1,27 @@
+/* The prototype's bubble: at most 76% of the list, 12 px radius, 8 px above and below and 12 px at
+   the sides. A long word or an unbroken string wraps instead of widening the bubble. */
+.bubble {
+  max-width: 76%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  overflow-wrap: anywhere;
+}
+
+.user {
+  align-self: flex-end;
+  color: var(--color-white);
+  background: var(--color-purple);
+}
+
+.assistant {
+  align-self: flex-start;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+/* Not drawn by the prototype: the edge of a bubble that holds a failed answer. The words and the
+   icon in it say it failed; the edge only adds to them. */
+.failed {
+  border: var(--border-width-chip) solid var(--color-red);
+}

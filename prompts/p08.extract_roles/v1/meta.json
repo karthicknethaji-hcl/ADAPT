@@ -1,0 +1,41 @@
+{
+  "id": "p08.extract_roles",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "extract",
+  "pipeline": "P-08",
+  "pattern": "Augmented LLM workflow",
+  "model_task": "ANTHROPIC_MODEL_EXTRACT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "units_json",
+    "lanes_json"
+  ],
+  "derived_by_code": [
+    "role counts",
+    "RACI letter counts",
+    "links from roles to rules"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "role_named_in_unit",
+    "units_are_as_is_sources_only",
+    "signature_unit_is_field",
+    "no_silent_merge"
+  ],
+  "golden_reference": "The approved BASF roles register (24 roles recorded; read from engagements\\ at test time) is a comparison, not a target.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

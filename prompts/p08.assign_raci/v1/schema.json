@@ -1,0 +1,140 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p08.assign_raci output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rows",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step_id",
+          "cells",
+          "row_note",
+          "question_hint"
+        ],
+        "properties": {
+          "step_id": {
+            "type": "string"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "role",
+                "letter",
+                "tag",
+                "trigger_kind",
+                "trigger_unit_id",
+                "verb",
+                "confidence"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "letter": {
+                  "type": "string",
+                  "enum": [
+                    "R",
+                    "A",
+                    "C",
+                    "I"
+                  ]
+                },
+                "tag": {
+                  "type": "string",
+                  "enum": [
+                    "Stated",
+                    "Inferred"
+                  ]
+                },
+                "trigger_kind": {
+                  "type": "string",
+                  "enum": [
+                    "signature_line",
+                    "lane",
+                    "responsibility_wording",
+                    "responsibility_item",
+                    "accountability_wording",
+                    "verb"
+                  ]
+                },
+                "trigger_unit_id": {
+                  "type": "string"
+                },
+                "verb": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "confidence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "High",
+                    "Medium",
+                    "Low",
+                    null
+                  ]
+                }
+              }
+            }
+          },
+          "row_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

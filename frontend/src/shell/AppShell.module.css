@@ -1,0 +1,62 @@
+/* Positioned and clipped, so a visually hidden element inside a scrolling area stays inside it
+   instead of stretching the whole page. */
+.shell {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: var(--size-rail) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.collapsed {
+  grid-template-columns: var(--size-rail-mini) minmax(0, 1fr);
+}
+
+.withPanel {
+  grid-template-columns: var(--size-rail) minmax(0, 1fr) var(--size-side-panel);
+}
+
+.collapsed.withPanel {
+  grid-template-columns: var(--size-rail-mini) minmax(0, 1fr) var(--size-side-panel);
+}
+
+@media (max-width: 800px) {
+  .shell,
+  .collapsed,
+  .withPanel,
+  .collapsed.withPanel {
+    grid-template-columns: var(--size-rail-mini) minmax(0, 1fr);
+  }
+}
+
+.top {
+  grid-column: 1 / -1;
+}
+
+.main {
+  position: relative;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* Off screen until it is focused, so a keyboard user can jump past the rail. */
+.skip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z-menu);
+  display: flex;
+  align-items: center;
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-white);
+  background: var(--color-purple);
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}

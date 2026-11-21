@@ -1,0 +1,13 @@
+/* The box a whole screen layout is previewed in on the catalogue page: a fixed height, so the
+   header and the dock stay put and the body is the part that scrolls, as on a screen. The surface
+   is the colour of the shell's content area. */
+.stage {
+  display: flex;
+  flex-direction: column;
+  height: var(--size-preview-screen);
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+}

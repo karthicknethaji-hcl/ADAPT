@@ -1,0 +1,46 @@
+/* The 44 px hit area is centred on the card's edge, in line with the middle of the box. It is
+   hidden (and takes no pointer) until the card says to show it, but it stays in the focus order. */
+.prev,
+.next {
+  position: absolute;
+  top: calc(var(--size-card-strip) + (var(--size-card-box) - var(--size-control-min)) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control-min);
+  height: var(--size-control-min);
+  padding: 0;
+  color: var(--color-deep-purple);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.prev {
+  left: calc(var(--size-control-min) / -2);
+}
+
+.next {
+  left: calc(100% - var(--size-control-min) / 2);
+}
+
+/* The drawn circle: 24 px, the purple edge, white inside (the prototype's port). */
+.dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-port);
+  height: var(--size-port);
+  color: var(--color-deep-purple);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-purple);
+  border-radius: var(--radius-full);
+}
+
+.prev:hover .dot,
+.next:hover .dot {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+}

@@ -1,0 +1,11 @@
+.text {
+  color: var(--color-text);
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.small {
+  font-size: var(--font-size-xs);
+}

@@ -1,0 +1,10 @@
+/* The New Initiative form's column: the prototype's 1080 px, centred in the content area. It has no
+   padding of its own, because the screen frame around it already gives the content area its. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--size-form-max);
+  margin: 0 auto;
+}

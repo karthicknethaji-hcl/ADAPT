@@ -1,0 +1,12 @@
+/* The list runs to the panel's edges (the panel's side padding is taken back by a negative margin
+   and put in again as padding), so its scroll bar sits at the right edge of the screen, in line with
+   the map's. The prototype's list: at most 210 px high, then it scrolls; 10 px between bubbles (12 px, the
+   nearest step) and 6 px above and below (8 px). */
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: min(var(--size-chat-log), calc(100vh - var(--size-chat-keep)));
+  padding: var(--space-2) var(--space-5);
+  margin-inline: calc(-1 * var(--space-5));
+}

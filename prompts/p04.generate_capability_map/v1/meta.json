@@ -33,21 +33,6 @@
     "forbidden_terms_absent",
     "framework_null_or_named_with_why"
   ],
-  "size_hint": {
-    "note": "Proposed defaults, soft limits that raise a warning, not a failure. Nethaji to confirm.",
-    "level_2_groups": [
-      4,
-      9
-    ],
-    "level_3_per_group": [
-      2,
-      5
-    ],
-    "level_4_per_capability": [
-      2,
-      5
-    ]
-  },
   "forbidden_terms": [
     "maturity",
     "archetype",
@@ -67,11 +52,29 @@
     {
       "version": 1,
       "note": "First draft. Structure rules from the L1 to L4 hierarchy in the IT blueprinting skill; maturity, archetype, big rocks and buckets deliberately excluded."
+    },
+    {
+      "version": 1,
+      "note": "Group counts and depth come from the chosen framework or the area's logic. Review bounds are warnings only and are not shown to the model."
+    },
+    {
+      "version": 1,
+      "note": "Added profile switch for framework use."
     }
   ],
-  "derived_placeholders": {
-    "level2_range": "from size_hint.level_2_groups",
-    "level3_range": "from size_hint.level_3_per_group",
-    "level4_range": "from size_hint.level_4_per_capability"
+  "review_bounds": {
+    "note": "For the reviewer only. A result outside these bounds raises a warning in the review, never a failure and never a target. These numbers are not shown to the model and must not be taken from any existing dataset.",
+    "level_2_groups": [
+      4,
+      9
+    ],
+    "level_3_per_group": [
+      2,
+      5
+    ],
+    "level_4_per_capability": [
+      2,
+      5
+    ]
   }
 }

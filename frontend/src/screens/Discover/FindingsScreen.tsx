@@ -1,0 +1,175 @@
+// The findings screen, Validate Findings (spec 05 DIS-10, DIS-37, DIS-38; the prototype's tab strip): the
+// five tabs under the phase header, the strip fixed while the panel scrolls, and the foot with the
+// approval of the Process Map baseline. The four tabs after the Process Map are M6 and open the
+// pending notice. The reference initiative opens here with its Reference run badge and its handling
+// note. The Process Map's card fills the height of the area and scrolls inside itself (the prototype).
+import { useCallback, useId, useState, type ReactNode } from "react";
+import type { DiscoverState } from "../../api/discover";
+import {
+  Banner,
+  Button,
+  ConfirmDialog,
+  Dock,
+  ScreenFrame,
+  Stack,
+  TabList,
+  TabPanel,
+} from "../../ui";
+import { DISCOVER_TAB_PAGES } from "../Initiative/pages";
+import { PendingNotice } from "../Initiative/PendingNotice";
+import { FINDINGS_TABS } from "./discoverModel";
+import { GateNotes } from "./GateNotes";
+import { ProcessMapTab } from "./ProcessMapTab";
+import { ProcessRefineDock } from "./ProcessRefineDock";
+import { APPROVE_LABEL, approveWords, processFoot } from "./processMapModel";
+
+interface FindingsScreenProps {
+  state: DiscoverState;
+  /** The phase header, which this screen fixes above its tab strip. */
+  header: ReactNode;
+  /** A change was kept: read the state again. */
+  onChanged: () => Promise<void>;
+  onApprove: () => Promise<void>;
+  onOpenNextVersion: () => Promise<void>;
+  /** Why the last approval did not go through, in the backend's words. */
+  problem?: { title: string; text: string } | null;
+  approving?: boolean;
+}
+
+export function FindingsScreen({
+  state,
+  header,
+  onChanged,
+  onApprove,
+  onOpenNextVersion,
+  problem = null,
+  approving = false,
+}: FindingsScreenProps) {
+  const base = useId();
+  const [tab, setTab] = useState<string>(FINDINGS_TABS[0].id);
+  // The chosen step lives here: Refine's scope follows it, and it is still chosen when the person
+  // comes back to the Process Map from another tab. Choosing a step narrows the scope again.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [widened, setWidened] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [refineProblem, setRefineProblem] = useState<{ title: string; text: string } | null>(null);
+  const choose = useCallback((stepId: string | null) => {
+    setSelectedId(stepId);
+    setWidened(false);
+  }, []);
+  const findings = state.findings;
+  const scopeStepId =
+    !widened && selectedId !== null && findings?.steps.some((step) => step.id === selectedId)
+      ? selectedId
+      : null;
+  const foot = processFoot(state);
+  const approveText = approveWords(state.approval);
+  const notice = state.live_ai?.notice ?? null;
+  return (
+    <ScreenFrame
+      fill
+      dock={
+        <Dock
+          chat={
+            tab === "process" && findings !== null ? (
+              <ProcessRefineDock
+                key={state.initiative_id}
+                initiativeId={state.initiative_id}
+                scopeStepId={scopeStepId}
+                onWiden={() => setWidened(true)}
+                onMapChanged={onChanged}
+                onProblem={setRefineProblem}
+              />
+            ) : undefined
+          }
+          hint={
+            <Stack gap="1">
+              <span>{foot.hint}</span>
+              {notice ? <span>{notice}</span> : null}
+            </Stack>
+          }
+          action={
+            foot.approveShown ? (
+              <Button
+                disabled={!foot.approveEnabled || approving}
+                onClick={() => setConfirming(true)}
+              >
+                {APPROVE_LABEL}
+              </Button>
+            ) : undefined
+          }
+        />
+      }
+      header={
+        <>
+          {header}
+          <TabList
+            look="underline"
+            label="Discover findings"
+            tabs={FINDINGS_TABS}
+            value={tab}
+            onChange={setTab}
+            idBase={base}
+          />
+        </>
+      }
+    >
+      <Stack gap="3">
+        <GateNotes state={state} />
+        {problem ? (
+          <Banner variant="error" title={problem.title}>
+            {problem.text}
+          </Banner>
+        ) : null}
+        {refineProblem ? (
+          <Banner
+            variant="error"
+            title={refineProblem.title}
+            onDismiss={() => setRefineProblem(null)}
+          >
+            {refineProblem.text}
+          </Banner>
+        ) : null}
+        {FINDINGS_TABS.map((entry) => {
+          const page = DISCOVER_TAB_PAGES[entry.id];
+          return (
+            <TabPanel
+              key={entry.id}
+              idBase={base}
+              id={entry.id}
+              selected={entry.id === tab}
+              keepMounted={entry.id === "process"}
+              fill
+            >
+              {entry.id === "process" ? (
+                <ProcessMapTab
+                  state={state}
+                  onChanged={onChanged}
+                  onOpenNextVersion={onOpenNextVersion}
+                  selectedId={selectedId}
+                  setSelectedId={choose}
+                  active={entry.id === tab}
+                />
+              ) : page === undefined ? null : (
+                <PendingNotice page={page} />
+              )}
+            </TabPanel>
+          );
+        })}
+      </Stack>
+      <ConfirmDialog
+        open={confirming}
+        title={approveText.title}
+        effect={approveText.effect}
+        confirmVariant="primary"
+        canUndo={false}
+        confirmLabel={APPROVE_LABEL}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          void onApprove();
+        }}
+      />
+    </ScreenFrame>
+  );
+}

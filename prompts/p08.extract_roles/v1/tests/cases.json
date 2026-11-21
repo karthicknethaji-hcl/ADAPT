@@ -1,0 +1,44 @@
+{
+  "note": "Uses the synthetic sources (S1 and S2 as As-Is). Expectations are checks.",
+  "cases": [
+    {
+      "id": "p08r-c01-loan",
+      "expect": {
+        "roles_include": [
+          "borrower",
+          "store keeper",
+          "department head",
+          "finance partner"
+        ],
+        "each_role_name_appears_in_a_cited_unit": true,
+        "store_keeper_tier": "core (has its own duties and a restriction)",
+        "finance_partner_tier": "supporting (named in passing)",
+        "borrower_signature_line_for_LF-1": "Stated or Inferred, with a note if from layout",
+        "no_role_from_S3_only": true,
+        "authority_unit_for_the_segregation_sentence": true
+      }
+    },
+    {
+      "id": "p08r-c02-look-alike",
+      "input": "two role names that look the same but no unit says so",
+      "expect": {
+        "possible_duplicates_present": true,
+        "not_merged": true
+      }
+    },
+    {
+      "id": "p08r-c03-missing-list-item",
+      "input": "a lettered duty list with item c missing",
+      "expect": {
+        "absent_items_mentions_c": true
+      }
+    },
+    {
+      "id": "p08r-c04-no-ranking",
+      "input": "any",
+      "expect": {
+        "no_scores_or_rankings": true
+      }
+    }
+  ]
+}

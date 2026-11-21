@@ -1,0 +1,135 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p10.classify_fit_gap output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "req_id",
+          "disposition",
+          "gap_type",
+          "gap_reason",
+          "target_unit_ids",
+          "trigger_words",
+          "reading",
+          "local_change",
+          "question_to_ask",
+          "search_partial",
+          "basis",
+          "confidence"
+        ],
+        "properties": {
+          "req_id": {
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "Standard Fit",
+              "Configurable",
+              "Local Process Change",
+              "Unsupported",
+              "Not Evidenced"
+            ]
+          },
+          "gap_type": {
+            "type": "string",
+            "enum": [
+              "Process",
+              "Compliance or Control",
+              "Feature",
+              "Migration Blocker",
+              "None"
+            ]
+          },
+          "gap_reason": {
+            "type": "string"
+          },
+          "target_unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "trigger_words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reading": {
+            "type": "string"
+          },
+          "local_change": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question_to_ask": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "search_partial": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "Stated",
+              "Inferred"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ]
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

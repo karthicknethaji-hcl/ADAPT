@@ -1,0 +1,34 @@
+{
+  "id": "p03.propose_stages_and_lanes",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "generate",
+  "pipeline": "P-03",
+  "pattern": "Augmented LLM workflow",
+  "model_task": "ANTHROPIC_MODEL_GENERATE",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "units_json"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "units_are_as_is_sources_only",
+    "stage_source_wording_is_substring_of_a_cited_unit",
+    "lane_name_is_substring_of_a_cited_unit"
+  ],
+  "golden_reference": "none for stage names (HCLTech labels). The BASF run's stage list is a comparison only.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

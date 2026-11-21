@@ -1,0 +1,160 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p09.suggest_targets output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "categories",
+    "basis",
+    "verify_externally",
+    "knowledge_may_be_out_of_date",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "why_relevant",
+          "driven_by",
+          "products"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "why_relevant": {
+            "type": "string"
+          },
+          "driven_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "vendor",
+                "product",
+                "name_certainty",
+                "solution_kind",
+                "deployment",
+                "fit_line",
+                "watch_out",
+                "commonly_considered_for"
+              ],
+              "properties": {
+                "vendor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "product": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name_certainty": {
+                  "type": "string",
+                  "enum": [
+                    "Confident this exists",
+                    "Unsure"
+                  ]
+                },
+                "solution_kind": {
+                  "type": "string",
+                  "enum": [
+                    "COTS product",
+                    "Configurable platform",
+                    "Open source",
+                    "Custom build",
+                    "Not known"
+                  ]
+                },
+                "deployment": {
+                  "type": "string",
+                  "enum": [
+                    "Cloud",
+                    "On-Premises",
+                    "Hybrid",
+                    "Varies",
+                    "Not known"
+                  ]
+                },
+                "fit_line": {
+                  "type": "string"
+                },
+                "watch_out": {
+                  "type": "string"
+                },
+                "commonly_considered_for": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "basis": {
+      "type": "string",
+      "enum": [
+        "General knowledge"
+      ]
+    },
+    "verify_externally": {
+      "type": "boolean",
+      "enum": [
+        true
+      ]
+    },
+    "knowledge_may_be_out_of_date": {
+      "type": "boolean",
+      "enum": [
+        true
+      ]
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

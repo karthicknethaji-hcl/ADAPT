@@ -1,0 +1,57 @@
+/* The text colour is the Text token on every chip except the purple one. The prototype uses black
+   (#000), which is not a token; this is a visible difference from it, recorded in the M1 change
+   request. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-body);
+  white-space: nowrap;
+}
+
+.green {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-teal);
+}
+
+.amber {
+  color: var(--color-text);
+  background: var(--color-amber-tint);
+  border: var(--border-width-chip) solid var(--color-amber);
+}
+
+.red {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-red);
+}
+
+.blue {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-blue);
+}
+
+.purple {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple-border);
+}
+
+.neutral {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) dashed var(--color-control-border);
+}
+
+/* The prototype's plain chip: a light solid edge and no meaning of its own. */
+.plain {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-border-panel);
+}

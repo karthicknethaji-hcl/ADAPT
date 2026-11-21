@@ -1,0 +1,4 @@
+/* A box as wide as the right-hand panel, to show the chat in a narrow container. */
+.narrow {
+  max-width: var(--size-side-panel);
+}

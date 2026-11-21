@@ -1,0 +1,152 @@
+/* The swimlane. Every position and size comes from the layout engine through the Placed layout
+   part; this sheet holds only what things look like. Measures that are not placed are tokens. */
+.scroller {
+  background: var(--color-white);
+  color: var(--color-text);
+}
+
+/* In a card with a set height the map takes what is left and scrolls inside it. */
+.fill {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The variant line above a band's header, when the map shows one band per variant. */
+.bandLabel {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-navy);
+  background: var(--color-surface);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+/* The sticky stage header: a Role cell and a navy cell per stage. The prototype fills its Role cell
+   with the surface tone (its stylesheet, not its screenshot's white). */
+.header {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.roleCell,
+.stageCell {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.roleCell {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-right: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.stageCell {
+  color: var(--color-white);
+  background: var(--color-navy);
+  border-right: var(--border-width-hairline) solid var(--color-white);
+}
+
+/* Lanes alternate white and the surface tint; a hairline closes each. */
+.stripe {
+  color: var(--color-navy);
+  background: var(--color-white);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.stripeTint {
+  color: var(--color-navy);
+  background: var(--color-surface);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.laneName {
+  padding: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-navy);
+}
+
+.columnLine {
+  border-left: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+/* Arrows. A flow the sources give is a solid blue line with a filled head; one a person added is
+   dashed purple with a filled head; one that goes back is dotted with a hollow head. The kinds
+   differ in the line and the head, so colour is never the only difference (C3). */
+.line {
+  fill: none;
+  stroke-width: var(--border-width-chip);
+}
+
+.blue {
+  stroke: var(--color-blue);
+}
+
+.purple {
+  stroke: var(--color-purple);
+}
+
+.dashed {
+  stroke-dasharray: 5 4;
+}
+
+.dotted {
+  stroke-dasharray: 1 4;
+  stroke-linecap: round;
+}
+
+.head {
+  stroke-width: var(--border-width-chip);
+  stroke-linejoin: round;
+}
+
+.headBlue {
+  fill: var(--color-blue);
+  stroke: var(--color-blue);
+}
+
+.headPurple {
+  fill: var(--color-purple);
+  stroke: var(--color-purple);
+}
+
+.hollow {
+  fill: var(--color-white);
+}
+
+/* The red x on the arrows of the selected step: a 44 px button around a 24 px circle. */
+.remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  color: var(--color-red);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.removeDot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-port);
+  height: var(--size-port);
+  color: var(--color-red);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-red);
+  border-radius: var(--radius-full);
+}
+
+.remove:hover .removeDot {
+  color: var(--color-red);
+  background: var(--color-surface);
+}

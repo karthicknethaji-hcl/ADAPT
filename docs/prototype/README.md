@@ -10,8 +10,11 @@
 - `screens/`: add screenshots here, named by spec, for example `03-home-cards.png`, `05-discover-roles-matrix.png`. Claude Code can read images, and the link may not open for it.
 
 **How to use it**
-- It is a visual and behavioural reference. Do not copy its markup, class names, inline styles (440 of them) or scripts. The product re-implements it as React components with tokens (spec 01, sections 5.5 to 5.7).
-- Where the prototype and a spec disagree, the spec wins, and the difference is listed in spec 09, section 3.2.
+- It is the design to match, region by region: layout, structure, order, sizes and look. It is not code. Do not copy its markup, class names, inline styles (440 of them) or scripts. The product re-implements what it shows as React components with tokens (spec 01, sections 5.5 to 5.7).
+- Where the prototype and a spec disagree about **content, wording or behaviour**, the spec wins, and the difference is listed in spec 09, section 3.2. This does not extend to layout and look: a spec's silence about them is never a reason to differ, and a spec line that says "as in the prototype" is a requirement.
+- The list of known differences below is the **whole** list. Any other visible difference is a defect unless the milestone's `docs/checks/<milestone>-prototype-comparison.md` gives the rule that forces it.
+- Screenshots in `screens/` were captured at 1440 x 960. Compare the running product at the same size.
+- Claude Code cannot open the prototype link; the screenshots and the source file are what it has. They are the acceptance reference, not a hint.
 
 **Screen to spec map**
 | Prototype screen | Spec |

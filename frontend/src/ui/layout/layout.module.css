@@ -1,0 +1,142 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cluster {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wrap {
+  flex-wrap: wrap;
+}
+
+.align-start {
+  align-items: flex-start;
+}
+
+.align-center {
+  align-items: center;
+}
+
+.align-end {
+  align-items: flex-end;
+}
+
+.align-baseline {
+  align-items: baseline;
+}
+
+.justify-start {
+  justify-content: flex-start;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.justify-end {
+  justify-content: flex-end;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--size-card-min), 100%), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two columns that are as tall as each other, so the panel at the right fills the height of the
+   left column. At 800 px and under (the narrow breakpoint) they stack. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(var(--size-aside-min), 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+.bottom {
+  margin-top: auto;
+}
+
+.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.main,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The last block of each column takes the height that is left, so the two columns end together. */
+.main > :last-child,
+.side > * {
+  flex: 1 1 auto;
+}
+
+/* The prototype's Assess screen: 2 to 1, and each panel as tall as its own content. */
+.wideColumns {
+  grid-template-columns: minmax(0, 2fr) minmax(var(--size-aside-min), 1fr);
+  align-items: start;
+}
+
+.wideColumns > .main > :last-child,
+.wideColumns > .side > * {
+  flex: 0 1 auto;
+}
+
+@media (max-width: 800px) {
+  .columns,
+  .wideColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Drawn on the page layer at a measured position. Above the shell, below a dialog's backdrop. */
+.floating {
+  position: fixed;
+  z-index: var(--z-menu);
+}
+
+.scrollBox {
+  overflow: auto;
+}
+
+/* A box at a computed place (see Placed). The nearest positioned parent is the diagram. */
+.placed {
+  position: absolute;
+}
+
+/* A box at a computed size in the flow: the positioned parent of the placed boxes. */
+.sized {
+  position: relative;
+}
+
+/* A header that stays at the top of the scrolling box while its parent is in view. */
+.sticky {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
+/* The drawing layer over a diagram. It never takes the pointer from the boxes under it. */
+.drawing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}

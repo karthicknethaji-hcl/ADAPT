@@ -1,0 +1,10 @@
+# Line endings are LF in the repository and in every checkout, on Windows too. The format check
+# (Prettier, endOfLine lf) and the font notice's file hashes (backend/frame/fonts/NOTICE.txt) need
+# the bytes that were committed, not a converted copy.
+* text=auto eol=lf
+*.ttf binary
+*.xlsx binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.woff2 binary

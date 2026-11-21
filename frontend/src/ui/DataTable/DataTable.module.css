@@ -1,0 +1,141 @@
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+}
+
+.table {
+  width: 100%;
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-lg);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.cell {
+  padding: var(--space-3);
+  color: var(--color-text);
+  text-align: left;
+  vertical-align: middle;
+  border-top: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.cell.header {
+  border-top: 0;
+}
+
+/* The prototype's header row: bold, in the ordinary text colour, on the surface tone. */
+.header {
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-weight: var(--font-weight-bold);
+}
+
+.table thead tr:first-child .header:first-child {
+  border-top-left-radius: var(--radius-lg);
+}
+
+.table thead tr:first-child .header:last-child {
+  border-top-right-radius: var(--radius-lg);
+}
+
+.rowHeader {
+  font-weight: var(--font-weight-medium);
+}
+
+.row:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.end {
+  text-align: right;
+}
+
+/* Compact: the prototype's source rows have 8 px above and below their 44 px controls, and the box
+   has 8 px corners (the prototype's `scroll`). */
+.compact .cell {
+  padding: var(--space-2) var(--space-3);
+}
+
+.scroll.compact,
+.compact .table {
+  border-radius: var(--radius-md);
+}
+
+.compact .table thead tr:first-child .header:first-child {
+  border-top-left-radius: var(--radius-md);
+}
+
+.compact .table thead tr:first-child .header:last-child {
+  border-top-right-radius: var(--radius-md);
+}
+
+/* A column that takes only what its content needs: a width of 1 % with no wrapping lets the table
+   give every other column the rest. */
+.fit {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* A column that does not fit-to-content may break inside a long word with no space in it, such as a
+   file name written with underscores. Without this the word sets the column's least width, the table
+   outgrows a narrow panel and gets a horizontal scroll bar of its own (found with real file names
+   on the Assess screen at 1440 px). */
+.cell:not(.fit) {
+  overflow-wrap: anywhere;
+}
+
+/* A choosable row: the button in its first cell is stretched over the whole row (the row is at
+   least 44 px high, the control size), so the row is one target for a mouse and one tab stop for a
+   keyboard. The chosen row takes the tint, and the button
+   keeps the focus ring. */
+.selectable {
+  position: relative;
+  cursor: pointer;
+}
+
+.rowButton {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.rowButton::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.chosen,
+.chosen:hover {
+  color: var(--color-text);
+  background: var(--color-tint);
+}
+
+/* Bare: the card around the table is its border. */
+.scroll.bare,
+.table.bare {
+  border: 0;
+  border-radius: 0;
+}
+
+.bare thead tr:first-child .header:first-child,
+.bare thead tr:first-child .header:last-child {
+  border-radius: 0;
+}
+
+.bare thead .cell {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}

@@ -1,0 +1,70 @@
+.side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  color: var(--color-text);
+  background: var(--color-white);
+  border-left: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+@media (max-width: 800px) {
+  .side {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-menu);
+    width: min(var(--size-side-panel), 100%);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+/* Details: the prototype's header is 56 px high with the id chip, the name on one line and a close
+   button. The close button is 44 px (the least a control may be), so the header's own padding is
+   4 px and the 56 px is its least height. */
+.headDetails {
+  min-height: var(--size-side-head);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
+}
+
+/* The name takes the room between the chip and the button and is cut with an ellipsis when it does
+   not fit. The 15 px of the prototype is 16 px here, the nearest step (14 px is as near). */
+.itemName {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.itemName > h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+/* Details: the prototype's body has 14 px above, 20 px at the sides and 24 px below, and 4 px
+   between its blocks. These are the nearest steps (12, 16, 24 and 4 px). */
+.bodyDetails {
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-5);
+}

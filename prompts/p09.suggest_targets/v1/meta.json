@@ -1,0 +1,58 @@
+{
+  "id": "p09.suggest_targets",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "generate",
+  "pipeline": "P-09",
+  "pattern": "Gen AI, basis General knowledge",
+  "model_task": "ANTHROPIC_MODEL_GENERATE",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "no-invented-facts": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "initiative_name",
+    "industry",
+    "exercise_about",
+    "capability_nodes_json",
+    "findings_json"
+  ],
+  "findings_built_by": "code, from stored data: for example capability groups with evidence status, rule types present, Must-Have criteria present, variants present. The model may use only these facts about the client's situation.",
+  "note": "Does not include the excluded-content fragment, which forbids vendor or product suggestions. This prompt carries its own exclusion list instead.",
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "driven_by_keys_exist",
+    "unsure_products_are_category_only",
+    "vendor_and_product_together",
+    "product_order_is_alphabetical",
+    "forbidden_terms_absent"
+  ],
+  "forbidden_terms": [
+    "price",
+    "pricing",
+    "cost",
+    "rated",
+    "best",
+    "top",
+    "ranking",
+    "version",
+    "release",
+    "meets",
+    "guarantee"
+  ],
+  "left_out_on_purpose": "Ranking and 'top N'. A ranking by the model cannot be verified and could be read as HCLTech endorsing a vendor. A researched, sourced shortlist is a later upgrade that needs a research capability this product does not have in v1.",
+  "golden_reference": "none. Output is badged Basis: General Knowledge and Verify Externally in the UI.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    },
+    {
+      "version": 1,
+      "note": "Now takes findings (built by code), says what kind of solution each is (COTS and others), orders without ranking, never claims a product meets the target state, and carries a knowledge-may-be-out-of-date flag."
+    }
+  ]
+}

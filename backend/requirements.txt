@@ -1,0 +1,49 @@
+# Runtime dependencies. Top-level packages are pinned; pip resolves their dependencies.
+# Why each one is here:
+#   anthropic          the only SDK for the Anthropic API; imported by backend/ai/gateway.py only (AIS-01)
+#   httpx2             the SDK's HTTP library; the gateway imports it for its test seam. Already
+#                      installed as a dependency of anthropic; declared so the import is explicit
+#   fastapi, uvicorn   the API server (spec 00 section 6)
+#   pydantic           typed models for every payload and record (backend rules)
+#   pydantic-settings  typed loading of .env with SecretStr for the key (AIS-02, AIS-04)
+#   jsonschema         MIT. Checks every model reply against its prompt's own schema (AIS-07). The
+#                      schema sent to the API is a reduced copy, so the full one is checked here
+#                      It brings attrs, jsonschema-specifications, referencing and rpds-py, all MIT
+#                      (checked from their installed metadata, 21 Nov 2026); pip resolves them
+#   openpyxl           MIT. Reads the import workbook and writes the import template and the Excel
+#                      export of the capability map (FRM-06 to 08, FRM-21; backend/frame/workbook.py).
+#                      3.1.5 is the newest release, from 28 Jun 2024. It brings et-xmlfile 2.0.0,
+#                      MIT (both checked from installed metadata and PyPI, 21 Nov 2026). pip-audit
+#                      was not installed, so no audit ran
+#   reportlab          BSD-3-Clause. Writes the PDF download of the capability map (FRM-21, DR-1;
+#                      backend/frame/pdf.py). Chosen over pymupdf (AGPL) and fpdf2 because its
+#                      `invariant` flag fixes the creation date and document id, which the PDF
+#                      determinism test relies on. 5.1.0 is the newest release, from 22 Oct 2026
+#                      (30 days old on 21 Nov 2026). It brings pillow 13.0.0 (MIT-CMU, 16 Oct 2026)
+#                      and charset-normalizer 3.5.2 (MIT, 30 Sep 2026); all licences read from the
+#                      installed metadata. pip-audit 2.10.1 (21 Nov 2026, run from a separate
+#                      scratch venv) found no known vulnerability in reportlab, pillow or
+#                      charset-normalizer, nor in this file's pins; its only hits were in pip 25.3,
+#                      the installer in the venv, which the app never imports
+# Not added yet: python-multipart, python-docx. Each arrives with the milestone that uses it.
+#   pymupdf            Reads the text and renders the images of PDF pages (Discover, M5; spec 02 AIS-15
+#                      to AIS-17). Dual-licensed AGPL-3.0 or Artifex commercial. Added on 21 Nov 2026 as
+#                      a decision [P] by Claude Code on Nethaji's instruction to use best judgement
+#                      while he was away, on the record that CLAUDE.md (Stack) names PyMuPDF and spec
+#                      00 v0.5 decision 11 says "PyMuPDF is accepted for the demo". It is used
+#                      unmodified, locally and not distributed. Licence: Nethaji states on 21 Nov 2026
+#                      that the licence is held (reference not seen by Claude Code); the licence risk
+#                      (spec 00 risk 9, D5) is closed as "stated by Nethaji". Do not swap libraries.
+#                      2.1 was released on 2 Nov 2026 (19 days old on 21 Nov 2026); the licence was
+#                      read from PyPI. No pip-audit ran. Reversible: remove this line and
+#                      backend/discover/pdf_pages.py
+pymupdf==2.1
+anthropic==2.12.0
+fastapi==0.165.0
+httpx2==2.16.2
+jsonschema==4.26.0
+openpyxl==3.1.5
+pydantic==2.14.4
+pydantic-settings==2.16.3
+reportlab==5.1.0
+uvicorn==0.54.0

@@ -70,7 +70,7 @@ Totals: 178 requirements and 49 stories [F: counted]. Each spec carries its own 
 ### 3.3 Decisions waiting on you (from each spec's section 9 or 10)
 | Spec | Decision |
 |---|---|
-| 02 | Server-sent events; the 17-prompt inventory; recorded responses for Reference runs; cost shown as "Not recorded" |
+| 02 | Server-sent events; the 19-prompt inventory; recorded responses for Reference runs; cost shown as "Not recorded" |
 | 04 | Node status values; import workbook layout; KPI figure refusal |
 | 05 | Coverage and review-flag rules; process-map variants; "Send to requirements" once per rule |
 | 06 | Requirements from rules arrive with "Not recorded"; gate blocked without Must-Have disposition; add "migration blocker"? |
@@ -88,7 +88,7 @@ Specs 01 and 03 decisions were taken as accepted on your "go ahead" [F: chat]; t
 | Browser for visual and accessibility checks | M1 onward | Nethaji |
 | PDF, PowerPoint, PNG libraries (if wanted) | M8 | Engineer |
 | Industry list contents | M4 | Nethaji |
-| Prompts for 17 AI functions | M3 to M7 | Nethaji, Engineer |
+| Prompts for 19 AI functions | M3 to M7 | Nethaji, Engineer |
 | Scale behaviour at 111 RACI rows and 90 steps | M6, M9 | Engineer |
 | BASF Must-Have definition; fit-gap and test templates | M7 | Nethaji, BASF |
 
@@ -183,7 +183,7 @@ Stop and wait for my approval.
 | # | Risk | Note |
 |---|---|---|
 | 1 | Time before Monday | Not estimable here; the planning session decides the cut |
-| 2 | Prompts are not written | Seventeen to specify and test; Frame and Discover live steps depend on them |
+| 2 | Prompts are not written | Nineteen to specify and test (M4 and M5 drafts written, untested); Frame and Discover live steps depend on them |
 | 3 | Live step fails during the meeting | The reference initiative is the fallback; the switch is explicit |
 | 4 | Scale | 111 RACI rows by 24 roles and 90 steps untested in the UI |
 | 5 | Drift between screens | Mitigated by the component library and static checks (spec 01 5.6) |

@@ -1,0 +1,17 @@
+/* The prototype's id chip: navy, white 12 px bold text, radius 4, 8 px at the sides. Its 1 px of
+   padding above and below is drawn as a hairline edge in the same navy, since the space scale
+   starts at 4 px. */
+.chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 0 var(--space-2);
+  color: var(--color-white);
+  background: var(--color-navy);
+  border: var(--border-width-hairline) solid var(--color-navy);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-body);
+  white-space: nowrap;
+}

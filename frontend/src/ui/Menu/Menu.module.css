@@ -1,0 +1,144 @@
+.root {
+  position: relative;
+  display: inline-block;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-control-min);
+  min-height: var(--size-control-min);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-control-border);
+  cursor: pointer;
+}
+
+.icon {
+  border-radius: var(--radius-md);
+}
+
+/* The prototype's three dots: no border or fill until it is pointed at. Still 44 px square, the
+   least a control may be. */
+.ghost {
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.ghost:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.avatar {
+  width: var(--size-avatar);
+  height: var(--size-avatar);
+  min-width: var(--size-control-min);
+  min-height: var(--size-control-min);
+  color: var(--color-white);
+  background: var(--color-navy);
+  border: var(--border-width-hairline) solid var(--color-navy);
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-bold);
+}
+
+.avatarOnDark {
+  color: var(--color-navy);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-white);
+}
+
+.avatarOnDark:focus-visible {
+  outline-color: var(--color-white);
+}
+
+/* Placed by Floating: fixed to the window at the position measured from the button. */
+.panel {
+  min-width: var(--size-menu-min);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+}
+
+.compact {
+  min-width: var(--size-menu-compact);
+}
+
+.header {
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+/* The prototype's small title line at the top of a menu (the thing the menu is about). It is not an
+   item. Its 16 px of side room puts its words over the words of the items below it (12 px of item
+   padding and 4 px of menu padding). */
+.heading {
+  padding: var(--space-2) var(--space-4) 0;
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: 0;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover,
+.item:focus-visible {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+}
+
+.itemLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.danger {
+  color: var(--color-red);
+  background: var(--color-white);
+}
+
+.danger:hover,
+.danger:focus-visible {
+  color: var(--color-red);
+  background: var(--color-surface);
+}
+
+.disabled,
+.disabled:hover,
+.disabled:focus-visible {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  cursor: not-allowed;
+}
+
+.reason {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}

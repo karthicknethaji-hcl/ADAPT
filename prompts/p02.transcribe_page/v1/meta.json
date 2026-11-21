@@ -1,0 +1,31 @@
+{
+  "id": "p02.transcribe_page",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "extract",
+  "pipeline": "P-02",
+  "pattern": "Augmented LLM (vision)",
+  "model_task": "ANTHROPIC_MODEL_EXTRACT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "source_id",
+    "page_id",
+    "page image"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "status_forced_to_vision_spot_check_pending_by_code"
+  ],
+  "golden_reference": "human spot-check only; the no-text slides of the BASF 1A deck can be used as read-through tests from engagements\\, never copied into this folder",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

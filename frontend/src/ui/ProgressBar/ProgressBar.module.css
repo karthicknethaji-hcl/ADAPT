@@ -1,0 +1,28 @@
+.bar {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: var(--size-bar);
+  color: var(--color-purple);
+  background: var(--color-tint);
+  border: 0;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.bar::-webkit-progress-bar {
+  color: var(--color-purple);
+  background: var(--color-tint);
+}
+
+.bar::-webkit-progress-value {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border-radius: var(--radius-full);
+}
+
+.bar::-moz-progress-bar {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border-radius: var(--radius-full);
+}

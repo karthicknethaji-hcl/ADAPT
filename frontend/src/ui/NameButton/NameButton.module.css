@@ -1,0 +1,15 @@
+.button {
+  padding: 0;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  text-align: left;
+  cursor: pointer;
+}
+
+.button:hover {
+  color: var(--color-deep-purple);
+  text-decoration: underline;
+}

@@ -1,0 +1,18 @@
+# Development and check dependencies. Install this file; it includes the runtime set.
+# Why each one is here:
+#   pytest   tests (backend rules)
+#   ruff     lint and format check (backend rules)
+#   mypy     the type checker chosen in M0; run in strict mode (backend rules: choose and record one)
+#   httpx    needed by FastAPI's TestClient (the Anthropic SDK itself uses httpx2)
+#   types-jsonschema  Apache-2.0 type stubs for jsonschema, so mypy strict can check schema.py
+#   pypdf    BSD-3-Clause, pure Python. Reads page text for the golden quote_ok test only (M3). It
+#            stands in for PyMuPDF, which is AGPL-3.0 or commercial and is not approved. Its
+#            extraction differs from the one the reference data was checked with, so the pass rate
+#            it gives is reported as measured, not tuned. Pinned to a release over three weeks old
+-r requirements.txt
+httpx==0.28.1
+mypy==2.4.1
+pypdf==6.21.4
+pytest==9.2.0
+types-jsonschema==4.26.0.20261006
+ruff==0.17.6

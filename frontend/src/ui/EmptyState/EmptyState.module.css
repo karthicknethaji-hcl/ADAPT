@@ -1,0 +1,16 @@
+/* The prototype's empty box: dashed, centred, no wider than 720 px. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--size-empty-max);
+  margin: 0 auto;
+  padding: var(--space-5);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) dashed var(--color-control-border);
+  border-radius: var(--radius-md);
+  text-align: center;
+}

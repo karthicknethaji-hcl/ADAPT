@@ -1,0 +1,27 @@
+/* The prototype's proposal card: a 1.5 px purple edge, white, 8 px radius, 10 px of padding (12 px,
+   the nearest step), 8 px above it. */
+.card {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-purple-border);
+  border-radius: var(--radius-md);
+}
+
+.title {
+  font-weight: var(--font-weight-bold);
+}
+
+/* The detail is the smallest text, with 2 px above it and 8 px below. */
+.detail {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--font-size-xs);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

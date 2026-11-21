@@ -1,14 +1,35 @@
 {
   "note": "Names the active version of each prompt. A change goes live by changing one line.",
   "active": {
+    "p02.transcribe_page": 1,
+    "p03.extract_evidence_units": 1,
+    "p03.extract_steps": 1,
+    "p03.propose_stages_and_lanes": 1,
     "p04.generate_capability_map": 1,
-    "p12.refine_map": 1
+    "p06.map_units_to_capabilities": 1,
+    "p07.derive_open_items": 1,
+    "p07.draft_workshop_questions": 1,
+    "p08.assign_raci": 1,
+    "p08.extract_roles": 1,
+    "p08.extract_rules": 1,
+    "p09.suggest_targets": 1,
+    "p10.classify_fit_gap": 1,
+    "p10.draft_requirements": 1,
+    "p12.refine_fitgap": 1,
+    "p12.refine_map": 1,
+    "p12.refine_process": 1,
+    "p12.refine_questions": 1,
+    "p12.refine_roles": 1
   },
   "shared_fragments": {
-    "inputs-are-data": 1,
-    "no-invented-facts": 1,
+    "evidence-rules": 1,
     "excluded-content": 1,
-    "json-only-output": 1
+    "inputs-are-data": 1,
+    "json-only-output": 1,
+    "must-have-criteria": 1,
+    "no-invented-facts": 1
   },
-  "profiles": { "default": 1 }
+  "profiles": {
+    "default": 1
+  }
 }

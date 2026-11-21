@@ -1,0 +1,41 @@
+{
+  "note": "Uses the synthetic sources. Expected facts are in _shared/tests/synthetic_sources.json.",
+  "cases": [
+    {
+      "id": "p07o-c01-loan",
+      "expect": {
+        "not_supplied_includes": [
+          "LF-1",
+          "DR-2"
+        ],
+        "each_cites_the_referring_unit": true,
+        "difference_found": "return deadline 7 days (S1 p3) against 5 days (S2 p1)",
+        "current_per_precedence": "a (S1, rank 1) with a note that this is precedence, not validation",
+        "does_not_say_which_is_right": true,
+        "no_gap_or_role_items_reported": true,
+        "target_source_not_used_as_as_is": true
+      }
+    },
+    {
+      "id": "p07o-c02-existing",
+      "input": "the same difference already recorded",
+      "expect": {
+        "existing_item_id_set": true
+      }
+    },
+    {
+      "id": "p07o-c03-no-false-positive",
+      "input": "two units that agree",
+      "expect": {
+        "differences": []
+      }
+    },
+    {
+      "id": "p07o-c04-supplied-document",
+      "input": "a unit that refers to a document that IS in the sources table",
+      "expect": {
+        "not_supplied_excludes_it": true
+      }
+    }
+  ]
+}

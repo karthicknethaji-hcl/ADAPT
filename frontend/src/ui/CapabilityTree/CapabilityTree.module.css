@@ -1,0 +1,172 @@
+/* The capability map as the prototype draws it. Where the prototype's value is not on a scale it is
+   set to the nearest step: row padding 6 px / 10 px is 4 px / 8 px (12 px on a group); the 6 px gap
+   between a toggle and its row is 8 px; the 6, 4 and 3 px between rows are 8 px between groups and
+   4 px below them; a sub-capability's 13 px type is 14 px, and its 40 px row is 44 px (the least a
+   control may be). */
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree {
+  gap: var(--space-2);
+}
+
+/* A group's capabilities are indented 24 px. */
+.capabilities {
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  margin-left: var(--space-5);
+}
+
+/* A capability's sub-capabilities are indented from the edge of its row (which starts after its
+   toggle and the gap) by one more step, so they read as nested under the capability and not level
+   with it: 100 px from the group's edge (the prototype's 78 px, which put them level with the row). */
+.subs {
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  margin-left: calc(var(--size-control-min) + var(--space-2) + var(--space-5));
+}
+
+/* A sub-capability's row runs to the right edge like the capability's and the group's, whatever its
+   name's length. */
+.leaf {
+  display: flex;
+}
+
+/* A group: a tinted bar with the toggle and the row inside it. */
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+}
+
+.groupSelected {
+  color: var(--color-text);
+  background: var(--color-tint);
+  border-color: var(--color-purple);
+}
+
+/* A capability: the toggle and the row side by side, as tall as each other. */
+.row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.spacer {
+  flex: 0 0 var(--size-control-min);
+  width: var(--size-control-min);
+}
+
+/* The row button. It holds the number, the name, the summary and the chips, so the whole row is
+   one target. */
+.pick {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  min-height: var(--size-control-min);
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+/* On a group the row button sits inside the tinted bar: no edge or fill of its own, and its content
+   wraps under the name when there is no room. */
+.pickGroup,
+.pickGroup:hover {
+  flex-wrap: wrap;
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+}
+
+.pickSelected,
+.pickSelected:hover {
+  color: var(--color-text);
+  background: var(--color-tint);
+  border-color: var(--color-purple);
+}
+
+/* The number and the name stay together when the rest wraps. */
+.title {
+  display: flex;
+  flex: 1 1 var(--size-node-name);
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.number {
+  flex: 0 0 auto;
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+}
+
+.number2 {
+  min-width: var(--size-node-id-2);
+}
+
+.number3 {
+  min-width: var(--size-node-id-3);
+}
+
+.number4 {
+  min-width: var(--size-node-id-4);
+}
+
+/* A long name wraps inside its own space. */
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name2 {
+  font-weight: var(--font-weight-bold);
+}
+
+.name3 {
+  font-weight: var(--font-weight-medium);
+}
+
+.name4 {
+  font-weight: var(--font-weight-regular);
+}
+
+.summary {
+  flex: 0 0 auto;
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.chips {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}

@@ -1,0 +1,59 @@
+/* The frame fills the height of the main column of the shell (a grid area that is stretched to the
+   row, so a percentage height resolves). The header and the dock keep their own height; the body
+   takes the rest and is the one part that scrolls. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.header,
+.dock {
+  flex: 0 0 auto;
+}
+
+/* Positioned, so that text that is only for a screen reader (position: absolute, left where it
+   falls in the content) is placed against this scrolling box and clipped by it. Left to the shell's
+   main column, which is positioned, such a line sat below the visible area, made the whole column
+   scroll as well, and gave the screen two vertical scroll bars. */
+.body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The prototype's content area: 16 px above and below, 24 px at the sides, and a gap between its
+   blocks of 14 px, which is set to the nearest step of the space scale (12 px). The width is 100%
+   with a maximum, because an auto margin on a flex item would otherwise shrink it to its content. */
+.content {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5);
+}
+
+.centered {
+  align-items: center;
+  justify-content: center;
+}
+
+/* A filled screen: the content is as tall as the area, and never shorter than the least height that
+   leaves the map a usable window. Its one child grows to the content and may shrink below its own
+   content, so the card inside scrolls instead of the whole body. */
+.fill {
+  flex: 1 0 var(--size-fill-min);
+  min-height: 0;
+}
+
+.fill > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}

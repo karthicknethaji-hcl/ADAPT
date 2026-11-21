@@ -1,0 +1,43 @@
+.heading {
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+/* The prototype's page title is 22 px and navy, a section 16 and a sub-section 14, both in the
+   ordinary text colour. Navy is an allowed text colour on white, the surface and the tint. */
+.h1 {
+  color: var(--color-navy);
+  font-size: var(--font-size-xl);
+}
+
+.h2 {
+  font-size: var(--font-size-md);
+}
+
+.h3 {
+  font-size: var(--font-size-sm);
+}
+
+.h4 {
+  font-size: var(--font-size-sm);
+}
+
+.title {
+  color: var(--color-navy);
+  font-size: var(--font-size-xl);
+}
+
+/* After the level rules, so it wins over them. */
+.large {
+  font-size: var(--font-size-2xl);
+}
+
+.small {
+  font-size: var(--font-size-sm);
+}
+
+/* The colour of the phase title, at the size of the level. */
+.navy {
+  color: var(--color-navy);
+}

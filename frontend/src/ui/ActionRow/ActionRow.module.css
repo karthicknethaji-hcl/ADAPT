@@ -1,0 +1,9 @@
+/* The prototype's row: wrapping, centred on the line, pushed to the right, 10 px between lines and
+   16 px between the hint and the button (the nearest steps are 12 and 16). */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3) var(--space-4);
+}

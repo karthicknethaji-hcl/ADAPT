@@ -1,0 +1,49 @@
+/* The evidence screen's drop zone is about 700 px wide and centred in the area (the prototype's
+   700 px, at the nearest size token, 720). */
+.drop {
+  width: 100%;
+  max-width: var(--size-empty-max);
+}
+
+/* The staged card's page: the card at most 720 px with its actions under it. */
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--size-run-card-max);
+}
+
+/* One document that is mentioned and not supplied: its name, then its disposition and its Edit
+   button in two columns of their own, so a long name wraps in its column and never pushes them
+   about. */
+.mentioned {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mentionedName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A select in a column that takes only the room its content needs would shrink to nothing, so it is
+   given the prototype's 130 px as its least width. */
+.role {
+  min-width: var(--size-select-min);
+}
+
+/* One Not Supplied document: its line, where it comes from, what was proposed, then an edit form. */
+.notSupplied {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Why the Edit controls are off, said once under the list in the smallest text. */
+.lockedNote {
+  margin: 0;
+  font-size: var(--font-size-xs);
+}

@@ -1,0 +1,39 @@
+{
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "reword a label so it is no longer a substring of any cited quote",
+      "expect_fail": "label_is_substring_of_cited_unit"
+    },
+    {
+      "id": "f02",
+      "mutation": "add an order_from edge whose order_unit_id does not state an order (unit unrelated)",
+      "expect_fail": "order_source_present (flag for review)"
+    },
+    {
+      "id": "f03",
+      "mutation": "give a step no unit_ids",
+      "expect_fail": "schema_valid"
+    },
+    {
+      "id": "f04",
+      "mutation": "cite a unit from the Target source",
+      "expect_fail": "units_are_as_is_sources_only"
+    },
+    {
+      "id": "f05",
+      "mutation": "set lane to a name that is not in the lanes list and not 'Not stated in source'",
+      "expect_fail": "lane_in_list"
+    },
+    {
+      "id": "f06",
+      "mutation": "order_from points to a step id that does not exist",
+      "expect_fail": "id_resolves"
+    },
+    {
+      "id": "f07",
+      "mutation": "set position floated and also give order_from",
+      "expect_fail": "floated_has_no_order"
+    }
+  ]
+}

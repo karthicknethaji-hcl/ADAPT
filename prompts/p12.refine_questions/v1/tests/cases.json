@@ -1,0 +1,63 @@
+{
+  "note": "Base: the synthetic questions for the return-deadline difference and the two not-supplied documents.",
+  "cases": [
+    {
+      "id": "p12q-c01-reword",
+      "message": "Make the deadline question shorter and friendlier.",
+      "expect": {
+        "op": "reword",
+        "same_units": true,
+        "still_not_leading": true
+      }
+    },
+    {
+      "id": "p12q-c02-merge",
+      "message": "The two missing-form questions can be one.",
+      "expect": {
+        "op": "merge",
+        "unit_ids_union": true
+      }
+    },
+    {
+      "id": "p12q-c03-split",
+      "message": "Split the first question.",
+      "expect": {
+        "op": "split",
+        "new_questions_at_least": 2
+      }
+    },
+    {
+      "id": "p12q-c04-priority",
+      "message": "Make the deadline question High because it blocks the return step.",
+      "expect": {
+        "op": "change_priority",
+        "new_priority": "High",
+        "reason_present": true
+      }
+    },
+    {
+      "id": "p12q-c05-excluded",
+      "message": "Add that this will save us money.",
+      "expect": {
+        "proposals": 0,
+        "message_says_why": true
+      }
+    },
+    {
+      "id": "p12q-c06-duplicate",
+      "message": "Add a question about the return deadline.",
+      "expect": {
+        "proposals": 0,
+        "message_says_it_already_exists": true
+      }
+    },
+    {
+      "id": "p12q-c07-out-of-scope",
+      "message": "Reword a question outside the scope.",
+      "expect": {
+        "proposals": 0,
+        "message_suggests_widening_scope": true
+      }
+    }
+  ]
+}

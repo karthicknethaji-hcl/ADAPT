@@ -1,0 +1,16 @@
+/* One place for every message: the top of the screen, centred, under the top bar. The region
+   itself takes no clicks, so what is under the gaps beside the message stays usable. */
+.region {
+  position: fixed;
+  top: calc(var(--size-topbar) + var(--space-3));
+  left: 50%;
+  z-index: var(--z-toast);
+  width: min(var(--size-toast-max), calc(100% - var(--space-5) * 2));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  box-shadow: var(--shadow-raised);
+}

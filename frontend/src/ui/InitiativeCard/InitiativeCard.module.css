@@ -1,0 +1,90 @@
+/* The prototype's card. Its name is the one button, and the button's ::after covers the whole card,
+   so the card opens from anywhere; the actions menu is lifted above that cover. */
+.open {
+  align-self: flex-start;
+  padding: 0 var(--space-6) 0 0;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  text-align: left;
+  cursor: pointer;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  content: "";
+}
+
+/* The ring goes round the whole card, not round the words. */
+.open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  outline: var(--border-width-focus) solid var(--color-purple);
+  outline-offset: var(--size-focus-offset);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+/* The label comes first in the markup, so a screen reader reads "Capabilities, 14"; the number sits
+   above it for the eye. */
+.count {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.label {
+  font-size: var(--font-size-xs);
+}
+
+.number {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+/* The words after the recorded count ("recorded, 3 computed"): body size, regular, so the figure
+   stays the one large thing. */
+.beside {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin-top: auto;
+}
+
+.menu {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  z-index: 1;
+}

@@ -1,0 +1,141 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  cursor: pointer;
+}
+
+/* A square button with the icon only. Still at least 44 px each way. */
+.iconOnly {
+  min-width: var(--size-control-min);
+  padding: var(--space-2);
+}
+
+.primary {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.primary:hover {
+  color: var(--color-white);
+  background: var(--color-deep-purple);
+  border: var(--border-width-chip) solid var(--color-deep-purple);
+}
+
+/* The prototype's second button: deep purple text, the purple edge, white inside. */
+.secondary {
+  color: var(--color-deep-purple);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.secondary:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.tertiary {
+  color: var(--color-purple);
+  background: transparent;
+  border: var(--border-width-chip) solid transparent;
+}
+
+.tertiary:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-tint);
+}
+
+/* For a navy bar: white text, no fill until hovered, and a white focus ring (purple on navy cannot
+   be seen). */
+.inverse {
+  color: var(--color-white);
+  background: transparent;
+  border: var(--border-width-chip) solid transparent;
+}
+
+.inverse:hover {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.inverse:focus-visible {
+  outline-color: var(--color-white);
+}
+
+.danger {
+  color: var(--color-red);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-red);
+}
+
+.danger:hover {
+  color: var(--color-red);
+  background: var(--color-surface);
+  border: var(--border-width-chip) solid var(--color-red);
+}
+
+.pill {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-control-border);
+  border-radius: var(--radius-full);
+}
+
+/* Every button is bold (the prototype's 700), so a toggle that is on is told apart by the tint
+   and the purple edge, and by aria-pressed for a screen reader. */
+.pill:hover,
+.pressed {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+/* Meaning is never colour alone: a pressed toggle also has a heavier lower edge, which hover
+   does not (the prototype's pressed and hover looks are the same, so this is a listed difference). */
+.pressed {
+  box-shadow: var(--shadow-pressed);
+}
+
+/* Disabled comes last so it wins over every variant and every hover. */
+.button:disabled,
+.button:disabled:hover,
+.button[aria-disabled="true"],
+.button[aria-disabled="true"]:hover {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: var(--border-width-chip) solid var(--color-control-border);
+  cursor: not-allowed;
+}
+
+/* The prototype's disabled primary is a filled light bar with dark text, and its disabled second
+   button keeps the light edge on the surface: both are plain to see, and a disabled control is
+   exempt from the contrast rules. They come after the general rule, so they win over it. */
+.primary:disabled,
+.primary:disabled:hover,
+.primary[aria-disabled="true"],
+.primary[aria-disabled="true"]:hover {
+  color: var(--color-text);
+  background: var(--color-disabled-fill);
+  border: var(--border-width-chip) solid var(--color-disabled-fill);
+}
+
+.secondary:disabled,
+.secondary:disabled:hover,
+.secondary[aria-disabled="true"],
+.secondary[aria-disabled="true"]:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-chip) solid var(--color-border-panel);
+}

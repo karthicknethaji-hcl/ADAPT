@@ -1,0 +1,144 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p02.transcribe_page output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "page_id",
+    "readable",
+    "overall_confidence",
+    "no_process_content",
+    "blocks",
+    "unreadable_regions",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "page_id": {
+      "type": "string"
+    },
+    "readable": {
+      "type": "boolean"
+    },
+    "overall_confidence": {
+      "type": "string",
+      "enum": [
+        "High",
+        "Medium",
+        "Low"
+      ]
+    },
+    "no_process_content": {
+      "type": "boolean"
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text",
+          "rows",
+          "from",
+          "to",
+          "covered_or_illegible"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "heading",
+              "paragraph",
+              "list",
+              "table",
+              "form_field",
+              "diagram_box",
+              "connector",
+              "callout",
+              "signature_line",
+              "other"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "rows": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "covered_or_illegible": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "unreadable_regions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "description",
+          "reason"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

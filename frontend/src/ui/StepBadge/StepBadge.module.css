@@ -1,0 +1,49 @@
+/* The badges of a step card. 12 px (the prototype's 11 px moves up to the smallest text size, RD-3).
+   The line height is the tight one so a badge with its edge fits the 20 px strip. Amber is a border
+   and a tint here, never text on amber: the prototype's solid amber "Review" is a listed
+   difference (design system: amber is for borders only). */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+}
+
+.open-item,
+.review,
+.to-check {
+  color: var(--color-text);
+  background: var(--color-amber-tint);
+  border: var(--border-width-chip) solid var(--color-amber);
+}
+
+.handover {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.edited {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple-border);
+}
+
+.rejected {
+  color: var(--color-white);
+  background: var(--color-red);
+  border: var(--border-width-chip) solid var(--color-red);
+}
+
+/* A dimmed card's badges: muted text, a neutral border and the surface fill. No opacity, which
+   would lower the contrast of the text. */
+.dimmed {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: var(--border-width-chip) solid var(--color-border-panel);
+}

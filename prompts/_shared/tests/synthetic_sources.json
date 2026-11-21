@@ -1,0 +1,84 @@
+{
+  "note": "Synthetic. A made-up equipment loan procedure for testing. No BASF or client content.",
+  "sources": [
+    {
+      "id": "S1",
+      "file": "Equipment Loan Procedure",
+      "role": "As-Is",
+      "issue": "2025-03",
+      "precedence": 1
+    },
+    {
+      "id": "S2",
+      "file": "Equipment Loan Quick Guide",
+      "role": "As-Is",
+      "issue": "2023-01",
+      "precedence": 2
+    },
+    {
+      "id": "S3",
+      "file": "Loan Tool Manual",
+      "role": "Target",
+      "issue": "2026-01",
+      "precedence": null
+    }
+  ],
+  "pages": [
+    {
+      "source_id": "S1",
+      "location": "p1",
+      "mode": "text",
+      "text": "1. Request. The borrower submits an equipment loan request to the store keeper. The request must state the item, the dates and the project code.\n2. Approval. The department head approves the request. A request for equipment worth more than the approval limit must also be approved by the finance partner."
+    },
+    {
+      "source_id": "S1",
+      "location": "p2",
+      "mode": "text",
+      "text": "3. Issue. The store keeper checks the item, records its condition on form LF-1 and hands it to the borrower. The borrower signs LF-1 on receipt.\nThe store keeper must not approve a request that the store keeper has submitted."
+    },
+    {
+      "source_id": "S1",
+      "location": "p3",
+      "mode": "text",
+      "text": "4. Return. The borrower returns the item to the store keeper within 7 days of the end date. The store keeper inspects the item. If damage is found, the store keeper completes Damage Report Form DR-2."
+    },
+    {
+      "source_id": "S1",
+      "location": "p4",
+      "mode": "text",
+      "text": "Equipment Loans: Appendix"
+    },
+    {
+      "source_id": "S2",
+      "location": "p1",
+      "mode": "text",
+      "text": "Ask your department head to approve your request. Return the item within 5 days of the end date."
+    },
+    {
+      "source_id": "S3",
+      "location": "p1",
+      "mode": "text",
+      "text": "The system requires every loan to have a manager approval before an item can be issued."
+    }
+  ],
+  "expected_facts": {
+    "conflicts": [
+      {
+        "topic": "return deadline",
+        "a": "S1 p3 (7 days)",
+        "b": "S2 p1 (5 days)",
+        "current_by_precedence": "S1"
+      }
+    ],
+    "referenced_not_supplied": [
+      "Form LF-1",
+      "Damage Report Form DR-2"
+    ],
+    "no_process_content": [
+      "S1 p4"
+    ],
+    "number_not_stated": "the approval limit",
+    "target_only": "S3 p1 must never appear as as-is evidence",
+    "segregation_rule": "store keeper must not approve a request they submitted"
+  }
+}

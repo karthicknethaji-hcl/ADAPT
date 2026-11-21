@@ -1,0 +1,9 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  /* The prototype's content area: 16 px above and below, 24 px at the sides. */
+  padding: var(--space-4) var(--space-5);
+}
