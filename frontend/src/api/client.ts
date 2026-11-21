@@ -28,6 +28,8 @@ export interface HomeEntry {
   updated_at: string;
   /** A capability map is stored. Opening an initiative with none goes to the form (HOM-09). */
   has_map: boolean;
+  /** The capabilities in the stored map (its nodes at levels 1 to 4). null with no map. */
+  capabilities: number | null;
   /** Frame, Discover, Design and Validate, Decide, Deliver. */
   phases: PhaseState[];
   open_items: number | null;
@@ -190,6 +192,7 @@ function isHomeEntry(value: unknown): value is HomeEntry {
     typeof value.protected === "boolean" &&
     typeof value.updated_at === "string" &&
     typeof value.has_map === "boolean" &&
+    isCountOrNull(value.capabilities) &&
     Array.isArray(value.phases) &&
     value.phases.length === 5 &&
     value.phases.every((state) => typeof state === "string" && PHASE_STATES.includes(state)) &&

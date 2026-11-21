@@ -7,14 +7,23 @@ interface HeadingProps {
   level: 1 | 2 | 3 | 4;
   children: ReactNode;
   id?: string;
+  /** A level-one title at the 26 px page-title size. The prototype uses it on Home only; every
+   * other page title is 22 px. */
+  large?: boolean;
+  /** A heading at the 14 px label size whatever its level, for a panel title that the prototype
+   * sets as a bold label while the outline still needs the level. */
+  small?: boolean;
 }
 
 const TAGS = { 1: "h1", 2: "h2", 3: "h3", 4: "h4" } as const;
 
-export function Heading({ level, children, id }: HeadingProps) {
+export function Heading({ level, children, id, large = false, small = false }: HeadingProps) {
   const Tag = TAGS[level];
   return (
-    <Tag id={id} className={cx(styles.heading, styles[Tag])}>
+    <Tag
+      id={id}
+      className={cx(styles.heading, styles[Tag], large && styles.large, small && styles.small)}
+    >
       {children}
     </Tag>
   );

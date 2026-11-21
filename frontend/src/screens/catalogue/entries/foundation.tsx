@@ -36,6 +36,7 @@ const CHIP_VARIANTS: Record<ChipVariant, string> = {
   blue: "Information",
   purple: "AI or reference",
   neutral: "Not started",
+  plain: "Industry",
 };
 
 const BADGE_KINDS: Record<BadgeKind, true> = {
@@ -159,6 +160,10 @@ export const FOUNDATION_ENTRIES: CatalogueEntry[] = [
       { name: "Recorded zero", render: () => <Value value={0} /> },
       { name: "Not recorded: no value", render: () => <Value value={null} /> },
       { name: "Not recorded: empty text", render: () => <Value value="" /> },
+      {
+        name: "Not recorded: in place of a large figure",
+        render: () => <Value value={null} compact />,
+      },
     ],
   },
   {
@@ -176,6 +181,19 @@ export const FOUNDATION_ENTRIES: CatalogueEntry[] = [
             <Heading level={2}>Level two</Heading>
             <Heading level={3}>Level three</Heading>
             <Heading level={4}>Level four</Heading>
+          </Stack>
+        ),
+      },
+      {
+        name: "A large page title, and a small panel title",
+        render: () => (
+          <Stack gap="2">
+            <Heading level={1} large>
+              The title of Home, 26 px
+            </Heading>
+            <Heading level={2} small>
+              A panel title as a bold label
+            </Heading>
           </Stack>
         ),
       },
@@ -227,6 +245,16 @@ export const FOUNDATION_ENTRIES: CatalogueEntry[] = [
             <Text>Card one</Text>
             <Text>Card two</Text>
             <Text>Card three</Text>
+          </Grid>
+        ),
+      },
+      {
+        name: "Grid, three equal columns",
+        render: () => (
+          <Grid three gap="3">
+            <Text>One</Text>
+            <Text>Two</Text>
+            <Text>Three</Text>
           </Grid>
         ),
       },

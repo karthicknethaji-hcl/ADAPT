@@ -5,8 +5,17 @@
   padding: var(--space-2) var(--space-3);
   color: var(--color-text);
   background: var(--color-white);
-  border: var(--border-width-hairline) solid var(--color-control-border);
+  border: var(--border-width-chip) solid var(--color-control-border);
   border-radius: var(--radius-md);
+}
+
+.input::placeholder {
+  color: var(--color-muted);
+}
+
+.search {
+  width: var(--size-search);
+  max-width: 100%;
 }
 
 .input:disabled {

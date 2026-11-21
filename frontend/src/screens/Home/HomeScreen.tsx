@@ -15,6 +15,7 @@ import { useDocumentTitle } from "../../shell/useDocumentTitle";
 import {
   Banner,
   Button,
+  Columns,
   ConfirmDialog,
   EmptyState,
   Page,
@@ -102,6 +103,7 @@ export function HomeScreen() {
 
   const header = (
     <PageHeader
+      large
       title="Initiatives"
       description="Everything you are working on, in one place."
       actions={<Button onClick={() => void navigate(NEW_INITIATIVE_PATH)}>New Initiative</Button>}
@@ -141,6 +143,7 @@ export function HomeScreen() {
 
   const { initiatives, unreadable, reference } = state.data;
   const shown = visibleInitiatives(initiatives, query);
+  const waiting = attentionItems(initiatives);
   const handlers = {
     entries: shown,
     now,
@@ -189,14 +192,24 @@ export function HomeScreen() {
           />
         ) : (
           <>
-            <HomeSummary entries={initiatives} />
-            <AttentionPanel
-              items={attentionItems(initiatives)}
-              onOpen={(id) => {
-                const entry = initiatives.find((item) => item.id === id);
-                if (entry) open(entry);
-              }}
-            />
+            {waiting.length === 0 ? (
+              <Stack gap="3">
+                <HomeSummary entries={initiatives} />
+              </Stack>
+            ) : (
+              <Columns
+                main={<HomeSummary entries={initiatives} />}
+                side={
+                  <AttentionPanel
+                    items={waiting}
+                    onOpen={(id) => {
+                      const entry = initiatives.find((item) => item.id === id);
+                      if (entry) open(entry);
+                    }}
+                  />
+                }
+              />
+            )}
             <HomeFilters
               query={query}
               view={view}
@@ -205,22 +218,20 @@ export function HomeScreen() {
               searchRef={searchBox}
             />
             {shown.length === 0 ? (
-              <Banner
-                variant="info"
+              <EmptyState
+                description="No initiatives match. Clear the search or the phase filter."
                 action={
                   <Button
                     variant="secondary"
                     onClick={() => {
                       setQuery({ ...query, search: "", phase: "all" });
-                      searchBox.current?.focus(); // this banner goes; the search box stays
+                      searchBox.current?.focus(); // this box goes; the search box stays
                     }}
                   >
                     Clear Search and Filter
                   </Button>
                 }
-              >
-                No initiatives match. Clear the search or the phase filter.
-              </Banner>
+              />
             ) : view === "cards" ? (
               <InitiativeCards {...handlers} />
             ) : (

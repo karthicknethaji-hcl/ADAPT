@@ -47,9 +47,9 @@ export function RenameForm({ name, onSave, onCancel }: RenameFormProps) {
   }
 
   return (
-    <Card>
+    <Card tone="editing" size="roomy">
       <form onSubmit={(event) => void submit(event)} onKeyDown={cancelOnEscape} noValidate>
-        <Stack gap="3">
+        <Stack gap="3" grow>
           <Field label="Rename Initiative" error={error}>
             {(control) => (
               <TextInput
@@ -63,7 +63,7 @@ export function RenameForm({ name, onSave, onCancel }: RenameFormProps) {
               />
             )}
           </Field>
-          <Cluster>
+          <Cluster bottom>
             <Button type="submit" disabled={saving}>
               Save
             </Button>

@@ -10,6 +10,8 @@ export interface Column<Row> {
   render: (row: Row) => ReactNode;
   /** The cell that names its row, such as the initiative name. It becomes a row header. */
   rowHeader?: boolean;
+  /** Keep the header text for screen readers only, for a column of actions that needs no title. */
+  headerHidden?: boolean;
   align?: "start" | "end";
 }
 
@@ -38,7 +40,11 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, empty }: DataTa
                 scope="col"
                 className={cx(styles.cell, styles.header, column.align === "end" && styles.end)}
               >
-                {column.header}
+                {column.headerHidden ? (
+                  <span className="visually-hidden">{column.header}</span>
+                ) : (
+                  column.header
+                )}
               </th>
             ))}
           </tr>

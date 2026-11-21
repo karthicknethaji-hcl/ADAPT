@@ -1,23 +1,27 @@
+/* The prototype's tile: the number large and navy, its label small underneath. The label comes
+   first in the markup, so a screen reader reads "Initiatives, 3"; column-reverse puts the number on
+   top for the eye. */
 .tile {
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   gap: var(--space-1);
   margin: 0;
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   color: var(--color-text);
   background: var(--color-white);
   border: var(--border-width-hairline) solid var(--color-border-panel);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 
 .label {
-  color: var(--color-muted);
+  color: var(--color-text);
   font-size: var(--font-size-xs);
 }
 
 .value {
   margin: 0;
-  font-size: var(--font-size-xl);
+  color: var(--color-navy);
+  font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
+  line-height: var(--line-height-compact);
 }

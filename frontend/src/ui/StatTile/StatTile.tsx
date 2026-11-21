@@ -12,7 +12,7 @@ export function StatTile({ label, value }: StatTileProps) {
     <dl className={styles.tile}>
       <dt className={styles.label}>{label}</dt>
       <dd className={styles.value}>
-        <Value value={value} />
+        <Value value={value} compact />
       </dd>
     </dl>
   );

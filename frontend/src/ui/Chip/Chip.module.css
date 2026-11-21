@@ -48,3 +48,10 @@
   background: var(--color-white);
   border: var(--border-width-chip) dashed var(--color-control-border);
 }
+
+/* The prototype's plain chip: a light solid edge and no meaning of its own. */
+.plain {
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-border-panel);
+}

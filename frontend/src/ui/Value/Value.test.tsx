@@ -16,6 +16,17 @@ describe("S-F2 honest blanks", () => {
     },
   );
 
+  it("FND-06: in place of a large figure the words are set compact, and a real figure is not", () => {
+    const blank = render(<Value value={null} compact />).container;
+    expect(blank).toHaveTextContent(NOT_RECORDED);
+    expect(blank.querySelector(".compact")).not.toBeNull();
+    const figure = render(<Value value={49} compact />).container;
+    expect(figure).toHaveTextContent("49");
+    expect(figure.querySelector(".compact")).toBeNull();
+    // without the prop, ordinary text keeps the text's own size
+    expect(render(<Value value={null} />).container.querySelector(".compact")).toBeNull();
+  });
+
   it("S-F2: a recorded zero is a value and is shown as 0", () => {
     const { container } = render(<Value value={0} />);
     expect(container).toHaveTextContent("0");

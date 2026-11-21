@@ -109,11 +109,68 @@ describe("H2 See where everything stands", () => {
     renderApp();
     const list = await screen.findByRole("list", { name: "Initiatives" });
     const shown = within(list)
-      .getAllByText(/Open items:/)
-      .map((item) => item.textContent);
+      .getAllByText("Open Items", { selector: "dt" })
+      .map((label) => label.nextElementSibling?.textContent);
     expect(shown).toHaveLength(2);
-    expect(shown).toContain("Open items: Not recorded");
-    expect(shown).toContain("Open items: 0");
+    expect(shown).toContain("Not recorded");
+    expect(shown).toContain("0");
+  });
+
+  it("HOM-06: a card shows Capabilities, Open Items and Deliverables, and a blank reads Not recorded, not None", async () => {
+    stubBackend(response([alpha, referenceEntry()]));
+    renderApp();
+    const list = await screen.findByRole("list", { name: "Initiatives" });
+    const reference = within(list).getByRole("button", { name: "SWIFT PTW" }).closest("article");
+    const count = (label: string) =>
+      within(reference as HTMLElement).getByText(label, { selector: "dt" }).nextElementSibling;
+    expect(count("Capabilities")).toHaveTextContent("118");
+    expect(count("Open Items")).toHaveTextContent("49");
+    expect(count("Deliverables")).toHaveTextContent("Not recorded"); // nothing counts them until M8
+    expect(screen.queryByText("None")).toBeNull();
+  });
+
+  it("HOM-03: Where They Are is one bar with a legend that says each count in words", async () => {
+    stubBackend(response([referenceEntry(), bravo]));
+    renderApp();
+    const bar = await screen.findByRole("img", {
+      name: "0 in Frame, 2 in Discover, 0 in Design and Validate, 0 in Decide, 0 in Deliver",
+    });
+    expect(bar).toBeInTheDocument();
+    const legend = screen.getByRole("list", { name: "Initiatives in each phase" });
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["0 Frame", "2 Discover", "0 Design and Validate", "0 Decide", "0 Deliver"]);
+  });
+
+  it("HOM-04: with something waiting, the attention panel sits beside the counts, not under them", async () => {
+    stubBackend(response([referenceEntry()]));
+    renderApp();
+    const panel = await screen.findByRole("region", { name: "Needs Your Attention" });
+    const where = screen.getByRole("region", { name: "Where They Are" });
+    // two columns of one row: each panel is in its own column, and the two columns share a parent
+    const sideColumn = panel.parentElement;
+    const mainColumn = where.parentElement;
+    expect(sideColumn).not.toBe(mainColumn);
+    expect(sideColumn?.parentElement).toBe(mainColumn?.parentElement);
+    expect(sideColumn?.contains(where)).toBe(false);
+  });
+
+  it("HOM-04: with nothing waiting the counts take the whole width and no attention panel is drawn", async () => {
+    stubBackend(response([bravo]));
+    renderApp();
+    await screen.findByRole("region", { name: "Where They Are" });
+    expect(screen.queryByRole("region", { name: "Needs Your Attention" })).toBeNull();
+  });
+
+  it("HOM-05, FND-17: the search box shows its name as a placeholder and still has a real label", async () => {
+    stubBackend(response([alpha]));
+    renderApp();
+    const box = await screen.findByRole("searchbox", { name: "Search initiatives" });
+    expect(box).toHaveAttribute("placeholder", "Search initiatives");
+    expect(screen.getByRole("combobox", { name: "Phase" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Sort by" })).toBeInTheDocument();
   });
 
   it("H2, HOM-04: an initiative waiting on the user is in Needs Your Attention with what is needed", async () => {
@@ -205,7 +262,8 @@ describe("H3 Find an initiative", () => {
     ).toEqual(["Name", "Industry", "Progress", "Updated", "Open Items", "Actions"]);
     expect(within(table).getByRole("rowheader", { name: /SWIFT PTW/ })).toBeInTheDocument();
     expect(within(table).getByText("Manufacturing")).toBeInTheDocument();
-    expect(within(table).getByText("49")).toBeInTheDocument();
+    expect(within(table).getByText("49 open items")).toBeInTheDocument();
+    expect(within(table).getByText("Phase 2 of 5, Discover")).toBeInTheDocument();
     expect(within(table).getAllByText("Not recorded").length).toBeGreaterThan(0); // Alpha's open items
     expect(within(table).getByRole("button", { name: "Actions for Alpha" })).toBeInTheDocument();
   });
@@ -482,10 +540,12 @@ describe("H6 Reference initiative", () => {
     const card = within(article as HTMLElement);
     expect(card.getByText("Reference run")).toBeInTheDocument();
     expect(card.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
-    expect(card.getByText(/Industry: Manufacturing/)).toBeInTheDocument();
-    expect(card.getByText(/Phase: Discover/)).toBeInTheDocument();
-    expect(card.getByText(/Open items: 49/)).toBeInTheDocument();
-    expect(card.getByText(/Next: Confirm the baseline/)).toBeInTheDocument();
+    expect(card.getByText("Manufacturing")).toBeInTheDocument();
+    expect(card.getByText("Phase 2 of 5, Discover")).toBeInTheDocument();
+    expect(card.getByText("Open Items", { selector: "dt" }).nextElementSibling).toHaveTextContent(
+      "49",
+    );
+    expect(card.getByText("Next:").parentElement).toHaveTextContent("Next: Confirm the baseline");
     const strip = card.getByRole("list", { name: "Progress by phase for SWIFT PTW" });
     const states = within(strip)
       .getAllByRole("listitem")

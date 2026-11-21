@@ -45,7 +45,9 @@ export function InitiativeCards({
               badge={entry.badge}
               phases={phaseStates(entry)}
               updated={updatedText(entry.updated_at, now)}
+              capabilities={entry.capabilities}
               openItems={entry.open_items}
+              deliverables={entry.deliverables}
               next={entry.next}
               onOpen={() => onOpen(entry)}
               notice={<EntryNotice entry={entry} />}

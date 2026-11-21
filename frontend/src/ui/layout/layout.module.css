@@ -52,3 +52,44 @@
   padding: 0;
   list-style: none;
 }
+
+/* Two columns that are as tall as each other, so the panel at the right fills the height of the
+   left column. At 800 px and under (the narrow breakpoint) they stack. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(var(--size-aside-min), 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+.bottom {
+  margin-top: auto;
+}
+
+.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.main,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The last block of each column takes the height that is left, so the two columns end together. */
+.main > :last-child,
+.side > * {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 800px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

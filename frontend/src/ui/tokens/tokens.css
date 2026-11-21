@@ -18,6 +18,7 @@
   --color-amber-tint: #FAEEDA;
   --color-green-tint: #E1F5EE;
   --color-purple-border: #8C69F0;
+  --color-sky: #B5D4F4;
   --color-scrim: rgba(17, 17, 17, 0.4);
   /* font-family */
   --font-family-base: "DM Sans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
@@ -33,6 +34,7 @@
   --font-weight-medium: 500;
   --font-weight-bold: 700;
   /* line-height */
+  --line-height-compact: 1.1;
   --line-height-tight: 1.3;
   --line-height-body: 1.5;
   /* radius */
@@ -65,8 +67,16 @@
   --size-bar: 8px;
   --size-strip: 6px;
   --size-preview-tall: 220px;
-  --size-strip-current: 12px;
-  --size-segment-gap: 2px;
+  --size-segment-gap: 4px;
+  --size-phase-bar: 14px;
+  --size-swatch: 12px;
+  --size-menu-compact: 160px;
+  --size-search: 260px;
+  --size-aside-min: 280px;
+  --size-row-min: 52px;
+  --size-empty-max: 720px;
+  --size-topbar: 48px;
+  --size-lift: 2px;
   --size-focus-offset: 2px;
   /* border-width */
   --border-width-hairline: 1px;

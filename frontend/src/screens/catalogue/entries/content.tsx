@@ -6,16 +6,20 @@ import {
   Card,
   DataTable,
   EmptyState,
+  Columns,
   EvidenceBlock,
   InitiativeCard,
   KebabMenu,
+  NameButton,
   Page,
   PageHeader,
   Badge,
   Panel,
+  PhaseBar,
   ProgressBar,
   ProgressStrip,
   ReviewActions,
+  RowButton,
   StatTile,
   Text,
   type BannerVariant,
@@ -83,7 +87,9 @@ const card = (overrides: Partial<Parameters<typeof InitiativeCard>[0]> = {}) => 
     badge={null}
     phases={PHASES}
     updated="Updated 2 days ago"
+    capabilities={14}
     openItems={4}
+    deliverables={null}
     next="Confirm the baseline"
     onOpen={() => undefined}
     {...overrides}
@@ -91,6 +97,113 @@ const card = (overrides: Partial<Parameters<typeof InitiativeCard>[0]> = {}) => 
 );
 
 export const CONTENT_ENTRIES: CatalogueEntry[] = [
+  {
+    id: "wherebar",
+    title: "PhaseBar (Where They Are)",
+    covers: ["PhaseBar"],
+    description:
+      "One stacked bar, a segment for each phase sized by how many initiatives are in it, and a legend that says each count in words. The colours are decoration; the legend carries the meaning. The five colours are proposed and wait for the Designer.",
+    states: [
+      {
+        name: "Four initiatives across three phases",
+        render: () => (
+          <PhaseBar
+            title="Where They Are"
+            summary="4 in progress"
+            segments={[
+              { label: "Frame", count: 1 },
+              { label: "Discover", count: 1 },
+              { label: "Design and Validate", count: 2 },
+              { label: "Decide", count: 0 },
+              { label: "Deliver", count: 0 },
+            ]}
+          />
+        ),
+      },
+      {
+        name: "Every phase has one",
+        render: () => (
+          <PhaseBar
+            title="Where They Are"
+            summary="5 in progress"
+            segments={[
+              { label: "Frame", count: 1 },
+              { label: "Discover", count: 1 },
+              { label: "Design and Validate", count: 1 },
+              { label: "Decide", count: 1 },
+              { label: "Deliver", count: 1 },
+            ]}
+          />
+        ),
+      },
+      {
+        name: "Nothing in any phase, with a note",
+        render: () => (
+          <PhaseBar
+            title="Where They Are"
+            summary="0 in progress"
+            segments={[
+              { label: "Frame", count: 0 },
+              { label: "Discover", count: 0 },
+              { label: "Design and Validate", count: 0 },
+              { label: "Decide", count: 0 },
+              { label: "Deliver", count: 0 },
+            ]}
+            note={<Text small>2 with no current phase recorded</Text>}
+          />
+        ),
+      },
+    ],
+  },
+  {
+    id: "rowbutton",
+    title: "RowButton and NameButton",
+    covers: ["RowButton", "NameButton"],
+    description:
+      "RowButton is a full-width button with a bold line and a small line, one entry of a list to open (Needs Your Attention). NameButton is a name in a table row that opens the thing: bold, no box.",
+    states: [
+      {
+        name: "A row",
+        render: () => (
+          <RowButton
+            title="Synthetic initiative"
+            description="Confirm the baseline"
+            onClick={() => undefined}
+          />
+        ),
+      },
+      {
+        name: "A name in a row",
+        render: () => <NameButton onClick={() => undefined}>Synthetic initiative</NameButton>,
+      },
+    ],
+  },
+  {
+    id: "columns",
+    title: "Columns",
+    covers: ["Columns"],
+    description:
+      "Two columns, the main one about 1.6 times as wide as the side one and as tall as it. Below 800 px they stack.",
+    states: [
+      {
+        name: "A main column and a side column",
+        render: () => (
+          <Columns
+            main={
+              <Panel title="Main">
+                <Text>The wide column.</Text>
+              </Panel>
+            }
+            side={
+              <Panel title="Side">
+                <Text>The narrow column.</Text>
+              </Panel>
+            }
+          />
+        ),
+      },
+    ],
+  },
   {
     id: "page",
     title: "Page, PageHeader and Panel",
@@ -269,6 +382,14 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
           </Card>
         ),
       },
+      {
+        name: "Card being edited (a purple edge)",
+        render: () => (
+          <Card tone="editing" size="roomy">
+            <Text>A form takes the place of the card's content.</Text>
+          </Card>
+        ),
+      },
       { name: "Initiative card", render: () => card() },
       { name: "Initiative card, reference", render: () => card({ badge: "reference" }) },
       { name: "Initiative card, live", render: () => card({ badge: "live" }) },
@@ -287,12 +408,24 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
           }),
       },
       {
+        name: "Initiative card, all phases complete",
+        render: () => card({ phases: ["done", "done", "done", "done", "done"] }),
+      },
+      {
         name: "Initiative card, no phase recorded",
         render: () => card({ phases: ["todo", "todo", "todo", "todo", "todo"] }),
       },
       {
         name: "Initiative card, nothing recorded",
-        render: () => card({ industry: null, updated: null, openItems: null, next: null }),
+        render: () =>
+          card({
+            industry: null,
+            updated: null,
+            capabilities: null,
+            openItems: null,
+            deliverables: null,
+            next: null,
+          }),
       },
       {
         name: "Initiative card, with a menu",
@@ -302,8 +435,8 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
               <KebabMenu
                 label="Actions for Synthetic initiative"
                 items={[
-                  { id: "rename", label: "Rename", icon: "edit" },
-                  { id: "delete", label: "Delete", icon: "delete", danger: true },
+                  { id: "rename", label: "Rename" },
+                  { id: "delete", label: "Delete", danger: true },
                 ]}
               />
             ),

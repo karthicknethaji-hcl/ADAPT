@@ -22,3 +22,12 @@
 .h4 {
   font-size: var(--font-size-sm);
 }
+
+/* After the level rules, so it wins over them. */
+.large {
+  font-size: var(--font-size-2xl);
+}
+
+.small {
+  font-size: var(--font-size-sm);
+}

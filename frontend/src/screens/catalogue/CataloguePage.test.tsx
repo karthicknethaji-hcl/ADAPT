@@ -163,10 +163,12 @@ describe("S-F8 the catalogue", () => {
     expect(screen.getAllByText("Live").length).toBeGreaterThan(0);
   });
 
+  // The page holds every component in every state, so axe has a lot to read: it gets a long
+  // timeout, because under a busy machine it takes longer than the five seconds of the default.
   it("FND-17: the catalogue page passes axe", async () => {
     const { container } = render(page());
     await expectNoAxeViolations(container, { previews: true });
-  });
+  }, 30000);
 
   it("FND-06: the not-recorded examples read Not recorded and never 0 or a dash", () => {
     render(page());

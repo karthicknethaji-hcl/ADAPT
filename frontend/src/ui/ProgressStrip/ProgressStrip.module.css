@@ -1,3 +1,7 @@
+/* The prototype's strip: five segments of one height, 6 px, 4 px apart. A done phase is teal, the
+   current one purple, one not started is a light grey bar. The words sit beside the strip (for
+   example "Phase 3 of 5, Design and Validate"), and each segment carries its state as text for a
+   screen reader and as a tooltip, so the strip is never the only carrier of the meaning. */
 .strip {
   display: flex;
   gap: var(--size-segment-gap);
@@ -20,14 +24,13 @@
 }
 
 .current {
-  height: var(--size-strip-current);
   color: var(--color-white);
   background: var(--color-purple);
   border: var(--border-width-hairline) solid var(--color-purple);
 }
 
-/* Proposed (M2 change request, section 4.3): hollow with a solid teal edge, the height of a done
-   segment, so it differs from done (filled), current (taller, filled) and todo (dashed, grey). */
+/* Proposed (M2 change request, section 4.3): hollow with a solid teal edge, so it differs from
+   done (filled teal) and from not started (filled grey) by more than colour. */
 .supplied {
   color: var(--color-muted);
   background: var(--color-white);
@@ -36,6 +39,6 @@
 
 .todo {
   color: var(--color-muted);
-  background: var(--color-surface);
-  border: var(--border-width-hairline) dashed var(--color-control-border);
+  background: var(--color-border-panel);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
 }

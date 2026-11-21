@@ -6,8 +6,8 @@ import styles from "./EmptyState.module.css";
 
 interface EmptyStateProps {
   icon?: IconName;
-  /** Say what belongs here. */
-  title: string;
+  /** Say what belongs here. Leave it out for a short "nothing matches" note that needs no title. */
+  title?: string;
   /** One sentence on what it holds. */
   description: string;
   /** The one action that starts it. */
@@ -18,12 +18,14 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description, action, titleLevel = 2 }: EmptyStateProps) {
   const headingId = useId();
   return (
-    <section className={styles.empty} aria-labelledby={headingId}>
+    <section className={styles.empty} aria-labelledby={title ? headingId : undefined}>
       {icon ? <Icon name={icon} size="lg" /> : null}
-      <Heading level={titleLevel} id={headingId}>
-        {title}
-      </Heading>
-      <Text tone="muted">{description}</Text>
+      {title ? (
+        <Heading level={titleLevel} id={headingId}>
+          {title}
+        </Heading>
+      ) : null}
+      <Text>{description}</Text>
       {action}
     </section>
   );

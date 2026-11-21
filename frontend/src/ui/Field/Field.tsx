@@ -11,22 +11,26 @@ export interface FieldControlProps {
 }
 
 interface FieldProps {
-  /** A visible label. A placeholder is never a label (FND-17). */
+  /** The label. A placeholder is never a label (FND-17). */
   label: string;
+  /** Keep the label for screen readers only, when the control says what it is by itself: the
+   * search box shows "Search initiatives" as its placeholder and the selects show their value.
+   * The label is still there, wired to the control, so the name is never only a placeholder. */
+  labelHidden?: boolean;
   hint?: string;
   error?: string;
   required?: boolean;
   children: (control: FieldControlProps) => ReactNode;
 }
 
-export function Field({ label, hint, error, required, children }: FieldProps) {
+export function Field({ label, labelHidden = false, hint, error, required, children }: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
   return (
     <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+      <label htmlFor={id} className={labelHidden ? "visually-hidden" : styles.label}>
         {label}
         {required ? <span className={styles.required}> (required)</span> : null}
       </label>

@@ -1,7 +1,7 @@
-// Needs Your Attention (HOM-04): the initiatives waiting on the user, each with what is needed. The
-// panel is hidden, not shown empty, when nothing is waiting. Which initiatives belong here is the
-// backend's call (spec 03 section 5.2); this only lists them.
-import { Button, Panel, Stack, Text } from "../../ui";
+// Needs Your Attention (HOM-04): the initiatives waiting on the user, each a row with its name and
+// what is needed. The panel is hidden, not shown empty, when nothing is waiting. Which initiatives
+// belong here is the backend's call (spec 03 section 5.2); this only lists them.
+import { Panel, RowButton, Stack } from "../../ui";
 import type { AttentionItem } from "./homeModel";
 
 interface AttentionPanelProps {
@@ -16,16 +16,12 @@ export function AttentionPanel({ items, onOpen }: AttentionPanelProps) {
       <Stack as="ul" gap="2">
         {items.map((item) => (
           <li key={item.id}>
-            <Stack gap="1">
-              <Button
-                variant="tertiary"
-                aria-label={`Open ${item.name}: ${item.action}`}
-                onClick={() => onOpen(item.id)}
-              >
-                {item.name}
-              </Button>
-              <Text tone="muted">{item.action}</Text>
-            </Stack>
+            <RowButton
+              title={item.name}
+              description={item.action}
+              label={`Open ${item.name}: ${item.action}`}
+              onClick={() => onOpen(item.id)}
+            />
           </li>
         ))}
       </Stack>

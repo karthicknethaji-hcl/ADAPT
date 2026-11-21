@@ -2,3 +2,10 @@
   color: var(--color-muted);
   font-style: italic;
 }
+
+/* In a large figure's place the words are body-sized and regular, not 26 or 18 px bold italic. The
+   line keeps its height, so the tile and the card count do not change size. */
+.compact {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+}

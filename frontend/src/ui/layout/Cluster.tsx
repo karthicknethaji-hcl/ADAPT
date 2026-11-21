@@ -8,6 +8,8 @@ interface ClusterProps {
   align?: "start" | "center" | "end" | "baseline";
   justify?: "start" | "between" | "end";
   wrap?: boolean;
+  /** Sit at the foot of a Stack that has `grow`. */
+  bottom?: boolean;
   as?: "div" | "ul" | "ol" | "nav" | "header" | "footer";
   children: ReactNode;
   id?: string;
@@ -22,6 +24,7 @@ export function Cluster({
   align = "center",
   justify = "start",
   wrap = true,
+  bottom = false,
   as: Tag = "div",
   children,
   ...rest
@@ -33,6 +36,7 @@ export function Cluster({
         styles[`align-${align}`],
         styles[`justify-${justify}`],
         wrap && styles.wrap,
+        bottom && styles.bottom,
       )}
       style={{ gap: spaceVar(gap) }}
       {...rest}

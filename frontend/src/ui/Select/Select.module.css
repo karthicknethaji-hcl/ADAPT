@@ -5,7 +5,7 @@
   padding: var(--space-2) var(--space-3);
   color: var(--color-text);
   background: var(--color-white);
-  border: var(--border-width-hairline) solid var(--color-control-border);
+  border: var(--border-width-chip) solid var(--color-control-border);
   border-radius: var(--radius-md);
 }
 

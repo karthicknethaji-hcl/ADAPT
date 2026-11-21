@@ -10,8 +10,9 @@ import styles from "./Chip.module.css";
  *   blue    information
  *   purple  AI-involved or reference content
  *   neutral not recorded, not started (dashed border)
+ *   plain   a label with no status, such as the industry of an initiative (solid light border)
  */
-export type ChipVariant = "green" | "amber" | "red" | "blue" | "purple" | "neutral";
+export type ChipVariant = "green" | "amber" | "red" | "blue" | "purple" | "neutral" | "plain";
 
 interface ChipProps {
   variant: ChipVariant;

@@ -11,6 +11,23 @@ const css = (content, file = "src/ui/Widget/Widget.module.css") =>
 const script = (content, file = "src/screens/Thing.tsx") => checkSource({ file, content, tokens });
 const rules = (violations) => violations.map((violation) => violation.rule);
 
+describe("S-F8 a fill-only colour is exempt from the text-pair rule in its own stylesheet only", () => {
+  const FILL = ".swatch { width: var(--size-swatch); background: var(--color-purple-border); }";
+
+  it("S-F8: the phase bar's stylesheet may fill a shape with a colour that carries no text", () => {
+    expect(rules(css(FILL, "src/ui/PhaseBar/PhaseBar.module.css"))).toEqual([]);
+  });
+
+  it("S-F8: the same fill anywhere else still needs a text colour and an allowed pair", () => {
+    expect(rules(css(FILL, "src/ui/Other/Other.module.css"))).toEqual(["colour-pair"]);
+  });
+
+  it("S-F8: in the phase bar's stylesheet a colour that is not listed is still checked", () => {
+    const unlisted = ".x { background: var(--color-amber-tint); }";
+    expect(rules(css(unlisted, "src/ui/PhaseBar/PhaseBar.module.css"))).toEqual(["colour-pair"]);
+  });
+});
+
 describe("S-F8 the style check names the file and the token", () => {
   it("S-F8: a raw hex colour fails and names the file, the line and the exact token", () => {
     const found = css(".a {\n  color: #5F1EBE;\n}\n");

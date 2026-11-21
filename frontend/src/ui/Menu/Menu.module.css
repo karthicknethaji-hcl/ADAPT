@@ -19,6 +19,20 @@
   border-radius: var(--radius-md);
 }
 
+/* The prototype's three dots: no border or fill until it is pointed at. Still 44 px square, the
+   least a control may be. */
+.ghost {
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.ghost:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
 .avatar {
   width: var(--size-avatar);
   height: var(--size-avatar);
@@ -51,6 +65,10 @@
   border: var(--border-width-hairline) solid var(--color-border-panel);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-raised);
+}
+
+.compact {
+  min-width: var(--size-menu-compact);
 }
 
 .alignEnd {

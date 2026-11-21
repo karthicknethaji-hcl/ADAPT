@@ -24,11 +24,15 @@ interface MenuProps {
   triggerLabel: string;
   /** What the trigger shows: an icon, or the initials in an avatar. */
   triggerContent: ReactNode;
-  triggerShape?: "icon" | "avatar";
+  /** icon is a bordered square; avatar a round initials button; ghost an icon with no border, as
+   * on the prototype's cards and rows. */
+  triggerShape?: "icon" | "avatar" | "ghost";
   /** onDark is for a trigger that sits on the navy top bar: a white circle with navy initials. */
   triggerTone?: "default" | "onDark";
   items: MenuItem[];
   align?: "start" | "end";
+  /** A narrower panel, for a short list of actions on a card or row. */
+  compact?: boolean;
   /** Text above the items that is not itself an action, such as the user's name. */
   header?: ReactNode;
   /** Open on first render and kept open: it takes no focus and ignores a press outside, so the
@@ -43,6 +47,7 @@ export function Menu({
   triggerTone = "default",
   items,
   align = "end",
+  compact = false,
   header,
   initiallyOpen = false,
 }: MenuProps) {
@@ -138,7 +143,9 @@ export function Menu({
         aria-controls={open ? `${base}-menu` : undefined}
         className={cx(
           styles.trigger,
-          triggerShape === "avatar" ? styles.avatar : styles.icon,
+          triggerShape === "avatar" && styles.avatar,
+          triggerShape === "icon" && styles.icon,
+          triggerShape === "ghost" && styles.ghost,
           triggerShape === "avatar" && triggerTone === "onDark" && styles.avatarOnDark,
         )}
         onClick={() => {
@@ -151,7 +158,13 @@ export function Menu({
         {triggerContent}
       </button>
       {open ? (
-        <div className={cx(styles.panel, align === "end" ? styles.alignEnd : styles.alignStart)}>
+        <div
+          className={cx(
+            styles.panel,
+            compact && styles.compact,
+            align === "end" ? styles.alignEnd : styles.alignStart,
+          )}
+        >
           {header ? <div className={styles.header}>{header}</div> : null}
           <div
             id={`${base}-menu`}

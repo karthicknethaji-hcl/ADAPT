@@ -18,9 +18,19 @@ export function formatValue(value: string | number | boolean | null | undefined)
 
 interface ValueProps {
   value: string | number | boolean | null | undefined;
+  /** For a figure shown large (a count on a tile or a card). A number stays large; the words
+   * "Not recorded" are set at the body size, since they are not a figure and at 26 px or 18 px they
+   * fill the tile. Leave it off for ordinary text, where "Not recorded" takes the text's own size. */
+  compact?: boolean;
 }
 
-export function Value({ value }: ValueProps) {
-  if (!isRecorded(value)) return <span className={styles.notRecorded}>{NOT_RECORDED}</span>;
+export function Value({ value, compact = false }: ValueProps) {
+  if (!isRecorded(value)) {
+    return (
+      <span className={compact ? `${styles.notRecorded} ${styles.compact}` : styles.notRecorded}>
+        {NOT_RECORDED}
+      </span>
+    );
+  }
   return <>{String(value)}</>;
 }

@@ -11,11 +11,10 @@ export function initiativeMenuItems(
 ): MenuItem[] {
   const reason = entry.protected ? { disabled: true, disabledReason: PROTECTED_REASON } : {};
   return [
-    { id: "rename", label: "Rename", icon: "edit", onSelect: actions.onRename, ...reason },
+    { id: "rename", label: "Rename", onSelect: actions.onRename, ...reason },
     {
       id: "delete",
       label: "Delete",
-      icon: "delete",
       danger: true,
       onSelect: actions.onDelete,
       ...reason,

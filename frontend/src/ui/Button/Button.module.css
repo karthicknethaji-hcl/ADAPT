@@ -99,6 +99,11 @@
   border: var(--border-width-chip) solid var(--color-purple);
 }
 
+/* The one that is on reads bold as well as purple, so it does not depend on colour. */
+.pressed {
+  font-weight: var(--font-weight-bold);
+}
+
 /* Disabled comes last so it wins over every variant and every hover. */
 .button:disabled,
 .button:disabled:hover {

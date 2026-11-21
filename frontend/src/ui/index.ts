@@ -18,19 +18,24 @@ export {
   InitiativeCard,
   PHASE_NAMES,
   currentPhase,
+  phaseLine,
   type PhaseStates,
 } from "./InitiativeCard/InitiativeCard";
 export { KebabMenu } from "./KebabMenu/KebabMenu";
 export { Cluster } from "./layout/Cluster";
+export { Columns } from "./layout/Columns";
 export { Grid } from "./layout/Grid";
 export { Stack } from "./layout/Stack";
 export { Menu, type MenuItem } from "./Menu/Menu";
+export { NameButton } from "./NameButton/NameButton";
 export { Page } from "./Page/Page";
+export { PhaseBar, type PhaseBarSegment } from "./PhaseBar/PhaseBar";
 export { PageHeader } from "./PageHeader/PageHeader";
 export { Panel } from "./Panel/Panel";
 export { ProgressBar } from "./ProgressBar/ProgressBar";
 export { ProgressStrip, type Step, type StepState } from "./ProgressStrip/ProgressStrip";
 export { ReviewActions, type ReviewState } from "./ReviewActions/ReviewActions";
+export { RowButton } from "./RowButton/RowButton";
 export { SegmentedControl, type SegmentOption } from "./SegmentedControl/SegmentedControl";
 export { Select, type SelectOption } from "./Select/Select";
 export { StatTile } from "./StatTile/StatTile";

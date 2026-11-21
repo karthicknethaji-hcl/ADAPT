@@ -1,18 +1,20 @@
 // The List view of Home (HOM-07): a real table with Name, Industry, Progress, Updated and Open Items,
 // and the actions Rename and Delete. The reference initiative's actions are disabled, with the reason.
+// The look is the prototype's: bold names with their badge, small text in the other columns, and the
+// strip with "Phase 3 of 5, ..." under it.
 import type { HomeEntry } from "../../api/client";
 import {
   Badge,
-  Button,
   Cluster,
   DataTable,
   KebabMenu,
+  NameButton,
   ProgressStrip,
   Stack,
   Text,
   Value,
   PHASE_NAMES,
-  currentPhase,
+  phaseLine,
   type Column,
 } from "../../ui";
 import { EntryNotice } from "./EntryNotice";
@@ -51,9 +53,7 @@ export function InitiativeList(props: InitiativeListProps) {
           <Stack gap="1">
             <Cluster>
               <span id={`initiative-${entry.id}`}>
-                <Button variant="tertiary" onClick={() => onOpen(entry)}>
-                  {entry.name}
-                </Button>
+                <NameButton onClick={() => onOpen(entry)}>{entry.name}</NameButton>
               </span>
               {entry.badge ? <Badge kind={entry.badge} /> : null}
             </Cluster>
@@ -61,7 +61,15 @@ export function InitiativeList(props: InitiativeListProps) {
           </Stack>
         ),
     },
-    { key: "industry", header: "Industry", render: (entry) => <Value value={entry.industry} /> },
+    {
+      key: "industry",
+      header: "Industry",
+      render: (entry) => (
+        <Text small>
+          <Value value={entry.industry} />
+        </Text>
+      ),
+    },
     {
       key: "progress",
       header: "Progress",
@@ -76,8 +84,8 @@ export function InitiativeList(props: InitiativeListProps) {
                 state: phases[index] ?? "todo",
               }))}
             />
-            <Text small tone="muted">
-              Phase: <Value value={currentPhase(phases)} />
+            <Text small>
+              <Value value={phaseLine(phases)} />
             </Text>
           </Stack>
         );
@@ -86,16 +94,25 @@ export function InitiativeList(props: InitiativeListProps) {
     {
       key: "updated",
       header: "Updated",
-      render: (entry) => <Value value={updatedText(entry.updated_at, now)} />,
+      render: (entry) => (
+        <Text small>
+          <Value value={updatedText(entry.updated_at, now)} />
+        </Text>
+      ),
     },
     {
       key: "open",
       header: "Open Items",
-      render: (entry) => <Value value={entry.open_items} />,
+      render: (entry) => (
+        <Text small>
+          {entry.open_items === null ? <Value value={null} /> : `${entry.open_items} open items`}
+        </Text>
+      ),
     },
     {
       key: "actions",
       header: "Actions",
+      headerHidden: true,
       render: (entry) => (
         <KebabMenu
           label={`Actions for ${entry.name}`}

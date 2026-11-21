@@ -191,6 +191,10 @@ function checkCss(file, css, tokens, sets) {
   const groupNames = GROUPS;
   // A backdrop colour that only dims what is behind it. It carries no text, so it takes no pair.
   const overlays = new Set(tokens.overlay ?? []);
+  // A colour that only fills a shape which holds no text (a bar segment, a legend swatch), listed
+  // per stylesheet so the exemption is as narrow as the shape. Anywhere else the colour still needs
+  // a text colour and an allowed pair.
+  const fillOnly = new Set(tokens.fillOnly?.[file] ?? []);
   for (const { selector, body, bodyOffset } of cssRules(clean)) {
     if (selector.startsWith("@")) continue;
     const isControl = /input|select|textarea|control|segment/i.test(selector);
@@ -244,7 +248,7 @@ function checkCss(file, css, tokens, sets) {
         const names = colourTokensIn(value);
         if (property === "color") foreground.push(...names);
         else if (property === "background" || property === "background-color")
-          background.push(...names.filter((name) => !overlays.has(name)));
+          background.push(...names.filter((name) => !overlays.has(name) && !fillOnly.has(name)));
         else if (BORDER_PROPERTY.test(property)) borders.push(...names);
       }
       if (property === "font-size" && !/^(var\(--font-size-[a-z0-9-]+\)|inherit)$/.test(value)) {
