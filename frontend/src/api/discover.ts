@@ -64,16 +64,40 @@ export interface UnreadView {
   acknowledged_at: string | null;
 }
 
+/** A person's change to a Not Supplied item's disposition, kept with its reason (FND-11). */
+export interface ItemEdit {
+  at: string;
+  actor: string;
+  from_disposition: string | null;
+  to_disposition: string;
+  reason: string | null;
+}
+
+/** The two dispositions a person can give a Not Supplied item (DIS-07). A reference item may carry
+ * another recorded value, which is shown as recorded. */
+export const DISPOSITIONS = ["Needed", "Decide"] as const;
+export type Disposition = (typeof DISPOSITIONS)[number];
+
 export interface NotSuppliedItem {
   id: string;
   name: string;
-  /** Needed or Decide as the model proposed it, or as a person set it. */
+  /** Needed or Decide as the model proposed it, or as a person set it; a reference item's own
+   * recorded value, even when it is neither. */
   disposition: string | null;
   disposition_is_proposal: boolean;
   provenance: string;
   provenance_wording: string;
   source_id: string | null;
   location: string | null;
+  /** True for an item the analysis found, false for one the reference file recorded. */
+  proposed_by_model: boolean;
+  changed_by_you: boolean;
+  /** The disposition before a person's first change; null while it is unchanged. */
+  original: string | null;
+  /** Where the item comes from, in words: "Proposed by the model", "Proposed by the model, changed
+   * by you", the recorded provenance of a reference item, or "Edited by you". */
+  provenance_text: string;
+  history: ItemEdit[];
 }
 
 export interface BaselineView {
@@ -196,6 +220,17 @@ function isUnread(value: unknown): value is UnreadView {
   );
 }
 
+function isItemEdit(value: unknown): value is ItemEdit {
+  return (
+    isRecord(value) &&
+    typeof value.at === "string" &&
+    typeof value.actor === "string" &&
+    isStringOrNull(value.from_disposition) &&
+    typeof value.to_disposition === "string" &&
+    isStringOrNull(value.reason)
+  );
+}
+
 function isNotSupplied(value: unknown): value is NotSuppliedItem {
   return (
     isRecord(value) &&
@@ -206,9 +241,18 @@ function isNotSupplied(value: unknown): value is NotSuppliedItem {
     typeof value.provenance === "string" &&
     typeof value.provenance_wording === "string" &&
     isStringOrNull(value.source_id) &&
-    isStringOrNull(value.location)
+    isStringOrNull(value.location) &&
+    typeof value.proposed_by_model === "boolean" &&
+    typeof value.changed_by_you === "boolean" &&
+    isStringOrNull(value.original) &&
+    typeof value.provenance_text === "string" &&
+    Array.isArray(value.history) &&
+    value.history.every(isItemEdit)
   );
 }
+
+/** The guard for one item, for the answer of an edit. */
+export const isNotSuppliedItem = isNotSupplied;
 
 function isBaseline(value: unknown): value is BaselineView {
   return (
@@ -333,6 +377,18 @@ export async function approveBaseline(id: string): Promise<DiscoverState> {
 /** Open the next version (0.2) of an approved Process Map. Answers with the new state. */
 export async function openNextVersion(id: string): Promise<DiscoverState> {
   return understood(await request("POST", `${base(id)}/versions`), isDiscoverState);
+}
+
+/** Change a Not Supplied item to Needed or Decide, with the reason (DIS-07). Refused with the
+ * backend's own sentence after the baseline is approved, with no reason, or when it is already that
+ * value. The model's original proposal stays in the item's history. */
+export async function editItem(
+  id: string,
+  itemId: string,
+  body: { disposition: Disposition; reason: string },
+): Promise<NotSuppliedItem> {
+  const path = `${base(id)}/items/${encodeURIComponent(itemId)}`;
+  return understood(await request("PATCH", path, { body }), isNotSuppliedItem);
 }
 
 /** Where a page is drawn from the stored file (AIS-17). Used as an image address, never fetched

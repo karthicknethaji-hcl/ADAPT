@@ -6,6 +6,7 @@ import {
   discoverRun,
   discoverState,
   findingsState,
+  notSupplied,
   readyState,
   referenceDiscoverState,
   runningState,
@@ -168,18 +169,7 @@ describe("S-F3, FND-06: what each field shows", () => {
   it("Mentioned, Not Supplied: Not recorded before the analysis, None for a computed zero", () => {
     expect(notSuppliedText(null)).toBe("Not recorded");
     expect(notSuppliedText([])).toBe("None");
-    const one = [
-      {
-        id: "NS-1",
-        name: "A form",
-        disposition: "Needed",
-        disposition_is_proposal: true,
-        provenance: "Automated",
-        provenance_wording: "Proposed by the model, checked by script",
-        source_id: null,
-        location: null,
-      },
-    ];
+    const one = [notSupplied()];
     expect(notSuppliedText(one)).toBe("1 document");
   });
 

@@ -2,10 +2,38 @@
 // roles and the counts are made up.
 import { vi } from "vitest";
 import * as discoverApi from "../api/discover";
-import type { CoverageView, DiscoverState, PhaseStepState, SourceItem } from "../api/discover";
+import type {
+  CoverageView,
+  DiscoverState,
+  NotSuppliedItem,
+  PhaseStepState,
+  SourceItem,
+} from "../api/discover";
+import * as refineApi from "../api/discoverRefine";
+import type { RefineMessage, RefineProposal, RefineState } from "../api/discoverRefine";
 import * as frameApi from "../api/frame";
 import type { RunView } from "../api/frame";
 import { syntheticFindings } from "./mapFixtures";
+
+/** A Not Supplied item the model proposed and nobody has changed (synthetic). */
+export function notSupplied(overrides: Partial<NotSuppliedItem> = {}): NotSuppliedItem {
+  return {
+    id: "NS-1",
+    name: "Synthetic missing form",
+    disposition: "Needed",
+    disposition_is_proposal: true,
+    provenance: "Automated",
+    provenance_wording: "Proposed by the model, checked by script",
+    source_id: "S1",
+    location: "p. 3",
+    proposed_by_model: true,
+    changed_by_you: false,
+    original: null,
+    provenance_text: "Proposed by the model",
+    history: [],
+    ...overrides,
+  };
+}
 
 export const STEP_NAMES = ["Collect Evidence", "Assess", "Validate Findings", "Approve Baseline"];
 
@@ -323,6 +351,11 @@ export function referenceDiscoverState(overrides: Partial<DiscoverState> = {}): 
         provenance_wording: "Manual",
         source_id: "R1",
         location: "p. 2",
+        proposed_by_model: false,
+        changed_by_you: false,
+        original: null,
+        provenance_text: "Manual",
+        history: [],
       },
     ],
     baseline: { status: "supplied", confirmed: false, version: null, current_version: "0.1" },
@@ -342,10 +375,12 @@ export function referenceDiscoverState(overrides: Partial<DiscoverState> = {}): 
 /** Stub the Discover calls. `state` is what getDiscover answers, or a function for several answers.
  * Every change call is spied with no answer of its own: a test that reaches one gives it one. */
 export function stubDiscover(state: DiscoverState | (() => Promise<DiscoverState>)) {
+  const refine = stubRefine();
   const getDiscover = vi
     .spyOn(discoverApi, "getDiscover")
     .mockImplementation(typeof state === "function" ? state : () => Promise.resolve(state));
   return {
+    ...refine,
     getDiscover,
     addSource: vi.spyOn(discoverApi, "addSource"),
     setRole: vi.spyOn(discoverApi, "setRole"),
@@ -353,7 +388,65 @@ export function stubDiscover(state: DiscoverState | (() => Promise<DiscoverState
     startAssessment: vi.spyOn(discoverApi, "startAssessment"),
     retryAssessment: vi.spyOn(discoverApi, "retryAssessment"),
     approveBaseline: vi.spyOn(discoverApi, "approveBaseline"),
+    editItem: vi.spyOn(discoverApi, "editItem"),
     openNextVersion: vi.spyOn(discoverApi, "openNextVersion"),
     cancelRun: vi.spyOn(frameApi, "cancelRun"),
+  };
+}
+
+// --- Refine with AI on the Process Map ----------------------------------------------------------
+
+/** A proposal the model offered, synthetic and pending unless said otherwise. */
+export function refineProposal(overrides: Partial<RefineProposal> = {}): RefineProposal {
+  return {
+    id: "P-1",
+    op: "reassign_lane",
+    title: "Move ST-03 to the role “Manager”",
+    detail: "The source names the manager at this step.",
+    reason: "The source names the manager at this step.",
+    status: "pending",
+    can_undo: false,
+    ...overrides,
+  };
+}
+
+export function refineMessage(overrides: Partial<RefineMessage> = {}): RefineMessage {
+  return {
+    id: "M-1",
+    role: "user",
+    text: "Check the roles",
+    at: "2026-11-22T09:00:00Z",
+    clarification: null,
+    proposals: [],
+    ...overrides,
+  };
+}
+
+/** The conversation as the backend sends it: empty, with the pills of the v1 prompt. */
+export function refineState(overrides: Partial<RefineState> = {}): RefineState {
+  return {
+    messages: [],
+    pills: ["Check the roles"],
+    pending: null,
+    failed: null,
+    can_apply: true,
+    cannot_apply_reason: null,
+    prompt_version: 1,
+    ...overrides,
+  };
+}
+
+/** Stub the Refine calls. `state` is what getRefine answers, or a function for several answers.
+ * The change calls are spied with no answer of their own: a test that reaches one gives it one. */
+export function stubRefine(state: RefineState | (() => Promise<RefineState>) = refineState()) {
+  const getRefine = vi
+    .spyOn(refineApi, "getRefine")
+    .mockImplementation(typeof state === "function" ? state : () => Promise.resolve(state));
+  return {
+    getRefine,
+    askRefine: vi.spyOn(refineApi, "askRefine"),
+    applyRefine: vi.spyOn(refineApi, "applyRefine"),
+    discardRefine: vi.spyOn(refineApi, "discardRefine"),
+    undoRefine: vi.spyOn(refineApi, "undoRefine"),
   };
 }

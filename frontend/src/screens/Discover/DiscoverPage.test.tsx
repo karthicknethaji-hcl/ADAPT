@@ -14,6 +14,7 @@ import {
   discoverRun,
   discoverState,
   findingsState,
+  notSupplied,
   readyState,
   referenceDiscoverState,
   runningState,
@@ -271,26 +272,14 @@ describe("D1, DIS-03 to DIS-05: Assess, the sources and the reading coverage", (
     open(
       findingsState({
         mentioned_not_supplied: [
-          {
-            id: "NS-1",
-            name: "Synthetic missing form",
-            disposition: "Needed",
-            disposition_is_proposal: true,
-            provenance: "Automated",
-            provenance_wording: "Proposed by the model, checked by script",
-            source_id: "S1",
-            location: "p. 3",
-          },
-          {
+          notSupplied(),
+          notSupplied({
             id: "NS-2",
             name: "Synthetic missing log",
             disposition: "Decide",
-            disposition_is_proposal: true,
-            provenance: "Automated",
-            provenance_wording: "Proposed by the model, checked by script",
             source_id: "S2",
             location: "p. 1",
-          },
+          }),
         ],
       }),
     );
@@ -306,7 +295,7 @@ describe("D1, DIS-03 to DIS-05: Assess, the sources and the reading coverage", (
     expect(within(list).getByText("Synthetic missing form")).toBeInTheDocument();
     expect(within(list).getByText("Needed")).toBeInTheDocument();
     expect(within(list).getByText("Decide")).toBeInTheDocument();
-    expect(within(list).getAllByText("Proposed by the model, checked by script")).toHaveLength(2);
+    expect(within(list).getAllByText("Proposed by the model")).toHaveLength(2);
     expect(region.getByText(/proposed by the model and can be changed/)).toBeInTheDocument();
   });
 
