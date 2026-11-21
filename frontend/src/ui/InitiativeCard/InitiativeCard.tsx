@@ -23,8 +23,9 @@ export type PhaseStates = [StepState, StepState, StepState, StepState, StepState
 interface InitiativeCardProps {
   name: string;
   industry: string | null;
-  /** reference: replayed from the reference data. live: made by a model call. null: neither. */
-  badge: "reference" | "live" | null;
+  /** reference: replayed from the reference data. live: made by a model call. synthetic: made by
+   * the developer's script for review. null: none. Never two of them. */
+  badge: "reference" | "live" | "synthetic" | null;
   phases: PhaseStates;
   /** Already worded, for example "Updated 2 days ago". null when no change time is recorded. */
   updated: string | null;
@@ -34,6 +35,9 @@ interface InitiativeCardProps {
   onOpen: () => void;
   /** The actions menu (a KebabMenu), or nothing. */
   menu?: ReactNode;
+  /** A message about this initiative that the reader must not miss, such as "Could not be fully
+   * loaded" or the handling note of the reference data. Say it in words. */
+  notice?: ReactNode;
 }
 
 /** The phase an initiative is in: the first one marked current, else the furthest one done (spec 03 5.2). */
@@ -54,6 +58,7 @@ export function InitiativeCard({
   next,
   onOpen,
   menu,
+  notice,
 }: InitiativeCardProps) {
   return (
     <Card interactive>
@@ -87,6 +92,7 @@ export function InitiativeCard({
       <Text>
         Next: <Value value={next} />
       </Text>
+      {notice}
     </Card>
   );
 }

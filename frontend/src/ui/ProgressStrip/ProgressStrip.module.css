@@ -26,6 +26,14 @@
   border: var(--border-width-hairline) solid var(--color-purple);
 }
 
+/* Proposed (M2 change request, section 4.3): hollow with a solid teal edge, the height of a done
+   segment, so it differs from done (filled), current (taller, filled) and todo (dashed, grey). */
+.supplied {
+  color: var(--color-muted);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-teal);
+}
+
 .todo {
   color: var(--color-muted);
   background: var(--color-surface);

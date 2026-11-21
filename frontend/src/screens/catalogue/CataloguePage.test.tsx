@@ -38,12 +38,19 @@ const REQUIRED_STATES: Record<string, string[]> = {
   empty: ["With an action", "Without an action"],
   banner: ["Error with Retry"],
   stat: ["Not recorded", "A bar, not recorded"],
-  strip: ["Every state", "Five phases"],
+  strip: [
+    "Every state",
+    "The reference initiative: Frame supplied, Discover current",
+    "Five phases",
+  ],
+  badge: ["reference", "live", "illustrative", "synthetic"],
   card: [
     "Card",
     "Initiative card, no phase recorded",
     "Initiative card, nothing recorded",
     "Initiative card, with a menu",
+    "Initiative card, synthetic",
+    "Initiative card, supplied map with a notice",
   ],
   table: ["With rows", "Empty"],
   evidence: [

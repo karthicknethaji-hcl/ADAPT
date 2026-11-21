@@ -2,9 +2,9 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { AppProviders } from "../App";
 import { AppShell } from "../shell";
 import { expectNoAxeViolations } from "../test/axe";
-import { HomePlaceholder } from "./Home/HomePlaceholder";
 import { NotFound } from "./NotFound/NotFound";
 
 const READY = {
@@ -15,18 +15,14 @@ const READY = {
 function inShell(screenElement: React.ReactElement) {
   return (
     <MemoryRouter>
-      <AppShell actor={READY}>{screenElement}</AppShell>
+      <AppProviders>
+        <AppShell actor={READY}>{screenElement}</AppShell>
+      </AppProviders>
     </MemoryRouter>
   );
 }
 
 describe("screens", () => {
-  it("HOM-01 (placeholder): Home has one level-one heading and passes axe as a whole page", async () => {
-    const { container } = render(inShell(<HomePlaceholder />));
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    await expectNoAxeViolations(container, { wholePage: true });
-  });
-
   it("FND-17: Page not found has a level-one heading and passes axe as a whole page", async () => {
     const { container } = render(inShell(<NotFound />));
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);

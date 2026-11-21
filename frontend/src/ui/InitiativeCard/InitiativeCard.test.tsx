@@ -55,6 +55,18 @@ describe("InitiativeCard", () => {
     expect(screen.getAllByText("Not recorded")).toHaveLength(3);
   });
 
+  it("HOM-06, ruling H: a synthetic initiative carries the Synthetic badge and never Reference run", () => {
+    render(card({ badge: "synthetic" }));
+    expect(screen.getByText("Synthetic")).toBeInTheDocument();
+    expect(screen.queryByText("Reference run")).toBeNull();
+    expect(screen.queryByText("Live")).toBeNull();
+  });
+
+  it("a notice sits on the card in words", () => {
+    render(card({ notice: <p>Could not be fully loaded</p> }));
+    expect(screen.getByText("Could not be fully loaded")).toBeInTheDocument();
+  });
+
   it("FND-07: the card carries Reference run, Live or no badge, and never both", () => {
     const { rerender } = render(card({ badge: null }));
     expect(screen.queryByText("Reference run")).toBeNull();

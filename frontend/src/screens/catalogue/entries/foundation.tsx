@@ -38,7 +38,12 @@ const CHIP_VARIANTS: Record<ChipVariant, string> = {
   neutral: "Not started",
 };
 
-const BADGE_KINDS: Record<BadgeKind, true> = { reference: true, live: true, illustrative: true };
+const BADGE_KINDS: Record<BadgeKind, true> = {
+  reference: true,
+  live: true,
+  illustrative: true,
+  synthetic: true,
+};
 
 const noop = () => undefined;
 

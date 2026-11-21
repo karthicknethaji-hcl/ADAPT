@@ -46,6 +46,7 @@ const REVIEW_STATES: Record<ReviewState, true> = {
 const STEP_STATES: Record<StepState, string> = {
   done: "Done",
   current: "Current",
+  supplied: "Supplied (imported), not confirmed",
   todo: "Not started",
 };
 
@@ -207,7 +208,7 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
     title: "ProgressStrip",
     covers: ["ProgressStrip"],
     description:
-      "One segment per step. Done is solid teal, current is solid purple, not started is hollow with a dashed edge, and each carries its state as text.",
+      "One segment per step. Done is solid teal, current is solid purple, supplied (imported, not confirmed) is hollow with a solid teal edge, not started is hollow with a dashed edge, and each carries its state as text. The supplied look is proposed and waits for the Designer.",
     states: [
       {
         name: "Every state",
@@ -218,6 +219,21 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
               label: STEP_STATES[state],
               state,
             }))}
+          />
+        ),
+      },
+      {
+        name: "The reference initiative: Frame supplied, Discover current",
+        render: () => (
+          <ProgressStrip
+            label="Progress by phase, the reference initiative"
+            steps={[
+              { label: "Frame", state: "supplied" },
+              { label: "Discover", state: "current" },
+              { label: "Design and Validate", state: "todo" },
+              { label: "Decide", state: "todo" },
+              { label: "Deliver", state: "todo" },
+            ]}
           />
         ),
       },
@@ -256,6 +272,20 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
       { name: "Initiative card", render: () => card() },
       { name: "Initiative card, reference", render: () => card({ badge: "reference" }) },
       { name: "Initiative card, live", render: () => card({ badge: "live" }) },
+      { name: "Initiative card, synthetic", render: () => card({ badge: "synthetic" }) },
+      {
+        name: "Initiative card, supplied map with a notice",
+        render: () =>
+          card({
+            badge: "reference",
+            phases: ["supplied", "current", "todo", "todo", "todo"],
+            notice: (
+              <Banner variant="warning" title="Could not be fully loaded">
+                A synthetic difference is listed here.
+              </Banner>
+            ),
+          }),
+      },
       {
         name: "Initiative card, no phase recorded",
         render: () => card({ phases: ["todo", "todo", "todo", "todo", "todo"] }),

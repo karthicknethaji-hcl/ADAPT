@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, Ref } from "react";
 import styles from "./TextInput.module.css";
 
 type TextInputProps = Omit<
@@ -6,6 +6,8 @@ type TextInputProps = Omit<
   "className" | "style" | "type"
 > & {
   type?: "text" | "search" | "email" | "url" | "number";
+  /** Lets a screen move focus to the box, for example into a rename form. */
+  ref?: Ref<HTMLInputElement>;
 };
 
 /** A text box. Put it inside a Field so it has a visible label. */

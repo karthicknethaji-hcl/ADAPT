@@ -1,7 +1,7 @@
 import { cx } from "../cx";
 import styles from "./ProgressStrip.module.css";
 
-export type StepState = "done" | "current" | "todo";
+export type StepState = "done" | "current" | "supplied" | "todo";
 
 export interface Step {
   label: string;
@@ -11,6 +11,7 @@ export interface Step {
 const STATE_TEXT: Record<StepState, string> = {
   done: "Done",
   current: "Current",
+  supplied: "Supplied (imported), not confirmed",
   todo: "Not started",
 };
 
@@ -21,10 +22,12 @@ interface ProgressStripProps {
 }
 
 /**
- * One segment per step. A done step is solid teal, the current one is solid purple and taller, and
- * a step not started is hollow with a dashed edge, so the strip does not rely on colour alone (and
- * still reads in Windows High Contrast, where colours are replaced). Each segment also carries its
- * state as text for a screen reader and as a tooltip.
+ * One segment per step. A done step is solid teal, the current one is solid purple and taller, a
+ * step whose artefact was supplied and is not confirmed is hollow with a SOLID teal edge, and a
+ * step not started is hollow with a dashed grey edge, so the strip does not rely on colour alone
+ * (and still reads in Windows High Contrast, where colours are replaced). Each segment also carries
+ * its state as text for a screen reader and as a tooltip. The supplied look is proposed and waits
+ * for the Designer (M2 change request, section 4.3).
  */
 export function ProgressStrip({ label, steps }: ProgressStripProps) {
   return (

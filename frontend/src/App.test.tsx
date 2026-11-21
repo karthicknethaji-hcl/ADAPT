@@ -1,9 +1,10 @@
-// The routes of the app in M1: Home (a placeholder, built in M2), the catalogue, and not found.
+// The routes of the app: Home, the catalogue and not found. Home's own scenarios are in HomeScreen.test.
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as client from "./api/client";
 import App from "./App";
+import { response } from "./test/fixtures";
 
 beforeEach(() => {
   vi.spyOn(client, "getActor").mockResolvedValue({
@@ -11,6 +12,7 @@ beforeEach(() => {
     name: "Local user",
     initials: "LU",
   });
+  vi.spyOn(client, "getInitiatives").mockResolvedValue(response([]));
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -30,12 +32,11 @@ function open(path: string) {
 }
 
 describe("App", () => {
-  it("/ shows Home as a placeholder that says it is built in M2, with no count or card", async () => {
+  it("/ shows Home: its title and line, and with no initiative the empty state", async () => {
     open("/");
     expect(screen.getByRole("heading", { level: 1, name: "Initiatives" })).toBeInTheDocument();
     expect(screen.getByText(/Everything you are working on, in one place\./)).toBeInTheDocument();
-    expect(screen.getByText(/built in the next milestone/i)).toBeInTheDocument();
-    expect(screen.queryByText("Not recorded")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "No Initiatives Yet" })).toBeInTheDocument();
     expect(document.title).toBe("Initiatives - Blueprint Studio");
     expect(
       await screen.findByRole("button", { name: /^Account menu for Local user/ }),

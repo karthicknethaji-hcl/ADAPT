@@ -1,0 +1,493 @@
+// Home (spec 03): stories H1 to H6 and requirements HOM-01 to HOM-14, through the real routes with
+// the backend stubbed. Test data is synthetic. H1 scenario 2, H4 and H5 need screens that later
+// milestones build, so they reach a page that says which milestone builds it (change request D6).
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api/client";
+import { expectNoAxeViolations } from "../../test/axe";
+import { homeEntry, referenceEntry, response } from "../../test/fixtures";
+import { renderApp, stubBackend } from "../../test/renderApp";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const alpha = homeEntry({
+  id: "ini-00000002",
+  name: "Alpha",
+  industry: "Insurance",
+  open_items: null,
+  has_map: false,
+  phases: ["current", "todo", "todo", "todo", "todo"],
+  next: "Generate the capability map",
+  updated_at: "2026-11-20T10:00:00.000Z",
+});
+const bravo = homeEntry({
+  id: "ini-00000003",
+  name: "Bravo",
+  industry: "Retail",
+  open_items: 0,
+  updated_at: "2026-11-21T09:00:00.000Z",
+});
+
+/** The initiatives list, not the attention panel's buttons of the same name. */
+const cards = () => screen.getByRole("list", { name: "Initiatives" });
+const tile = (label: string) => screen.getByText(label, { selector: "dt" }).nextElementSibling;
+
+async function menuOf(name: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+  return user;
+}
+
+describe("H1 First visit", () => {
+  it("shows No Initiatives Yet and Create Your First Initiative, and no counts, filters or cards", async () => {
+    stubBackend(response([]));
+    renderApp();
+    expect(await screen.findByRole("heading", { name: "No Initiatives Yet" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/An initiative holds everything for one discovery exercise/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Create Your First Initiative" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Initiatives", { selector: "dt" })).toBeNull();
+    expect(screen.queryByText("Where They Are")).toBeNull();
+    expect(screen.queryByLabelText("Search initiatives")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Initiatives" })).toBeNull();
+  });
+
+  it("H1 scenario 2 (partial, M4): the button opens the page where the New Initiative form will be", async () => {
+    stubBackend(response([]));
+    renderApp();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Create Your First Initiative" }));
+    expect(screen.getByRole("heading", { level: 1, name: "New Initiative" })).toBeInTheDocument();
+    expect(screen.getByText("Built in milestone M4")).toBeInTheDocument();
+  });
+
+  it("HOM-01: the title, the line and a New Initiative button are there with and without initiatives", async () => {
+    stubBackend(response([bravo]));
+    renderApp();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Initiatives" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Everything you are working on, in one place.")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "New Initiative" }));
+    expect(screen.getByRole("heading", { level: 1, name: "New Initiative" })).toBeInTheDocument();
+  });
+});
+
+describe("H2 See where everything stands", () => {
+  it("HOM-03: it shows the three counts, and what a total is made from when some count is not recorded", async () => {
+    stubBackend(response([referenceEntry(), alpha, bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(tile("Initiatives")).toHaveTextContent("3");
+    // 49 + 0 are recorded; Alpha's is not, so the total says it is made from two of three.
+    expect(tile("Open Items (from 2 of 3 initiatives)")).toHaveTextContent("49");
+    expect(tile("Deliverables Generated")).toHaveTextContent("Not recorded");
+  });
+
+  it("HOM-03: Where They Are counts the initiatives currently in each phase and how many are in progress", async () => {
+    stubBackend(response([referenceEntry(), alpha, bravo]));
+    renderApp();
+    const where = await screen.findByRole("list", { name: "Initiatives in each phase" });
+    expect(
+      within(where)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["1 Frame", "2 Discover", "0 Design and Validate", "0 Decide", "0 Deliver"]);
+    expect(screen.getByText("3 in progress")).toBeInTheDocument();
+  });
+
+  it("H2: an initiative with no recorded open items shows Not recorded, not 0; a recorded zero shows 0", async () => {
+    stubBackend(response([alpha, bravo]));
+    renderApp();
+    const list = await screen.findByRole("list", { name: "Initiatives" });
+    const shown = within(list)
+      .getAllByText(/Open items:/)
+      .map((item) => item.textContent);
+    expect(shown).toHaveLength(2);
+    expect(shown).toContain("Open items: Not recorded");
+    expect(shown).toContain("Open items: 0");
+  });
+
+  it("H2, HOM-04: an initiative waiting on the user is in Needs Your Attention with what is needed", async () => {
+    stubBackend(response([referenceEntry(), bravo]));
+    renderApp();
+    const panel = await screen.findByRole("region", { name: "Needs Your Attention" });
+    expect(within(panel).getByRole("button", { name: "SWIFT PTW" })).toBeInTheDocument();
+    expect(within(panel).getByText("Confirm the baseline")).toBeInTheDocument();
+    expect(within(panel).queryByText("Bravo")).toBeNull();
+  });
+
+  it("HOM-04: with nothing waiting the panel is hidden, not shown empty", async () => {
+    stubBackend(response([bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(screen.queryByRole("region", { name: "Needs Your Attention" })).toBeNull();
+  });
+});
+
+describe("H3 Find an initiative", () => {
+  it("filtering to Discover shows only the initiatives currently in Discover", async () => {
+    stubBackend(response([referenceEntry(), alpha, bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await userEvent.setup().selectOptions(screen.getByLabelText("Phase"), "Discover");
+    const names = within(cards()).getAllByRole("button", { name: /^(SWIFT PTW|Alpha|Bravo)$/ });
+    expect(names.map((button) => button.textContent).sort()).toEqual(["Bravo", "SWIFT PTW"]);
+  });
+
+  it("HOM-05: search matches the name or the industry", async () => {
+    stubBackend(response([referenceEntry(), alpha, bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Search initiatives"), "insur");
+    expect(within(cards()).getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+    expect(within(cards()).queryByRole("button", { name: "Bravo" })).toBeNull();
+  });
+
+  it("HOM-08: a search that matches nothing says so and one button clears both the search and the filter", async () => {
+    stubBackend(response([alpha, bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText("Phase"), "Decide");
+    await user.type(screen.getByLabelText("Search initiatives"), "zzz");
+    expect(
+      screen.getByText("No initiatives match. Clear the search or the phase filter."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Initiatives" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Clear Search and Filter" }));
+    expect(screen.getByLabelText("Search initiatives")).toHaveValue("");
+    expect(screen.getByLabelText("Phase")).toHaveValue("all");
+    expect(within(cards()).getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+  });
+
+  it("sorting by Name puts the initiatives A to Z; the default is Recently Updated", async () => {
+    stubBackend(response([bravo, alpha]));
+    renderApp();
+    const order = () =>
+      within(cards())
+        .getAllByRole("button", { name: /^(Alpha|Bravo)$/ })
+        .map((b) => b.textContent);
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(order()).toEqual(["Bravo", "Alpha"]); // Bravo was updated later
+    await userEvent.setup().selectOptions(screen.getByLabelText("Sort by"), "Name");
+    expect(order()).toEqual(["Alpha", "Bravo"]);
+  });
+
+  it("HOM-07: List shows the same initiatives as rows with the five columns and the actions", async () => {
+    stubBackend(response([referenceEntry(), alpha]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = userEvent.setup();
+    expect(screen.getByRole("button", { name: "Cards" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "List" }));
+    expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Cards" })).toHaveAttribute("aria-pressed", "false");
+    const table = screen.getByRole("table", { name: "Initiatives" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Name", "Industry", "Progress", "Updated", "Open Items", "Actions"]);
+    expect(within(table).getByRole("rowheader", { name: /SWIFT PTW/ })).toBeInTheDocument();
+    expect(within(table).getByText("Manufacturing")).toBeInTheDocument();
+    expect(within(table).getByText("49")).toBeInTheDocument();
+    expect(within(table).getAllByText("Not recorded").length).toBeGreaterThan(0); // Alpha's open items
+    expect(within(table).getByRole("button", { name: "Actions for Alpha" })).toBeInTheDocument();
+  });
+});
+
+describe("H4 Open an initiative", () => {
+  it("one with no stored map opens the page where the New Initiative form will be, with what was entered", async () => {
+    stubBackend(response([alpha, bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await userEvent.setup().click(within(cards()).getByRole("button", { name: "Alpha" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Frame" })).toBeInTheDocument();
+    expect(screen.getByText("Built in milestone M4")).toBeInTheDocument();
+    expect(screen.getByText(/Name: Alpha\. Industry: Insurance\./)).toBeInTheDocument();
+  });
+
+  it("one with a stored map opens Overview", async () => {
+    stubBackend(response([alpha, bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await userEvent.setup().click(within(cards()).getByRole("button", { name: "Bravo" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByText("Built in milestone M8")).toBeInTheDocument();
+  });
+
+  it("an initiative listed in Needs Your Attention opens from there too", async () => {
+    stubBackend(response([referenceEntry()]));
+    renderApp();
+    const panel = await screen.findByRole("region", { name: "Needs Your Attention" });
+    await userEvent.setup().click(within(panel).getByRole("button", { name: "SWIFT PTW" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+  });
+});
+
+describe("H5 Rename and delete", () => {
+  it("HOM-10: Rename saves the new name, the card shows it and 'Updated just now', and a toast says so", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-21T12:00:00.000Z"));
+    const spies = stubBackend(response([alpha, bravo]));
+    spies.renameInitiative.mockResolvedValue({
+      ...alpha,
+      name: "Alpha two",
+      updated_at: "2026-11-21T12:00:00.000Z",
+    });
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const box = screen.getByRole("textbox", { name: "Rename Initiative" });
+    expect(box).toHaveValue("Alpha");
+    expect(box).toHaveFocus();
+    await user.clear(box);
+    await user.type(box, "Alpha two");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(spies.renameInitiative).toHaveBeenCalledWith("ini-00000002", "Alpha two");
+    const card = await screen.findByRole("button", { name: "Alpha two" });
+    expect(card).toHaveFocus(); // focus goes back to the initiative, not to nothing
+    expect(within(cards()).getByText("Updated just now")).toBeInTheDocument();
+    expect(screen.getByText("Initiative renamed.")).toBeInTheDocument();
+  });
+
+  it("HOM-10: saving an empty name is refused with a message, the name is unchanged and nothing is sent", async () => {
+    const spies = stubBackend(response([alpha]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    await user.clear(screen.getByRole("textbox", { name: "Rename Initiative" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      screen.getByText("Enter a name for the initiative. The name was not changed."),
+    ).toBeInTheDocument();
+    expect(spies.renameInitiative).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(within(cards()).getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+  });
+
+  it("HOM-10: a name the backend refuses is shown in the backend's own words and the form stays open", async () => {
+    const spies = stubBackend(response([alpha]));
+    spies.renameInitiative.mockRejectedValue(
+      new ApiError("The backend refused the request (HTTP 422). The name is too long.", 422),
+    );
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    await user.type(screen.getByRole("textbox", { name: "Rename Initiative" }), " more");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/The name is too long/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Rename Initiative" })).toBeInTheDocument();
+  });
+
+  it("HOM-10, HOM-14: Escape cancels the rename and focus returns to the initiative", async () => {
+    stubBackend(response([alpha]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Rename Initiative" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Alpha" })).toHaveFocus();
+  });
+
+  it("HOM-11: Delete asks first, naming the initiative and saying it cannot be undone; Cancel changes nothing", async () => {
+    const spies = stubBackend(response([alpha, bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Delete “Alpha”?" });
+    expect(
+      within(dialog).getByText(
+        "This removes its capability map, documents, findings and deliverables.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("This cannot be undone.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(spies.deleteInitiative).not.toHaveBeenCalled();
+    expect(within(cards()).getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+  });
+
+  it("HOM-11: confirming Delete removes the initiative and a toast says so", async () => {
+    const spies = stubBackend(response([alpha, bravo]));
+    spies.deleteInitiative.mockResolvedValue({ deleted: true, leftover: null });
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(spies.deleteInitiative).toHaveBeenCalledWith("ini-00000002");
+    await screen.findByText("Initiative deleted.");
+    expect(within(cards()).queryByRole("button", { name: "Alpha" })).toBeNull();
+    expect(within(cards()).getByRole("button", { name: "Bravo" })).toBeInTheDocument();
+  });
+
+  it("HOM-11: when some files could not be removed yet the toast says they go at the next start", async () => {
+    const spies = stubBackend(response([alpha]));
+    spies.deleteInitiative.mockResolvedValue({ deleted: true, leftover: "staging/removed-x" });
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(await screen.findByText(/will be removed when the app next starts/)).toBeInTheDocument();
+  });
+
+  it("HOM-11: a delete that fails says what happened and leaves the initiative listed", async () => {
+    const spies = stubBackend(response([alpha]));
+    spies.deleteInitiative.mockRejectedValue(
+      new ApiError("The backend refused the request (HTTP 503). Nothing was removed.", 503),
+    );
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(await screen.findByText(/Nothing was removed/)).toBeInTheDocument();
+    expect(within(cards()).getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/Nothing was removed/)).toBeNull();
+  });
+});
+
+describe("H6 Reference initiative", () => {
+  it("HOM-06, HOM-12: it shows the Reference run badge, its handling note and the values derived from its data", async () => {
+    stubBackend(response([referenceEntry(), bravo]));
+    renderApp();
+    const list = await screen.findByRole("list", { name: "Initiatives" });
+    const article = within(list).getByRole("button", { name: "SWIFT PTW" }).closest("article");
+    expect(article).not.toBeNull();
+    const card = within(article as HTMLElement);
+    expect(card.getByText("Reference run")).toBeInTheDocument();
+    expect(card.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
+    expect(card.getByText(/Industry: Manufacturing/)).toBeInTheDocument();
+    expect(card.getByText(/Phase: Discover/)).toBeInTheDocument();
+    expect(card.getByText(/Open items: 49/)).toBeInTheDocument();
+    expect(card.getByText(/Next: Confirm the baseline/)).toBeInTheDocument();
+    const strip = card.getByRole("list", { name: "Progress by phase for SWIFT PTW" });
+    const states = within(strip)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(states[0]).toBe("Frame: Supplied (imported), not confirmed");
+    expect(states[1]).toBe("Discover: Current");
+  });
+
+  it("HOM-12: Rename and Delete are disabled with the reason, and choosing one does nothing", async () => {
+    const spies = stubBackend(response([referenceEntry()]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("SWIFT PTW");
+    const rename = screen.getByRole("menuitem", { name: /Rename/ });
+    const remove = screen.getByRole("menuitem", { name: /Delete/ });
+    expect(rename).toHaveAttribute("aria-disabled", "true");
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getAllByText("The reference initiative cannot be renamed or deleted."),
+    ).toHaveLength(2);
+    await user.click(rename);
+    expect(screen.queryByRole("textbox", { name: "Rename Initiative" })).toBeNull();
+    expect(spies.renameInitiative).not.toHaveBeenCalled();
+    expect(spies.deleteInitiative).not.toHaveBeenCalled();
+  });
+
+  it("H6: opening it shows the Reference run badge on the screen, the handling note, and names it in the rail", async () => {
+    stubBackend(response([referenceEntry()]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await userEvent.setup().click(within(cards()).getByRole("button", { name: "SWIFT PTW" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(screen.getAllByText("Reference run").length).toBeGreaterThan(0);
+    expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
+      "Initiative: SWIFT PTW",
+    );
+    expect(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("SWIFT PTW"),
+    ).toBeInTheDocument();
+  });
+
+  it("R2: a reference initiative that was not fully loaded says so on its card and lists the difference", async () => {
+    stubBackend(
+      response([
+        referenceEntry({
+          load: { state: "incomplete", problems: ["evidence_units: expected 336, found 335"] },
+        }),
+      ]),
+    );
+    renderApp();
+    expect(await screen.findByText("Could not be fully loaded")).toBeInTheDocument();
+    expect(screen.getByText("evidence_units: expected 336, found 335")).toBeInTheDocument();
+  });
+
+  it("a synthetic initiative shows the Synthetic badge, never Reference run, and can be renamed", async () => {
+    stubBackend(response([homeEntry({ name: "Made up", badge: "synthetic" })]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(screen.getByText("Synthetic")).toBeInTheDocument();
+    expect(screen.queryByText("Reference run")).toBeNull();
+    await menuOf("Made up");
+    expect(screen.getByRole("menuitem", { name: "Rename" })).not.toHaveAttribute("aria-disabled");
+  });
+});
+
+describe("HOM-14, FND-17: accessibility", () => {
+  it("the Cards view passes axe as a whole page", async () => {
+    stubBackend(response([referenceEntry(), alpha, bravo]));
+    const { container } = renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("the List view passes axe as a whole page", async () => {
+    stubBackend(response([referenceEntry(), alpha, bravo]));
+    const { container } = renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "List" }));
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("the empty state passes axe as a whole page", async () => {
+    stubBackend(response([]));
+    const { container } = renderApp();
+    await screen.findByRole("heading", { name: "No Initiatives Yet" });
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("the rename form passes axe, and every control has a visible label", async () => {
+    stubBackend(response([alpha]));
+    const { container } = renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    expect(screen.getByLabelText("Rename Initiative")).toBeInTheDocument();
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("the page has one level-one heading", async () => {
+    stubBackend(response([referenceEntry(), bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+});

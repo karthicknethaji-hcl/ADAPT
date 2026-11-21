@@ -28,6 +28,30 @@ describe("ProgressStrip", () => {
   });
 });
 
+describe("ProgressStrip, the supplied state (M2 change request, section 4.3)", () => {
+  it("HOM-06, FND-17: a supplied phase says so in words, and differs from done and not started", () => {
+    render(
+      <ProgressStrip
+        label="Progress by phase"
+        steps={[
+          { label: "Frame", state: "supplied" },
+          { label: "Discover", state: "current" },
+          { label: "Design and Validate", state: "todo" },
+        ]}
+      />,
+    );
+    const items = screen.getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Frame: Supplied (imported), not confirmed",
+      "Discover: Current",
+      "Design and Validate: Not started",
+    ]);
+    expect(items[0]).toHaveClass("supplied");
+    expect(items[0]).not.toHaveClass("done");
+    expect(items[0]).toHaveAttribute("title", "Frame: Supplied (imported), not confirmed");
+  });
+});
+
 describe("ProgressBar", () => {
   it("is a progress bar with a name and a value", async () => {
     const { container } = render(<ProgressBar label="Pages read" value={40} />);
