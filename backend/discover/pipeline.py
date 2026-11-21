@@ -30,15 +30,18 @@ failed or were cancelled.
 from pathlib import Path
 from typing import Final
 
-from ai.runs import RunContext, RunService
+from ai.runs import PipelineDef, RunContext, RunService, StageDef
+from discover.assemble import build_dispute
 from discover.errors import AllowListUnreadable
 from discover.guard import DEFAULT_ALLOW_LIST_PATH, live_ai_decision
 from discover.ingest import DiscoverIngest
+from discover.stage_items import find_open_items
+from discover.stage_link import link_units
 from discover.stage_read import read_documents
 from discover.stage_stages import propose_stages_and_lanes
 from discover.stage_steps import extract_steps
 from discover.stage_units import extract_units
-from discover.stores import DiscoverStore
+from discover.stores import KIND_FLOW, KIND_STEP, DiscoverStore, LanesFile, StagesFile
 from discover.work import (
     PIPELINE_ID,
     STAGE_BUILDING,
@@ -201,6 +204,66 @@ def extracting_stage(ctx: RunContext, env: Environment, work: Work) -> None:
     work.keep(ctx)
 
 
+def building_stage(ctx: RunContext, env: Environment, work: Work) -> None:
+    """Stage 3: no model call. The stages, lanes, steps and flows that were proposed and checked are
+    stored (a rejected one is stored too, as rejected, and never used). Handovers and control
+    points are NOT stored: they are derived on read. When the process map was already built by an
+    earlier run, nothing is rewritten."""
+    ctx.checkpoint()
+    store, initiative_id = env.store, env.initiative_id
+    if "assembled" in store.read_state(initiative_id).completed:
+        return
+    store.write_stages(
+        initiative_id,
+        StagesFile(
+            stages=work.stage_records,
+            disputes=[build_dispute(topic, ids) for topic, ids in work.disputes],
+        ),
+    )
+    store.write_lanes(initiative_id, LanesFile(lanes=work.lane_records))
+    store.replace_units(initiative_id, KIND_STEP, work.steps)
+    store.replace_units(initiative_id, KIND_FLOW, work.flows)
+    store.mark_complete(initiative_id, "assembled", fingerprint=sources_fingerprint(env.sources))
+    work.kept_assembled = (
+        sum(1 for s in work.stage_records if s.verification == "verified")
+        + sum(1 for lane in work.lane_records if lane.verification == "verified")
+        + sum(1 for s in work.steps if s.verification != "rejected")
+        + len(work.flows)
+    )
+    work.keep(ctx)
+
+
+def linking_stage(ctx: RunContext, env: Environment, work: Work) -> None:
+    """Stage 4: p06 against the confirmed baseline. Skipped when an earlier run linked the units."""
+    ctx.checkpoint()
+    if "linked" in env.store.read_state(env.initiative_id).completed:
+        return
+    link_units(ctx, env, work)
+
+
+def finding_stage(ctx: RunContext, env: Environment, work: Work) -> None:
+    """Stage 5: p07. Skipped when an earlier run found the items."""
+    ctx.checkpoint()
+    if "items" in env.store.read_state(env.initiative_id).completed:
+        return
+    find_open_items(ctx, env, work)
+
+
+def build_pipeline(env: Environment) -> PipelineDef:
+    """The five stages of the analysis, with a fresh `Work` for this run."""
+    work = Work()
+    return PipelineDef(
+        PIPELINE_ID,
+        (
+            StageDef(STAGE_READING, lambda ctx: reading_stage(ctx, env, work)),
+            StageDef(STAGE_EXTRACTING, lambda ctx: extracting_stage(ctx, env, work)),
+            StageDef(STAGE_BUILDING, lambda ctx: building_stage(ctx, env, work)),
+            StageDef(STAGE_LINKING, lambda ctx: linking_stage(ctx, env, work)),
+            StageDef(STAGE_FINDING, lambda ctx: finding_stage(ctx, env, work)),
+        ),
+    )
+
+
 __all__ = [
     "ALL_STAGES_DONE",
     "PIPELINE_ID",
@@ -214,6 +277,10 @@ __all__ = [
     "STAGE_NAMES",
     "StartRefused",
     "build_environment",
+    "build_pipeline",
+    "building_stage",
+    "finding_stage",
+    "linking_stage",
     "check_can_start",
     "extracting_stage",
     "reading_stage",

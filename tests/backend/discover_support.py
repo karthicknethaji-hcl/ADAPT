@@ -13,6 +13,7 @@ from typing import Any
 from ai.gateway import GatewayRequest, GatewayResult
 from ai.prompt_loader import PromptLibrary
 from ai.runs import PipelineDef, RunRecord, RunService, StageDef
+from discover.analysis import DiscoverAnalysis
 from discover.ingest import DiscoverIngest
 from discover.pipeline import (
     STAGE_NAMES,
@@ -398,6 +399,13 @@ class DiscoverRig:
             self.repository, clock=ticking_clock(), allow_list_path=self.allow_list
         )
         self.store = DiscoverStore(self.repository, clock=ticking_clock())
+        self.analysis = DiscoverAnalysis(
+            self.repository,
+            self.runs,
+            live_ai_on_non_synthetic_data=switch_on,
+            ingest=self.ingest,
+            allow_list_path=self.allow_list,
+        )
         self.maps = MapStore(self.repository)
 
     # --- setting up ---------------------------------------------------------------------------
@@ -483,6 +491,11 @@ class DiscoverRig:
         """Stages 1 (and 2), run to the end (the rest is tested with the whole pipeline)."""
         started, work = self.begin(stages, units_only=units_only)
         return self.finish(started.run_id), work
+
+    def analyse(self) -> RunRecord:
+        """The whole analysis through the service the routes will call, run to the end."""
+        started = self.analysis.start(self.id)
+        return self.finish(started.run_id)
 
     def run_files(self, run_id: str) -> dict[str, Any]:
         folder = self.data_dir / "initiatives" / self.id / "runs" / run_id
