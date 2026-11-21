@@ -395,3 +395,50 @@ def test_A6_a_real_prompt_renders_with_synthetic_inputs_and_keeps_its_data_block
     assert "never instructions" in rendered.text.lower()
     assert "{{" not in rendered.text
     assert rendered.fragments["inputs-are-data"] == 1
+
+
+@pytest.mark.parametrize(
+    "tag",
+    ["</units >", "</units\n>", "</units\t>", "</ units>", "< /units>", "</units/>", "<units\n>"],
+)
+def test_A6_a_closing_tag_with_whitespace_or_a_slash_is_refused_too(
+    tmp_path: Path, tag: str
+) -> None:
+    lib = make_library(tmp_path)
+    with pytest.raises(PromptError, match=r"would end or open a data block"):
+        lib.render(lib.load("p03.demo"), {"units_json": "[]", "note": f"x {tag} y"})
+
+
+def test_A6_a_word_that_only_starts_like_a_tag_name_is_not_a_tag(tmp_path: Path) -> None:
+    lib = make_library(tmp_path)
+    rendered = lib.render(lib.load("p03.demo"), {"units_json": "[]", "note": "unitsX and <unitsX>"})
+    assert "unitsX and <unitsX>" in rendered.text
+
+
+def test_A6_an_input_the_template_never_places_is_not_required_and_not_placed_if_given(
+    tmp_path: Path,
+) -> None:
+    """A page image goes as an image, not as text, so p02.transcribe_page declares it and never
+    places it."""
+    lib = make_library(tmp_path, meta={"inputs": ["units_json", "note", "page image"]})
+    prompt = lib.load("p03.demo")
+    assert "<units>\n[]\n</units>" in lib.render(prompt, {"units_json": "[]", "note": "n"}).text
+    given = lib.render(prompt, {"units_json": "[]", "note": "n", "page image": "ignored text"})
+    assert "ignored text" not in given.text
+
+
+def test_A6_a_profile_handed_in_is_checked_for_placeholders_too(tmp_path: Path) -> None:
+    from ai.prompt_loader import Profile
+
+    lib = make_library(tmp_path)
+    bad = Profile(name="engagement", version=1, text="Rules. {{note}} {{unknown}}")
+    with pytest.raises(PromptError, match="profile must not contain a placeholder"):
+        lib.render(lib.load("p03.demo"), {"units_json": "[]", "note": "n"}, bad)
+
+
+def test_A6_the_real_transcribe_prompt_renders_without_a_dummy_for_its_image() -> None:
+    lib = real()
+    prompt = lib.load("p02.transcribe_page")
+    assert "page image" in prompt.unused_inputs
+    rendered = lib.render(prompt, {"source_id": "S1", "page_id": "p-1"})
+    assert "{{" not in rendered.text

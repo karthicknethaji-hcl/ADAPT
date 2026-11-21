@@ -350,3 +350,14 @@ def test_A1_an_api_that_refuses_the_schema_fails_the_structured_step_and_says_wh
     assert not passed
     assert "FAILED at smoke structured: bad_request" in output
     assert "HTTP status: 400" in output
+
+
+def test_A1_a_missing_vision_image_is_reported_as_skipped_and_does_not_pass_the_smoke(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(smoke, "VISION_IMAGE", tmp_path / "no-such-image.png")
+    harness = smart_harness(tmp_path)
+    passed, output = extended(harness)
+    assert not passed
+    assert "SKIPPED: no-such-image.png is missing" in output
+    assert "step 4: FAIL (not tried)" in output

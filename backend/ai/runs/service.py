@@ -25,7 +25,15 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from ai.prompt_loader import Profile, PromptLibrary
 from ai.runs.context import ModelGateway, Recording, RunContext
-from ai.runs.models import ACTIVE_STATUSES, Counts, RunError, RunMode, RunRecord, Stage
+from ai.runs.models import (
+    ACTIVE_STATUSES,
+    Counts,
+    RunError,
+    RunFailed,
+    RunMode,
+    RunRecord,
+    Stage,
+)
 from ai.runs.pipeline import PipelineDef
 from ai.runs.runner import execute
 from ai.runs.store import RunStore, file_ref
@@ -138,7 +146,16 @@ class RunService:
             target=self._run, args=(key, context, pipeline), name=run_id, daemon=True
         )
         active.thread = thread
-        thread.start()
+        try:
+            thread.start()
+        except RuntimeError:
+            with self._lock:
+                self._active.pop(key, None)
+            context.finalize(
+                cancelled=False,
+                failure=RunFailed("start", "The run could not be started.", retryable=True),
+            )
+            raise RunRefused("The run could not be started. Nothing was changed.") from None
         return context.snapshot()
 
     def _check_allowed(
@@ -304,7 +321,6 @@ class RunService:
         return marked
 
     def _mark_interrupted(self, record: RunRecord) -> None:
-        verified = record.counts.verified or 0
         stages = [
             stage.model_copy(
                 update={
@@ -322,9 +338,7 @@ class RunService:
             message="The app stopped while this run was in progress, so the run did not finish.",
             retryable=True,
             kept=(
-                f"{verified} verified unit(s) were kept."
-                if verified and record.result_ref is not None
-                else "No unit was kept."
+                f"{record.kept} verified unit(s) were kept." if record.kept else "No unit was kept."
             ),
         )
         ended = record.model_copy(

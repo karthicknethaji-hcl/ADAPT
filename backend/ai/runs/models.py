@@ -5,9 +5,10 @@ extraction pipeline uses three) and, because the three task kinds have their own
 more than one model, so this record holds `prompts` and `models` as lists. The M3 change request
 lists this as a difference from the spec.
 
-Nothing here holds the text of a document. A rejection names a unit and a rule. The prompts and
-replies themselves are in request.json and response.json, which stay in the gitignored data folder
-(AIS-21).
+A rejection names a unit and a rule. An embedded-instruction flag holds a short stretch of text
+the model quoted from a document (cut to 400 characters, not checked against it). The prompts
+and replies themselves are in request.json and response.json, which stay in the gitignored
+data folder (AIS-21).
 """
 
 from typing import Final, Literal
@@ -120,6 +121,8 @@ class RunRecord(_Model):
     request_ref: str
     response_ref: str
     result_ref: str | None
+    #: How many verified units result.json holds. "Kept" is said from this, not from counts.
+    kept: int | None = None
 
 
 class RunCancelled(Exception):

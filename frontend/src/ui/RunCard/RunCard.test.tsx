@@ -94,7 +94,10 @@ describe("RunCard", () => {
 
   it("A3: Cancelling disables the button and says it stops at the next safe point", () => {
     render(card({ status: "cancelling" }));
-    expect(screen.getByRole("button", { name: "Cancelling…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancelling…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(screen.getByText(/next safe point/)).toBeInTheDocument();
   });
@@ -222,5 +225,60 @@ describe("RunCard, found by the code review", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("This run failed");
     expect(screen.getByRole("alert")).toHaveTextContent("No reason was recorded");
+  });
+});
+
+describe("RunCard, Cancel keeps its place", () => {
+  it("A3, FND-17: pressing Cancel leaves focus on the same button, which now reads Cancelling", async () => {
+    const onCancel = vi.fn();
+    const props = {
+      title: "Generating Your Capability Map",
+      detail: "The map is built in stages, then checked.",
+      mode: "live" as const,
+      stages: [{ name: "Ask", status: "in_progress" as const }],
+      onCancel,
+    };
+    const { rerender } = render(<RunCard {...props} status="running" />);
+    const button = screen.getByRole("button", { name: "Cancel" });
+    button.focus();
+    await userEvent.setup().keyboard("{Enter}");
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    rerender(<RunCard {...props} status="cancelling" />);
+    const same = screen.getByRole("button", { name: "Cancelling…" });
+    expect(same).toBe(button);
+    expect(same).toHaveFocus();
+    expect(same).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("A3: a second press while Cancelling asks nothing more of the run", async () => {
+    const onCancel = vi.fn();
+    render(
+      <RunCard
+        title="Generating"
+        detail="d"
+        mode="live"
+        status="cancelling"
+        stages={[{ name: "Ask", status: "in_progress" }]}
+        onCancel={onCancel}
+      />,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Cancelling…" }));
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("A3: the status region is in the page before the words arrive, so they are announced", () => {
+    const props = {
+      title: "Generating",
+      detail: "d",
+      mode: "live" as const,
+      stages: [{ name: "Ask", status: "in_progress" as const }],
+      onCancel: () => {},
+    };
+    const { rerender } = render(<RunCard {...props} status="running" />);
+    const region = screen.getByRole("status");
+    expect(region).toBeEmptyDOMElement();
+    rerender(<RunCard {...props} status="cancelling" />);
+    expect(screen.getByRole("status")).toBe(region);
+    expect(region).toHaveTextContent("next safe point");
   });
 });

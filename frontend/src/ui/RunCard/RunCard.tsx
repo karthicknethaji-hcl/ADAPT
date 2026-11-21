@@ -88,8 +88,8 @@ export function RunCard({
         <Text>{note}</Text>
         <StageList label="Progress of this run" stages={stages} />
         {counts ? <Counts counts={counts} /> : null}
-        {warnings.map((warning) => (
-          <Banner key={warning} variant="warning">
+        {warnings.map((warning, index) => (
+          <Banner key={`${index}-${warning}`} variant="warning">
             {warning}
           </Banner>
         ))}
@@ -100,23 +100,26 @@ export function RunCard({
           onRetry={onRetry}
           onOpenReference={onOpenReference}
         />
-        {status === "running" && onCancel ? (
+        {(status === "running" && onCancel) || status === "cancelling" ? (
           <div className={styles.actions}>
-            <Button variant="secondary" onClick={onCancel}>
-              Cancel
+            {/* One button for both states, so a keyboard user who presses Cancel keeps
+                their place; it is aria-disabled, not disabled, for the same reason. */}
+            <Button
+              variant="secondary"
+              aria-disabled={status === "cancelling"}
+              onClick={status === "cancelling" ? undefined : onCancel}
+            >
+              {status === "cancelling" ? "Cancelling…" : "Cancel"}
             </Button>
-          </div>
-        ) : null}
-        {status === "cancelling" ? (
-          <div className={styles.actions}>
-            <Button variant="secondary" disabled>
-              Cancelling…
-            </Button>
+            {/* The status region stays in the page, so the words are announced when they
+                appear in it. */}
             <div role="status">
-              <Text small>
-                Stopping at the next safe point. A request that is already sent cannot be recalled,
-                so this can take a short while. What was verified so far is kept.
-              </Text>
+              {status === "cancelling" ? (
+                <Text small>
+                  Stopping at the next safe point. A request that is already sent cannot be
+                  recalled, so this can take a short while.
+                </Text>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -189,7 +192,7 @@ function Outcome({ status, error, keptText, onRetry, onOpenReference }: OutcomeP
   if (status === "partial") {
     return (
       <Banner variant="warning" title="Stopped by you: this result is partial">
-        {keptText ?? "What was verified before it stopped is kept."}
+        {keptText ?? "It stopped before it finished."}
       </Banner>
     );
   }

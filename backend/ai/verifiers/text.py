@@ -67,6 +67,14 @@ def words_ok(quote: str, page_text: str, *, unit_ref: str | None = None) -> list
     wanted = _words(quote)
     if not wanted:
         return [Finding("words_ok", "the quote has no words to check", unit_ref)]
+    if len(norm(quote)) < MIN_PART_CHARS:
+        return [
+            Finding(
+                "words_ok",
+                f"the quote is under {MIN_PART_CHARS} characters, so it proves nothing",
+                unit_ref,
+            )
+        ]
     available = _words(page_text)
     missing = sum(max(count - available[word], 0) for word, count in wanted.items())
     if missing:

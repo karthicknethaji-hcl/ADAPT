@@ -172,7 +172,7 @@ def test_A2_reduction_does_not_change_its_input_and_is_stable() -> None:
     assert reduce_schema(once) == once
 
 
-def test_A2_reduction_never_loosens_what_is_accepted_because_the_full_schema_still_checks() -> None:
+def test_A2_a_reply_the_reduced_schema_allows_is_still_rejected_by_the_full_schema() -> None:
     """The API may return one item where the full schema wants three. The reduced copy allows it,
     and the verifier library's schema check, which uses the FULL schema, rejects it."""
     from ai.verifiers import schema_valid
@@ -230,3 +230,23 @@ def test_A2_every_real_prompt_schema_reduces_to_what_the_api_documents_as_accept
         assert hard == [], f"{prompt_id}: {hard}"
         assert len(anyofs) <= 16, f"{prompt_id}: {len(anyofs)} anyOf fields"
         assert len(optional) <= 24, f"{prompt_id}: {len(optional)} optional fields"
+
+
+def test_A2_reduction_reaches_inside_oneof_not_if_and_pattern_properties() -> None:
+    nested: JsonValue = {
+        "type": "object",
+        "oneOf": [{"type": "string", "minLength": 2}],
+        "not": {"type": "string", "maxLength": 3},
+        "patternProperties": {"^x": {"type": "string", "pattern": "^a"}},
+    }
+    reduced = reduce_schema(nested)
+    assert reduced == {
+        "type": "object",
+        "oneOf": [{"type": "string"}],
+        "not": {"type": "string"},
+        "patternProperties": {"^x": {"type": "string"}},
+    }
+
+
+def test_A2_a_type_that_is_only_null_becomes_the_null_type_not_an_empty_list() -> None:
+    assert reduce_schema({"type": ["null"], "minLength": 2}) == {"type": "null"}

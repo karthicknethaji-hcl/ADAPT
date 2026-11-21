@@ -16,13 +16,16 @@ DEFAULT_FORBIDDEN_TERMS: Final = (
     "big rock",
     "big rocks",
     "investment bucket",
+    "investment buckets",
+    "archetypes",
     "TCO",
     "ROI",
 )
 
 
 def _pattern(term: str) -> re.Pattern[str]:
-    words = r"\s+".join(re.escape(word) for word in term.split())
+    # A space in a term also matches a hyphen: "big-rock" is the same excluded term.
+    words = r"[\s\-]+".join(re.escape(word) for word in term.split())
     return re.compile(rf"(?<![A-Za-z0-9]){words}(?![A-Za-z0-9])", re.IGNORECASE)
 
 

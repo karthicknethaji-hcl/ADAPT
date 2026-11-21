@@ -106,8 +106,13 @@ def test_A2_the_inputs_are_the_ones_the_reference_data_counts(corpus: Corpus) ->
     sources = Counter(str(unit["src"]) for unit in corpus.units)
     assert len(corpus.units) == 288
     assert dict(sources) == {"1A": 191, "1B-CW": 43, "1B-HW": 29, "1C": 25}
-    for unit in corpus.units:
-        assert corpus.page_of(unit) in corpus.pages[str(unit["src"])], unit["id"]
+    # Collected as ids: an assertion on `page in pages` would print the page text if it failed.
+    not_found = [
+        str(unit["id"])
+        for unit in corpus.units
+        if corpus.page_of(unit) not in corpus.pages[str(unit["src"])]
+    ]
+    assert not_found == [], not_found
 
 
 def test_A2_every_text_unit_is_found_in_its_source_by_quote_ok_or_words_ok(

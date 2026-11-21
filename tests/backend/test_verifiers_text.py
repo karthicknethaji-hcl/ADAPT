@@ -91,3 +91,18 @@ def test_A2_a_cited_page_that_is_not_in_the_source_and_a_quote_found_nowhere_are
     pages = {"1": PAGE}
     assert "not a page of the source" in location_ok("anything long enough", "7", pages)[0].reason
     assert "not found" in location_ok("a quote that is invented", "1", pages)[0].reason
+
+
+def test_A2_words_ok_refuses_a_quote_too_short_to_prove_anything() -> None:
+    found = words_ok("the", "the quick brown fox jumps over the lazy dog")
+    assert "proves nothing" in found[0].reason
+
+
+def test_A2_known_limit_words_ok_cannot_tell_a_reordered_quote_from_the_real_one() -> None:
+    """Shown, not hidden (spec 02 section 4.3, known limits): words_ok counts words and does not
+    read order, so a quote with the same words in another order passes it. That is why quote_ok is
+    the check and words_ok only stands in for the two-column cells where extraction interleaves."""
+    page = "The borrower must sign the loan form before collecting any equipment"
+    scrambled = "equipment any collecting before form loan the sign must borrower The"
+    assert words_ok(scrambled, page) == []
+    assert quote_ok(scrambled, page) != []

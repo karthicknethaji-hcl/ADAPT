@@ -14,19 +14,38 @@ from ai.verifiers import (
 )
 
 QUOTE = "The storekeeper does not release equipment unless the form is signed twice"
+NEUTRAL = "The storekeeper hands over the equipment at the counter"
 
 
 def test_A2_a_label_that_is_exact_words_from_the_quote_passes() -> None:
-    assert (
-        label_is_substring_of_cited_unit(
-            "releases equipment", [QUOTE.replace("does not release", "releases")]
-        )
-        == []
+    assert label_is_substring_of_cited_unit("hands over the equipment", [NEUTRAL]) == []
+    assert label_is_substring_of_cited_unit(NEUTRAL, [NEUTRAL]) == []
+
+
+def test_A2_a_label_that_leaves_out_a_condition_at_the_end_is_flagged_for_review() -> None:
+    found = label_is_substring_of_cited_unit("The storekeeper does not release equipment", [QUOTE])
+    assert [f.action for f in found] == ["review"]
+    assert "the text after the label drops a condition" in found[0].reason
+
+
+def test_A2_a_label_that_leaves_out_a_negation_at_the_start_is_flagged_for_review() -> None:
+    """A label that reads the opposite of its quote: "open the valve" from "Never open it"."""
+    found = label_is_substring_of_cited_unit(
+        "open the valve before isolation", ["Never open the valve before isolation"]
     )
-    assert (
-        label_is_substring_of_cited_unit("The storekeeper does not release equipment", [QUOTE])
-        == []
-    )
+    assert [f.action for f in found] == ["review"]
+    assert "the text before the label drops a negation" in found[0].reason
+
+
+def test_A2_a_label_that_is_half_a_word_is_rejected_not_found_inside_a_longer_word() -> None:
+    found = label_is_substring_of_cited_unit("pen the val", ["Open the valve before isolation"])
+    assert [f.action for f in found] == ["reject"]
+    assert "not exact words" in found[0].reason
+
+
+def test_A2_a_label_too_short_to_prove_anything_is_rejected() -> None:
+    found = label_is_substring_of_cited_unit("a", [NEUTRAL])
+    assert [f.action for f in found] == ["reject"] and "proves nothing" in found[0].reason
 
 
 def test_A2_planted_fault_a_reworded_label_is_rejected() -> None:
@@ -52,9 +71,8 @@ def test_A2_line_breaks_and_repeated_spaces_in_the_quote_are_ignored() -> None:
 
 
 def test_A2_the_label_may_use_any_of_the_cited_units() -> None:
-    assert (
-        label_is_substring_of_cited_unit("signed twice", ["something else entirely", QUOTE]) == []
-    )
+    form = "The form is signed twice at the counter"
+    assert label_is_substring_of_cited_unit("signed twice", ["something else entirely", form]) == []
     assert label_is_substring_of_cited_unit("signed twice", []) != []
 
 
@@ -64,16 +82,16 @@ def test_A2_an_empty_label_is_rejected() -> None:
 
 def test_A2_a_cut_that_drops_a_negation_a_condition_or_a_number_is_flagged_not_rejected() -> None:
     found = label_is_substring_of_cited_unit("The storekeeper … release equipment", [QUOTE])
-    assert [f.action for f in found] == ["review"]
+    assert {f.action for f in found} == {"review"}
     assert "negation" in found[0].reason
     cond = label_is_substring_of_cited_unit(
         "does not release equipment … the form is signed twice", [QUOTE]
     )
-    assert "condition" in cond[0].reason
+    assert any("condition" in f.reason for f in cond)
     number = label_is_substring_of_cited_unit(
         "Sign … on page 3", ["Sign the form 12 times on page 3"]
     )
-    assert "number" in number[0].reason
+    assert any("number" in f.reason for f in number)
 
 
 def test_A2_a_harmless_cut_passes() -> None:
@@ -201,3 +219,16 @@ def test_A2_many_schema_problems_are_capped_and_counted() -> None:
     reply = {"steps": [{"label": "", "basis": "x"} for _ in range(30)]}
     found = schema_valid(reply, SCHEMA)
     assert len(found) == 21 and "more schema problems" in found[-1].reason
+
+
+def test_A2_an_order_whose_own_step_does_not_exist_or_that_follows_itself_is_rejected() -> None:
+    texts = {"EU-1": "Then release"}
+    edges = [OrderEdge("t-9", "t-1", "EU-1"), OrderEdge("t-1", "t-1", "EU-1")]
+    found = order_source_present(edges, texts, ["t-1", "t-2"])
+    assert [f.action for f in found] == ["reject", "reject"]
+    assert "does not exist" in found[0].reason and "cannot follow itself" in found[1].reason
+
+
+def test_A2_excluded_terms_are_caught_in_the_plural_and_with_a_hyphen() -> None:
+    texts = {"a": "Four archetypes", "b": "Name the big-rock first", "c": "Two investment buckets"}
+    assert sorted(f.unit_ref or "" for f in forbidden_terms_absent(texts)) == ["a", "b", "c"]

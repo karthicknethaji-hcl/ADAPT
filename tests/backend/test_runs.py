@@ -11,7 +11,7 @@ import pytest
 from pydantic import JsonValue
 
 from ai.gateway import GatewayError
-from ai.runs import RunCancelled, RunConflict, RunFailed, RunNotActive, RunRefused
+from ai.runs import RunCancelled, RunConflict, RunContext, RunFailed, RunNotActive, RunRefused
 from ai.runs.models import RunRecord
 from tests.backend.runs_support import (
     GOOD_QUOTE,
@@ -131,12 +131,17 @@ def test_A3_counts_add_up_over_several_calls_of_one_run(tmp_path: Path) -> None:
 def test_A3_a_verifier_review_flag_is_listed_and_does_not_reject_the_unit(
     tmp_path: Path,
 ) -> None:
-    from ai.runs.context import RunContext
     from ai.runs.pipeline import PipelineDef, StageDef
     from ai.verifiers import Finding
 
     def stage(ctx: RunContext) -> None:
-        ctx.account(["s-1"], [Finding("order_source_present", "check it", "s-1", "review")])
+        rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
+        ctx.account(
+            rendered,
+            ["s-1"],
+            [Finding("order_source_present", "check it", "s-1", "review")],
+            ran=["order_source_present"],
+        )
 
     rig = Rig(tmp_path, FakeGateway(result("{}")))
     done = rig.finish(
@@ -180,7 +185,7 @@ def test_A3_the_gateway_is_given_the_run_and_the_prompts_schema_and_a_stop_signa
     rig = Rig(tmp_path, gateway)
     rig.finish(rig.service.start(rig.id, demo_pipeline()).run_id)
     (request,) = gateway.requests
-    assert gateway.run_ids == ["run-0001"]
+    assert gateway.run_ids == [f"{rig.id}/run-0001"]  # qualified: ids restart per initiative
     assert (request.prompt_id, request.prompt_version, request.stage) == (
         "p03.demo",
         1,
@@ -249,7 +254,6 @@ def test_A3_a_reply_that_arrives_after_cancel_is_stored_but_its_units_are_not_ve
 def test_A3_cancelling_between_two_calls_gives_partial_with_what_was_kept(
     tmp_path: Path,
 ) -> None:
-    from ai.runs.context import RunContext
     from ai.runs.pipeline import PipelineDef, StageDef
 
     gateway = FakeGateway(result(reply_text([GOOD_QUOTE, INVENTED_QUOTE])))
@@ -269,8 +273,8 @@ def test_A3_cancelling_between_two_calls_gives_partial_with_what_was_kept(
         findings = [
             f for i, q in zip(ids, raw, strict=True) for f in quote_ok(str(q), page, unit_ref=i)
         ]
-        verified: list[JsonValue] = list(ctx.account(ids, findings))
-        ctx.keep_result({"verified": verified})
+        verified: list[JsonValue] = list(ctx.account(rendered, ids, findings, ran=["quote_ok"]))
+        ctx.keep_result({"verified": verified}, units=len(verified))
         rig.service.cancel(rig.id, ctx.run_id)  # the user chooses Cancel here
         ctx.call(rendered, max_tokens=100)  # the next safe point: stops before this call
 
@@ -377,7 +381,6 @@ def test_A2_a_reply_that_does_not_fit_its_schema_is_a_parse_failure_and_is_never
 def test_A4_a_stage_that_breaks_ends_the_run_visibly_without_a_trace_in_the_record(
     tmp_path: Path,
 ) -> None:
-    from ai.runs.context import RunContext
     from ai.runs.pipeline import PipelineDef, StageDef
 
     def broken(ctx: RunContext) -> None:
@@ -393,7 +396,6 @@ def test_A4_a_stage_that_breaks_ends_the_run_visibly_without_a_trace_in_the_reco
 
 
 def test_A4_a_run_can_be_ended_by_the_stage_with_its_own_message(tmp_path: Path) -> None:
-    from ai.runs.context import RunContext
     from ai.runs.pipeline import PipelineDef, StageDef
 
     def refuse(ctx: RunContext) -> None:
@@ -407,7 +409,6 @@ def test_A4_a_run_can_be_ended_by_the_stage_with_its_own_message(tmp_path: Path)
 
 
 def test_A4_cancelled_raised_by_a_stage_is_a_cancel(tmp_path: Path) -> None:
-    from ai.runs.context import RunContext
     from ai.runs.pipeline import PipelineDef, StageDef
 
     def stop(ctx: RunContext) -> None:
@@ -616,11 +617,11 @@ def test_A3_a_cancel_that_lands_as_the_run_ends_is_refused_like_any_cancel_of_an
 
 def accounting_without_a_result(rig: Rig, *, then: str) -> RunRecord:
     """A stage that counts two units verified and never stores a result, then ends the run."""
-    from ai.runs.context import RunContext
     from ai.runs.pipeline import PipelineDef, StageDef
 
     def stage(ctx: RunContext) -> None:
-        ctx.account(["u-1", "u-2"], [])
+        rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
+        ctx.account(rendered, ["u-1", "u-2"], [], ran=[])
         if then == "fail":
             raise RunFailed("structure", "The map failed its check.", retryable=False)
         rig.service.cancel(rig.id, ctx.run_id)
@@ -636,7 +637,7 @@ def test_A4_a_failed_run_does_not_say_units_were_kept_that_were_counted_but_neve
     rig = Rig(tmp_path, FakeGateway(result("{}")))
     done = accounting_without_a_result(rig, then="fail")
     assert done.counts.verified == 2 and done.error is not None
-    assert "no result was stored" in done.error.kept
+    assert "but none was stored" in done.error.kept
     assert done.error.kept.endswith("so none was kept.")
 
 
@@ -645,27 +646,210 @@ def test_A3_a_cancelled_run_is_partial_only_when_a_result_was_stored(tmp_path: P
     assert accounting_without_a_result(rig, then="cancel").status == "cancelled"
 
 
-def test_A2_a_finding_about_the_whole_reply_is_listed_and_changes_no_count(tmp_path: Path) -> None:
-    from ai.runs.context import RunContext
+# --- found by the code review: account() fails closed ----------
+
+
+def one_stage(rig: Rig, pipeline_id: str, body: object) -> RunRecord:
     from ai.runs.pipeline import PipelineDef, StageDef
-    from ai.verifiers import Finding
+
+    assert callable(body)
 
     def stage(ctx: RunContext) -> None:
+        body(ctx)
+
+    pipeline = PipelineDef(pipeline_id, (StageDef("Check", stage),))
+    return rig.finish(rig.service.start(rig.id, pipeline).run_id)
+
+
+def test_A2_a_reply_that_fails_a_check_as_a_whole_fails_the_run_and_keeps_no_unit_of_it(
+    tmp_path: Path,
+) -> None:
+    from ai.verifiers import Finding
+
+    def body(ctx: RunContext) -> None:
+        rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
         ctx.account(
+            rendered,
             ["n-1", "n-2"],
-            [
-                Finding("structure_four_levels", "there is no single root"),  # no unit named
-                Finding("id_resolves", "refers to nothing", "n-404"),  # a unit not proposed here
-                Finding("quote_ok", "not found", "n-2"),
-            ],
+            [Finding("structure_four_levels", "there must be exactly one level 1 root")],
+            ran=["structure_four_levels"],
         )
 
     rig = Rig(tmp_path, FakeGateway(result("{}")))
-    pipeline = PipelineDef("P-WHOLE", (StageDef("Check", stage),))
-    done = rig.finish(rig.service.start(rig.id, pipeline).run_id)
-    assert (done.counts.proposed, done.counts.verified, done.counts.rejected) == (2, 1, 1)
-    assert [(r.unit, r.verifier) for r in done.rejections] == [
-        (None, "structure_four_levels"),
-        ("n-404", "id_resolves"),
-        ("n-2", "quote_ok"),
-    ]
+    done = one_stage(rig, "P-WHOLE", body)
+    assert done.status == "failed" and done.error is not None
+    assert (done.error.kind, done.error.retryable) == ("reply_rejected", True)
+    assert (
+        "structure_four_levels" in done.error.message and "none of its units" in done.error.message
+    )
+    # the counts and the list agree: both units are rejected, and the finding is listed
+    assert (done.counts.proposed, done.counts.verified, done.counts.rejected) == (2, 0, 2)
+    assert [(r.unit, r.verifier) for r in done.rejections] == [(None, "structure_four_levels")]
+
+
+def test_A2_a_finding_about_a_unit_that_was_not_proposed_is_also_about_the_reply_as_a_whole(
+    tmp_path: Path,
+) -> None:
+    from ai.verifiers import Finding
+
+    def body(ctx: RunContext) -> None:
+        rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
+        ctx.account(
+            rendered,
+            ["n-1"],
+            [Finding("id_resolves", "refers to nothing", "n-404")],
+            ran=["id_resolves"],
+        )
+
+    rig = Rig(tmp_path, FakeGateway(result("{}")))
+    done = one_stage(rig, "P-WHOLE2", body)
+    assert done.error is not None and done.error.kind == "reply_rejected"
+    assert done.counts.verified == 0 and done.counts.rejected == 1
+
+
+def test_A2_a_prompt_whose_verifiers_were_not_all_run_cannot_report_a_verified_unit(
+    tmp_path: Path,
+) -> None:
+    rig = Rig(
+        tmp_path,
+        FakeGateway(result("{}")),
+        prompt_meta={"verifiers": ["schema_valid", "quote_ok", "location_ok"]},
+    )
+
+    def body(ctx: RunContext) -> None:
+        rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
+        ctx.account(rendered, ["u-1"], [], ran=["quote_ok"])  # location_ok was never run
+
+    done = one_stage(rig, "P-MISSING", body)
+    assert done.error is not None and done.error.kind == "verifier_missing"
+    assert "not run: location_ok" in done.error.message
+    assert done.counts.verified is None  # nothing was counted
+
+
+def test_A2_a_prompt_that_names_a_verifier_that_is_not_built_cannot_run_to_a_verified_result(
+    tmp_path: Path,
+) -> None:
+    rig = Rig(
+        tmp_path,
+        FakeGateway(result("{}")),
+        prompt_meta={"verifiers": ["schema_valid", "role_named_in_unit"]},
+    )
+
+    def body(ctx: RunContext) -> None:
+        rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
+        ctx.account(rendered, ["u-1"], [], ran=["quote_ok"])
+
+    done = one_stage(rig, "P-UNBUILT", body)
+    assert done.error is not None and done.error.kind == "verifier_missing"
+    assert "not built: role_named_in_unit" in done.error.message
+
+
+def test_A2_claiming_to_have_run_a_verifier_that_does_not_exist_is_refused(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, FakeGateway(result("{}")))
+
+    def body(ctx: RunContext) -> None:
+        rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
+        ctx.account(rendered, ["u-1"], [], ran=["quote_ok", "made_up_check"])
+
+    done = one_stage(rig, "P-CLAIM", body)
+    assert done.error is not None and done.error.kind == "verifier_missing"
+    assert "do not exist: made_up_check" in done.error.message
+
+
+def test_A2_a_verifiers_reason_is_cut_before_it_is_stored(tmp_path: Path) -> None:
+    from ai.verifiers import Finding
+
+    def body(ctx: RunContext) -> None:
+        rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
+        ctx.account(rendered, ["u-1"], [Finding("quote_ok", "x" * 5000, "u-1")], ran=["quote_ok"])
+
+    rig = Rig(tmp_path, FakeGateway(result("{}")))
+    done = one_stage(rig, "P-CUT", body)
+    assert len(done.rejections[0].reason) == 300
+
+
+def test_A4_kept_is_said_from_what_was_stored_not_from_what_was_counted(tmp_path: Path) -> None:
+    """Round 1 stored two units; round 2 counted three more and failed before storing them."""
+
+    def body(ctx: RunContext) -> None:
+        rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
+        ctx.account(rendered, ["a", "b"], [], ran=[])
+        ctx.keep_result({"verified": ["a", "b"]}, units=2)
+        ctx.account(rendered, ["c", "d", "e"], [], ran=[])
+        raise RunFailed("structure", "The second round failed.")
+
+    rig = Rig(tmp_path, FakeGateway(result("{}")))
+    done = one_stage(rig, "P-HALF", body)
+    assert done.counts.verified == 5 and done.kept == 2
+    assert done.error is not None and done.error.kept == "2 verified unit(s) were kept."
+
+
+def test_A1_the_call_log_names_the_initiative_as_well_as_the_run(tmp_path: Path) -> None:
+    """Run ids restart at run-0001 in every initiative, and the call log is one file."""
+    from tests.backend.test_gateway import Harness, ok_response
+
+    harness = Harness(tmp_path / "gw", lambda request: ok_response(text=reply_text([GOOD_QUOTE])))
+    first = Rig(tmp_path / "a", harness.gateway)
+    second = Rig(tmp_path / "b", harness.gateway)
+    first.finish(first.service.start(first.id, demo_pipeline()).run_id)
+    second.finish(second.service.start(second.id, demo_pipeline()).run_id)
+    assert first.id == second.id  # both rigs make ini-00000001: the run ids really do collide
+    rows = harness.log_rows()
+    assert [row["run_id"] for row in rows] == [f"{first.id}/run-0001", f"{second.id}/run-0001"]
+
+
+def test_A2_a_prompt_with_a_short_item_rule_is_held_to_the_full_schema_not_the_reduced_one(
+    tmp_path: Path,
+) -> None:
+    """The API never sees minLength, so it may return "ab". Only the full schema rejects it."""
+    schema = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["items", "flags"],
+        "properties": {
+            "items": {"type": "array", "items": {"type": "string", "minLength": 5}},
+            "flags": {"type": "array", "items": {"type": "object"}},
+        },
+    }
+    rig = Rig(tmp_path, FakeGateway(result(reply_text(["ab"]))), schema=schema)
+    done = rig.finish(rig.service.start(rig.id, demo_pipeline()).run_id)
+    assert done.status == "failed" and done.error is not None
+    assert done.error.kind == "reply_unreadable"
+    assert "shorter than the schema allows" in done.parse_failures[0].reason
+
+
+def test_A3_an_interrupted_run_says_kept_from_what_was_stored_not_from_what_was_counted(
+    tmp_path: Path,
+) -> None:
+    from ai.runs import RunService
+
+    rig = Rig(tmp_path, FakeGateway(result(reply_text([GOOD_QUOTE]))))
+    finished = rig.finish(rig.service.start(rig.id, demo_pipeline()).run_id)
+    base = rig.files(finished.run_id)["run"]
+
+    def interrupted_with(kept: int | None) -> str:
+        run_id = rig.repository.create_run(rig.id)
+        record = {
+            **base,
+            "run_id": run_id,
+            "status": "running",
+            "ended_at": None,
+            "error": None,
+            "kept": kept,
+            "counts": {"proposed": 5, "verified": 5, "rejected": 0},
+        }
+        rig.repository.write_run_file(rig.id, run_id, "run", record)
+        fresh = RunService(
+            rig.repository,
+            rig.library,
+            rig.gateway,
+            live_ai_enabled=True,
+            live_ai_on_reference_data=True,
+        )
+        fresh.recover()
+        error = fresh.get(rig.id, run_id).error
+        assert error is not None and error.kind == "interrupted"
+        return error.kept
+
+    assert interrupted_with(2) == "2 verified unit(s) were kept."
+    assert interrupted_with(None) == "No unit was kept."  # 5 were counted verified, none stored

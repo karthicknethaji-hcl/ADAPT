@@ -202,15 +202,20 @@ class PromptLibrary:
         profile: Profile | None = None,
     ) -> RenderedPrompt:
         chosen = profile if profile is not None else self.profile()
+        if _PLACEHOLDER.search(chosen.text):
+            raise PromptError(f"{prompt.id}: the profile must not contain a placeholder.")
         unknown = sorted(set(inputs) - set(prompt.inputs))
         if unknown:
             raise PromptError(f"{prompt.id}: unexpected input {unknown[0]}; nothing was sent.")
-        missing = sorted(set(prompt.inputs) - set(inputs))
+        # An input the template never places (a page image goes as an image, not as text)
+        # is not required, and is not placed if it is given.
+        placed = [name for name in prompt.inputs if name not in prompt.unused_inputs]
+        missing = sorted(set(placed) - set(inputs))
         if missing:
             raise PromptError(
                 f"{prompt.id}: input {missing[0]} was not supplied; nothing was sent."
             )
-        values = {name: self._input_text(prompt, name, inputs[name]) for name in prompt.inputs}
+        values = {name: self._input_text(prompt, name, inputs[name]) for name in placed}
         for name, value in values.items():
             _refuse_closing_tags(prompt, name, value)
 
@@ -381,9 +386,9 @@ def _check_placeholders(
 
 
 def _refuse_closing_tags(prompt: Prompt, name: str, value: str) -> None:
-    lowered = value.lower()
     for tag in prompt.block_tags:
-        if f"</{tag}>" in lowered or f"<{tag}>" in lowered:
+        # Whitespace and a self-closing slash do not stop a reader taking it for the tag.
+        if re.search(rf"<\s*/?\s*{re.escape(tag)}\b", value, re.IGNORECASE):
             raise PromptError(
                 f"{prompt.id}: input {name} contains the tag <{tag}>, which would end or open a "
                 "data block of the prompt. Nothing was sent."

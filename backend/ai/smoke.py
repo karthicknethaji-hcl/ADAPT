@@ -212,8 +212,9 @@ def _structured_step(gateway: Gateway, write: Callable[[str], None], total: int)
 def _vision_step(gateway: Gateway, write: Callable[[str], None], total: int) -> bool:
     write(f"Step 4 of {total}: vision ({VISION_PROMPT_ID}, the synthetic loan-flow image)")
     if not VISION_IMAGE.is_file():
-        write(f"  skipped: {VISION_IMAGE.name} is not in prompts/_shared/tests")
-        return True
+        write(f"  SKIPPED: {VISION_IMAGE.name} is missing, so vision was not tried")
+        write("  step 4: FAIL (not tried)")
+        return False
     text, log_status = _call(
         gateway,
         write,

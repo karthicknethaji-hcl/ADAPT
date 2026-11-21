@@ -19,7 +19,7 @@ configures a pipeline and writes no call code (spec 02 section 1).
 
 import hashlib
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final, Protocol
 
@@ -51,10 +51,13 @@ from ai.runs.models import (
     StageStatus,
 )
 from ai.runs.store import RunStore, file_ref
+from ai.verifier_registry import BUILT
 from ai.verifiers import Finding, parse_reply, schema_valid
 from repository.clock import Clock
 
 MAX_PARSE_REASON: Final = 400
+# A verifier's reason can carry an id the model supplied, so it is cut before it is stored.
+MAX_REASON: Final = 300
 SHOWN_SCHEMA_PROBLEMS: Final = 3
 
 
@@ -144,7 +147,7 @@ class RunContext:
         with self._lock:
             return self._record
 
-    def update(self, **changes: object) -> RunRecord:
+    def _update(self, **changes: object) -> RunRecord:
         """Change the record, write it, and tell the service. Raises a RepositoryError if the
         record cannot be written."""
         # Written inside the lock, so two changes (a stage finishing, a Cancel) reach the disk and
@@ -161,7 +164,7 @@ class RunContext:
                 stage.model_copy(update={"status": status}) if i == index else stage
                 for i, stage in enumerate(self._record.stages)
             ]
-        self.update(stages=stages)
+        self._update(stages=stages)
 
     # --- cancel -------------------------------------------------------------------------------
 
@@ -173,7 +176,7 @@ class RunContext:
             self._cancel.set()
             if already or self._record.status != "running":
                 return self._record
-            return self.update(status="cancelling", cancel_requested_at=self._clock())
+            return self._update(status="cancelling", cancel_requested_at=self._clock())
 
     @property
     def cancel_requested(self) -> bool:
@@ -205,9 +208,8 @@ class RunContext:
             template_hash=rendered.template_hash,
         )
         with self._lock:
-            known = self._record.prompts
-        if ref not in known:
-            self.update(prompts=[*known, ref])
+            if ref not in self._record.prompts:
+                self._update(prompts=[*self._record.prompts, ref])
         return rendered
 
     def call(
@@ -316,7 +318,11 @@ class RunContext:
             ) from None
         try:
             result = self._gateway.complete(
-                request, run_id=self.run_id, should_stop=self._cancel.is_set
+                request,
+                # Qualified by the initiative: run ids restart at run-0001 in each one, and
+                # the call log is one file for all of them.
+                run_id=f"{self.initiative_id}/{self.run_id}",
+                should_stop=self._cancel.is_set,
             )
         except GatewayError as error:
             self._count_attempts(error.attempts)
@@ -380,14 +386,13 @@ class RunContext:
 
     def _count_attempts(self, attempts: int) -> None:
         with self._lock:
-            total = self._record.attempts + attempts
-        self.update(attempts=total)
+            self._update(attempts=self._record.attempts + attempts)
 
     def _note_model(self, model: str) -> None:
         with self._lock:
             known = self._record.models
-        if model != NOT_RECORDED and model not in known:
-            self.update(models=sorted([*known, model]))
+            if model != NOT_RECORDED and model not in known:
+                self._update(models=sorted([*known, model]))
 
     def _parse(self, rendered: RenderedPrompt, number: int, text: str) -> ParsedReply:
         value, problem = parse_reply(text)
@@ -402,11 +407,8 @@ class RunContext:
             more = len(findings) - len(shown)
             reason = "; ".join(shown) + (f"; and {more} more" if more > 0 else "")
             with self._lock:
-                failures = [
-                    *self._record.parse_failures,
-                    ParseFailure(call=number, reason=reason[:MAX_PARSE_REASON]),
-                ]
-            self.update(parse_failures=failures)
+                failure = ParseFailure(call=number, reason=reason[:MAX_PARSE_REASON])
+                self._update(parse_failures=[*self._record.parse_failures, failure])
             # An instruction the model reported is still reported when the rest of the reply
             # did not fit: a document that also upsets the schema must not hide its own flag.
             self._note_flags(value)
@@ -431,61 +433,95 @@ class RunContext:
                 found.append(RunFlag(kind="embedded_instruction", text=text[:MAX_FLAG_TEXT]))
         if found:
             with self._lock:
-                flags = [*self._record.flags, *found]
-            self.update(flags=flags)
+                self._update(flags=[*self._record.flags, *found])
 
     # --- units and results --------------------------------------------------------------------
 
-    def account(self, proposed: Sequence[str], findings: Sequence[Finding]) -> list[str]:
+    def account(
+        self,
+        rendered: RenderedPrompt,
+        proposed: Sequence[str],
+        findings: Sequence[Finding],
+        *,
+        ran: Collection[str],
+    ) -> list[str]:
         """Count the units a model proposed against what the verifiers found. A unit is verified
         when no verifier rejected it. Returns the verified ids. Counts add up over several calls.
 
-        A finding that names no unit, or a unit that was not proposed here, is listed in the
-        record's rejections and changes no count: it is about the reply as a whole (a map with
-        no single root, say). A stage that must not go on after one raises RunFailed; this
-        method never decides that for it."""
+        It fails closed (non-negotiable 3, AIS-08):
+        - The verifiers the prompt names (its meta.json) must all be in `ran`, and every name in
+          `ran` must be a verifier that exists. A prompt whose verifiers are not built cannot be
+          run to a verified result: that is a gap, not a pass. Otherwise a stage that checked
+          nothing could report every unit verified.
+        - A reject finding that names no unit proposed here is about the reply as a whole (a map
+          with no single root, say). None of the reply's units is then verified, the finding is
+          listed, and the run fails with Retry offered. The counts and the list never disagree."""
+        needed = [name for name in rendered.verifiers if name != "schema_valid"]
+        missing = [name for name in needed if name not in ran]
+        unknown = sorted(set(ran) - BUILT)
+        if missing or unknown:
+            unbuilt = [name for name in missing if name not in BUILT]
+            said = []
+            if unbuilt:
+                said.append(f"not built: {', '.join(unbuilt)}")
+            if [name for name in missing if name in BUILT]:
+                said.append(f"not run: {', '.join(name for name in missing if name in BUILT)}")
+            if unknown:
+                said.append(f"named but do not exist: {', '.join(unknown)}")
+            raise RunFailed(
+                "verifier_missing",
+                f"The prompt {rendered.prompt_id} needs verifiers that were not all run "
+                f"({'; '.join(said)}). No unit was counted as verified.",
+            )
         ids = list(dict.fromkeys(proposed))
         listed = set(ids)
-        rejected = {
-            finding.unit_ref
-            for finding in findings
-            if finding.action == "reject" and finding.unit_ref in listed
-        }
+        rejects = [finding for finding in findings if finding.action == "reject"]
+        whole = [finding for finding in rejects if finding.unit_ref not in listed]
+        rejected = set(ids) if whole else {f.unit_ref for f in rejects if f.unit_ref in listed}
         rejections = [
-            Rejection(unit=f.unit_ref, verifier=f.verifier, reason=f.reason)
-            for f in findings
-            if f.action == "reject"
+            Rejection(unit=f.unit_ref, verifier=f.verifier, reason=f.reason[:MAX_REASON])
+            for f in rejects
         ]
         reviews = [
-            ReviewFlag(unit=f.unit_ref, verifier=f.verifier, reason=f.reason)
+            ReviewFlag(unit=f.unit_ref, verifier=f.verifier, reason=f.reason[:MAX_REASON])
             for f in findings
             if f.action == "review"
         ]
         with self._lock:
             before = self._record.counts
-            record = self._record
-        counts = Counts(
-            proposed=(before.proposed or 0) + len(ids),
-            verified=(before.verified or 0) + len(ids) - len(rejected),
-            rejected=(before.rejected or 0) + len(rejected),
-        )
-        self.update(
-            counts=counts,
-            rejections=[*record.rejections, *rejections],
-            reviews=[*record.reviews, *reviews],
-        )
+            self._update(
+                counts=Counts(
+                    proposed=(before.proposed or 0) + len(ids),
+                    verified=(before.verified or 0) + len(ids) - len(rejected),
+                    rejected=(before.rejected or 0) + len(rejected),
+                ),
+                rejections=[*self._record.rejections, *rejections],
+                reviews=[*self._record.reviews, *reviews],
+            )
+        if whole:
+            first = whole[0]
+            raise RunFailed(
+                "reply_rejected",
+                f"The reply failed a check that applies to it as a whole ({first.verifier}: "
+                f"{first.reason[:MAX_REASON]}), so none of its units was kept.",
+                retryable=True,
+            )
         return [unit for unit in ids if unit not in rejected]
 
-    def keep_result(self, data: JsonValue) -> None:
+    def keep_result(self, data: JsonValue, *, units: int) -> None:
         """Keep the verified output of the run in result.json (what a module promotes to units
-        when a person accepts it). Written at once, so a later failure or Cancel keeps it."""
+        when a person accepts it). Written at once, so a later failure or Cancel keeps it.
+
+        `units` is how many verified units the file now holds. The run says "kept" from this
+        number, not from the counts: a unit that was counted verified and never stored is not
+        kept. Each call replaces the file, so pass the total it holds."""
         self._store.save_result(data)
-        self.update(result_ref=file_ref(self.run_id, "result"))
+        with self._lock:
+            self._update(result_ref=file_ref(self.run_id, "result"), kept=units)
 
     def warn(self, text: str) -> None:
         with self._lock:
-            warnings = [*self._record.warnings, text]
-        self.update(warnings=warnings)
+            self._update(warnings=[*self._record.warnings, text])
 
     # --- the end ------------------------------------------------------------------------------
 
@@ -497,8 +533,8 @@ class RunContext:
             verified = record.counts.verified or 0
             # Kept means stored: a unit counted as verified but never written to the result
             # is not kept, and the run must not say it is.
-            stored = record.result_ref is not None
-            kept = verified > 0 and stored
+            kept_units = record.kept or 0
+            kept = kept_units > 0
             stages = [
                 stage.model_copy(update={"status": self._ended_stage(stage, failure)})
                 for stage in record.stages
@@ -523,7 +559,7 @@ class RunContext:
                     kind=failure.kind,
                     message=failure.message,
                     retryable=failure.retryable,
-                    kept=self._kept(verified, stored=stored),
+                    kept=self._kept(verified, kept_units),
                 )
                 if failure is not None
                 else None
@@ -550,12 +586,9 @@ class RunContext:
         return stage.status
 
     @staticmethod
-    def _kept(verified: int, *, stored: bool) -> str:
-        if verified and stored:
-            return f"{verified} verified unit(s) were kept."
+    def _kept(verified: int, kept: int) -> str:
+        if kept:
+            return f"{kept} verified unit(s) were kept."
         if verified:
-            return (
-                f"{verified} unit(s) passed their checks, but no result was stored, so none "
-                "was kept."
-            )
+            return f"{verified} unit(s) passed their checks, but none was stored, so none was kept."
         return "No unit was kept."

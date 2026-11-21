@@ -120,9 +120,9 @@ def demo_pipeline(
                 for unit_id, item in zip(ids, items, strict=True)
                 for finding in quote_ok(item, page, unit_ref=unit_id)
             ]
-            verified = ctx.account(ids, findings)
+            verified = ctx.account(rendered, ids, findings, ran=["quote_ok"])
             kept.extend(f"{u}: {i}" for u, i in zip(ids, items, strict=True) if u in verified)
-            ctx.keep_result({"verified": list(kept)})
+            ctx.keep_result({"verified": list(kept)}, units=len(kept))
 
     def checking(ctx: RunContext) -> None:
         ctx.checkpoint()
@@ -148,6 +148,8 @@ class Rig:
         live_ai_enabled: bool = True,
         live_ai_on_reference_data: bool = True,
         reference: bool = False,
+        prompt_meta: dict[str, Any] | None = None,
+        schema: dict[str, Any] | None = None,
     ) -> None:
         self.data_dir = tmp_path / "data"
         self.repository = JsonFileRepository(
@@ -158,7 +160,9 @@ class Rig:
             self.initiative = self.repository.update_initiative(
                 self.initiative.id, lambda record: record.model_copy(update={"reference": True})
             )
-        self.library: PromptLibrary = make_library(tmp_path / "prompts")
+        self.library: PromptLibrary = make_library(
+            tmp_path / "prompts", meta=prompt_meta, schema=schema
+        )
         self.gateway = gateway
         self.service = RunService(
             self.repository,

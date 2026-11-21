@@ -106,7 +106,9 @@
 
 /* Disabled comes last so it wins over every variant and every hover. */
 .button:disabled,
-.button:disabled:hover {
+.button:disabled:hover,
+.button[aria-disabled="true"],
+.button[aria-disabled="true"]:hover {
   color: var(--color-muted);
   background: var(--color-surface);
   border: var(--border-width-chip) solid var(--color-control-border);

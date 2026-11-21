@@ -330,8 +330,20 @@ _UNSUPPORTED_KEYWORDS: Final = frozenset(
         "format",
     }
 )
-_SCHEMA_MAPS: Final = ("properties", "$defs", "definitions")
-_SCHEMA_VALUES: Final = ("items", "additionalProperties", "anyOf", "allOf")
+_SCHEMA_MAPS: Final = ("properties", "$defs", "definitions", "patternProperties")
+_SCHEMA_VALUES: Final = (
+    "items",
+    "additionalProperties",
+    "anyOf",
+    "allOf",
+    "oneOf",
+    "not",
+    "if",
+    "then",
+    "else",
+    "contains",
+    "prefixItems",
+)
 
 
 def reduce_schema(schema: JsonValue) -> JsonValue:
@@ -361,6 +373,8 @@ def reduce_schema(schema: JsonValue) -> JsonValue:
     kinds = reduced.get("type")
     if isinstance(kinds, list) and "null" in kinds:
         others = [kind for kind in kinds if kind != "null"]
+        if not others:
+            return {"type": "null"}
         branch: dict[str, JsonValue] = {
             k: v for k, v in reduced.items() if k not in ("type", "enum")
         }

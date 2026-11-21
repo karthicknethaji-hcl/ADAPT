@@ -10,9 +10,12 @@ from dataclasses import dataclass
 from typing import Final
 
 from ai.verifiers.findings import REVIEW, Finding
+from ai.verifiers.text import norm
 
 # Exact words are compared with line breaks and repeated spaces ignored (evidence rules), and with
 # case and spelling kept: a label is the source's own words, not a normalised form of them.
+# A label shorter than this, once normalised, is found in almost any quote and proves nothing.
+MIN_LABEL_CHARS: Final = 3
 _ELLIPSIS: Final = re.compile("…|\\.{3}")
 
 # What a cut must not drop: a negation, a condition, a number. A role would need the role list,
@@ -39,7 +42,7 @@ def _tidy(text: str) -> str:
     return " ".join(text.split())
 
 
-def _cut_findings(dropped: str, ref: str | None, number: int) -> list[Finding]:
+def _cut_findings(dropped: str, ref: str | None, where: str) -> list[Finding]:
     reasons = [
         name
         for name, pattern in (
@@ -54,8 +57,7 @@ def _cut_findings(dropped: str, ref: str | None, number: int) -> list[Finding]:
     return [
         Finding(
             "label_is_substring_of_cited_unit",
-            f"the cut after part {number} of the label drops {', '.join(reasons)}: check that the "
-            "meaning is kept",
+            f"{where} drops {', '.join(reasons)}: check that the meaning is kept",
             ref,
             REVIEW,
         )
@@ -63,11 +65,12 @@ def _cut_findings(dropped: str, ref: str | None, number: int) -> list[Finding]:
 
 
 def _fit(parts: Sequence[str], quote: str) -> list[tuple[int, int]] | None:
-    """Where each part sits in the quote, in order, or None if the parts do not all fit."""
+    """Where each part sits in the quote, in order, or None if the parts do not all fit. A
+    part must start and end on a word boundary: half a word is not exact words."""
     spans: list[tuple[int, int]] = []
     position = 0
     for part in parts:
-        found = quote.find(part, position)
+        found = _find_whole(part, quote, position)
         if found < 0:
             return None
         spans.append((found, found + len(part)))
@@ -75,23 +78,46 @@ def _fit(parts: Sequence[str], quote: str) -> list[tuple[int, int]] | None:
     return spans
 
 
+def _find_whole(part: str, quote: str, start: int) -> int:
+    at = quote.find(part, start)
+    while at >= 0:
+        end = at + len(part)
+        starts_a_word = at == 0 or not (quote[at - 1].isalnum() and part[0].isalnum())
+        ends_a_word = end == len(quote) or not (quote[end].isalnum() and part[-1].isalnum())
+        if starts_a_word and ends_a_word:
+            return at
+        at = quote.find(part, at + 1)
+    return -1
+
+
 def label_is_substring_of_cited_unit(
     label: str, cited_quotes: Sequence[str], *, unit_ref: str | None = None
 ) -> list[Finding]:
-    """A step label is exact words from a cited unit's quote, cut only with an ellipsis. A cut that
-    drops a negation, a condition or a number is flagged for review, not rejected."""
+    """A step label is exact words from a cited unit's quote, cut only with an ellipsis. What a
+    label leaves out, in the middle (a cut), before it or after it, is checked: if it holds a
+    negation, a condition or a number, the label is flagged for review, not rejected."""
     parts = [_tidy(piece) for piece in _ELLIPSIS.split(label) if _tidy(piece)]
     if not parts:
         return [Finding("label_is_substring_of_cited_unit", "the label has no words", unit_ref)]
+    if len(norm(label)) < MIN_LABEL_CHARS:
+        return [
+            Finding(
+                "label_is_substring_of_cited_unit",
+                f"the label is under {MIN_LABEL_CHARS} characters, so it proves nothing",
+                unit_ref,
+            )
+        ]
     for quote in cited_quotes:
         tidy = _tidy(quote)
         spans = _fit(parts, tidy)
         if spans is None:
             continue
-        findings: list[Finding] = []
+        findings = _cut_findings(tidy[: spans[0][0]], unit_ref, "the text before the label")
         for number in range(1, len(parts)):
             dropped = tidy[spans[number - 1][1] : spans[number][0]]
-            findings.extend(_cut_findings(dropped, unit_ref, number))
+            where = f"the cut after part {number} of the label"
+            findings.extend(_cut_findings(dropped, unit_ref, where))
+        findings.extend(_cut_findings(tidy[spans[-1][1] :], unit_ref, "the text after the label"))
         return findings
     return [
         Finding(
@@ -123,6 +149,18 @@ def order_source_present(
     known = set(step_ids)
     found: list[Finding] = []
     for edge in edges:
+        if edge.step_id not in known:
+            found.append(
+                Finding(
+                    "order_source_present",
+                    f"the step {edge.step_id} that is ordered does not exist",
+                    edge.step_id,
+                )
+            )
+        if edge.step_id == edge.follows_step_id:
+            found.append(
+                Finding("order_source_present", "a step cannot follow itself", edge.step_id)
+            )
         if edge.follows_step_id not in known:
             found.append(
                 Finding(

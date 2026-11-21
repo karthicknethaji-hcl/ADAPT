@@ -167,12 +167,12 @@ def test_A4_a_run_whose_files_do_not_hold_a_whole_set_of_calls_is_not_a_recordin
 # --- R4: a live run on the reference initiative ----------
 
 
-def a_reference_rig(tmp_path: Path, **options: bool) -> Rig:
+def a_reference_rig(tmp_path: Path, *, live_ai_on_reference_data: bool = True) -> Rig:
     rig = Rig(
         tmp_path,
         FakeGateway(result(reply_text([GOOD_QUOTE, INVENTED_QUOTE]))),
         reference=True,
-        **options,
+        live_ai_on_reference_data=live_ai_on_reference_data,
     )
     rig.repository.put_unit(
         rig.id,
@@ -271,7 +271,7 @@ def test_A1_a_run_through_the_real_gateway_names_the_run_and_stage_in_every_call
     rows = harness.log_rows()
     assert [(r["attempt"], r["status"]) for r in rows] == [(1, "error"), (2, "ok")]
     assert {(r["run_id"], r["stage"], r["unit"]) for r in rows} == {
-        ("run-0001", "Asking the model", "round-1")
+        (f"{rig.id}/run-0001", "Asking the model", "round-1")
     }
     assert {(r["prompt_id"], r["prompt_version"]) for r in rows} == {("p03.demo", 1)}
     assert "SENTINEL" not in harness.log_text()  # the key never reaches the log
