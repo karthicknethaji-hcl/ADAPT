@@ -8,6 +8,19 @@
     POST  /api/initiatives/{id}/discover/analyse/retry             run again what did not finish
     GET   /api/initiatives/{id}/discover/pages/{source}/{page}.png one page, drawn from the file
 
+The Process Map's edit side (M5b; spec 05 DIS-13 to DIS-18), all under the same prefix:
+    GET   steps/{step}                     the Details of a step
+    POST  steps/{step}/review              {action: accept | reject | restore | reset, note?}
+    PATCH steps/{step}                     {label?, lane?, stage?, control_point?, reason}
+    POST  steps/{step}/comments            {text}
+    POST  steps                            {label, lane, stage, comes_after?, flows_into?, reason}
+    POST  flows                            {from_step, to_step}: the state's flows
+    POST  flows/remove                     {from_step, to_step, reason?}: the state's flows
+    POST  pages/{source}/{page}/check      {confirm}: what Mark This Page as Checked counts or did
+A refusal is plain text: 404 for a step that does not exist, 409 when the state does not allow it
+(already accepted, already connected, a verifier rejected the step, an analysis is running), 422
+when what was sent is not acceptable (an empty reason, a connection that runs right to left).
+
 Uploads are sent as the raw bytes of the file (no multipart), read up to a size limit and treated as
 data: a file is parsed, never run. Every state-changing route needs the app's own Origin
 (loopback_guard.py). The two GETs only read: the state changes nothing, and a page is drawn from the
@@ -29,6 +42,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from ai.runs import RunConflict, RunRecord, RunRefused
 from discover.config import MAX_UPLOAD_BYTES
+from discover.edit_errors import EditConflict, EditRefused, NoSuchStep
 from discover.errors import (
     DiscoverError,
     NoSuchSource,
@@ -37,7 +51,20 @@ from discover.errors import (
     SourceRefused,
 )
 from discover.pipeline import StartRefused
-from discover.schemas import DiscoverState, RoleBody
+from discover.schemas import (
+    AddStepBody,
+    CommentBody,
+    DiscoverState,
+    FlowBody,
+    FlowOut,
+    PageCheckBody,
+    PageCheckResult,
+    RemoveFlowBody,
+    RoleBody,
+    StepDetails,
+    StepEditBody,
+    StepReviewBody,
+)
 from discover.service import (
     DiscoverRefused,
     DiscoverService,
@@ -68,11 +95,13 @@ def _service(request: Request) -> DiscoverService:
 def _fail(error: Exception) -> NoReturn:
     """A typed error as an HTTP error. The message already says what failed and what was kept, and
     never repeats a document's text."""
-    if isinstance(error, SourceRefused | RoleRefused):
+    if isinstance(error, EditConflict):
+        raise HTTPException(409, str(error)) from None
+    if isinstance(error, SourceRefused | RoleRefused | EditRefused):
         raise HTTPException(422, str(error)) from None
     if isinstance(error, DiscoverRefused | StartRefused | RunRefused | RunConflict):
         raise HTTPException(409, str(error)) from None
-    if isinstance(error, NoSuchSource | NoSuchPage | PageNotRendered):
+    if isinstance(error, NoSuchSource | NoSuchPage | PageNotRendered | NoSuchStep):
         raise HTTPException(404, str(error)) from None
     if isinstance(error, RecordNotFound | UnsafeIdentifier):
         raise HTTPException(404, NO_SUCH_INITIATIVE) from None
@@ -178,3 +207,99 @@ def get_page(initiative_id: str, source_id: str, page: str, request: Request) ->
         media_type=image.media_type,
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
     )
+
+
+# --- the Process Map's edit side (M5b) -----------------------------------------------------------
+
+
+@router.get("/api/initiatives/{initiative_id}/discover/steps/{step_id}", response_model=StepDetails)
+def get_step(initiative_id: str, step_id: str, request: Request) -> StepDetails:
+    try:
+        return _service(request).step_details(initiative_id, step_id)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.post(
+    "/api/initiatives/{initiative_id}/discover/steps/{step_id}/review",
+    response_model=StepDetails,
+)
+def review_step(
+    initiative_id: str, step_id: str, body: StepReviewBody, request: Request
+) -> StepDetails:
+    try:
+        return _service(request).review_step(initiative_id, step_id, body.action, body.note)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.patch(
+    "/api/initiatives/{initiative_id}/discover/steps/{step_id}", response_model=StepDetails
+)
+def edit_step(
+    initiative_id: str, step_id: str, body: StepEditBody, request: Request
+) -> StepDetails:
+    try:
+        return _service(request).edit_step(initiative_id, step_id, body)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.post(
+    "/api/initiatives/{initiative_id}/discover/steps/{step_id}/comments",
+    response_model=StepDetails,
+)
+def comment_step(
+    initiative_id: str, step_id: str, body: CommentBody, request: Request
+) -> StepDetails:
+    try:
+        return _service(request).comment_step(initiative_id, step_id, body.text)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.post(
+    "/api/initiatives/{initiative_id}/discover/steps",
+    response_model=StepDetails,
+    status_code=201,
+)
+def add_step(initiative_id: str, body: AddStepBody, request: Request) -> StepDetails:
+    try:
+        return _service(request).add_step(initiative_id, body)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.post("/api/initiatives/{initiative_id}/discover/flows", response_model=list[FlowOut])
+def connect_steps(initiative_id: str, body: FlowBody, request: Request) -> list[FlowOut]:
+    try:
+        return _service(request).connect_steps(initiative_id, body.from_step, body.to_step)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.post("/api/initiatives/{initiative_id}/discover/flows/remove", response_model=list[FlowOut])
+def disconnect_steps(initiative_id: str, body: RemoveFlowBody, request: Request) -> list[FlowOut]:
+    try:
+        return _service(request).disconnect_steps(
+            initiative_id, body.from_step, body.to_step, body.reason
+        )
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.post(
+    "/api/initiatives/{initiative_id}/discover/pages/{source_id}/{page}/check",
+    response_model=PageCheckResult,
+)
+def check_page(
+    initiative_id: str, source_id: str, page: str, body: PageCheckBody, request: Request
+) -> PageCheckResult:
+    if not PAGE_NUMBER.fullmatch(page) or int(page) < 1:
+        raise HTTPException(404, str(NoSuchPage()))
+    try:
+        return _service(request).check_page(
+            initiative_id, source_id, int(page), confirm=body.confirm
+        )
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
