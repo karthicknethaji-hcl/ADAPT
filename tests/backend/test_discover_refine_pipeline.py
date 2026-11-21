@@ -331,15 +331,39 @@ def test_AIS19_one_failing_proposal_does_not_take_the_others_down(rig: RefineRig
     assert [r.unit for r in run.rejections] and all(r.unit == "p-2" for r in run.rejections)
 
 
-def test_AIS19_an_excluded_term_in_the_models_message_is_kept_and_recorded_for_review(
+def test_AIS19_an_excluded_term_in_the_models_message_is_not_shown_and_is_recorded_for_review(
     rig: RefineRig,
 ) -> None:
+    """M5 review, finding 8: before, the message reached the chat unmarked (M4 decision 40)."""
     rig.script(reply("I did not add a maturity score, as you asked me not to."))
     run = rig.ask("Add a score.")
     assert run.status == "completed"
-    assert "maturity" in last_text(rig)  # the message is shown, as in the Frame Refine
-    assert [r.verifier for r in run.reviews] == ["forbidden_terms_absent"]
+    shown = last_text(rig)
+    assert shown == "I could not offer that: the reply failed a wording check."
+    assert "maturity" not in shown
+    assert [r.verifier for r in run.reviews] == ["forbidden_terms_absent"]  # kept on the run
     assert run.rejections == []
+
+
+def test_AIS19_an_excluded_term_in_the_models_question_is_not_offered_as_a_clarification(
+    rig: RefineRig,
+) -> None:
+    rig.script(reply("", [], question="Should the maturity score go on every step?"))
+    run = rig.ask("Add a score.")
+    assert run.status == "completed"
+    state = rig.refine.state(rig.id)
+    assert state.messages[-1].clarification is None
+    assert state.messages[-1].text == "I could not offer that: the reply failed a wording check."
+    assert [r.verifier for r in run.reviews] == ["forbidden_terms_absent"]
+
+
+def test_AIS19_a_message_that_passes_the_wording_check_is_shown_as_it_was_written(
+    rig: RefineRig,
+) -> None:
+    rig.script(reply("Nothing needs to change on these steps."))
+    run = rig.ask("Is it fine?")
+    assert run.status == "completed" and run.reviews == []
+    assert last_text(rig) == "Nothing needs to change on these steps."
 
 
 def test_A5_a_question_instead_of_a_proposal_is_kept_as_a_clarification(rig: RefineRig) -> None:

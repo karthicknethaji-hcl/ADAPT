@@ -450,12 +450,18 @@ def not_offered_line(reasons: str) -> str:
     return f"{NOT_OFFERED}: {reasons}."
 
 
+#: What the chat shows in place of a model message that failed the wording check (M5 review,
+#: finding 8). The finding stays on the run record; the model's words are not shown.
+WORDING_FAILED: Final = "I could not offer that: the reply failed a wording check."
+
+
 def reply_text_findings(
     texts: Mapping[str, str], forbidden: Sequence[str], run: VerifierRun
 ) -> list[Finding]:
     """The excluded-term check over the reply's own words (its message and its question). A finding
-    here is a REVIEW, not a rejection: the message that explains why a request was refused has to
-    name what was asked for, so it is kept, and the finding is recorded on the run."""
+    here is a REVIEW on the run record. The words themselves are not shown: the chat says
+    `WORDING_FAILED` in their place (finding 8 of the M5 review; before it the message reached the
+    chat unmarked, which M4 decision 40 had taken as a design choice)."""
     return [
         Finding(f.verifier, f"{f.unit_ref}: {f.reason}", f.unit_ref, "review")
         for f in run.run(forbidden_terms_absent, texts, forbidden)
@@ -603,7 +609,11 @@ def build_refine_pipeline(
             for proposal_id in ids
             if proposal_id not in verified
         ]
-        text = "\n\n".join([question or reply.message, *lines])
+        wording_failed = any(f.unit_ref in ("message", "needs_clarification") for f in findings)
+        if wording_failed:
+            question = None  # a question that failed the check is not offered either
+        shown = WORDING_FAILED if wording_failed else question or reply.message
+        text = "\n\n".join([shown, *lines])
         result: dict[str, JsonValue] = {
             "offered": [{"id": p.id, "op": p.op, "title": p.title} for p in kept],
             "not_offered": len(ids) - len(kept),
@@ -649,6 +659,7 @@ __all__ = [
     "MAP_RULES",
     "PIPELINE_ID",
     "PROMPT_ID",
+    "WORDING_FAILED",
     "RefineReply",
     "build_refine_pipeline",
     "check_proposal",
