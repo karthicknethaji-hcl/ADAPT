@@ -110,6 +110,7 @@ From the `spec-conformance` agent's read of the code and tests (it ran nothing; 
 | 6 | Specs 02 and 05 | **Open item for M5:** should one statement be allowed more than one capability? Today the live rule is one L4 per unit (spec 02 lines 102, 147, 175; spec 05 lines 90, 229); the reference data has 21 units with more. |
 | 7 | Spec 03, HOM-06 | "Closed" is undefined for an open item; the count of 49 is every open item (27 differences plus 22 not-supplied items). [F: approved change request, gap 6] |
 | 8 | The placement records | Their field `tc` is one character with three values plus empty (empty on 29). Its meaning is in no file read. Asked of Nethaji and Vijay; stored unchanged. [U] |
+| 9 | Spec 03, HOM-06 and section 6 | The card now shows Capabilities, Open Items and Deliverables (as the prototype does), and the Home index has a new `capabilities` field. HOM-06 still lists the open item count only. Decision E of the approved change request is reversed on Nethaji's request. [P] |
 
 ## 5a. Observations from the live look (for the Designer, not defects)
 
@@ -162,6 +163,11 @@ Three reviews ran on `c0416d9..HEAD`: the `code-reviewer` agent, the `spec-confo
   4. **Windows retry time for install and delete: about five seconds.** Long enough for a scanner to let go, short enough that a failed delete answers while the person is still looking.
   5. **The handling line stays small text on the card, not a banner** (spec 10 REF-10 says banner): a banner on every card would shout on the one screen that must stay calm. Wording the spec to match is yours.
   6. **Reference and synthetic stay separate everywhere** (non-negotiable 4): a reference-import unit can no longer be written into any other initiative.
+  7. **Home was rebuilt to the prototype's layout** (Nethaji, 21 Nov: "the homepage looks completely different"). The comparison, measured, region by region, with what still differs and why, is `docs/checks/M2-home-prototype-comparison.md`. Spec 03 section 2 already says the layout is "Fixed: as in the prototype"; the first build followed the spec's words and the M1 components instead.
+  8. **The card now shows Capabilities, Open Items and Deliverables**, as the prototype's card does. This reverses decision E of the approved change request, on Nethaji's request. **Capabilities** is the number of nodes at levels 1 to 4 in the stored capability map (118 for SWIFT PTW, tested against the load record); it is Not recorded with no map. **Deliverables** reads Not recorded until M8. The definition of "capability" is mine; it needs spec 03 HOM-06 and the section 6 index example (a new `capabilities` field) to say so.
+  9. **Search, Phase and Sort by look as the prototype's** (a placeholder, the value) **and keep a real label for screen readers**, out of sight (spec 01 FND-17 asks for labels, not placeholders; this keeps the label and the prototype's look). To reverse: remove `labelHidden` in `HomeFilters.tsx`.
+  10. **Controls stay 44 px high** (the prototype's are 40) because `design-system.md` sets 44 as the minimum.
+  11. **One new colour token, `sky` (#B5D4F4)**, the prototype's fifth phase colour, proposed for the Designer; and a narrow `fillOnly` allowance in the style check so the five phase colours can fill a bar segment or a swatch in the phase bar's own stylesheet without a text colour. Anywhere else the rule still applies (three tests).
 - **Spec edits that are yours to make** (I do not edit specs): spec 03 lines 157 and 205, spec 10 REF-08 (71 to 75), the REF-10 wording and lines 108 and 205, and the one-capability-per-statement question for specs 02 and 05 (M5).
 - **The baseline label** stays open.
 - **Spec edits** in section 5 are Nethaji's to make; the build neither made nor assumed them.

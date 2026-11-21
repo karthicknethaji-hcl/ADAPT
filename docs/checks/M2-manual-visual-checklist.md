@@ -23,7 +23,7 @@ Mark each row Pass, Fail (say what) or Not applicable. A Fail is a finding for t
 
 | # | Check | Result |
 |---|---|---|
-| 1.1 | **Cards** (`03-home-cards.png`): title and line, New Initiative at the right, three counts, Where They Are, Needs Your Attention, then search, phase, sort and Cards or List, then the cards. | |
+| 1.1 | **Cards** (`03-home-cards.png`): the 26 px title and line with New Initiative at the right; below them two columns, the three counts and the Where They Are bar at the left and Needs Your Attention at the right (as tall as each other); then the filter row; then the cards. Compare size by size with `M2-home-prototype-comparison.md`. | |
 | 1.2 | **List** (`03-home-list.png`): Name, Industry, Progress, Updated, Open Items and the actions menu, as a table. | |
 | 1.3 | **Card menu** (`03-home-card-menu.png`): Rename and Delete. | |
 | 1.4 | **Rename** (`03-home-rename.png`): the card is replaced by a box with Save and Cancel; Escape cancels; focus returns to the card. | |
@@ -52,19 +52,20 @@ These exist in the catalogue and are used by Home. Approve each, or say what to 
 | 3.1 | **ProgressStrip, the supplied state** (hollow, solid teal edge) | The reference initiative's Frame is "Supplied (imported), not confirmed" (change request, section 4.3). The look is **proposed**. | |
 | 3.2 | **Badge, the synthetic kind** (amber, "Synthetic") | Ruling H: a synthetic initiative is badged Synthetic, never Reference run. **Proposed.** | |
 | 3.3 | **InitiativeCard, the notice slot** | Carries the handling line and, if a load did not match, "Could not be fully loaded" and the differences. | |
-| 3.4 | **Not built, a stand-in used until approved** (gap 11): a skeleton card (a "Loading initiatives" banner after 400 ms), an unreadable-initiative card (a warning banner with the folder and reason), and the stacked "Where They Are" bar (five counts as text). | The prototype draws them; the inventory has no such components. | |
+| 3.4 | **Not built, a stand-in used until approved** (gap 11): a skeleton card (a "Loading initiatives" banner after 400 ms), an unreadable-initiative card (a warning banner with the folder and reason), (the "Where They Are" bar is built now). | The prototype draws them; the inventory has no such components. | |
 | 3.5 | **TextInput takes a ref** | So the rename form can put the cursor in the box. No visual change. | |
 | 3.6 | **EvidenceBlock, the stored word "Not recorded"** (a neutral chip in Basis, Confidence and Provenance; a blank Source and Location read Not recorded) | An imported unit holds the word where the file states nothing (change request gap 18). New catalogue state: "Imported, the file states nothing". | |
+| 3.7 | **The Home components rebuilt to the prototype**: `PhaseBar` and the `sky` colour, `RowButton`, `NameButton`, `Columns`, the plain `Chip` (industry), the borderless horizontal-dots `KebabMenu`, `EmptyState` (dashed, with no title), `DataTable` (rounded, bold header), `ProgressStrip`, `StatTile`, `InitiativeCard`, the large page title (26 px, Home only). | Nethaji asked for Home to look as the prototype does. Each has a catalogue entry in every state. | |
 
 ## 4. Differences from the prototype that the specs or the rules ask for
 
 | # | Difference | Source | Accept |
 |---|---|---|---|
 | 4.1 | A blank reads **Not recorded**, where the prototype says "None" or "No open items". | Spec 01 FND-06 | |
-| 4.2 | The card shows **open items only**, not Capabilities and Deliverables counts. | Spec 03 HOM-06; change request decision E | |
-| 4.3 | **Search, Phase and Sort by have visible labels**; the prototype uses placeholders. | Spec 01 FND-17 | |
-| 4.4 | The card says "Phase: Discover", the prototype "Phase 2 of 5, Discover". | M1 card | |
-| 4.5 | **Where They Are** is five counts as text, not a coloured bar. | Gap 11 | |
+| 4.2 | The card shows **Capabilities, Open Items and Deliverables**, as the prototype does. Capabilities is the number of nodes at levels 1 to 4 in the stored map; Deliverables reads Not recorded until M8. (Spec 03 HOM-06 lists open items only, and the first build followed it; Nethaji asked for the prototype's card.) | Nethaji, 21 Nov | |
+| 4.3 | **Search, Phase and Sort by look as the prototype's** (a placeholder, the value) and keep a real label for screen readers, out of sight. | Spec 01 FND-17 | |
+| 4.4 | The card says "Phase 2 of 5, Discover" under the strip, as the prototype does ("All phases complete" when all five are done). | Prototype | |
+| 4.5 | **Where They Are** is the prototype's stacked bar with its legend. The five colours are the prototype's; the fifth (`sky`, #B5D4F4) is a new token, proposed. | Prototype; gap 11 | |
 | 4.6 | A total made from fewer initiatives than there are says so in its label. | Change request gap 15 | |
 | 4.7 | "Sample" is **Reference run**; there is no "Restart Prototype". | Spec 01 FND-07 | |
 | 4.8 | The page title is navy 22 px, as the Designer set on 21 Nov. | M1 review | |
