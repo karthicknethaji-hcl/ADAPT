@@ -140,7 +140,9 @@ class DiscoverIngest:
             )
             return False
 
-    def add_source(self, initiative_id: str, file_name: str, data: bytes) -> SourceRecord:
+    def add_source(
+        self, initiative_id: str, file_name: str, data: bytes | bytearray
+    ) -> SourceRecord:
         """Add one PDF as a source with the role As-Is. Raises SourceRefused (nothing stored)."""
         check_bytes(data)
         sha256 = hashlib.sha256(data).hexdigest()

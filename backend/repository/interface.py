@@ -125,7 +125,12 @@ class Repository(Protocol):
         ...
 
     def write_upload(
-        self, initiative_id: str, filename: str, data: bytes, *, subfolder: str | None = None
+        self,
+        initiative_id: str,
+        filename: str,
+        data: bytes | bytearray,
+        *,
+        subfolder: str | None = None,
     ) -> None:
         """Store a source file or a page image under the initiative's uploads folder, atomically.
         Touches updated_at."""

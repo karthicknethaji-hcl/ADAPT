@@ -123,8 +123,10 @@ def _fail(error: Exception) -> NoReturn:
     raise error
 
 
-async def _read_upload(request: Request) -> bytes:
-    """The request body, up to the size limit. A larger file is refused as it arrives."""
+async def _read_upload(request: Request) -> bytearray:
+    """The request body, up to the size limit. A larger file is refused as it arrives. The chunks
+    go into ONE buffer, handed on as it is: the file is never copied again into a second `bytes` of
+    the same size (M5 review, finding 6; a file may be 200 MB)."""
     received = bytearray()
     async for chunk in request.stream():
         received.extend(chunk)
@@ -136,7 +138,7 @@ async def _read_upload(request: Request) -> bytes:
             )
     if not received:
         raise HTTPException(422, NO_FILE)
-    return bytes(received)
+    return received
 
 
 @router.get("/api/initiatives/{initiative_id}/discover", response_model=DiscoverState)

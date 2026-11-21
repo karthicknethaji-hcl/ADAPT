@@ -83,7 +83,7 @@ def write_json_atomically(path: Path, data: JsonValue, *, display: str) -> None:
     write_bytes_atomically(path, payload, display=display)
 
 
-def write_bytes_atomically(path: Path, payload: bytes, *, display: str) -> None:
+def write_bytes_atomically(path: Path, payload: bytes | bytearray, *, display: str) -> None:
     """Write bytes to path atomically: a temporary file in the same folder, fsynced, then renamed
     over the target. The previous file, if there was one, is intact if this fails."""
     temporary: Path | None = None

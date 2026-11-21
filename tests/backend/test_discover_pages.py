@@ -162,7 +162,7 @@ def test_D1_a_pdf_over_the_page_bound_is_refused(monkeypatch: pytest.MonkeyPatch
 
 def test_D1_the_bounds_are_the_planned_ones() -> None:
     assert discover_config.MAX_UPLOAD_BYTES == 200 * 1024 * 1024
-    assert discover_config.MAX_PAGES_PER_SOURCE == 1000
+    assert discover_config.MAX_PAGES_PER_SOURCE == 999
 
 
 # --- page images (AIS-17) -------------------------------------------------------------------------

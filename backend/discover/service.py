@@ -260,7 +260,9 @@ class DiscoverService:
             raise ReferenceProtected(reference_message)
         return record
 
-    def add_source(self, initiative_id: str, file_name: str, data: bytes) -> SourceRecord:
+    def add_source(
+        self, initiative_id: str, file_name: str, data: bytes | bytearray
+    ) -> SourceRecord:
         """Add one PDF with the role As-Is (DIS-02). Raises ReferenceProtected, RunInProgress or
         SourceRefused (a file refused whole); nothing is kept then."""
         with initiative_lock(initiative_id):
@@ -1059,6 +1061,7 @@ class DiscoverService:
             not_read.failed,
             steps if linked else None,
             units if linked else None,
+            too_long_pages=not_read.too_long,
         )
         view = DiscoverView(
             stages=ctx.stages,

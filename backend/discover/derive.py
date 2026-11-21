@@ -34,6 +34,7 @@ NOT_READ: Final = "Not Read"
 OUTSIDE_THE_MAP: Final = "Outside the Map"
 REASON_UNREADABLE: Final = "The page could not be read."
 REASON_FAILED: Final = "Extraction failed after retries."
+REASON_TOO_LONG: Final = "The page is longer than one request can carry."
 REASON_NO_PLACEMENT: Final = "None of the step's evidence units is placed on a capability."
 
 
@@ -303,6 +304,8 @@ def computed_open_items(
     failed_pages: Mapping[str, Sequence[int]] | None,
     steps: Sequence[StepView] | None,
     units: Mapping[str, UnitView] | None,
+    *,
+    too_long_pages: Mapping[str, Sequence[int]] | None = None,
 ) -> ComputedOpenItems:
     """Not Read (a page listed unreadable, or failed after retries) and Outside the Map (a step
     that is not rejected and none of whose units is placed). Derived on read, never stored. An
@@ -313,6 +316,9 @@ def computed_open_items(
     not_read: int | None = None
     if unreadable_pages is not None or failed_pages is not None:
         reasons: dict[tuple[str, int], str] = {}
+        for source_id, pages in (too_long_pages or {}).items():
+            for page in pages:
+                reasons[(source_id, page)] = REASON_TOO_LONG
         for source_id, pages in (failed_pages or {}).items():
             for page in pages:
                 reasons[(source_id, page)] = REASON_FAILED

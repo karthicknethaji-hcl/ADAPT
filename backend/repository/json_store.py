@@ -552,7 +552,12 @@ class JsonFileRepository:
                 self._touch(initiative_id)
 
     def write_upload(
-        self, initiative_id: str, filename: str, data: bytes, *, subfolder: str | None = None
+        self,
+        initiative_id: str,
+        filename: str,
+        data: bytes | bytearray,
+        *,
+        subfolder: str | None = None,
     ) -> None:
         _refuse_write_inside_a_change()
         path = self._layout.upload_file(initiative_id, filename, subfolder)

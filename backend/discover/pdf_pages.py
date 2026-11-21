@@ -8,16 +8,22 @@ Rules:
 - Every page gets a record. A page whose text has fewer than NO_TEXT_LAYER_MIN_CHARS non-whitespace
   characters is "no_text" (queued for vision). A page PyMuPDF cannot load or draw is "unreadable"
   and is listed, never skipped.
+- A page wider or taller than MAX_PAGE_SIDE_POINTS is "unreadable" (listed, never skipped) and is
+  not drawn; a page image has at most MAX_RENDER_PIXELS pixels, drawn at a lower resolution when
+  needed.
 - Bounded, deterministic, no network. The content of the file is data: it is parsed, never run, and
   any instruction in its text is just text here.
 """
 
+import math
 from typing import Any, Final
 
 import pymupdf
 
 from discover.config import (
+    MAX_PAGE_SIDE_POINTS,
     MAX_PAGES_PER_SOURCE,
+    MAX_RENDER_PIXELS,
     MAX_UPLOAD_BYTES,
     NO_TEXT_LAYER_MIN_CHARS,
     RENDER_DPI,
@@ -38,7 +44,7 @@ _PYMUPDF_FAILURES: Final = (RuntimeError, ValueError, pymupdf.mupdf.FzErrorBase)
 pymupdf.TOOLS.mupdf_display_errors(False)  # type: ignore[no-untyped-call]  # PyMuPDF is partly untyped
 
 
-def check_bytes(data: bytes) -> None:
+def check_bytes(data: bytes | bytearray) -> None:
     """The cheap refusals that need no parsing: size, then the PDF marker."""
     if len(data) > MAX_UPLOAD_BYTES:
         raise SourceRefused(
@@ -48,7 +54,7 @@ def check_bytes(data: bytes) -> None:
         raise SourceRefused(NOT_A_PDF)
 
 
-def _open(data: bytes) -> Any:
+def _open(data: bytes | bytearray) -> Any:
     """An open document that passed every whole-file check. The caller closes it.
 
     PyMuPDF's classes are only partly typed, so a document and a page are typed Any here and every
@@ -77,6 +83,21 @@ def _load_page(doc: Any, index: int) -> Any:
     return doc.load_page(index)
 
 
+def _too_large(page: Any) -> bool:
+    """A page wider or taller than MAX_PAGE_SIDE_POINTS is not drawn or read (finding 6)."""
+    rect = page.rect
+    return bool(rect.width > MAX_PAGE_SIDE_POINTS or rect.height > MAX_PAGE_SIDE_POINTS)
+
+
+def render_dpi(width_points: float, height_points: float) -> int:
+    """RENDER_DPI, or lower when a page drawn at it would have more than MAX_RENDER_PIXELS."""
+    scale = RENDER_DPI / 72
+    pixels = width_points * scale * height_points * scale
+    if pixels <= MAX_RENDER_PIXELS:
+        return RENDER_DPI
+    return max(1, int(RENDER_DPI * math.sqrt(MAX_RENDER_PIXELS / pixels)))
+
+
 def _largest_image_share(page: Any) -> tuple[int, float]:
     """(number of embedded images, the largest one's area over the page area). The area is the part
     of the image inside the page. Both are figures only."""
@@ -93,6 +114,14 @@ def _largest_image_share(page: Any) -> tuple[int, float]:
 def _inspect(doc: Any, page_no: int) -> PageRecord:
     try:
         page = _load_page(doc, page_no - 1)
+        if _too_large(page):
+            return PageRecord(
+                page_no=page_no,
+                text_chars=0,
+                kind="unreadable",
+                image_count=0,
+                largest_image_share=0.0,
+            )
         text: str = page.get_text("text")
         text_chars = len("".join(text.split()))
         image_count, share = _largest_image_share(page)
@@ -111,7 +140,7 @@ def _inspect(doc: Any, page_no: int) -> PageRecord:
     )
 
 
-def inventory_pages(data: bytes) -> list[PageRecord]:
+def inventory_pages(data: bytes | bytearray) -> list[PageRecord]:
     """One record per page, in page order. Raises SourceRefused for a file that is refused whole."""
     doc = _open(data)
     try:
@@ -129,7 +158,10 @@ def render_page_png(data: bytes, page_no: int) -> bytes:
             raise PageNotRendered(page_no)
         try:
             page = _load_page(doc, page_no - 1)
-            png: bytes = page.get_pixmap(dpi=RENDER_DPI, alpha=False).tobytes("png")
+            if _too_large(page):
+                raise PageNotRendered(page_no)
+            dpi = render_dpi(page.rect.width, page.rect.height)
+            png: bytes = page.get_pixmap(dpi=dpi, alpha=False).tobytes("png")
             return png
         except _PYMUPDF_FAILURES:
             raise PageNotRendered(page_no) from None

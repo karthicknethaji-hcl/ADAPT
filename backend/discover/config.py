@@ -29,4 +29,17 @@ RENDER_DPI: Final = 144
 # Bounded-input guards [P]: not in the specs. A file over either bound is refused whole, with its
 # reason, and nothing is kept. Generous, so a normal training deck passes.
 MAX_UPLOAD_BYTES: Final = 200 * 1024 * 1024
-MAX_PAGES_PER_SOURCE: Final = 1000
+# 999, not 1000: a unit id holds the page in three digits (EU-S1-999-01), so page 1000 would make an
+# id (EU-S1-1000-01) that the id check refuses (M5 review, finding 5).
+MAX_PAGES_PER_SOURCE: Final = 999
+# A page whose width or height is over this many points (1/72 inch) is not drawn: it is listed as a
+# page that cannot be read, and never skipped. 4000 points is about 55 inches, over an A0 poster.
+# Operational [P], not measured.
+MAX_PAGE_SIDE_POINTS: Final = 4000
+# The most pixels one rendered page image may have. A larger page is drawn at a lower resolution
+# so the image stays at or under this (about 90 MB as RGB). Operational [P], not measured.
+MAX_RENDER_PIXELS: Final = 30_000_000
+# The most characters ONE page may send in a P-03 extraction call. A page over it is never cut: its
+# call fails without asking the model, and the page is listed Not Read with the reason (finding 6).
+# Operational [P], not measured [U]; about 25 000 tokens at four characters a token.
+P03_MAX_PAGE_CHARS: Final = 100_000

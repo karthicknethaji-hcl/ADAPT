@@ -59,7 +59,7 @@ from discover.asks import (
     parsed,
 )
 from discover.assemble import build_evidence_unit, creator
-from discover.config import P03_MAX_INPUT_CHARS, P03_MAX_PAGES_PER_CALL
+from discover.config import P03_MAX_INPUT_CHARS, P03_MAX_PAGE_CHARS, P03_MAX_PAGES_PER_CALL
 from discover.ids import UnitIdAllocator, capacity_findings, line_index_of, relation_from_arrow
 from discover.page_text import page_location, page_number
 from discover.plan import CallPlan, PageInput, plan_calls
@@ -75,6 +75,7 @@ from discover.stage_read import record_failures
 from discover.stores import (
     KIND_EVIDENCE,
     REASON_FAILED,
+    REASON_TOO_LONG,
     CallRecord,
     PageTextFile,
     StoredPage,
@@ -307,6 +308,23 @@ def _run_call(
 ) -> CallRecord:
     stored = env.store.read_page_text(env.initiative_id)
     pages = {number: _page(stored, call.source_id, number) for number in call.pages}
+    too_long = [n for n in call.pages if len(pages[n].text) > P03_MAX_PAGE_CHARS]
+    if too_long:
+        # One page is sent whole and never cut, so a page over the limit cannot be asked about: the
+        # call fails without a model call and the page is listed Not Read with that reason.
+        ctx.warn(
+            f"The call {call.call_id} was not made: a page is longer than {P03_MAX_PAGE_CHARS} "
+            "characters. It is listed Not Read."
+        )
+        _mark_pages(env, call, ctx.run_id, read=False, pages=pages, reason=REASON_TOO_LONG)
+        return CallRecord(
+            call_id=call.call_id,
+            source_id=call.source_id,
+            pages=list(call.pages),
+            status="failed",
+            reason=f"{REASON_TOO_LONG} (limit {P03_MAX_PAGE_CHARS} characters)",
+            run_id=ctx.run_id,
+        )
     rendered = ctx.render(
         PROMPT_UNITS,
         {"sources_table": sources_table(env.sources), "pages_json": _pages_payload(call, pages)},
@@ -402,15 +420,21 @@ def _page(stored: PageTextFile, source_id: str, number: int) -> StoredPage:
 
 
 def _mark_pages(
-    env: Environment, call: CallPlan, run_id: str, *, read: bool, pages: Mapping[int, StoredPage]
+    env: Environment,
+    call: CallPlan,
+    run_id: str,
+    *,
+    read: bool,
+    pages: Mapping[int, StoredPage],
+    reason: str = REASON_FAILED,
 ) -> None:
-    """After a call: its pages are read (clearing an earlier failure), or Not Read because the call
-    failed after retries. The page text is kept either way."""
+    """After a call: its pages are read (clearing an earlier failure), or Not Read for `reason`
+    (the call failed after retries, or a page is too long). The page text is kept either way."""
     updated = [
         pages[number].model_copy(
             update={
                 "status": "read" if read else "not_read",
-                "reason": None if read else REASON_FAILED,
+                "reason": None if read else reason,
                 "run_id": run_id,
             }
         )
@@ -473,7 +497,11 @@ def extract_units(ctx: RunContext, env: Environment, work: Work) -> None:
             raise
         store.record_calls(env.initiative_id, [record])
         work.calls[position] = _log(work, call, record.status, record.reason)
-        failed += record.status == "failed"
+        # A page too long for one request fails its call for good: a Retry cannot help, so it does
+        # not fail the run. The page is listed Not Read and the call stays on the run record.
+        failed += record.status == "failed" and not (record.reason or "").startswith(
+            REASON_TOO_LONG
+        )
         work.keep(ctx)
     if failed:
         raise RunFailed(

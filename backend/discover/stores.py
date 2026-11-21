@@ -60,6 +60,8 @@ SCHEMA_VERSION: Final = 1
 #: The reasons a page is Not Read. The same words the derived Not Read items use.
 REASON_UNREADABLE: Final = "The page could not be read."
 REASON_FAILED: Final = "Extraction failed after retries."
+#: A page longer than one extraction request may carry (P03_MAX_PAGE_CHARS). It is never cut.
+REASON_TOO_LONG: Final = "The page is longer than one request can carry."
 ACTOR: Final = "local"
 
 PageStatus = Literal["read", "not_read"]
@@ -327,6 +329,8 @@ class NotReadPages(_Stored):
 
     unreadable: dict[str, list[int]]
     failed: dict[str, list[int]]
+    #: Pages longer than one request can carry; their own reason is kept (finding 6).
+    too_long: dict[str, list[int]] = Field(default_factory=dict)
 
 
 _PAGES: Final = TypeAdapter(PageTextFile)
@@ -506,6 +510,7 @@ class DiscoverStore:
         stored = self.read_page_text(initiative_id)
         unreadable: dict[str, set[int]] = {}
         failed: dict[str, set[int]] = {}
+        too_long: dict[str, set[int]] = {}
         for source_id, pages in inventory.items():
             for record in pages:
                 if record.kind == "unreadable":
@@ -514,11 +519,18 @@ class DiscoverStore:
             for page in by_page.values():
                 if page.status != "not_read":
                     continue
-                bucket = failed if page.reason == REASON_FAILED else unreadable
+                bucket = (
+                    failed
+                    if page.reason == REASON_FAILED
+                    else too_long
+                    if page.reason == REASON_TOO_LONG
+                    else unreadable
+                )
                 bucket.setdefault(source_id, set()).add(page.page_no)
         return NotReadPages(
             unreadable={source: sorted(numbers) for source, numbers in sorted(unreadable.items())},
             failed={source: sorted(numbers) for source, numbers in sorted(failed.items())},
+            too_long={source: sorted(numbers) for source, numbers in sorted(too_long.items())},
         )
 
 
@@ -528,6 +540,7 @@ __all__ = [
     "KIND_FLOW",
     "KIND_STEP",
     "REASON_FAILED",
+    "REASON_TOO_LONG",
     "REASON_UNREADABLE",
     "Acknowledgement",
     "CallRecord",
