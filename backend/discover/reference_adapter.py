@@ -12,6 +12,7 @@ What it reads (M2 change request section 5):
   records/control_paths.json {CW, HW, CS}: 6 each
   records/sources.json       the source records
   records/page_coverage.json 103 rows, of the 1A deck only
+  units/process_flow.json    NOT part of the loaded data: the person's edits of the flows (below)
 
 Choices [P], each shown in the view and never hidden:
 - The lane the file names as "Role Not Stated in Source" is not a named lane: a step in it gets
@@ -24,10 +25,16 @@ Choices [P], each shown in the view and never hidden:
 - The file's control paths list their steps as lines of text with a slide, not as step ids. The
   adapter does not guess a link: `link_control_path_steps` links only by exact equality of text
   and says so.
+- The edit overlay (M5b, DIS-14; the loaded units are never rewritten): a flow a person ADDED is a
+  stored `process_flow` unit (origin manual, `from_id`, `to_id`) read as a flow of kind `added`; a
+  derived flow a person REMOVED is a stored `process_flow` unit whose `removes` holds the derived
+  flow's key `<from>><to>`, and that flow is read with `removed` true. A person's control-point
+  answer on a step is read from the step's own `is_control` (the loaded file holds none).
 """
 
 from collections.abc import Mapping, Sequence
-from typing import Literal
+from dataclasses import replace
+from typing import Final, Literal
 
 from pydantic import JsonValue
 
@@ -59,6 +66,9 @@ REFERENCE_MAP_VERSION = "supplied"
 #: recorded name, so a renamed id would not change the reading.
 NOT_STATED_WORDS = "not stated"
 ARROW = ">"
+KIND_FLOW: Final = "process_flow"
+#: A removal overlay unit names the derived flow it removes as "<from step><this><to step>".
+FLOW_KEY_SEPARATOR: Final = ">"
 _MODES: dict[str, Literal["text", "vision"]] = {"text": "text", "vision": "vision"}
 
 
@@ -152,6 +162,7 @@ def _steps(units: Sequence[Unit], lanes: Sequence[LaneView]) -> tuple[StepView, 
         variant = _str(extra.get("variant"), "process_step.variant")
         lane = _str(extra.get("lane"), "process_step.lane")
         stage = _str(extra.get("stage"), "process_step.stage")
+        control = extra.get("is_control")  # only a person's answer is ever stored here
         steps.append(
             StepView(
                 id=unit.id,
@@ -165,7 +176,7 @@ def _steps(units: Sequence[Unit], lanes: Sequence[LaneView]) -> tuple[StepView, 
                 verification=unit.verification,
                 review=_review(unit),
                 unit_ids=None,  # the file cites no evidence unit for a step: Not recorded
-                is_control=None,  # the file holds no control flag on a step: Not recorded
+                is_control=control if isinstance(control, bool) else None,  # else Not recorded
                 source_id=unit.source_id,
                 location=unit.location,
                 mode=None,
@@ -197,6 +208,44 @@ def _flows(units: Sequence[Unit]) -> tuple[FlowView, ...]:
                     verification="proposed",
                 )
             )
+    return tuple(flows)
+
+
+def flow_key(from_id: str, to_id: str) -> str:
+    """The key a removal overlay unit carries to name the derived flow it removes."""
+    return f"{from_id}{FLOW_KEY_SEPARATOR}{to_id}"
+
+
+def _with_overlay(derived: Sequence[FlowView], overlay: Sequence[Unit]) -> tuple[FlowView, ...]:
+    """The derived flows with a person's removals marked and a person's added flows after them."""
+    removed = {
+        key for unit in overlay if isinstance(key := _extra(unit).get("removes"), str) and key
+    }
+    flows = [
+        replace(flow, removed=True) if flow_key(flow.from_id, flow.to_id) in removed else flow
+        for flow in derived
+    ]
+    for unit in overlay:
+        extra = _extra(unit)
+        from_id, to_id = extra.get("from_id"), extra.get("to_id")
+        if "removes" in extra or not isinstance(from_id, str) or not isinstance(to_id, str):
+            continue
+        variant = extra.get("variant")
+        flows.append(
+            FlowView(
+                from_id=from_id,
+                to_id=to_id,
+                kind="added",
+                removed=extra.get("removed") is True,
+                variant=variant if isinstance(variant, str) else None,
+                source_id=unit.source_id,
+                location=unit.location,
+                basis=unit.basis,
+                confidence=unit.confidence,
+                provenance=unit.provenance,
+                verification=unit.verification,
+            )
+        )
     return tuple(flows)
 
 
@@ -353,7 +402,7 @@ def read_reference_view(repository: Repository, initiative_id: str = INITIATIVE_
         stages=_stages(records),
         lanes=lanes,
         steps=steps,
-        flows=_flows(step_units),
+        flows=_with_overlay(_flows(step_units), repository.list_units(initiative_id, KIND_FLOW)),
         units=_unit_views(evidence),
         sources=_sources(records),
         recorded_handovers=_recorded_handovers(records, steps, control_paths),

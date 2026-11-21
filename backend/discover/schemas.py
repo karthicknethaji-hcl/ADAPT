@@ -10,7 +10,7 @@ them as written (M5 plan R1).
 
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, JsonValue
 
 from ai.runs import RunRecord
 
@@ -235,6 +235,21 @@ class StepOut(BaseModel):
     #: True when none of the step's units is placed on the map, None when its units are not
     #: recorded or the linking has not run.
     outside_the_map: bool | None
+    #: What the card needs (M5b). `rejected` is true for a step a person or a verifier rejected.
+    rejected: bool
+    #: True once a person edited the step (review `edited`).
+    edited: bool
+    #: The H number of the first handover from this step (restarting per variant), else None.
+    handover: str | None
+    #: The ids of the open items on this step (computed, never stored).
+    open_item_ids: list[str]
+    #: The words of the flags (spec 05 5.2), in a stable order. A flag is a word, not a colour.
+    flag_words: list[str]
+    #: The page number the step's source location names, else None.
+    page: int | None
+    #: The card's source line: "S1, page 6"; "Added by you, not in source" for an added step; a
+    #: control step starts "Control. ". "Not recorded" when the source is not recorded.
+    source_line: str
 
 
 class FlowOut(BaseModel):
@@ -361,3 +376,229 @@ class DiscoverState(BaseModel):
     run: RunRecord | None
     #: None until there is something to show: an analysed initiative, or the reference.
     findings: Findings | None
+
+
+# --- the edit side of the Process Map (M5b; spec 05 DIS-13 to DIS-18) -----------------------------
+
+StepReviewAction = Literal["accept", "reject", "restore", "reset"]
+NOT_NAMED: Final = "Not named in source"
+
+
+class StepReviewBody(BaseModel):
+    """Accept, Reject, Restore or Reset a step. `note` is kept for a Reject only."""
+
+    model_config = _STRICT
+
+    action: StepReviewAction
+    note: str | None = None
+
+
+class StepEditBody(BaseModel):
+    """Edit a step (DIS-16). A field left out is not changed; `lane` and `stage` set to null (or
+    "Not stated in source") say the source does not state it. The reason is required."""
+
+    model_config = _STRICT
+
+    label: str | None = None
+    lane: str | None = None
+    stage: str | None = None
+    control_point: bool | None = None
+    reason: str
+
+
+class CommentBody(BaseModel):
+    model_config = _STRICT
+
+    text: str
+
+
+class AddStepBody(BaseModel):
+    """Add a step the documents do not show (DIS-13). `lane` and `stage` are ids from the data's
+    lists; `variant` is needed only to place a step in the reference initiative when no step it is
+    connected to says which."""
+
+    model_config = _STRICT
+
+    label: str
+    lane: str | None = None
+    stage: str | None = None
+    comes_after: str | None = None
+    flows_into: str | None = None
+    reason: str
+    variant: str | None = None
+
+
+class FlowBody(BaseModel):
+    model_config = _STRICT
+
+    from_step: str
+    to_step: str
+
+
+class RemoveFlowBody(BaseModel):
+    model_config = _STRICT
+
+    from_step: str
+    to_step: str
+    reason: str | None = None
+
+
+class PageCheckBody(BaseModel):
+    model_config = _STRICT
+
+    confirm: bool
+
+
+class PageCheckResult(BaseModel):
+    """What "Mark This Page as Checked" counts, and whether it was applied. With confirm false only
+    the counts are returned and nothing changes."""
+
+    model_config = _OUT
+
+    #: Image-read units on the page that wait for a check: the ones a confirm marks.
+    units_affected: int
+    #: Units on the page a verifier rejected: they stay rejected.
+    units_rejected_on_page: int
+    applied: bool
+
+
+class HistoryOut(BaseModel):
+    model_config = _OUT
+
+    at: str
+    actor: str
+    action: str
+    note: str | None
+    review_before: str
+    review_after: str
+    before: dict[str, JsonValue] | None
+    after: dict[str, JsonValue] | None
+
+
+class CommentOut(BaseModel):
+    model_config = _OUT
+
+    at: str
+    actor: str
+    text: str
+
+
+class EvidenceOut(BaseModel):
+    """One piece of evidence behind a step. For a vision page `quote` is the transcription the quote
+    was found in, never proof about the image (A1). A reference step has no cited unit: `unit_id` is
+    None and the quote is the step's own recorded text."""
+
+    model_config = _OUT
+
+    unit_id: str | None
+    source_id: str
+    source_file: str | None
+    page: int | None
+    quote: str
+    line_index: int | None
+    #: A2: the text "relation read from a drawn arrow" is the screen's to show.
+    relation_from_arrow: bool
+    mode: Literal["text", "vision"] | None
+    verification: str
+
+
+class FlowChipOut(BaseModel):
+    """A step on the other end of a flow, as a chip. `backward` is true when the flow runs to an
+    earlier stage (R13: listed here, not drawn at first)."""
+
+    model_config = _OUT
+
+    step_id: str
+    label: str
+    kind: FlowKind
+    added_by_you: bool
+    backward: bool
+
+
+class ControlPointDetail(BaseModel):
+    """`value` is None when the control flag is not recorded. `set_by_person` is true when the value
+    is a person's Yes or No (R11); `reason` is the reason they gave."""
+
+    model_config = _OUT
+
+    value: bool | None
+    set_by_person: bool
+    reason: str | None
+    #: The names of the recorded control paths that list this step (the reference initiative).
+    path_names: list[str]
+
+
+class CheckOut(BaseModel):
+    """One check, built from what really ran. `ok` false is a warning or a failure; `text` says
+    which."""
+
+    model_config = _OUT
+
+    ok: bool
+    text: str
+
+
+class PageCheckState(BaseModel):
+    """An image-read page behind a step: how many units on it still wait for a check, and whether a
+    person has checked it."""
+
+    model_config = _OUT
+
+    source_id: str
+    page: int
+    units_to_check: int
+    checked: bool
+
+
+class StepDetails(BaseModel):
+    """Everything the Details panel shows for one step (spec 05 DIS-15 to DIS-18). A value that is
+    not recorded is None, or the words "Not recorded", and never 0 or an example."""
+
+    model_config = _OUT
+
+    id: str
+    label: str
+    lane: str
+    lane_id: str | None
+    stage: str
+    stage_id: str | None
+    #: "Not named in source" when the source names no variant.
+    variant: str
+    #: Stated, Inferred, "Added by You" or "Not recorded".
+    basis: str
+    confidence: str
+    #: None, or "rule" when the confidence is derived by a rule and not stated by the model.
+    confidence_source: Literal["rule"] | None
+    #: The wording of spec 05 5.2 for where the step comes from.
+    provenance_text: str
+    verification: str
+    review: ReviewState
+    #: Not Reviewed, Accepted, Edited, Rejected, or No Issues Found.
+    review_label: str
+    #: True when a verifier rejected the step: it can be neither accepted, edited nor restored.
+    rejected_by_check: bool
+    can_accept: bool
+    can_edit: bool
+    can_reject: bool
+    can_restore: bool
+    can_reset: bool
+    flags: list[str]
+    original_label: str | None
+    edit_reason: str | None
+    added_by_person: bool
+    added_reason: str | None
+    control_point: ControlPointDetail
+    evidence: list[EvidenceOut]
+    flow_from: list[FlowChipOut]
+    flow_to: list[FlowChipOut]
+    #: Every distinct path of the step's units, as "2 Approve / 2.1 Issue / 2.1.3 Sign".
+    capability_paths: list[str]
+    outside_the_map: bool | None
+    #: M6 builds Roles and RACI: None is "Not recorded".
+    roles: None
+    checks: list[CheckOut]
+    #: False when no check was recorded for this step (a reference step, an added step).
+    checks_recorded: bool
+    comments: list[CommentOut]
+    history: list[HistoryOut]
+    page_checks: list[PageCheckState]

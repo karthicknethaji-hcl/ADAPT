@@ -30,16 +30,16 @@ Small decisions taken here, each [P] (a proposal, not agreed):
 
 import logging
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
-from pydantic import JsonValue
-
 from ai.runs import RunRecord, RunService
 from ai.runs.models import ACTIVE_STATUSES
-from discover import derive
+from app.services import review
+from discover import derive, edit_flows, edit_steps, live_views, page_check, step_details
 from discover.analysis import DiscoverAnalysis
+from discover.edit_errors import EditConflict, NoSuchStep
 from discover.errors import (
     AllowListUnreadable,
     DiscoverError,
@@ -47,12 +47,19 @@ from discover.errors import (
 )
 from discover.guard import DEFAULT_ALLOW_LIST_PATH, LiveAiDecision, live_ai_decision
 from discover.ingest import DiscoverIngest
+from discover.map_context import (
+    MapContext,
+    load_live,
+    load_reference,
+    person_control_answers,
+)
 from discover.models import SourceCoverage, SourceRecord
 from discover.pdf_pages import render_page_png
 from discover.pipeline import PIPELINE_ID, REFUSED_ACTIVE, REFUSED_REFERENCE, StartRefused
 from discover.reference_adapter import link_control_path_steps, read_reference_view
 from discover.schemas import (
     PHASE_STEP_NAMES,
+    AddStepBody,
     BackwardFlowOut,
     BaselineView,
     ControlPointOut,
@@ -67,6 +74,7 @@ from discover.schemas import (
     NotSuppliedItem,
     OpenCounts,
     OpenItemOut,
+    PageCheckResult,
     PathOut,
     PhaseHeader,
     PhaseStepView,
@@ -74,7 +82,10 @@ from discover.schemas import (
     SourceItem,
     StageOut,
     StaleView,
+    StepDetails,
+    StepEditBody,
     StepOut,
+    StepReviewAction,
     StepState,
     Totals,
     UnreadSource,
@@ -94,18 +105,13 @@ from discover.views import (
     ControlPointView,
     DiscoverView,
     FlowView,
-    LaneView,
-    PlacementView,
-    ReviewState,
-    StageView,
-    StepView,
-    UnitMode,
     UnitView,
 )
+from frame.models import CapabilityNode
 from frame.store import MapStore
 from loaders.reference_manifest import PAGE_IMAGE_SOURCE
 from repository.clock import Clock, utc_now
-from repository.errors import RecordNotFound
+from repository.errors import RecordNotFound, RepositoryError
 from repository.interface import Repository
 from repository.models import InitiativeRecord, Unit
 
@@ -130,6 +136,10 @@ RUN_ACTIVE_REFUSES_SOURCES: Final = (
 )
 NOTHING_UNREAD: Final = "No page needs to be acknowledged. Nothing was changed."
 PROPOSED_WORDING: Final = "Proposed by the model, checked by script"
+RUN_ACTIVE_REFUSES_EDITS: Final = (
+    "An analysis is running, so the map cannot be changed now. Nothing was changed."
+)
+NO_MAP_YET: Final = "There is no process map to change yet. Nothing was changed."
 
 
 class DiscoverRefused(DiscoverError):
@@ -161,126 +171,6 @@ class PageImage:
     def __init__(self, data: bytes, media_type: str) -> None:
         self.data = data
         self.media_type = media_type
-
-
-# --- small helpers over stored units -------------------------------------------------------------
-
-
-def _text(extra: Mapping[str, JsonValue], key: str) -> str | None:
-    value = extra.get(key)
-    return value if isinstance(value, str) and value else None
-
-
-def _strings(extra: Mapping[str, JsonValue], key: str) -> tuple[str, ...] | None:
-    value = extra.get(key)
-    if not isinstance(value, list):
-        return None
-    return tuple(item for item in value if isinstance(item, str))
-
-
-def _extra(unit: Unit) -> Mapping[str, JsonValue]:
-    return unit.model_extra or {}
-
-
-def _placement(extra: Mapping[str, JsonValue]) -> PlacementView | None:
-    raw = extra.get("placement")
-    if not isinstance(raw, dict):
-        return None
-    l3 = raw.get("l3_id")
-    version = raw.get("map_version")
-    l4 = raw.get("l4_ids")
-    return PlacementView(
-        l3_id=l3 if isinstance(l3, str) and l3 else None,
-        l4_ids=tuple(item for item in l4 if isinstance(item, str)) if isinstance(l4, list) else (),
-        map_version=version if isinstance(version, str) else None,
-    )
-
-
-def _live_unit_views(evidence: Sequence[Unit]) -> dict[str, UnitView]:
-    views: dict[str, UnitView] = {}
-    for unit in evidence:
-        extra = _extra(unit)
-        mode = extra.get("mode")
-        views[unit.id] = UnitView(
-            id=unit.id,
-            source_id=unit.source_id,
-            location=unit.location,
-            mode="text" if mode == "text" else "vision" if mode == "vision" else None,
-            verification=unit.verification,
-            placement=_placement(extra),
-        )
-    return views
-
-
-def _step_mode(unit_ids: Sequence[str] | None, units: Mapping[str, UnitView]) -> UnitMode | None:
-    modes = {units[uid].mode for uid in unit_ids or () if uid in units}
-    modes.discard(None)
-    if not modes:
-        return None
-    if modes == {"text"}:
-        return "text"
-    if modes == {"vision"}:
-        return "vision"
-    return "mixed"
-
-
-def _review_of(unit: Unit) -> ReviewState:
-    """A step a verifier rejected is shown as rejected too (see the module note)."""
-    return "rejected" if unit.verification == "rejected" else unit.review
-
-
-def _live_steps(steps: Sequence[Unit], units: Mapping[str, UnitView]) -> tuple[StepView, ...]:
-    views: list[StepView] = []
-    for unit in steps:
-        extra = _extra(unit)
-        unit_ids = _strings(extra, "unit_ids")
-        control = extra.get("is_control")
-        views.append(
-            StepView(
-                id=unit.id,
-                label=unit.label,
-                lane_id=_text(extra, "lane_id"),
-                stage_id=_text(extra, "stage_id"),
-                variant=_text(extra, "variant"),
-                basis=unit.basis,
-                confidence=unit.confidence,
-                provenance=unit.provenance,
-                verification=unit.verification,
-                review=_review_of(unit),
-                unit_ids=unit_ids,
-                is_control=control if isinstance(control, bool) else None,
-                source_id=unit.source_id,
-                location=unit.location,
-                mode=_step_mode(unit_ids, units),
-                added_by_person=unit.origin == "manual",
-            )
-        )
-    return tuple(views)
-
-
-def _live_flows(flows: Sequence[Unit]) -> tuple[FlowView, ...]:
-    views: list[FlowView] = []
-    for unit in flows:
-        extra = _extra(unit)
-        from_id, to_id = _text(extra, "from_id"), _text(extra, "to_id")
-        if from_id is None or to_id is None:
-            continue
-        views.append(
-            FlowView(
-                from_id=from_id,
-                to_id=to_id,
-                kind="added" if _text(extra, "flow_kind") == "added" else "stated",
-                removed=extra.get("removed") is True,
-                variant=_text(extra, "variant"),
-                source_id=unit.source_id,
-                location=unit.location,
-                basis=unit.basis,
-                confidence=unit.confidence,
-                provenance=unit.provenance,
-                verification=unit.verification,
-            )
-        )
-    return tuple(views)
 
 
 # --- the start check ------------------------------------------------------------------------------
@@ -327,6 +217,7 @@ class DiscoverService:
             clock=clock,
             allow_list_path=allow_list_path,
         )
+        self._clock = clock
         self._lock = threading.RLock()
 
     # --- changing things ----------------------------------------------------------------------
@@ -410,6 +301,303 @@ class DiscoverService:
         except RecordNotFound:
             raise NoSuchPage from None
         return PageImage(data, REFERENCE_IMAGE_TYPE)
+
+    # --- editing the Process Map (M5b; spec 05 DIS-13 to DIS-18) ----------------------------------
+
+    def ensure_editable(self, initiative_id: str) -> None:
+        """The ONE place a write to the Process Map is allowed or refused. It allows everything now;
+        the approval of the baseline (a later slice) refuses here with a plain reason, and no route
+        or method below needs to change."""
+        return None
+
+    def _read_context(self, initiative_id: str, record: InitiativeRecord) -> MapContext:
+        if record.reference:
+            try:
+                return load_reference(self._repository, initiative_id)
+            except RecordNotFound as error:
+                if error.what == "initiative":
+                    raise
+                raise EditConflict(NO_MAP_YET) from None  # the reference data was not loaded
+        if "assembled" not in self._store.read_state(initiative_id).completed:
+            raise EditConflict(NO_MAP_YET)
+        return load_live(self._repository, self._store, initiative_id)
+
+    def _edit_context(self, initiative_id: str) -> MapContext:
+        """The map as stored, for a change. Raises RecordNotFound, EditConflict (no map yet, an
+        analysis is running) or whatever `ensure_editable` refuses with."""
+        record = self._repository.get_initiative(initiative_id)
+        self.ensure_editable(initiative_id)
+        if self._runs.has_active_run(initiative_id):
+            raise EditConflict(RUN_ACTIVE_REFUSES_EDITS)
+        return self._read_context(initiative_id, record)
+
+    def _commit(self, initiative_id: str, writes: Sequence[tuple[str, Sequence[Unit]]]) -> None:
+        """Keep every write or none: when one fails, those already kept are put back as they were
+        (the Frame service's pattern) and the error is raised. If putting back fails too, that is
+        logged here; the caller sees the first error."""
+        before = {kind: self._repository.list_units(initiative_id, kind) for kind, _ in writes}
+        done: list[str] = []
+        try:
+            for kind, units in writes:
+                self._repository.replace_units(initiative_id, kind, units)
+                done.append(kind)
+        except RepositoryError:
+            for kind in reversed(done):
+                try:
+                    self._repository.replace_units(initiative_id, kind, before[kind])
+                except RepositoryError as restore_error:
+                    logger.error(
+                        "A change to the map could not be taken back for %s (%s). The map may "
+                        "hold half of a change until the next successful one.",
+                        kind,
+                        type(restore_error).__name__,
+                    )
+            raise
+
+    @staticmethod
+    def _replaced(units: Sequence[Unit], new: Unit) -> list[Unit]:
+        return [new if unit.id == new.id else unit for unit in units]
+
+    def _control_points(self, ctx: MapContext) -> tuple[ControlPointView, ...]:
+        answers = person_control_answers(ctx.step_units)
+        if not ctx.reference:
+            return derive.control_points(ctx.steps, None, answers)
+        linked: dict[str, tuple[str, ...]] = {}
+        for variant in {path.variant for path in ctx.recorded_control_paths}:
+            paths = [p for p in ctx.recorded_control_paths if p.variant == variant]
+            linked.update(link_control_path_steps(paths, ctx.step_units))
+        names = {path.id: path.name for path in ctx.recorded_control_paths}
+        return derive.control_points(
+            ctx.steps, {names[pid]: found for pid, found in linked.items()}, answers
+        )
+
+    def _source_files(self, initiative_id: str, record: InitiativeRecord) -> dict[str, str | None]:
+        if record.reference:
+            return {
+                source.id: source.recorded_file
+                for source in read_reference_view(self._repository, initiative_id).sources
+            }
+        return {s.id: s.file_name for s in self._ingest.list_sources(initiative_id)}
+
+    def _details(self, initiative_id: str, ctx: MapContext, step_id: str) -> StepDetails:
+        unit, view = ctx.step_unit(step_id), ctx.step(step_id)
+        if unit is None or view is None:
+            raise NoSuchStep(step_id)
+        record = self._repository.get_initiative(initiative_id)
+        linked = (
+            not record.reference and "linked" in self._store.read_state(initiative_id).completed
+        )
+        open_ids = [
+            item.id
+            for item in derive.computed_open_items(
+                None,
+                None,
+                ctx.steps if linked else None,
+                ctx.units if linked else None,
+            ).items
+            if item.step_id == step_id
+        ]
+        capability_map = self._maps.read_map(initiative_id)
+        nodes: dict[str, CapabilityNode] = (
+            {node.id: node for node in capability_map.nodes} if capability_map else {}
+        )
+        paths = [
+            point.path_names for point in self._control_points(ctx) if point.step_id == step_id
+        ]
+        return step_details.build_details(
+            unit=unit,
+            view=view,
+            ctx=ctx,
+            files=self._source_files(initiative_id, record),
+            nodes=nodes,
+            open_item_ids=open_ids,
+            linked=linked,
+            control_path_names=paths[0] if paths else (),
+        )
+
+    def step_details(self, initiative_id: str, step_id: str) -> StepDetails:
+        """The Details of one step (DIS-15 to DIS-18). Raises NoSuchStep. Reads only."""
+        record = self._repository.get_initiative(initiative_id)
+        return self._details(initiative_id, self._read_context(initiative_id, record), step_id)
+
+    def _changed_step(
+        self, initiative_id: str, step_id: str, change: Callable[[Unit], Unit]
+    ) -> StepDetails:
+        """Apply a change to one step under the file's lock and return its Details."""
+        self._repository.update_unit(initiative_id, KIND_STEP, step_id, change)
+        return self._details(initiative_id, self._edit_context(initiative_id), step_id)
+
+    def review_step(
+        self, initiative_id: str, step_id: str, action: StepReviewAction, note: str | None
+    ) -> StepDetails:
+        """Accept, Reject, Restore or Reset a step (DIS-16, FND-11) by the review module's rules.
+        Reset also withdraws the page checks of the units the step cites that a person made."""
+        with self._lock:
+            ctx = self._edit_context(initiative_id)
+            unit = ctx.step_unit(step_id)
+            if unit is None:
+                raise NoSuchStep(step_id)
+            if action == "reset":
+                self._reset_step(initiative_id, ctx, unit)
+                return self._details(initiative_id, self._edit_context(initiative_id), step_id)
+            return self._changed_step(
+                initiative_id,
+                step_id,
+                lambda current: edit_steps.apply_review(current, action, note, self._clock),
+            )
+
+    def _reset_step(self, initiative_id: str, ctx: MapContext, unit: Unit) -> None:
+        cited = live_views.strings(live_views.extra_of(unit), "unit_ids") or ()
+        by_id = {item.id: item for item in ctx.evidence}
+        checked = page_check.checked_cited_ids(by_id, cited)
+        if not checked:
+            self._repository.update_unit(
+                initiative_id,
+                KIND_STEP,
+                unit.id,
+                lambda current: edit_steps.apply_review(current, "reset", None, self._clock),
+            )
+            return
+        # The step's own review is reset only if it has one; the page checks are withdrawn either
+        # way, in the same commit, so a failure leaves both as they were.
+        step = (
+            unit
+            if unit.review == "not_reviewed"
+            else edit_steps.apply_review(unit, "reset", None, self._clock)
+        )
+        evidence = page_check.withdraw_for_step(ctx.evidence, checked, unit.id, self._clock)
+        self._commit(
+            initiative_id,
+            [
+                (KIND_STEP, self._replaced(ctx.step_units, step)),
+                (KIND_EVIDENCE, evidence),
+            ],
+        )
+
+    def edit_step(self, initiative_id: str, step_id: str, body: StepEditBody) -> StepDetails:
+        """Edit a step's description, role, stage or control point (DIS-16, V10). The reason is
+        required and the original values stay in the history."""
+        with self._lock:
+            ctx = self._edit_context(initiative_id)
+            unit = ctx.step_unit(step_id)
+            if unit is None:
+                raise NoSuchStep(step_id)
+            edit_steps.require_reason(body.reason)
+            given = frozenset(body.model_fields_set - {"reason"})
+            changes = edit_steps.edit_changes(
+                ctx,
+                unit,
+                label=body.label,
+                lane=body.lane,
+                stage=body.stage,
+                control_point=body.control_point,
+                given=given,
+            )
+            return self._changed_step(
+                initiative_id,
+                step_id,
+                lambda current: edit_steps.apply_edit(current, changes, body.reason, self._clock),
+            )
+
+    def comment_step(self, initiative_id: str, step_id: str, text: str) -> StepDetails:
+        """Add a comment to a step (DIS-18). It is a history entry; nothing else changes."""
+        with self._lock:
+            ctx = self._edit_context(initiative_id)
+            if ctx.step_unit(step_id) is None:
+                raise NoSuchStep(step_id)
+            return self._changed_step(
+                initiative_id,
+                step_id,
+                lambda current: edit_steps.apply_comment(current, text, self._clock),
+            )
+
+    def add_step(self, initiative_id: str, body: AddStepBody) -> StepDetails:
+        """Add a step the documents do not show, with its connections or nothing (DIS-13)."""
+        with self._lock:
+            ctx = self._edit_context(initiative_id)
+            planned = edit_steps.plan_add_step(
+                ctx,
+                label=body.label,
+                lane=body.lane,
+                stage=body.stage,
+                comes_after=body.comes_after,
+                flows_into=body.flows_into,
+                reason=body.reason,
+                variant=body.variant,
+                at=self._clock(),
+            )
+            writes: list[tuple[str, Sequence[Unit]]] = [
+                (KIND_STEP, [*ctx.step_units, planned.step])
+            ]
+            if planned.flows:
+                writes.append((KIND_FLOW, [*ctx.flow_units, *planned.flows]))
+            self._commit(initiative_id, writes)
+            return self._details(initiative_id, self._edit_context(initiative_id), planned.step.id)
+
+    def _flows_of(self, initiative_id: str) -> list[FlowOut]:
+        return [_flow_out(flow) for flow in self._edit_context(initiative_id).flows]
+
+    def connect_steps(self, initiative_id: str, from_step: str, to_step: str) -> list[FlowOut]:
+        """Connect two steps (DIS-14): a flow the person added, left to right."""
+        with self._lock:
+            ctx = self._edit_context(initiative_id)
+            flows = edit_flows.add_flow(ctx, from_step, to_step, at=self._clock())
+            self._commit(initiative_id, [(KIND_FLOW, flows)])
+            return self._flows_of(initiative_id)
+
+    def disconnect_steps(
+        self, initiative_id: str, from_step: str, to_step: str, reason: str | None
+    ) -> list[FlowOut]:
+        """Remove the flow between two steps (DIS-14). A flow the documents show needs a reason."""
+        with self._lock:
+            ctx = self._edit_context(initiative_id)
+            try:
+                flows = edit_flows.remove_flow(ctx, from_step, to_step, reason, at=self._clock())
+            except review.ReviewRuleViolation as error:
+                raise EditConflict(str(error)) from None
+            self._commit(initiative_id, [(KIND_FLOW, flows)])
+            return self._flows_of(initiative_id)
+
+    def check_page(
+        self, initiative_id: str, source_id: str, page: int, *, confirm: bool
+    ) -> PageCheckResult:
+        """Mark This Page as Checked (R2, V8). With `confirm` false it only counts. Raises
+        NoSuchSource or NoSuchPage."""
+        record = self._repository.get_initiative(initiative_id)
+        self._known_page(initiative_id, record, source_id, page)
+        with self._lock:
+            evidence = self._repository.list_units(initiative_id, KIND_EVIDENCE)
+            count = page_check.count_page(evidence, source_id, page)
+            waiting = len(count.waiting)
+            if not confirm:
+                return PageCheckResult(
+                    units_affected=waiting, units_rejected_on_page=count.rejected, applied=False
+                )
+            self.ensure_editable(initiative_id)
+            if self._runs.has_active_run(initiative_id):
+                raise EditConflict(RUN_ACTIVE_REFUSES_EDITS)
+            if not waiting:
+                return PageCheckResult(
+                    units_affected=0, units_rejected_on_page=count.rejected, applied=False
+                )
+            marked = page_check.apply_page_check(evidence, source_id, page, self._clock)
+            self._commit(initiative_id, [(KIND_EVIDENCE, marked)])
+            return PageCheckResult(
+                units_affected=waiting, units_rejected_on_page=count.rejected, applied=True
+            )
+
+    def _known_page(
+        self, initiative_id: str, record: InitiativeRecord, source_id: str, page: int
+    ) -> None:
+        if page < 1:
+            raise NoSuchPage
+        if record.reference:
+            known = {s.id for s in read_reference_view(self._repository, initiative_id).sources}
+            if source_id not in known:
+                raise NoSuchSource(source_id)
+            return
+        if page > self._ingest.get_source(initiative_id, source_id).pages:
+            raise NoSuchPage
 
     # --- reading the state --------------------------------------------------------------------
 
@@ -590,22 +778,9 @@ class DiscoverService:
     ) -> tuple[Findings, list[str | None]]:
         """The process map the analysis stored, in the shape the reference initiative also has, and
         the map version of each placement (R9)."""
-        stages_file = self._store.read_stages(initiative_id)
-        lanes_file = self._store.read_lanes(initiative_id)
-        stages = tuple(
-            StageView(stage.id, stage.name)
-            for stage in (stages_file.stages if stages_file else [])
-            if stage.verification == "verified"
-        )
-        lanes = tuple(
-            LaneView(lane.id, lane.name, lane.variant)
-            for lane in (lanes_file.lanes if lanes_file else [])
-            if lane.verification == "verified"
-        )
-        evidence = self._repository.list_units(initiative_id, KIND_EVIDENCE)
-        units = _live_unit_views(evidence)
-        steps = _live_steps(self._repository.list_units(initiative_id, KIND_STEP), units)
-        flows = _live_flows(self._repository.list_units(initiative_id, KIND_FLOW))
+        ctx = load_live(self._repository, self._store, initiative_id)
+        units = dict(ctx.units)
+        steps = ctx.steps
         linked = "linked" in stored.completed
         inventory = {
             source.id: self._ingest.list_pages(initiative_id, source.id)
@@ -619,10 +794,10 @@ class DiscoverService:
             units if linked else None,
         )
         view = DiscoverView(
-            stages=stages,
-            lanes=lanes,
+            stages=ctx.stages,
+            lanes=ctx.lanes,
             steps=steps,
-            flows=flows,
+            flows=ctx.flows,
             units=tuple(units.values()),
             sources=(),
             recorded_handovers=(),
@@ -634,7 +809,7 @@ class DiscoverService:
             computed=computed,
             units=units,
             linked=linked,
-            control=derive.control_points(steps),
+            control=derive.control_points(steps, None, person_control_answers(ctx.step_units)),
         )
         placed = [u.placement.map_version for u in units.values() if u.placement is not None]
         return findings, placed
@@ -724,20 +899,22 @@ class DiscoverService:
             computed=computed,
             units=units,
             linked=False,
-            control=derive.control_points(view.steps, by_name),
+            control=derive.control_points(
+                view.steps, by_name, person_control_answers(tuple(step_units))
+            ),
         )
 
     def _reference_not_supplied(self, initiative_id: str) -> list[NotSuppliedItem]:
         found: list[NotSuppliedItem] = []
         for unit in self._repository.list_units(initiative_id, "open_item"):
-            extra = _extra(unit)
+            extra = live_views.extra_of(unit)
             if extra.get("open_type") != "Not Supplied":
                 continue
             found.append(
                 NotSuppliedItem(
                     id=unit.id,
                     name=unit.label,
-                    disposition=_text(extra, "disposition"),
+                    disposition=live_views.text(extra, "disposition"),
                     disposition_is_proposal=False,
                     provenance=unit.provenance,
                     provenance_wording=unit.provenance,
@@ -795,6 +972,22 @@ def _unread_view(unread: Mapping[str, Sequence[int]], stored: StoredState) -> Un
     )
 
 
+def _flow_out(f: FlowView) -> FlowOut:
+    return FlowOut(
+        from_id=f.from_id,
+        to_id=f.to_id,
+        kind=f.kind,
+        removed=f.removed,
+        variant=f.variant,
+        source_id=f.source_id,
+        location=f.location,
+        basis=f.basis,
+        confidence=f.confidence,
+        provenance=f.provenance,
+        verification=f.verification,
+    )
+
+
 def _findings(
     view: DiscoverView,
     *,
@@ -806,10 +999,14 @@ def _findings(
     """The read model of the Process Map from a view: handovers by the R3 rule, control points,
     flags, the Needs Review count and the computed counts, all from `derive.py`."""
     handover = derive.compute_handovers(view.steps, view.flows, view.stages, view.lanes)
+    control_ids = {point.step_id for point in control}
     open_of_step: dict[str, list[str]] = {}
     for item in computed.items:
         if item.step_id is not None:
             open_of_step.setdefault(item.step_id, []).append(item.id)
+    first_handover: dict[str, str] = {}
+    for h in handover.handovers:
+        first_handover.setdefault(h.from_step, h.id)
     steps: list[StepOut] = []
     needing = 0
     for step in view.steps:
@@ -851,6 +1048,15 @@ def _findings(
                     else None
                 ),
                 outside_the_map=derive.is_outside_the_map(step.unit_ids, units) if known else None,
+                rejected=step.review == "rejected",
+                edited=step.review == "edited",
+                handover=first_handover.get(step.id),
+                open_item_ids=list(mine),
+                flag_words=step_details.flag_words(flags, mine),
+                page=page_check.page_number(step.location),
+                source_line=step_details.source_line(
+                    step, control=step.id in control_ids and step.review != "rejected"
+                ),
             )
         )
     variants = list(dict.fromkeys(step.variant for step in view.steps if step.variant))
@@ -862,22 +1068,7 @@ def _findings(
         ],
         variants=variants,
         steps=steps,
-        flows=[
-            FlowOut(
-                from_id=f.from_id,
-                to_id=f.to_id,
-                kind=f.kind,
-                removed=f.removed,
-                variant=f.variant,
-                source_id=f.source_id,
-                location=f.location,
-                basis=f.basis,
-                confidence=f.confidence,
-                provenance=f.provenance,
-                verification=f.verification,
-            )
-            for f in view.flows
-        ],
+        flows=[_flow_out(f) for f in view.flows],
         handovers=[
             HandoverOut(
                 id=h.id,
