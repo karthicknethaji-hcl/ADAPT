@@ -436,12 +436,12 @@ def describe_proposal(ctx: MapContext, proposal: StoredProposal) -> tuple[str, s
 
 
 def _reasons(findings: Sequence[Finding], proposal_id: str) -> str:
-    """Why one change was not offered, as rules and ids: each finding's reason with the verifier
-    that made it, the first few, then a count of the rest."""
+    """Why one change was not offered: each finding's reason, the first few, then a count of the
+    rest. The name of the check is not shown (M5 end-to-end check, O1); the run record keeps it."""
     seen: dict[str, None] = {}
     for finding in findings:
         if finding.unit_ref == proposal_id and finding.action == "reject":
-            seen[f"{finding.reason} ({finding.verifier})"] = None
+            seen[finding.reason] = None
     reasons = list(seen)
     first = reasons[:REASONS_SHOWN]
     more = len(reasons) - len(first)
@@ -614,11 +614,22 @@ def build_refine_pipeline(
         wording_failed = any(f.unit_ref in ("message", "needs_clarification") for f in findings)
         if wording_failed:
             question = None  # a question that failed the check is not offered either
-        shown = WORDING_FAILED if wording_failed else question or reply.message
-        text = "\n\n".join([shown, *lines])
+        # Every proposal refused: the model's "I've proposed ..." is not shown, only the refusal
+        # (M5 end-to-end check, O2). Its words stay on the run record. A question it asked stays.
+        all_refused = bool(ids) and not kept
+        if all_refused:
+            shown = None if wording_failed else question
+        else:
+            shown = WORDING_FAILED if wording_failed else question or reply.message
+        text = "\n\n".join([part for part in (shown, *lines) if part])
         result: dict[str, JsonValue] = {
             "offered": [{"id": p.id, "op": p.op, "title": p.title} for p in kept],
             "not_offered": len(ids) - len(kept),
+            **(
+                {"model_message": reply.message}
+                if all_refused and not wording_failed and reply.message
+                else {}
+            ),
             "failed_asks": [
                 {"call": a.call, "rule": a.rule, "detail": a.detail} for a in work.failed_asks
             ],

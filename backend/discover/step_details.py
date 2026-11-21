@@ -108,6 +108,207 @@ def review_label(view: StepView, flags: derive.ReviewFlags) -> str:
     return "Not Reviewed" if flags.flagged else "No Issues Found"
 
 
+# --- the plain words of the checks ----------------------------------------------------------------
+
+#: The one place a verifier's name becomes a sentence a consultant understands (M5 end-to-end
+#: check, O1). Each entry is (the sentence when the check rejected the item, the sentence when it
+#: asked for a review). It says what was checked and the result; a warning says what to do. A name
+#: that is not here reads as `UNKNOWN_CHECK_WORDS`, never as the name. [P] The wording is a
+#: proposal for Nethaji.
+CHECK_WORDS: dict[str, tuple[str, str]] = {
+    "schema_valid": (
+        "The model's answer did not have the form the product requires, so it was not used.",
+        "The model's answer had an unexpected form. Look at it before relying on it.",
+    ),
+    "quote_ok": (
+        "The quoted text was not found on the cited page, or a quoted part was too short to "
+        "prove it.",
+        "A quoted part could not be matched to the page. Compare the quote with the page.",
+    ),
+    "words_ok": (
+        "The words of the quote do not all appear on the cited page.",
+        "Some words of the quote do not appear on the cited page. Compare it with the page.",
+    ),
+    "location_ok": (
+        "The quote was not on the page the unit cites.",
+        "The quote may not be on the page the unit cites. Open the page and look.",
+    ),
+    "id_resolves": (
+        "The item refers to a record that does not exist.",
+        "The item refers to a record that could not be found. Check what it points to.",
+    ),
+    "units_are_as_is_sources_only": (
+        "The step cites a source that is not an As-Is source, so it cannot show today's practice.",
+        "The step cites a source that is not an As-Is source. Check that it describes today's "
+        "practice.",
+    ),
+    "label_is_substring_of_cited_unit": (
+        "The step's description is not made of exact words from the quoted source text.",
+        "The step's description leaves out a negation, a condition or a number that the source "
+        "states. Compare it with the quote and edit it if the meaning changed.",
+    ),
+    "cut_keeps_negation": (
+        "The step's description drops a negation that the source states.",
+        'The step\'s description may drop a negation (for example a "not") that the source '
+        "states. Compare it with the quote.",
+    ),
+    "lane_in_list": (
+        "The role the step names is not one of the roles found in the sources.",
+        "The role the step names is not one of the roles found in the sources. Check the role.",
+    ),
+    "stage_in_list": (
+        "The stage the step names is not one of the stages found in the sources.",
+        "The stage the step names is not one of the stages found in the sources. Check the stage.",
+    ),
+    "floated_has_no_order": (
+        "The step was set aside as unplaced but also says what it follows, or gives no reason.",
+        "The step's place in the order is disputed. Decide where it belongs.",
+    ),
+    "order_source_present": (
+        "The order the step claims is not backed by a line that exists in the sources.",
+        "The line cited for the order has no sequence word, numbering or connector, so it may "
+        "not state an order. Check that the step really comes after the step before it.",
+    ),
+    "order_has_no_cycle": (
+        "The steps follow each other in a loop.",
+        "Some steps follow each other in a loop. Check the order.",
+    ),
+    "control_unit_cites_control_word": (
+        "The control point is not backed by a line that states a control.",
+        "The step is marked as a control point, but the line cited for it has no control word "
+        "(such as check, approval or signature). Check that it really is a control.",
+    ),
+    "low_if_only_unchecked_vision": (
+        "The step rests only on text read from an image that no person has checked, so its "
+        "confidence should have been Low and the model said otherwise.",
+        "The step rests only on text read from an image that no person has checked. Mark the "
+        "page as checked once you have compared it with the image.",
+    ),
+    "mode_matches_page": (
+        "The way the text was read does not match the kind of page it was read from.",
+        "The way the text was read does not match the kind of page. Open the page and look.",
+    ),
+    "temp_ids_unique": (
+        "The model gave two items the same working number, so the answer was not used.",
+        "Two items had the same working number. Check both.",
+    ),
+    "unit_id_page_matches_location": (
+        "The record's number names a different page from the one it cites.",
+        "The record's number names a different page from the one it cites. Check the page.",
+    ),
+    "status_forced_to_vision_spot_check_pending_by_code": (
+        "A text read from an image was not marked as waiting for a page check.",
+        "A text read from an image is waiting for a page check. Open the page and compare.",
+    ),
+    "scope_scan_if_profile_sets_terms": (
+        "The text holds a term this engagement excludes.",
+        "The text holds a term this engagement excludes. Read it and decide.",
+    ),
+    "variant_appears_in_page_heading": (
+        "The variant named for the item does not appear on its page.",
+        "The variant named for the item does not appear on its page. Check the variant.",
+    ),
+    "subject_appears_in_page_text": (
+        "The role named for the item does not appear on its page.",
+        "The role named for the item does not appear on its page. Check the role.",
+    ),
+    "coverage_pages_accounted": (
+        "A page was neither used nor listed as not read.",
+        "A page was neither used nor listed as not read. Check the page list.",
+    ),
+    "lane_name_is_substring_of_a_cited_unit": (
+        "The role name is not written in the source lines cited for it.",
+        "The role name is not written in the source lines cited for it. Check the role.",
+    ),
+    "stage_source_wording_is_substring_of_a_cited_unit": (
+        "The stage name, said to be the source's own wording, is not written in the lines cited.",
+        "The stage name is said to be the source's own wording but is not written in the lines "
+        "cited. Check the stage.",
+    ),
+    "stated_matches_source_wording": (
+        "The stage is marked as stated in the source, but its name is not the source's wording.",
+        "The stage is marked as stated in the source but its name may not be the source's "
+        "wording. Check it.",
+    ),
+    "one_parent": (
+        "The item was placed under more than one capability.",
+        "The item was placed under more than one capability. Check the placement.",
+    ),
+    "units_accounted": (
+        "A source line was left out or placed twice when the steps were linked to capabilities.",
+        "A source line was left out or placed twice when linking to capabilities. Check the links.",
+    ),
+    "l4_requires_l3": (
+        "The item was placed on a lowest-level capability with no capability above it.",
+        "The item was placed on a capability with no capability above it. Check the placement.",
+    ),
+    "two_distinct_units": (
+        "The difference cites one source line twice instead of two different lines.",
+        "The difference cites one source line twice. Check that two sources really differ.",
+    ),
+    "not_supplied_is_not_a_source": (
+        "A document said to be missing is in fact among the supplied sources.",
+        "A document said to be missing may be among the supplied sources. Check the sources.",
+    ),
+    "name_appears_in_cited_unit": (
+        "The name the model gave does not appear in the source lines cited.",
+        "The name the model gave does not appear in the source lines cited. Check the name.",
+    ),
+    "precedence_matches_table": (
+        "Which source takes precedence disagrees with the order recorded for the sources.",
+        "Which source takes precedence may disagree with the order recorded for the sources. "
+        "Check it.",
+    ),
+    "precedence_inputs_present": (
+        "A precedence was given although none was provided for the sources.",
+        "A precedence was given although none was provided for the sources. Ignore it.",
+    ),
+    "targets_within_scope": (
+        "The change touches something outside what you selected.",
+        "The change touches something outside what you selected. Check the scope.",
+    ),
+    "label_unchanged": (
+        "The change would alter a step's description, which is the source's own words.",
+        "The change would alter a step's description. Check the step.",
+    ),
+    "evidence_unit_exists_if_present": (
+        "The change cites a source line that does not exist or is not an As-Is source.",
+        "The change cites a source line that could not be found. Check the citation.",
+    ),
+    "op_fields_consistent": (
+        "The proposed change is missing details it needs, or carries details it should not.",
+        "The proposed change is incomplete. Check it before applying.",
+    ),
+    "flow_runs_left_to_right": (
+        "The flow would run from a later stage back to an earlier one.",
+        "The flow would run from a later stage back to an earlier one. Check the order.",
+    ),
+    "refine_add_step_is_cited": (
+        "An added step must cite an existing As-Is source line, and this one does not.",
+        "The added step's citation could not be matched. Check it.",
+    ),
+    "forbidden_terms_absent": (
+        "The text holds a term the product excludes.",
+        "The text holds a term the product excludes. Read it and decide.",
+    ),
+    "map_rules": (
+        "The change breaks a rule of the Process Map.",
+        "The change may break a rule of the Process Map. Check it.",
+    ),
+}
+
+UNKNOWN_CHECK_WORDS: tuple[str, str] = (
+    "A check did not pass. The run record has the details.",
+    "A check asked for a review. The run record has the details.",
+)
+
+
+def check_sentence(verifier: str, *, rejected: bool) -> str:
+    """The plain sentence for a verifier's finding: what was checked and the result."""
+    failed, review = CHECK_WORDS.get(verifier, UNKNOWN_CHECK_WORDS)
+    return failed if rejected else review
+
+
 # --- history --------------------------------------------------------------------------------------
 
 
@@ -261,9 +462,12 @@ def _checks(unit: Unit, view: StepView, ctx: MapContext) -> list[CheckOut]:
 
 
 def _flag_text(flag: Mapping[str, object]) -> str:
-    verifier, reason = flag.get("verifier"), flag.get("reason")
-    parts = [part for part in (verifier, reason) if isinstance(part, str) and part]
-    return ": ".join(parts) if parts else "a check"
+    """A flag in plain words (M5 end-to-end check, O1): the sentence for its verifier, never the
+    verifier's own name and never its raw reason, which names internal rules and ids."""
+    verifier = flag.get("verifier")
+    return check_sentence(
+        verifier if isinstance(verifier, str) else "", rejected=flag.get("kind") == "rejected"
+    )
 
 
 def _page_checks(view: StepView, ctx: MapContext) -> list[PageCheckState]:
@@ -397,10 +601,13 @@ def build_details(
 
 
 __all__ = [
+    "CHECK_WORDS",
     "NOT_IN_SOURCE",
+    "UNKNOWN_CHECK_WORDS",
     "basis_word",
     "build_details",
     "capability_path_text",
+    "check_sentence",
     "flag_words",
     "original_label",
     "provenance_text",

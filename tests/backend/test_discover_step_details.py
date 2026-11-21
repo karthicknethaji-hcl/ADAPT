@@ -4,12 +4,16 @@ confidence, provenance, capability, flow from and to, checks), DIS-18 (comments)
 gave), S-F4 (every unit shows its six fields) and A2 (a relation read from a drawn arrow).
 Everything is synthetic."""
 
+import json
+import re
 from pathlib import Path
 
 import pytest
 from pydantic import JsonValue
 
+from ai.verifier_registry import BUILT
 from discover.schemas import AddStepBody, StepEditBody
+from discover.step_details import CHECK_WORDS, UNKNOWN_CHECK_WORDS, check_sentence
 from frame.models import CapabilityMap
 from frame.store import MapStore
 from repository.models import Unit
@@ -160,7 +164,9 @@ def test_DIS15_a_step_a_verifier_rejected_lists_what_failed_and_offers_no_accept
     )
     details = rig.service.step_details(rig.id, "ST-04")
     assert details.checks[0].ok is False
-    assert details.checks[0].text == "Failed a check: stage_in_list: The stage is unknown"
+    assert details.checks[0].text == (
+        "Failed a check: The stage the step names is not one of the stages found in the sources."
+    )
     assert details.flags == []  # a rejected step is never flagged
 
 
@@ -200,3 +206,85 @@ def test_DIS15_a_reference_step_shows_nothing_made_up_and_its_flows_from_the_der
     )
     unrecorded = rig.service.step_details(ref, "CW-02")
     assert unrecorded.provenance_text == "Not recorded" and unrecorded.basis == "Not recorded"
+
+
+# --- O1: the check lines are plain words ----------------------------------------------------------
+
+ROOT = Path(__file__).resolve().parents[2]
+SIX_DISCOVER_PROMPTS = (
+    "p02.transcribe_page",
+    "p03.extract_evidence_units",
+    "p03.propose_stages_and_lanes",
+    "p03.extract_steps",
+    "p06.map_units_to_capabilities",
+    "p07.derive_open_items",
+    "p12.refine_process",
+)
+INTERNAL_NAME = re.compile(r"[A-Za-z]+(?:_[A-Za-z0-9]+)+")
+
+
+def test_DIS15_every_verifier_the_discover_prompts_name_has_a_plain_sentence_for_both_results() -> (
+    None
+):
+    named: set[str] = set()
+    for prompt in SIX_DISCOVER_PROMPTS:
+        meta = json.loads((ROOT / "prompts" / prompt / "v1" / "meta.json").read_text("utf-8"))
+        named.update(meta["verifiers"])
+    # The verifiers the Discover code itself reports under (they are in the registry's built list).
+    discover_files = [
+        path
+        for path in (ROOT / "backend" / "ai" / "verifiers").glob("*.py")
+        if path.name.startswith("discover_")
+        or path.name in {"steps.py", "text.py", "coverage.py", "terms.py", "schema.py"}
+    ]
+    used = {
+        name
+        for path in discover_files
+        for name in re.findall(r'"([a-z][a-z0-9_]+)"', path.read_text("utf-8"))
+        if name in BUILT
+    }
+    missing = sorted((named | used) - set(CHECK_WORDS))
+    assert missing == []
+    for name, sentences in CHECK_WORDS.items():
+        assert len(sentences) == 2 and all(sentences), name
+        assert not any(INTERNAL_NAME.search(sentence) for sentence in sentences), name
+        assert check_sentence(name, rejected=True) == sentences[0]
+        assert check_sentence(name, rejected=False) == sentences[1]
+
+
+def test_DIS15_a_check_line_never_carries_a_verifier_name_a_reason_or_an_unknown_name(
+    rig: Rig,
+) -> None:
+    update(
+        rig,
+        "process_step",
+        "ST-04",
+        flags=[
+            {
+                "kind": "rejected",
+                "verifier": "low_if_only_unchecked_vision",
+                "reason": "the step rests only on image-read units; EU-S1-001-01 not Low",
+            },
+            {"kind": "rejected", "verifier": "a_check_nobody_described", "reason": "x_y"},
+        ],
+    )
+    texts = [c.text for c in rig.service.step_details(rig.id, "ST-04").checks]
+    assert texts[0].startswith("Failed a check: The step rests only on text read from an image")
+    assert texts[1] == f"Failed a check: {UNKNOWN_CHECK_WORDS[0]}"
+    assert not any(INTERNAL_NAME.search(text) for text in texts)
+
+
+def test_DIS15_a_review_flag_reads_as_what_to_do_not_as_a_check_name(rig: Rig) -> None:
+    update(
+        rig,
+        "process_step",
+        "ST-01",
+        flags=[{"kind": "needs_review", "verifier": "order_source_present", "reason": "r"}],
+    )
+    texts = [c.text for c in rig.service.step_details(rig.id, "ST-01").checks]
+    assert any(
+        t.startswith("Needs review: The line cited for the order has no sequence word")
+        and "Check that the step really comes after" in t
+        for t in texts
+    )
+    assert not any(INTERNAL_NAME.search(text) for text in texts)

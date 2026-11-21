@@ -136,7 +136,7 @@ def refused_reply(rig: RefineRig, proposal: dict[str, Any], *, ids: Any = "all")
     rig.ask("Do it.", ids)
     assert offered(rig) == []  # nothing was offered
     text = last_text(rig)
-    assert text.startswith("Trying.") and f"{NOT_OFFERED}: " in text
+    assert text.startswith(f"{NOT_OFFERED}: ") and "Trying." not in text  # O2
     return text
 
 
@@ -150,7 +150,9 @@ def test_AIS19_a_unit_that_is_not_among_the_supplied_units_is_not_offered(rig: R
             evidence_unit_id="EU-S1-009-99",
         ),
     )
-    assert "not among the supplied units" in text and "(evidence_unit_exists_if_present)" in text
+    assert (
+        "not among the supplied units" in text and "(evidence_unit_exists_if_present)" not in text
+    )
 
 
 def test_V2_under_the_v1_prompt_a_model_add_step_has_no_unit_and_is_rejected_not_repaired(
@@ -160,7 +162,7 @@ def test_V2_under_the_v1_prompt_a_model_add_step_has_no_unit_and_is_rejected_not
     step = {"label": "Finance is told of large loans", "lane": "Store keeper", "stage": "Approval"}
     text = refused_reply(rig, prop("add_step", new_step=step, reason="We also notify finance."))
     assert "must cite an existing As-Is evidence unit and cites none" in text
-    assert "(refine_add_step_is_cited)" in text
+    assert "(refine_add_step_is_cited)" not in text
     assert len(rig.repository.list_units(rig.id, "process_step")) == 5  # no step was added
 
 
@@ -194,12 +196,12 @@ def test_AIS19_a_flow_with_one_end_outside_the_scope_is_refused(rig: RefineRig) 
         ),
         ids=["ST-02"],  # ST-03 is not in scope
     )
-    assert "is outside the scope of this request" in text and "(targets_within_scope)" in text
+    assert "is outside the scope of this request" in text and "(targets_within_scope)" not in text
 
 
 def test_AIS19_a_step_that_does_not_exist_is_not_offered(rig: RefineRig) -> None:
     text = refused_reply(rig, prop("reject_step", step_id="ST-99", reason="Not supported."))
-    assert "ST-99" in text and "(id_resolves)" in text
+    assert "ST-99" in text and "(id_resolves)" not in text
 
 
 def test_AIS19_a_model_written_id_is_cut_in_a_reason(rig: RefineRig) -> None:
@@ -210,19 +212,19 @@ def test_AIS19_a_model_written_id_is_cut_in_a_reason(rig: RefineRig) -> None:
 
 def test_AIS19_a_lane_that_is_not_in_the_list_is_not_offered(rig: RefineRig) -> None:
     text = refused_reply(rig, prop("reassign_lane", step_id="ST-01", to_lane="Finance"))
-    assert "the lane is not in the lanes list" in text and "(lane_in_list)" in text
+    assert "the lane is not in the lanes list" in text and "(lane_in_list)" not in text
 
 
 def test_AIS19_not_stated_in_source_is_not_a_lane_to_move_a_step_to(rig: RefineRig) -> None:
     text = refused_reply(
         rig, prop("reassign_lane", step_id="ST-01", to_lane="Not stated in source")
     )
-    assert "(lane_in_list)" in text
+    assert "(lane_in_list)" not in text
 
 
 def test_AIS19_a_stage_that_is_not_in_the_list_is_not_offered(rig: RefineRig) -> None:
     text = refused_reply(rig, prop("reassign_stage", step_id="ST-01", to_stage="Dispatch"))
-    assert "the stage is not in the stages list" in text and "(stage_in_list)" in text
+    assert "the stage is not in the stages list" in text and "(stage_in_list)" not in text
 
 
 def test_AIS19_not_stated_in_source_is_not_a_stage_to_move_a_step_to(
@@ -231,7 +233,7 @@ def test_AIS19_not_stated_in_source_is_not_a_stage_to_move_a_step_to(
     text = refused_reply(
         rig, prop("reassign_stage", step_id="ST-01", to_stage="Not stated in source")
     )
-    assert "the stage is not in the stages list" in text and "(stage_in_list)" in text
+    assert "the stage is not in the stages list" in text and "(stage_in_list)" not in text
 
 
 def test_AIS19_a_stage_move_with_no_stage_is_refused(rig: RefineRig) -> None:
@@ -270,17 +272,19 @@ def test_AIS19_a_flow_that_runs_right_to_left_is_refused(rig: RefineRig) -> None
             evidence_unit_id="EU-S1-001-01",
         ),
     )
-    assert "from a later stage to an earlier one" in text and "(flow_runs_left_to_right)" in text
+    assert (
+        "from a later stage to an earlier one" in text and "(flow_runs_left_to_right)" not in text
+    )
 
 
 def test_AIS19_a_move_that_would_turn_a_flow_backward_is_refused(rig: RefineRig) -> None:
     text = refused_reply(rig, prop("reassign_stage", step_id="ST-02", to_stage="Return"))
-    assert "(flow_runs_left_to_right)" in text
+    assert "(flow_runs_left_to_right)" not in text
 
 
 def test_AIS19_a_proposal_missing_what_its_operation_needs_is_refused(rig: RefineRig) -> None:
     text = refused_reply(rig, prop("reassign_lane", to_lane="Store keeper"))
-    assert "reassign_lane needs step_id" in text and "(op_fields_consistent)" in text
+    assert "reassign_lane needs step_id" in text and "(op_fields_consistent)" not in text
 
 
 def test_AIS19_a_field_the_operation_must_leave_empty_is_refused(rig: RefineRig) -> None:
@@ -300,7 +304,9 @@ def test_AIS19_the_rules_of_a_flow_apply_in_a_dry_run(rig: RefineRig) -> None:
         ),
     )
     assert (
-        "already connected" in text and "(map_rules)" in text and "Nothing was changed" not in text
+        "already connected" in text
+        and "(map_rules)" not in text
+        and "Nothing was changed" not in text
     )
 
 
@@ -312,7 +318,7 @@ def test_AIS19_a_role_the_step_already_has_is_not_offered(rig: RefineRig) -> Non
 def test_AIS19_an_excluded_term_in_a_reason_rejects_the_proposal(rig: RefineRig) -> None:
     text = refused_reply(rig, move_lane(reason="Raises the maturity of the process."))
     assert "the excluded term “maturity” appears in the text" in text
-    assert "(forbidden_terms_absent)" in text
+    assert "(forbidden_terms_absent)" not in text
 
 
 def test_AIS19_one_failing_proposal_does_not_take_the_others_down(rig: RefineRig) -> None:
@@ -329,6 +335,45 @@ def test_AIS19_one_failing_proposal_does_not_take_the_others_down(rig: RefineRig
     text = last_text(rig)
     assert text.count(NOT_OFFERED) == 1
     assert [r.unit for r in run.rejections] and all(r.unit == "p-2" for r in run.rejections)
+
+
+def test_DIS38_when_every_proposal_is_refused_only_the_refusal_is_shown_and_the_model_text_is_kept(
+    rig: RefineRig,
+) -> None:
+    """M5 end-to-end check, O2: the chat said "I've proposed ..." and then "I could not offer"."""
+    rig.script(
+        reply(
+            "I have proposed a new step.",
+            [
+                prop(
+                    "add_step", new_step={"label": "x", "lane": "Store keeper", "stage": "Approval"}
+                )
+            ],
+        )
+    )
+    run = rig.ask("Add a step.")
+    text = last_text(rig)
+    assert text.startswith(NOT_OFFERED) and "I have proposed" not in text
+    result = rig.repository.read_run_file(rig.id, run.run_id, "result")
+    assert isinstance(result, dict) and result["model_message"] == "I have proposed a new step."
+
+
+def test_DIS38_a_partly_refused_reply_still_shows_the_models_message(rig: RefineRig) -> None:
+    rig.script(
+        reply(
+            "Two changes.",
+            [move_lane(), prop("reassign_lane", step_id="ST-99", to_lane="Store keeper")],
+        )
+    )
+    rig.ask("Do both.")
+    assert last_text(rig).startswith("Two changes.")
+
+
+def test_DIS38_a_refusal_names_the_reason_and_never_the_internal_check(rig: RefineRig) -> None:
+    text = refused_reply(rig, prop("reassign_lane", step_id="ST-01", to_lane="Nobody"))
+    assert "lane" in text and not any(
+        name in text for name in ("lane_in_list", "map_rules", "(forbidden_terms_absent)")
+    )
 
 
 def test_AIS19_an_excluded_term_in_the_models_message_is_not_shown_and_is_recorded_for_review(
