@@ -670,7 +670,7 @@ def test_S_F8_a_character_the_font_lacks_gets_a_visible_placeholder_and_a_notice
         assert lost not in everything
     assert "Reason \ufffd" in everything
     assert (
-        f"Characters not shown: 5 characters in this map are not in the PDF's font and appear as "
+        f"Characters not shown: 5 characters in this map cannot be drawn in this PDF and appear as "
         f"{PLACEHOLDER}. The Excel download has the full text." in texts[0]
     )
 
@@ -681,7 +681,7 @@ def test_S_F8_a_character_the_font_lacks_in_the_initiative_name_is_marked_in_the
     texts = page_texts(make(about_=about(initiative="Plant \u6f22")))
     assert all("Plant \ufffd" in text for text in texts)
     assert (
-        "Characters not shown: 1 character in this map is not in the PDF's font and appears as "
+        "Characters not shown: 1 character in this map cannot be drawn in this PDF and appears as "
         f"{PLACEHOLDER}." in texts[0]
     )
 

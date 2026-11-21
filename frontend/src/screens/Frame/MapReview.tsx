@@ -243,12 +243,10 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
   const retry = () => {
     const last = [...messages].reverse().find((message) => message.role === "user");
     if (last === undefined) return;
+    // The last request made here is the one that failed; after a reload there is none, and the
+    // scope now on screen is used.
     const sent = lastSent.current;
-    void send(
-      last.text,
-      sent !== null && sent.text === last.text ? sent.scopeIds : scopeIds,
-      false,
-    );
+    void send(last.text, sent !== null ? sent.scopeIds : scopeIds, false);
   };
 
   const cancelAsk = async () => {
@@ -274,10 +272,13 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
       toast.show({ message: done });
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : "Nothing was changed.");
+    }
+    try {
+      // Held until the screen shows the new state: until then Apply is still on it.
+      await onChanged();
     } finally {
       acting.current = false;
     }
-    await onChanged();
   };
 
   const header = phaseHeader(frame);
@@ -335,13 +336,7 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
                   failed={chat.failed}
                   onRetry={retry}
                   error={sendError}
-                  onApply={(id) =>
-                    void settle(
-                      applyProposal,
-                      id,
-                      "Applied. The change is logged and the items are marked Refined.",
-                    )
-                  }
+                  onApply={(id) => void settle(applyProposal, id, "Applied. The change is logged.")}
                   onDiscard={(id) =>
                     void settle(discardProposal, id, "Discarded. The map was not changed.")
                   }

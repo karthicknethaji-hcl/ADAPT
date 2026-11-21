@@ -95,6 +95,10 @@ _HYPOTHESIS: Final = (
     "From industry knowledge, not from the client's documents. Not validated.",
 )
 _SUPPLIED: Final = ("Supplied model, imported as given.", "Not validated.")
+_SUPPLIED_REFINED: Final = (
+    "Supplied model, with items added by Refine with AI.",
+    "The added items are from industry knowledge, not from the client's documents. Not validated.",
+)
 _NOT_VALIDATED: Final = "Not validated."
 
 _ID_WIDTH: Final = 40 * mm
@@ -125,7 +129,7 @@ _NEEDS_SHAPING: Final = (
     (0x202A, 0x202E),  # embedding and override controls
     (0x2066, 0x2069),  # isolates
     (0xFB1D, 0xFDFF),  # Hebrew and Arabic presentation forms
-    (0xFE70, 0xFEFF),  # Arabic presentation forms B
+    (0xFE70, 0xFEFE),  # Arabic presentation forms B (not U+FEFF, a harmless mark)
 )
 
 
@@ -231,17 +235,17 @@ def counts_line(counts: dict[int, int]) -> str:
 def _replaced_notice(count: int) -> str:
     """Page 1 says when a character was replaced, so a gap is never silent."""
     if count == 1:
-        subject = "1 character in this map is not in the PDF's font and appears"
+        subject = "1 character in this map cannot be drawn in this PDF and appears"
     else:
-        subject = f"{count} characters in this map are not in the PDF's font and appear"
+        subject = f"{count} characters in this map cannot be drawn in this PDF and appear"
     return f"{subject} as {PLACEHOLDER}. The Excel download has the full text."
 
 
-def _origin_sentence(note: str | None) -> tuple[str, str]:
+def _origin_sentence(note: str | None, live_items: bool = False) -> tuple[str, str]:
     if note == "Hypothesis":
         return _HYPOTHESIS
     if note == "Supplied":
-        return _SUPPLIED
+        return _SUPPLIED_REFINED if live_items else _SUPPLIED
     return ("", _NOT_VALIDATED)
 
 
@@ -251,8 +255,8 @@ def _band(about: ExportAbout, version: str, frozen_on: str, baseline: str) -> tu
     if about.state == "Hypothesis":
         return _HYPOTHESIS
     if about.state == "Supplied":
-        return _SUPPLIED
-    origin_lead, origin_rest = _origin_sentence(about.origin_note)
+        return _SUPPLIED_REFINED if about.live_items else _SUPPLIED
+    origin_lead, origin_rest = _origin_sentence(about.origin_note, about.live_items)
     origin = f"{origin_lead} {origin_rest}".strip()
     if about.state == "Baseline":
         if frozen_on:

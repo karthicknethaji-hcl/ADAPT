@@ -369,13 +369,40 @@ def test_F3_an_id_that_is_a_dot_segment_is_refused_because_an_address_cannot_car
     assert any("cannot be . or .." in problem for problem in problems.problems)
 
 
-def test_F2_the_saving_step_takes_the_service_lock_so_an_import_cannot_slip_between() -> None:
+class _SpyLock:
+    """An RLock that records which threads entered it."""
+
+    def __init__(self) -> None:
+        import threading
+
+        self._lock = threading.RLock()
+        self.threads: list[str] = []
+
+    def __enter__(self) -> _SpyLock:
+        self._lock.acquire()
+        import threading
+
+        self.threads.append(threading.current_thread().name)
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._lock.release()
+
+
+def test_F2_the_saving_step_takes_the_service_lock_so_an_import_cannot_slip_between(
+    tmp_path: Path,
+) -> None:
     import threading
 
-    from frame.pipeline import build_generate_pipeline  # noqa: F401  (the parameter exists)
-
-    lock = threading.RLock()
-    assert hasattr(lock, "acquire")  # the service passes its own RLock; see start_generation
+    # The service passes its own lock to the pipeline when it starts a run. Which threads enter it
+    # tells whether the run's own thread (the saving step) went through it as well as the caller.
+    rig = FrameRig(tmp_path)
+    spy = _SpyLock()
+    rig.frame._lock = spy  # type: ignore[assignment]  # noqa: SLF001
+    rig.generated()
+    me = threading.current_thread().name
+    assert me in spy.threads  # start_generation
+    assert any(name != me for name in spy.threads)  # the run's thread, saving the map
 
 
 def test_A4_a_pdf_that_cannot_be_laid_out_says_what_failed_and_that_nothing_changed(
@@ -394,3 +421,104 @@ def test_A4_a_pdf_that_cannot_be_laid_out_says_what_failed_and_that_nothing_chan
     with pytest.raises(PdfFailed, match="Nothing was changed"):
         rig.frame.export_pdf(initiative_id)
     assert rig.frame.export_xlsx(initiative_id)  # the Excel download still holds the same map
+
+
+# --- the third review ----------------------------------------------------------------------------
+
+
+def test_A4_a_failure_to_take_back_the_version_record_is_logged_apart_from_the_map(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    rig = FrameRig(tmp_path)
+    initiative_id = rig.generated()
+    _fail_the_log(rig, monkeypatch)
+
+    def cannot(initiative: str, version: str) -> None:
+        raise WriteFailed("map_versions.json", "the disk is full", retryable=True)
+
+    monkeypatch.setattr(rig.frame._store, "remove_version", cannot)  # noqa: SLF001
+    with caplog.at_level("ERROR"), pytest.raises(WriteFailed, match="map_changes"):
+        rig.frame.confirm_baseline(initiative_id)
+    assert "could not be taken back" in caplog.text
+    assert "could not be put back" not in caplog.text  # the map itself was put back
+
+
+def test_A5_zero_width_characters_pasted_with_a_request_are_dropped() -> None:
+    text = "Add​ a­ step﻿ after⁠ approval"
+    assert FrameService._clean_message(text) == "Add a step after approval"  # noqa: SLF001
+
+
+def test_F3_a_single_dot_is_refused_as_an_id_like_two() -> None:
+    rows: list[list[object]] = [ROOT, [".", 2, "Group", "1"]]
+    problems = read_model(import_bytes(rows, [TOTALS_HEADER, [1, 1], [2, 1], [3, 0], [4, 0]]))
+    assert not problems.ok
+    assert any("cannot be . or .." in problem for problem in problems.problems)
+
+
+def test_A5_the_suggested_requests_are_read_once_and_a_first_failure_is_not_kept(
+    tmp_path: Path,
+) -> None:
+    from types import SimpleNamespace
+
+    from ai.prompt_loader import PromptError
+
+    class Flaky:
+        calls = 0
+
+        def load(self, prompt_id: str) -> Any:
+            self.calls += 1
+            if self.calls == 1:
+                raise PromptError("not readable yet")
+            return SimpleNamespace(
+                meta={"suggested_prompt_chips": ["A", "B", 3]}, forbidden_terms=()
+            )
+
+    library = Flaky()
+    rig = FrameRig(tmp_path)
+    rig.frame._library = library  # type: ignore[assignment]  # noqa: SLF001
+    assert rig.frame._suggestions() == []  # noqa: SLF001
+    assert rig.frame._suggestions() == ["A", "B"]  # noqa: SLF001
+    assert rig.frame._suggestions() == ["A", "B"]  # noqa: SLF001
+    assert library.calls == 2  # the failure was retried once; the answer was then kept
+
+
+def test_S_F6_the_state_reads_the_change_log_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rig = FrameRig(tmp_path)
+    initiative_id = rig.generated()
+    rig.frame.edit_node(initiative_id, "1.1", name="Renamed", why=None, reason="Clearer")
+    store = rig.frame._store  # noqa: SLF001
+    real = store.read_changes
+    reads: list[int] = []
+
+    def counting(initiative: str) -> Any:
+        reads.append(1)
+        return real(initiative)
+
+    monkeypatch.setattr(store, "read_changes", counting)
+    rig.frame.state(initiative_id)
+    assert len(reads) == 1
+
+
+def test_S_F3_a_download_of_a_supplied_map_that_holds_live_items_says_live_like_the_screen(
+    tmp_path: Path,
+) -> None:
+    from frame.pdf import _band  # noqa: PLC2701
+
+    rig = FrameRig(tmp_path)
+    initiative_id = rig.new_initiative("Imported")
+    rig.frame.import_model(initiative_id, "Imported", "Insurance", "m.xlsx", import_bytes())
+    plain = rig.frame._export(initiative_id)  # noqa: SLF001
+    assert plain.about.mode_badge == "Not applicable" and plain.about.live_items is False
+    stored = rig.frame._store.read_map(initiative_id)  # noqa: SLF001
+    assert stored is not None
+    added = _node("1.9", "generated").model_copy(update={"level": 4, "parent_id": "1.1.1"})
+    rig.frame._store.write_map(  # noqa: SLF001
+        initiative_id, stored.model_copy(update={"nodes": [*stored.nodes, added]})
+    )
+    export = rig.frame._export(initiative_id)  # noqa: SLF001
+    assert export.about.mode_badge == "Live" and export.about.live_items is True
+    lead, rest = _band(export.about, "Not confirmed", "", "")
+    assert lead == "Supplied model, with items added by Refine with AI."
+    assert "Not validated" in rest

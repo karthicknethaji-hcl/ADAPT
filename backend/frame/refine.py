@@ -521,8 +521,8 @@ def _removal_note(nodes: Sequence[CapabilityNode], proposal: StoredProposal) -> 
     """A split or a merge takes out its targets with everything below them, and the person must be
     told before they agree. The number is counted from the map by this code, never by the model."""
     lookup = tree.by_id(nodes)
-    below = len(_removed_ids(nodes, proposal.target_ids)) - sum(
-        1 for target in proposal.target_ids if target in lookup
+    below = len(_removed_ids(nodes, proposal.target_ids)) - len(
+        {target for target in proposal.target_ids if target in lookup}
     )
     if below <= 0:
         return ""

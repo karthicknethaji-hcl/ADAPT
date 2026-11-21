@@ -170,3 +170,9 @@ Each is reversible and listed here for Nethaji to confirm. Taken by Claude Code 
 | 37 | Retry sends the request as first sent, with its scope, and leaves a new request being typed alone; one press of Send, Apply, Discard or Undo acts once | FRM-16, FND-13 |
 | 38 | M4a and M4b are committed on one branch, `m4a-frame`, in separate commits | The two share the service, the routes, the schemas, the API module and the map review; the split is by commit, not by branch |
 | 39 | `.gitattributes` makes every checkout LF, on Windows too | A clean checkout converted files to CRLF and failed the Prettier check and the font notice's file hashes |
+| 40 | A reply whose own words fail the excluded-term check is shown, and the finding is recorded on the run; the chat marks nothing | The message that explains why a request was refused has to be able to name what was asked for; a visible flag on a model reply is a design choice for Nethaji |
+| 41 | The downloads carry the badge the screen carries; a supplied map with live-added items says so in the Excel About sheet and in the PDF band | DR-1, FND-07: a download must not say less than the screen |
+| 42 | A card that waits for Apply is described from the map as it is now; Apply and Discard store the words the person decided on | What a split or a merge removes must be what Apply removes, even if items were added by hand since |
+| 43 | Zero-width characters in a pasted request are dropped; the PDF's BOM is not treated as a script that needs shaping | Text pasted from a document or a web page must not be refused for a character that draws nothing |
+| 44 | The Testing Library's async timeout is five seconds | One screen test failed under load and passed alone |
+| 45 | `LIVE_AI_ON_REFERENCE_DATA` in the real `.env` was not read or changed; a reviewer saw that it is true on this machine | The environment file holds the key and is Nethaji's; the change request asks him to decide |

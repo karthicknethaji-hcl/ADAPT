@@ -87,9 +87,29 @@ Gate on a clean worktree of `9d27b82`: every step passed (1 570 backend tests, 9
 | Code review 14: the saving guard was not atomic | The guard takes the service lock | by construction; `test_F2_a_map_that_appeared_while_the_run_was_going...` |
 | Code review 15: dead code, a detached comment, Help copy | `useFrame.replace` removed, the comment moved, Help names Refine and the PDF | the Help tests |
 
+## 3b. The third review (of the second round of fixes)
+
+| Finding | What became of it | Test |
+|---|---|---|
+| Major 1: the one-press guard was released before the screen read the new state | Held until the read finishes | `A5: a second press while the screen is still reading the new state...` |
+| Major 2: a split or merge card's removal count went stale; duplicate targets undercounted | A waiting card is described from the current map; Apply and Discard store the words decided on; targets are counted once | `test_A5_a_waiting_merge_card_follows_the_map...`, `test_A5_a_merge_that_names_the_same_target_twice...` |
+| Major 3: downloads said "Not applicable" and "imported as given" for a map with live items | The badge and the band follow the screen | `test_S_F3_a_download_of_a_supplied_map_that_holds_live_items...` |
+| Major 4: the lock test proved nothing; the suggestions cache and the single read were untested | A spy lock shows the run's thread takes the service lock; tests for the cache, a first failure and the single read | `test_F2_the_saving_step_takes_the_service_lock...`, `test_A5_the_suggested_requests_are_read_once...`, `test_S_F6_the_state_reads_the_change_log_once` |
+| Minor 5: a live rename or move keeps origin supplied | Listed: the signal is "generated nodes exist"; a rename only is not detected (decision 29 and the change request) | none |
+| Minor 6: the PDF notice and the BOM | "cannot be drawn in this PDF"; U+FEFF is not replaced | the PDF notice tests |
+| Minor 7: the PDF failure left nothing to debug | The traceback is logged at debug level | none |
+| Minor 8: a failed version take-back was reported as a map failure | Its own message | `test_A4_a_failure_to_take_back_the_version_record...` |
+| Minor 9: zero-width characters refused a request | Dropped | `test_A5_zero_width_characters_pasted_with_a_request...` |
+| Minor 10: the Apply toast named Refined for a removal | "Applied. The change is logged." | the toast test |
+| Minor 11: Retry lost its scope | Retry uses the last request made here; after a reload the scope on screen | `FRM-16: Retry asks the same of the same part of the map...` |
+| Minor 12: a reply failing the term check has no marker | Decision 40 | none |
+| Minor 13: `.env` is true on this machine | Reported plainly in the change request; `.env` untouched (decision 45) | none |
+| Minor 14: only `..` was tested | `.` too | `test_F3_a_single_dot_is_refused...` |
+| Minor 15: focus pulled back after a decision; Discard untested | Focus moves only when it was on the card; a Discard test | `FND-17, A5: after Discard focus moves to the card...` |
+
 ## 4. Open items for Nethaji
 
-1. Confirm or change decisions 1 to 39 in section 9 of the build plan. Each is reversible. Decision 16 (the PDF brief, approved by Claude Code in your place) is the one the plan says you approve before the PDF is merged.
+1. Confirm or change decisions 1 to 45 in section 9 of the build plan. Each is reversible. Decision 16 (the PDF brief, approved by Claude Code in your place) is the one the plan says you approve before the PDF is merged.
 2. Record D1 (live AI on the BASF reference data): see `2026-11-21-live-ai-on-reference-data-and-spec-change-notes.md`, which also lists seven spec change notes.
 3. Decision 25: until M8, "Open" on an initiative with a map lands on the Overview stub. Do you want the next-action link to go to its phase until then?
 4. The Details panel keeps its M1 name "Details of the selected item"; the specs call it "Evidence panel". One of the two should change.

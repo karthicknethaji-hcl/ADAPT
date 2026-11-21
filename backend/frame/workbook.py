@@ -696,6 +696,7 @@ class ExportAbout:
     The fields below are optional and have defaults, so earlier callers are unchanged. The PDF band
     reads them; the About sheet reads only `baseline_version`.
     origin_note       for a Baseline or a Draft: how the map began, so the PDF can say it again
+    live_items        a supplied map that a live Refine run has added items to: the PDF says so
     frozen_on         for a Baseline: the ISO date it was frozen
     baseline_version  for a Draft: the version that is the frozen baseline
     source_file       for an imported model: the name of the file it came from
@@ -709,6 +710,7 @@ class ExportAbout:
     confidential: bool
     generated_on: str
     origin_note: Literal["Hypothesis", "Supplied"] | None = None
+    live_items: bool = False
     frozen_on: str | None = None
     baseline_version: str | None = None
     source_file: str | None = None

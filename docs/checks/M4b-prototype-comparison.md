@@ -46,12 +46,12 @@
 | Undo is offered only while nothing has changed since Apply | Spec 04 FRM-16: otherwise it would also undo what was done since | Nethaji |
 | The closed bar shows "<n> to review" | A waiting proposal must not be missed with the chat closed (FND-13) | Nethaji |
 | No Refine bar on a confirmed baseline | Spec 04 FRM-18: a frozen map is read-only; the prototype draws none | Nethaji |
-| Refine on the reference map says the live-AI switch is off until D1 is recorded | M4 plan review: no live run on BASF data until D1; `LIVE_AI_ON_REFERENCE_DATA` stays false | Nethaji |
+| Refine on the reference map says the live-AI switch is off, when it is | M4 plan review: no live run on BASF data until D1; the code default and `.env.example` are false; the `.env` on this machine is true (see the change request) | Nethaji |
 | The Download menu has "PDF (.pdf)" after "Excel Workbook (.xlsx)" | Spec 04 FRM-21, DR-1; spec 07 DLV-05 still says Option A (change note 5) | Nethaji |
 | The panel header carries the **Live** badge | Spec 01 FND-07, non-negotiable 4: every reply is made by a live model call. On the reference screen both "Reference run" (the loaded map) and "Live" (the replies) show; see the change request | Nethaji |
-| Apply, Discard and Undo each show a toast ("Applied. The change is logged and the items are marked Refined.", "Discarded. The map was not changed.", "Undone. The map is as it was before.") | Spec 01 FND-05: an action is announced; the prototype draws none | Nethaji |
+| Apply, Discard and Undo each show a toast ("Applied. The change is logged.", "Discarded. The map was not changed.", "Undone. The map is as it was before.") | Spec 01 FND-05: an action is announced; the prototype draws none | Nethaji |
 | Focus moves to Undo (or the card) after Apply or Discard | FND-17: focus is never left on a control that is gone | The Designer |
-| A split or merge card says "The n existing items below it will be removed." | A person must be told what goes before agreeing (FRM-16); the number is counted by code, never by the model | Nethaji |
+| A split or merge card says "The n existing items below it will be removed." and a waiting card is described from the map as it is now | A person must be told what goes before agreeing (FRM-16); the number is counted by code, never by the model, and follows items added by hand since the reply | Nethaji |
 | The disabled Send arrow is dark on the grey fill, the prototype's white | `design-system.md`: text contrast 4.5:1, applied to the arrow as the button's only visible content (white on `#D0D5E8` is about 1.5:1); the Designer may rule that a disabled control is exempt and restore the white arrow | The Designer |
 | "Ask AI to Refine This" is not shown on a confirmed map | Spec 04 FRM-18: a frozen map is read-only | Nethaji |
 | Refine is in the dock, not in the right-hand panel | The prototype draws the dock; spec 01 FND-04 and spec 04 5.1 say the panel (change note 2) | Nethaji |

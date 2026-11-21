@@ -1954,12 +1954,7 @@ describe("Conformance fixes on Refine: Live badge, toasts, focus, Retry scope, n
   });
 
   it.each([
-    [
-      "Apply",
-      "pending",
-      "applyProposal",
-      "Applied. The change is logged and the items are marked Refined.",
-    ],
+    ["Apply", "pending", "applyProposal", "Applied. The change is logged."],
     ["Discard", "pending", "discardProposal", "Discarded. The map was not changed."],
     ["Undo", "applied", "undoProposal", "Undone. The map is as it was before."],
   ] as const)(
@@ -2167,5 +2162,79 @@ describe("Second review fixes: Escape in the remove dialog, Retry keeps the draf
     await user.dblClick(within(dock).getByRole("button", { name: "Apply" }));
     expect(applyProposal).toHaveBeenCalledTimes(1);
     release(reviewState());
+  });
+
+  it("FND-17, A5: after Discard focus moves to the card, which has nothing else to do", async () => {
+    const proposal = {
+      id: "p-1",
+      op: "rename" as const,
+      title: "Rename 1.2",
+      detail: "Clearer.",
+      status: "pending" as const,
+      can_undo: true,
+    };
+    const message = {
+      id: "m-2",
+      role: "assistant" as const,
+      text: "I can rename that.",
+      at: "2026-11-21T10:00:00.000Z",
+      clarification: null,
+      proposals: [proposal],
+    };
+    const base = reviewState().chat as NonNullable<FrameState["chat"]>;
+    const { box, read } = stateful(reviewState({ chat: { ...base, messages: [message] } }));
+    const { user, discardProposal } = open(read);
+    discardProposal.mockImplementation(async () => {
+      const settled = { ...message, proposals: [{ ...proposal, status: "discarded" as const }] };
+      box.current = reviewState({ chat: { ...base, messages: [settled] } });
+      return box.current;
+    });
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.click(within(dock).getByRole("button", { name: "Discard" }));
+    await waitFor(() =>
+      expect(within(dock).getByRole("group", { name: "Rename 1.2" })).toHaveFocus(),
+    );
+  });
+
+  it("A5: a second press while the screen is still reading the new state does not apply again", async () => {
+    const message = {
+      id: "m-2",
+      role: "assistant" as const,
+      text: "I can rename that.",
+      at: "2026-11-21T10:00:00.000Z",
+      clarification: null,
+      proposals: [
+        {
+          id: "p-1",
+          op: "rename" as const,
+          title: "Rename 1.2",
+          detail: "Clearer.",
+          status: "pending" as const,
+          can_undo: true,
+        },
+      ],
+    };
+    const base = reviewState().chat as NonNullable<FrameState["chat"]>;
+    const first = reviewState({ chat: { ...base, messages: [message] } });
+    let reads = 0;
+    let release: (state: FrameState) => void = () => undefined;
+    const { user, applyProposal } = open(() => {
+      reads += 1;
+      if (reads === 1) return Promise.resolve(first);
+      // the read after Apply is slow: Apply is still on the screen meanwhile
+      return new Promise<FrameState>((resolve) => {
+        release = resolve;
+      });
+    });
+    applyProposal.mockResolvedValue(reviewState());
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    const apply = within(dock).getByRole("button", { name: "Apply" });
+    await user.click(apply);
+    await waitFor(() => expect(reads).toBe(2));
+    await user.click(apply);
+    expect(applyProposal).toHaveBeenCalledTimes(1);
+    release(first);
   });
 });

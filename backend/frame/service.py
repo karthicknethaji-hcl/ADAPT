@@ -99,6 +99,8 @@ _NODES: Final = TypeAdapter(list[CapabilityNode])
 MODEL_SOURCE_ID: Final = "MODEL-1"
 ACTOR: Final = LOCAL_ACTOR
 logger = logging.getLogger(__name__)
+# Format characters that draw nothing and arrive with text pasted from a document or a web page.
+ZERO_WIDTH: Final = frozenset("\u200b\u2060\u00ad\ufeff")
 EXPORT_CONFIDENTIAL_NOTE: Final = "BASF-confidential working data; not hosted"
 
 
@@ -516,14 +518,21 @@ class FrameService:
         except RepositoryError:
             try:
                 self._store.write_map(initiative_id, previous)
-                if undo_also is not None:
-                    undo_also()
             except RepositoryError as restore_error:
                 logger.error(
                     "The map could not be put back after its change log failed (%s). "
                     "The map and its log may disagree until the next successful change.",
                     type(restore_error).__name__,
                 )
+            if undo_also is not None:
+                try:
+                    undo_also()
+                except RepositoryError as undo_error:
+                    logger.error(
+                        "A record written with the change could not be taken back (%s). "
+                        "A version record may remain for a map that is not confirmed.",
+                        type(undo_error).__name__,
+                    )
             raise
 
     def _apply(
@@ -624,7 +633,9 @@ class FrameService:
     def _clean_message(message: str) -> str:
         cleaned = message.replace("\r\n", "\n").replace("\r", "\n").strip()
         # A space pasted from a document or an email (no-break, thin, ideographic) is a space.
-        cleaned = "".join(" " if ch.isspace() and ch != "\n" else ch for ch in cleaned)
+        cleaned = "".join(
+            " " if ch.isspace() and ch != "\n" else ch for ch in cleaned if ch not in ZERO_WIDTH
+        )
         if not cleaned:
             raise RefineRequestRefused("Write what you want changed.")
         if len(cleaned) > MAX_REFINE_MESSAGE_CHARS:
@@ -763,10 +774,16 @@ class FrameService:
                 ],
             )
             logged = len(self._store.read_changes(initiative_id))
+            # The card keeps the words the person decided on: what it said of the map as it was.
+            title, detail = refine.describe_proposal(nodes, proposal)
             self._chats.update(
                 initiative_id,
                 lambda chat: chat.with_proposal(
-                    proposal_id, status="applied", applied_change_count=logged
+                    proposal_id,
+                    status="applied",
+                    applied_change_count=logged,
+                    title=title,
+                    detail=detail,
                 ),
             )
             return self.state(initiative_id)
@@ -779,8 +796,14 @@ class FrameService:
             proposal, _ = self._proposal(initiative_id, proposal_id)
             if proposal.status != "pending":
                 raise self._settled(proposal.status)
+            title, detail = refine.describe_proposal(
+                self._working_map(initiative_id).nodes, proposal
+            )
             self._chats.update(
-                initiative_id, lambda chat: chat.with_proposal(proposal_id, status="discarded")
+                initiative_id,
+                lambda chat: chat.with_proposal(
+                    proposal_id, status="discarded", title=title, detail=detail
+                ),
             )
             return self.state(initiative_id)
 
@@ -849,6 +872,16 @@ class FrameService:
         if capability_map is None or capability_map.state == "confirmed":
             return None
         chat = self._chats.read(initiative_id)
+        nodes = capability_map.nodes
+
+        def shown(proposal: StoredProposal) -> tuple[str, str]:
+            # A waiting proposal is described from the map as it is now, so what a split or a merge
+            # will remove is what Apply will remove, even if items were added by hand since the
+            # reply came. A settled one keeps the words it was decided on.
+            if proposal.status != "pending":
+                return proposal.title, proposal.detail
+            return refine.describe_proposal(nodes, proposal)
+
         messages = [
             ChatMessageView(
                 id=message.id,
@@ -860,8 +893,8 @@ class FrameService:
                     ProposalView(
                         id=proposal.id,
                         op=proposal.op,
-                        title=proposal.title,
-                        detail=proposal.detail,
+                        title=shown(proposal)[0],
+                        detail=shown(proposal)[1],
                         status=proposal.status,
                         can_undo=proposal.status == "applied"
                         and proposal.applied_change_count == logged,
@@ -1065,13 +1098,16 @@ class FrameService:
             state = "Hypothesis"
         else:
             state = "Supplied"
-        badge: Literal["Reference run", "Live", "Not applicable"]
-        if record.reference:
-            badge = "Reference run"
-        elif capability_map.mode == "generated":
-            badge = "Live"
-        else:
-            badge = "Not applicable"
+        # The downloads carry the badge the screen carries (DR-1, non-negotiable 4).
+        shown = self._badge(record.reference, capability_map)
+        badge: Literal["Reference run", "Live", "Not applicable"] = (
+            "Reference run"
+            if shown == "reference"
+            else "Live"
+            if shown == "live"
+            else "Not applicable"
+        )
+        live_items = shown == "live" and capability_map.mode != "generated"
         origin: Literal["Hypothesis", "Supplied"] = (
             "Hypothesis" if capability_map.mode == "generated" else "Supplied"
         )
@@ -1099,6 +1135,7 @@ class FrameService:
             confidential=record.reference,
             generated_on=self._clock()[:10],
             origin_note=origin,
+            live_items=live_items,
             frozen_on=frozen_on,
             baseline_version=versions[-1].version if state == "Draft" else None,
             source_file=import_info.file
@@ -1141,7 +1178,9 @@ class FrameService:
             data = build_pdf(export.nodes, export.about, export.framework_line, export.counts)
         except Exception as error:
             # A boundary: the PDF library raises many kinds of error on text it cannot lay out.
-            # Only the type is logged, since the message may quote the map.
+            # The type is logged at error level; the traceback only at debug level, since the
+            # message may quote the map.
             logger.error("The PDF could not be made (%s).", type(error).__name__)
+            logger.debug("The PDF failure in full.", exc_info=True)
             raise PdfFailed from None
         return data, f"{export.file_stem}.pdf"

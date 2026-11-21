@@ -29,6 +29,10 @@ export function ProposalCard({ proposal, onApply, onDiscard, onUndo }: ProposalC
   useEffect(() => {
     if (shownStatus.current === status) return;
     shownStatus.current = status;
+    // Only when focus was on the card (the button just pressed is gone, so it fell to the page):
+    // a person who moved on while the request ran is not pulled back.
+    const active = document.activeElement;
+    if (active !== document.body && !card.current?.contains(active)) return;
     const next = card.current?.querySelector<HTMLElement>("button") ?? card.current;
     next?.focus({ preventScroll: true });
   }, [status]);

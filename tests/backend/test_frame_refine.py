@@ -1472,3 +1472,38 @@ def test_A5_FRM16_a_service_without_a_library_has_no_suggestions_and_still_appli
     again = last_reply(fresh_rig, other).proposals[0]
     FrameService(fresh_rig.repository, fresh_rig.runs).apply_proposal(other, again.id)
     assert by_id(stored_nodes(fresh_rig, other))["1.1"].name == "Capture bookings"
+
+
+def test_A5_a_waiting_merge_card_follows_the_map_when_items_are_added_by_hand(
+    tmp_path: Path,
+) -> None:
+    case = CASE["p12-c04-merge"]
+    merge = proposal(
+        "merge",
+        targets=["1.1.1", "1.1.2"],
+        new_nodes=[new_item("new-1", 3, "Receive and validate orders", "1.1")],
+    )
+    rig, initiative_id = refine_rig(tmp_path, refine_reply("Merged.", [merge]))
+    ask(rig, initiative_id, case["message"], tuple(case["scope"]["ids"]))
+    assert (
+        last_reply(rig, initiative_id)
+        .proposals[0]
+        .detail.endswith("The 3 existing items below them will be removed.")
+    )
+    rig.frame.add_node(initiative_id, "1.1.1", name="A hand-added step", why="It was missing.")
+    card = last_reply(rig, initiative_id).proposals[0]
+    # what Apply will remove is what the card says, counted from the map as it is now
+    assert card.detail.endswith("The 4 existing items below them will be removed.")
+    rig.frame.apply_proposal(initiative_id, card.id)
+    assert last_reply(rig, initiative_id).proposals[0].detail == card.detail  # kept as decided
+
+
+def test_A5_a_merge_that_names_the_same_target_twice_counts_what_it_removes_once() -> None:
+    nodes = cap_nodes()
+    twice = stored(
+        "merge",
+        targets=("1.1.1", "1.1.1"),
+        new_nodes=(new_item("new-1", 3, "Receive", "1.1"),),
+    )
+    _, detail = refine.describe_proposal(nodes, twice)
+    assert detail.endswith("The 2 existing items below them will be removed.")
