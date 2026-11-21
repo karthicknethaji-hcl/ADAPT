@@ -913,3 +913,19 @@ def test_D3_a_reference_whose_data_was_not_loaded_shows_no_findings_and_invents_
     state = rig.service.state(record.id)
     assert state.reference is True and state.findings is None and state.sources == []
     assert state.mentioned_not_supplied is None
+
+
+def test_H6_home_gets_a_computed_count_only_once_the_analysis_has_made_the_map(rig: Rig) -> None:
+    rig.add()
+    assert rig.service.computed_open_item_count(rig.id) is None  # not analysed: Not recorded
+    seed_analysis(rig, completed=("assembled",))
+    # Built, not linked: Outside the Map cannot be computed yet, Not Read can (a real zero here).
+    assert rig.service.computed_open_item_count(rig.id) == 0
+    rig.store.mark_complete(rig.id, "linked")
+    findings = rig.state().findings
+    assert findings is not None and findings.open_counts.total == 1
+    assert rig.service.computed_open_item_count(rig.id) == 1
+
+
+def test_H6_the_reference_initiative_has_no_computed_count(rig: Rig) -> None:
+    assert rig.service.computed_open_item_count(make_reference(rig.repository)) is None

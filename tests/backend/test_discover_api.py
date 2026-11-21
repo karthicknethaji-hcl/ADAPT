@@ -562,3 +562,19 @@ def test_USR05_the_two_run_routes_are_refused_without_the_apps_own_origin(tmp_pa
             response = api.client.post(api.url(initiative_id, tail), headers=headers)
             assert response.status_code == 403, (tail, headers)
     assert gateway.requests == [] and api.state(initiative_id)["run"] is None
+
+
+def test_H6_the_home_entry_shows_the_computed_count_beside_the_recorded_one_after_the_run(
+    tmp_path: Path,
+) -> None:
+    api, _, initiative_id = scripted_api(tmp_path)
+
+    def entry() -> dict[str, Any]:
+        entries = api.client.get("/api/initiatives").json()["initiatives"]
+        return next(e for e in entries if e["id"] == initiative_id)
+
+    assert entry()["computed_open_items"] is None  # nothing analysed: Not recorded
+    started = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN).json()
+    assert finish(api, initiative_id, started["run_id"])["status"] == "completed"
+    total = api.state(initiative_id)["findings"]["open_counts"]["total"]
+    assert total is not None and entry()["computed_open_items"] == total

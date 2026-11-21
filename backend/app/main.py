@@ -102,7 +102,12 @@ def create_app(
         openapi_url=None,
         lifespan=lifespan,
     )
-    application.state.initiatives = InitiativeService(repository, is_busy=runs.has_active_run)
+    discover = DiscoverService(repository, runs, switch_on=cfg.live_ai_on_non_synthetic_data)
+    application.state.initiatives = InitiativeService(
+        repository,
+        is_busy=runs.has_active_run,
+        computed_open_items=discover.computed_open_item_count,
+    )
     application.state.runs = runs
 
     def frame_bounds() -> ReviewBounds | None:
@@ -114,9 +119,7 @@ def create_app(
     application.state.frame = FrameService(
         repository, runs, review_bounds=frame_bounds, library=library
     )
-    application.state.discover = DiscoverService(
-        repository, runs, switch_on=cfg.live_ai_on_non_synthetic_data
-    )
+    application.state.discover = discover
     application.state.reference_status = status
     application.include_router(initiatives_router)
     application.include_router(runs_router)

@@ -466,6 +466,18 @@ class DiscoverService:
             return LiveAiView(allowed=False, reason=str(error), notice=None)
         return LiveAiView(allowed=decision.allowed, reason=decision.reason, notice=decision.notice)
 
+    def computed_open_item_count(self, initiative_id: str) -> int | None:
+        """Not Read plus Outside the Map for Home (R12): the computed count of an analysed
+        initiative, else None ("Not recorded"). The reference initiative's is None: its steps cite
+        no evidence units, so nothing was computed for it. Reads only."""
+        record = self._repository.get_initiative(initiative_id)
+        if record.reference:
+            return None
+        stored = self._store.read_state(initiative_id)
+        if "assembled" not in stored.completed:
+            return None
+        return self._live_findings(initiative_id, stored)[0].open_counts.total
+
     # --- an initiative with its own sources ---------------------------------------------------
 
     def _live_state(self, record: InitiativeRecord) -> DiscoverState:

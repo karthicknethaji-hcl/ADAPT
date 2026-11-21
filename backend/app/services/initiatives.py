@@ -78,9 +78,17 @@ class _IndexFile(BaseModel):
 
 class InitiativeService:
     def __init__(
-        self, repository: Repository, *, is_busy: Callable[[str], bool] | None = None
+        self,
+        repository: Repository,
+        *,
+        is_busy: Callable[[str], bool] | None = None,
+        computed_open_items: Callable[[str], int | None] | None = None,
     ) -> None:
         self._repository = repository
+        # The computed open-item count of an initiative (Not Read plus Outside the Map), or None
+        # while it has not been computed (M5 plan R12). Discover answers it; with none given the
+        # count stays "Not recorded".
+        self._computed_open_items = computed_open_items
         # Whether an initiative has a run in progress (M3). Asked before a delete, so a run is not
         # left writing into a folder that was removed under it.
         self._is_busy = is_busy
@@ -238,6 +246,11 @@ class InitiativeService:
             has_documents=bool(self._repository.list_uploads(initiative_id)),
             has_evidence=bool(self._repository.list_units(initiative_id, "evidence_unit")),
             open_items=len(self._repository.list_units(initiative_id, "open_item")),
+            computed_open_items=(
+                self._computed_open_items(initiative_id)
+                if self._computed_open_items is not None
+                else None
+            ),
         )
 
     # --- the index ----------------------------------------------------------------------------
