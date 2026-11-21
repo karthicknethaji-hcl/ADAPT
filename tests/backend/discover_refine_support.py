@@ -159,7 +159,10 @@ class RefineRig:
         return self.discover.add_source(self.id, name, content).id
 
     def add_non_synthetic_source(self) -> None:
-        self.discover.add_source(self.id, "own.pdf", make_pdf("A page of a made up file."))
+        """A source the guard does not know. It goes in through the ingest, not the service: the
+        service refuses a new document once the map is built (M5 review finding 10c), and what
+        these tests need is the state of a map built with such a source."""
+        self.discover._ingest.add_source(self.id, "own.pdf", make_pdf("A page of a made up file."))
 
     def seed(self) -> None:
         made = "prompt:p03.extract_steps@v1"

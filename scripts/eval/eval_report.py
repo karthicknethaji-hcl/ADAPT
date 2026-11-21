@@ -22,6 +22,9 @@ REFERENCE_UNITS: Final = 336
 REFERENCE_UNITS_1A: Final = 239
 REFERENCE_PAGES_1A: Final = 103
 MARKER: Final = re.compile(r"\{\{([a-z_]+)\}\}")
+# The account name in a path under a profile folder (C:\Users\<name>\ or /home/<name>/) is private
+# to the person who ran the evaluation; the report is committed, so it is written as <user>.
+_PROFILE: Final = re.compile(r"(?i)((?:[A-Za-z]:)?[\\/](?:Users|home)[\\/])[^\\/\s|]+")
 LIVE_SENTENCE: Final = (
     "Live run. The model's replies below were proposed by the model and checked by script; "
     "nothing here is validated."
@@ -54,6 +57,12 @@ class Context:
 
 
 # --- small helpers -------------------------------------------------------------------------------
+
+
+def anonymise_path(path: str) -> str:
+    """The path with the account name of a profile folder replaced by <user>. Anything else in the
+    path is as it was."""
+    return _PROFILE.sub(lambda match: f"{match.group(1)}<user>", path)
 
 
 def cell(value: object) -> str:
@@ -142,8 +151,8 @@ def run_section(ctx: Context, m: Measured) -> str:
             f"{ctx.allow_list_decision}",
         ),
         ("Warnings on the run", len(run.warnings)),
-        ("Temporary repository (outside data/)", ctx.workdir),
-        ("Raw run record", ctx.run_record_path),
+        ("Temporary repository (outside data/)", anonymise_path(ctx.workdir)),
+        ("Raw run record", anonymise_path(ctx.run_record_path)),
     ]
     out = [table(("Item", "Value"), rows)]
     if run.warnings:

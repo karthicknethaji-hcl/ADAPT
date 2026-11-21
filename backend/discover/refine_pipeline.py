@@ -30,8 +30,10 @@ Small decisions taken here, each [P] (a proposal, not agreed):
   assumption), under the verifier name `evidence_unit_exists_if_present`.
 - [P] What the dry run refuses is shown under the name `map_rules`, and its reason is the edit
   module's own plain sentence without its closing "Nothing was changed."
-- [P] A message the excluded-term check flags is kept and the finding is a review on the run, as in
-  the Frame Refine (M4 decision 40); a term in a proposal's own reason or comment rejects it.
+- [P] A message the excluded-term check flags is NOT shown: the chat says "I could not offer that:
+  the reply failed a wording check." and the finding is a review on the run (M5 review finding 8;
+  M4 decision 40 showed it, and the Frame Refine still does). A term in a proposal's own reason or
+  comment rejects the proposal.
 """
 
 from collections.abc import Callable, Mapping, Sequence

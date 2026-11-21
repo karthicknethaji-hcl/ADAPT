@@ -21,8 +21,8 @@ The script is `scripts/eval/eval_discover_synthetic.py`. It is outside the gate 
 | Counts as the run recorded them | proposed 69, verified 66, rejected 3; kept 66 |
 | Live-AI guard (R1) | non-synthetic sources: 0; switch on: False; allow-list decision before the run: allowed, 0 of 5 sources not on the allow-list |
 | Warnings on the run | 1 |
-| Temporary repository (outside data/) | C:\Users\karthick.nethaji\AppData\Local\Temp\blueprint-eval-58iartq9 |
-| Raw run record | C:\Users\karthick.nethaji\AppData\Local\Temp\blueprint-eval-58iartq9\repository\initiatives\ini-c1920e1f\runs\run-0001\run.json |
+| Temporary repository (outside data/) | C:\Users\<user>\AppData\Local\Temp\blueprint-eval-58iartq9 |
+| Raw run record | C:\Users\<user>\AppData\Local\Temp\blueprint-eval-58iartq9\repository\initiatives\ini-c1920e1f\runs\run-0001\run.json |
 
 Warnings, as the run recorded them:
 
