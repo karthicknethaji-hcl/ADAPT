@@ -131,6 +131,15 @@ class Repository(Protocol):
         Touches updated_at."""
         ...
 
+    def read_upload(
+        self, initiative_id: str, filename: str, *, subfolder: str | None = None
+    ) -> bytes:
+        """The bytes of one file in the initiative's uploads folder (or a subfolder of it). Raises
+        UnsafeIdentifier (a name or subfolder that is not a plain file name), RecordNotFound (no
+        such initiative, or no such file) or RecordUnreadable (it is a folder, or cannot be
+        opened)."""
+        ...
+
     def read_cache(self, name: str) -> JsonValue | None:
         """A derived file that can always be rebuilt (the Home index). None if it is missing or
         cannot be read: a cache is never the source of truth, so a bad one is simply rebuilt."""

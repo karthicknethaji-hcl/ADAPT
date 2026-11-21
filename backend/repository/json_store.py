@@ -31,6 +31,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from app.actor import LOCAL_ACTOR
 from repository.atomic import (
+    read_bytes,
     read_json,
     remove_tree_with_retries,
     rename_with_retries,
@@ -559,6 +560,20 @@ class JsonFileRepository:
             self.get_initiative(initiative_id)
             write_bytes_atomically(path, data, display=self._layout.display(path))
             self._touch(initiative_id)
+
+    def read_upload(
+        self, initiative_id: str, filename: str, *, subfolder: str | None = None
+    ) -> bytes:
+        path = self._layout.upload_file(initiative_id, filename, subfolder)
+        self.get_initiative(initiative_id)  # a missing initiative is an error, not "no file"
+        display = self._layout.display(path)
+        with _lock_for(path):  # a reader never meets this process's own half-finished write
+            try:
+                return read_bytes(path, display=display)
+            except FileNotFoundError:
+                raise RecordNotFound("upload", filename) from None
+            except OSError as error:
+                raise RecordUnreadable(display, error.strerror or type(error).__name__) from None
 
     def read_cache(self, name: str) -> JsonValue | None:
         path = self._layout.cache_file(name)

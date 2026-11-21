@@ -183,6 +183,12 @@ def _read_bytes_with_retries(path: Path, display: str) -> bytes:
     raise AssertionError("unreachable")  # pragma: no cover
 
 
+def read_bytes(path: Path, *, display: str) -> bytes:
+    """Read a whole file as bytes (an upload). A missing file raises FileNotFoundError; a folder or
+    a file another program holds open is RecordUnreadable, with a reason that names no content."""
+    return _read_bytes_with_retries(path, display)
+
+
 def _refuse_constant(name: str) -> object:
     raise _NonFiniteNumber(name)
 
