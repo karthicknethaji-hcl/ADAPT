@@ -108,7 +108,7 @@ def seed(target: Path, count: int, clock: Clock = utc_now) -> list[str]:
             repository.write_records(
                 record.id,
                 "capability_nodes",
-                [{"id": "1", "level": 1, "name": "Synthetic capability", "parent_id": None}],
+                [{"id": "1", "lv": 1, "p": None, "name": "Synthetic capability"}],
             )
         if number >= 3:
             repository.put_unit(

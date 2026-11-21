@@ -34,6 +34,9 @@ class HomeEntry(BaseModel):
     updated_at: str
     #: A capability map is stored. Opening an initiative with none goes to the form (HOM-09).
     has_map: bool
+    #: The capabilities in the stored map: its nodes at levels 1 to 4 (level 0 is the map's root).
+    #: null when no map is stored, which the card words "Not recorded".
+    capabilities: int | None
     #: Frame, Discover, Design and Validate, Decide, Deliver, in that order.
     phases: list[PhaseState]
     open_items: int | None

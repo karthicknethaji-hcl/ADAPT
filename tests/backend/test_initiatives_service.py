@@ -66,6 +66,13 @@ def test_H6_the_reference_initiative_shows_the_values_derived_from_its_loaded_da
     assert entry.badge == "reference" and entry.protected is True
     assert entry.industry == "Manufacturing"
     assert entry.has_map is True
+    # the capabilities are the stored map's nodes at levels 1 to 4, not its root
+    stored = JsonFileRepository(data_dir).read_records(INITIATIVE_ID, "capability_nodes")
+    assert isinstance(stored, list)
+    expected = sum(
+        1 for node in stored if isinstance(node, dict) and node.get("lv") in (1, 2, 3, 4)
+    )
+    assert entry.capabilities == expected and expected > 0
     assert entry.phases == ["supplied", "current", "todo", "todo", "todo"]
     assert entry.open_items == 3  # the synthetic file has 2 differences and 1 not-supplied item
     assert entry.deliverables is None  # no deliverable logic until M8
@@ -83,6 +90,26 @@ def test_H6_a_reference_initiative_that_was_not_fully_loaded_says_so_and_lists_t
     assert any("not found" in problem for problem in entry.load.problems)
 
 
+def test_HOM06_capabilities_count_only_levels_one_to_four_and_a_root_alone_is_a_recorded_zero(
+    repository: JsonFileRepository, service: InitiativeService
+) -> None:
+    record = repository.create_initiative("Synthetic map")
+    repository.write_records(
+        record.id,
+        "capability_nodes",
+        [
+            {"id": "ROOT", "lv": 0, "p": None},
+            {"id": "C1", "lv": 1, "p": "ROOT"},
+            {"id": "C2", "lv": 2, "p": "C1"},
+            {"id": "C4", "lv": 4, "p": "C2"},
+            {"id": "ODD", "p": "C1"},  # no readable level: not counted
+        ],
+    )
+    assert service.entry(record.id).capabilities == 3
+    repository.write_records(record.id, "capability_nodes", [{"id": "ROOT", "lv": 0, "p": None}])
+    assert service.entry(record.id).capabilities == 0  # a map with only its root: a recorded zero
+
+
 # --- H2: counts and blanks ----------------------------------------------------------------------
 
 
@@ -92,6 +119,7 @@ def test_H2_a_new_initiative_has_no_recorded_open_items_deliverables_or_industry
     record = repository.create_initiative("Synthetic new initiative")
     entry = service.entry(record.id)
     assert entry.open_items is None and entry.deliverables is None and entry.industry is None
+    assert entry.capabilities is None  # no map is stored, so there is nothing to count
     assert entry.has_map is False  # opening it goes to the form, not Overview (HOM-09)
     assert entry.phases == ["current", "todo", "todo", "todo", "todo"]
     assert entry.next == "Generate the capability map" and entry.attention is None

@@ -26,7 +26,7 @@ from repository.models import InitiativeRecord
 logger = logging.getLogger(__name__)
 
 INDEX_NAME: Final = "home_index"
-INDEX_VERSION: Final = 3  # 2: an entry gained has_map. 3: an entry gained the change marker
+INDEX_VERSION: Final = 4  # 2: has_map. 3: the change marker. 4: capabilities
 MAX_NAME_CHARS: Final = 120
 
 PROTECTED_MESSAGE: Final = (
@@ -187,6 +187,7 @@ class InitiativeService:
             protected=record.reference,
             updated_at=record.updated_at,
             has_map=facts.has_map,
+            capabilities=facts.capabilities,
             phases=list(phases),
             open_items=progress.open_item_count(facts, phases[1]),
             deliverables=None,  # no deliverable logic until M8 (change request D5)
@@ -204,6 +205,7 @@ class InitiativeService:
         has_map = isinstance(nodes, list) and len(nodes) > 0
         return progress.InitiativeFacts(
             has_map=has_map,
+            capabilities=_capabilities(nodes) if has_map else None,
             # M2 can only hold a supplied map in the reference initiative. M4 adds imported maps.
             map_supplied=has_map and record.reference,
             baseline_confirmed=False,  # M4 writes the baseline version record (FRM-18)
@@ -241,6 +243,20 @@ class InitiativeService:
         entries = self._read_index()
         if entries.pop(initiative_id, None) is not None:
             self._write_index(entries)
+
+
+# The capability levels that count as capabilities: the map's own root is level 0 (spec 04).
+CAPABILITY_LEVELS: Final = frozenset({1, 2, 3, 4})
+
+
+def _capabilities(nodes: JsonValue) -> int:
+    """How many nodes of the stored map are capabilities: those at levels 1 to 4. A node's level is
+    its `lv`, as recorded. A node without a readable level is not counted."""
+    if not isinstance(nodes, list):
+        return 0
+    return sum(
+        1 for node in nodes if isinstance(node, dict) and node.get("lv") in CAPABILITY_LEVELS
+    )
 
 
 def _load_summary(load: dict[str, JsonValue] | None) -> LoadSummary | None:

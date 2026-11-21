@@ -215,6 +215,8 @@ def test_H6_the_home_service_on_the_real_file_gives_the_values_the_card_was_plan
     assert entry.open_items == 49  # 27 differences and 22 items not supplied, none "closed"
     assert entry.next == "Confirm the baseline" and entry.attention == "Confirm the baseline"
     assert entry.industry == "Manufacturing" and entry.badge == "reference" and entry.protected
+    # the capabilities are the map's nodes at levels 1 to 4, as the load record counted them
+    assert entry.capabilities == Manifest().expected["capability_nodes_l1_to_l4"]
     assert entry.deliverables is None and entry.load is not None and entry.load.state == "loaded"
 
 

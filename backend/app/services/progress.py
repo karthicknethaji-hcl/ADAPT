@@ -43,6 +43,8 @@ class InitiativeFacts:
     """What the stored data says. Every fact is false or zero when nothing is stored for it."""
 
     has_map: bool = False
+    #: the nodes of the stored map at levels 1 to 4 (level 0 is the root); None with no map
+    capabilities: int | None = None
     #: the map was imported or supplied, not generated here
     map_supplied: bool = False
     #: a baseline version record exists (FRM-18). M4 writes it; nothing writes it in M2.
