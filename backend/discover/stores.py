@@ -88,7 +88,8 @@ class StoredPage(_Stored):
     lines, and a page that could not be read from its image has none."""
 
     page_no: int = Field(ge=1)
-    mode: PageMode
+    #: How the page was read, or None for a page that could not be read at all.
+    mode: PageMode | None
     status: PageStatus
     reason: str | None = None
     lines: list[StoredLine] = Field(default_factory=list)

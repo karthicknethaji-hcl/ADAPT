@@ -1,0 +1,285 @@
+"""Stage 1, "Reading the documents" (M5 plan sections 3a and 2 R4; spec 05 DIS-04, DIS-05; spec 02
+AIS-15 to AIS-17).
+
+Every page of every source is read or listed, never skipped:
+- a page with a text layer is read by code: its lines are the lines of the PDF's text;
+- a page with no usable text goes to `p02.transcribe_page`, one call per page, one after another,
+  and its blocks are written out as page text by `serialise_blocks`. Its verification is forced to
+  vision_spot_check_pending by code, whatever the model said (AIS-16);
+- a page that could not be loaded or drawn, a page the model said it could not read, and a page
+  whose call failed after retries are Not Read, with the reason, and listed.
+
+A page already read in an earlier run of the same analysis is kept as it is (a Retry reads only what
+is not yet read). Cancel stops at the next call boundary; the pages read so far are kept.
+"""
+
+from typing import Final, Literal
+
+from ai.gateway import ImageInput
+from ai.prompt_loader import RenderedPrompt
+from ai.runs import RunContext
+from ai.runs.context import ParsedReply
+from ai.runs.models import RunFailed
+from ai.verifiers.discover_units import (
+    VISION_SPOT_CHECK_PENDING,
+    UnitStatus,
+    force_vision_spot_check_pending,
+    status_forced_to_vision_spot_check_pending_by_code,
+)
+from ai.verifiers.ran import VerifierRun
+from discover.asks import (
+    AskFailed,
+    FailedAsk,
+    ask,
+    call_failed,
+    excluded_terms_problem,
+    parsed,
+)
+from discover.assemble import creator
+from discover.errors import PageNotRendered, SourceRefused
+from discover.models import PageRecord, SourceRecord
+from discover.page_text import page_location, read_text_pages
+from discover.pdf_pages import render_page_png
+from discover.plan import transcribe_call_id
+from discover.replies import P02Reply
+from discover.serialise import SERIALISER_VERSION, Block, serialise_blocks
+from discover.stores import (
+    REASON_FAILED,
+    REASON_UNREADABLE,
+    StoredLine,
+    StoredPage,
+    StoredRegion,
+)
+from discover.work import MAX_TOKENS_PAGE, PROMPT_PAGE, Environment, Work
+from repository.errors import RecordNotFound, RepositoryError
+
+PNG: Final = "image/png"
+
+
+def _not_read(
+    record: PageRecord, reason: str, *, mode: Literal["vision"] | None, run_id: str
+) -> StoredPage:
+    return StoredPage(
+        page_no=record.page_no,
+        mode=mode,
+        status="not_read",
+        reason=reason,
+        serialiser_version=SERIALISER_VERSION,
+        run_id=run_id,
+    )
+
+
+def needs_transcription(record: PageRecord, stored: StoredPage | None) -> bool:
+    """A page with no text layer that is not yet transcribed, or whose earlier call failed. A page
+    the model said it could not read is final: asking again of the same image is not a Retry."""
+    if record.kind != "no_text":
+        return False
+    if stored is None:
+        return True
+    return stored.status == "not_read" and stored.reason == REASON_FAILED
+
+
+def _read_pdf(env: Environment, source: SourceRecord) -> bytes:
+    try:
+        return env.repository.read_upload(env.initiative_id, source.stored_name)
+    except RecordNotFound, RepositoryError:
+        raise RunFailed(
+            "source_missing",
+            f"The stored file of source {source.id} could not be read, so it cannot be analysed. "
+            "Nothing was changed.",
+            retryable=True,
+        ) from None
+
+
+def _store_text_and_unreadable(
+    env: Environment, source: SourceRecord, data: bytes, run_id: str
+) -> None:
+    """Pages that need no call: text pages are read, unreadable pages are listed. One write."""
+    stored = env.store.read_page_text(env.initiative_id)
+    records = env.inventory[source.id]
+    wanted = [
+        r.page_no for r in records if r.kind == "text" and stored.page(source.id, r.page_no) is None
+    ]
+    try:
+        text_pages = read_text_pages(data, wanted)
+    except SourceRefused:
+        raise RunFailed(
+            "source_unreadable",
+            f"The stored file of source {source.id} could not be read as a PDF now. Nothing was "
+            "changed.",
+            retryable=True,
+        ) from None
+    fresh: list[StoredPage] = []
+    for record in records:
+        if stored.page(source.id, record.page_no) is not None:
+            continue
+        if record.kind == "unreadable":
+            fresh.append(_not_read(record, REASON_UNREADABLE, mode=None, run_id=run_id))
+        elif record.kind == "text":
+            page = text_pages.get(record.page_no)
+            if page is None:
+                fresh.append(_not_read(record, REASON_UNREADABLE, mode=None, run_id=run_id))
+                continue
+            fresh.append(
+                StoredPage(
+                    page_no=record.page_no,
+                    mode="text",
+                    status="read",
+                    lines=[StoredLine(text=line.text, kind=line.kind) for line in page.lines],
+                    serialiser_version=SERIALISER_VERSION,
+                    run_id=run_id,
+                )
+            )
+    if fresh:
+        env.store.put_pages(env.initiative_id, source.id, fresh)
+
+
+def record_failures(work: Work, failed: list[FailedAsk]) -> None:
+    """The asks that were thrown away go on the run: by call and temporary id, with the rule."""
+    for item in failed:
+        work.failed_asks.append(
+            {
+                "call": item.call,
+                "unit": item.unit,
+                "temp_ids": list(item.temp_ids),
+                "rule": item.rule,
+                "detail": item.detail,
+            }
+        )
+    failed.clear()
+
+
+def _check_page(rendered: RenderedPrompt, reply: ParsedReply) -> P02Reply:
+    page = parsed(P02Reply, reply)
+    texts = {f"note {n}": note for n, note in enumerate(page.notes, start=1)}
+    for n, region in enumerate(page.unreadable_regions, start=1):
+        texts[f"region {n} description"] = region.description
+        texts[f"region {n} reason"] = region.reason
+    problem = excluded_terms_problem(texts, rendered.forbidden_terms)
+    if problem is not None:
+        raise problem
+    return page
+
+
+def _blocks(page: P02Reply) -> list[Block]:
+    return [
+        Block(
+            kind=block.kind,
+            text=block.text,
+            rows=None if block.rows is None else tuple(tuple(row) for row in block.rows),
+            from_text=block.from_text,
+            to_text=block.to_text,
+            covered_or_illegible=block.covered_or_illegible,
+        )
+        for block in page.blocks
+    ]
+
+
+def _stored_transcription(
+    page: P02Reply, record: PageRecord, version: int, run_id: str
+) -> StoredPage:
+    """The page record of a transcribed page. A page the model could not read is Not Read; any
+    other is read, and its verification is forced to pending by code (AIS-16)."""
+    regions = [
+        StoredRegion(description=r.description, reason=r.reason) for r in page.unreadable_regions
+    ]
+    lines = (
+        [
+            StoredLine(text=line.text, kind=line.kind)
+            for line in serialise_blocks(_blocks(page)).lines
+        ]
+        if page.readable
+        else []
+    )
+    return StoredPage(
+        page_no=record.page_no,
+        mode="vision",
+        status="read" if page.readable else "not_read",
+        reason=None if page.readable else REASON_UNREADABLE,
+        lines=lines,
+        serialiser_version=SERIALISER_VERSION,
+        partly_read_regions=len(regions),
+        unreadable_regions=regions,
+        notes=list(page.notes),
+        overall_confidence=page.overall_confidence,
+        verification=VISION_SPOT_CHECK_PENDING if page.readable else None,
+        no_process_content=page.no_process_content,
+        created_by=creator(PROMPT_PAGE, version),
+        run_id=run_id,
+    )
+
+
+def _transcribe(
+    ctx: RunContext,
+    env: Environment,
+    work: Work,
+    source: SourceRecord,
+    data: bytes,
+    record: PageRecord,
+) -> None:
+    location = page_location(record.page_no)
+    call_id = transcribe_call_id(source.id, record.page_no)
+    try:
+        png = render_page_png(data, record.page_no)
+    except PageNotRendered, SourceRefused:
+        env.store.put_pages(
+            env.initiative_id,
+            source.id,
+            [_not_read(record, REASON_UNREADABLE, mode=None, run_id=ctx.run_id)],
+        )
+        return
+    rendered = ctx.render(PROMPT_PAGE, {"source_id": source.id, "page_id": location})
+    failed: list[FailedAsk] = []
+    try:
+        _, page = ask(
+            ctx,
+            rendered,
+            max_tokens=MAX_TOKENS_PAGE,
+            unit=call_id,
+            check=lambda reply: _check_page(rendered, reply),
+            images=[ImageInput(media_type=PNG, data=png)],
+            failed=failed,
+        )
+    except (AskFailed, RunFailed) as error:
+        record_failures(work, failed)
+        if isinstance(error, RunFailed) and not call_failed(error):
+            raise
+        what = error.rule if isinstance(error, AskFailed) else error.kind
+        ctx.warn(f"Page {location} of {source.id} could not be transcribed ({what}).")
+        env.store.put_pages(
+            env.initiative_id,
+            source.id,
+            [_not_read(record, REASON_FAILED, mode="vision", run_id=ctx.run_id)],
+        )
+        return
+    record_failures(work, failed)
+    ref = f"{source.id}/{location}"
+    forced = force_vision_spot_check_pending("vision", "verified")
+    run = VerifierRun()
+    run.run(status_forced_to_vision_spot_check_pending_by_code, [UnitStatus(ref, "vision", forced)])
+    ctx.account(rendered, [ref], run.findings, ran=run.names)
+    env.store.put_pages(
+        env.initiative_id,
+        source.id,
+        [_stored_transcription(page, record, rendered.version, ctx.run_id)],
+    )
+    work.kept_pages += 1
+    work.transcribed.append(call_id)
+    work.keep(ctx)
+
+
+def read_documents(ctx: RunContext, env: Environment, work: Work) -> None:
+    """Stage 1 of the analysis."""
+    env.store.record_run(env.initiative_id, ctx.run_id)
+    for source in env.sources:
+        data = _read_pdf(env, source)
+        _store_text_and_unreadable(env, source, data, ctx.run_id)
+        for record in env.inventory[source.id]:
+            ctx.checkpoint()
+            stored = env.store.read_page_text(env.initiative_id).page(source.id, record.page_no)
+            if needs_transcription(record, stored):
+                _transcribe(ctx, env, work, source, data, record)
+    work.keep(ctx)
+
+
+__all__ = ["needs_transcription", "read_documents", "record_failures"]
