@@ -93,3 +93,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Drawn on the page layer at a measured position. Above the shell, below a dialog's backdrop. */
+.floating {
+  position: fixed;
+  z-index: var(--z-menu);
+}

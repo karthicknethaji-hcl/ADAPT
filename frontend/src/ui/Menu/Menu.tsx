@@ -3,10 +3,21 @@
 // focus to the trigger; Tab and a click outside close it. A disabled item stays in the arrow-key
 // order, announced as unavailable, and shows its reason as visible text, so nobody has to guess
 // why it does nothing (spec 08 USR-01).
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { cx } from "../cx";
 import { Icon, type IconName } from "../Icon/Icon";
+import { Floating } from "../layout/Floating";
 import styles from "./Menu.module.css";
+import { placeMenu, type Placement } from "./placement";
 
 export interface MenuItem {
   id: string;
@@ -57,7 +68,41 @@ export function Menu({
   const focusFirstItem = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [placement, setPlacement] = useState<Placement>({ top: 0, left: 0 });
+
+  // The panel is drawn on the page layer, so a table or a card that scrolls or clips cannot cut it.
+  // Its place is measured from the button, and again when the window or any scroller moves.
+  const place = useCallback(() => {
+    const anchor = trigger.current?.getBoundingClientRect();
+    const box = panel.current?.getBoundingClientRect();
+    if (!anchor || !box) return;
+    setPlacement(
+      placeMenu(
+        anchor,
+        { width: box.width, height: box.height },
+        { width: window.innerWidth, height: window.innerHeight },
+        align,
+        tokenPixels("--space-1"),
+        tokenPixels("--space-2"),
+      ),
+    );
+  }, [align]);
+
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, place, items.length, header]);
+
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, place]);
 
   function focusItem(index: number) {
     itemRefs.current[(index + items.length) % items.length]?.focus();
@@ -80,9 +125,10 @@ export function Menu({
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
       if (pinned.current) return;
-      if (root.current && event.target instanceof Node && !root.current.contains(event.target)) {
-        setOpen(false);
-      }
+      if (!(event.target instanceof Node)) return;
+      // The panel is not inside the root in the page, so a press on it must count as inside.
+      if (root.current?.contains(event.target) || panel.current?.contains(event.target)) return;
+      setOpen(false);
     }
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
@@ -158,12 +204,11 @@ export function Menu({
         {triggerContent}
       </button>
       {open ? (
-        <div
-          className={cx(
-            styles.panel,
-            compact && styles.compact,
-            align === "end" ? styles.alignEnd : styles.alignStart,
-          )}
+        <Floating
+          ref={panel}
+          top={placement.top}
+          left={placement.left}
+          className={cx(styles.panel, compact && styles.compact)}
         >
           {header ? <div className={styles.header}>{header}</div> : null}
           <div
@@ -207,8 +252,16 @@ export function Menu({
               );
             })}
           </div>
-        </div>
+        </Floating>
       ) : null}
     </div>
   );
+}
+
+/** A spacing token's size in pixels, read from the page's own styles, so the code holds no sizes. */
+function tokenPixels(name: string): number {
+  const value = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue(name),
+  );
+  return Number.isFinite(value) ? value : 0;
 }

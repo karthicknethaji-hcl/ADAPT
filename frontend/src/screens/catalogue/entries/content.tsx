@@ -463,6 +463,35 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "With a row menu open (drawn on the page, never clipped by the table)",
+        tall: true,
+        render: () => (
+          <DataTable
+            caption="Synthetic sources with actions"
+            columns={[
+              ...SOURCE_COLUMNS,
+              {
+                key: "actions",
+                header: "Actions",
+                headerHidden: true,
+                render: (row: SyntheticSource) => (
+                  <KebabMenu
+                    label={`Actions for ${row.name}`}
+                    initiallyOpen
+                    items={[
+                      { id: "rename", label: "Rename" },
+                      { id: "delete", label: "Delete", danger: true },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+            rows={SOURCES.slice(0, 1)}
+            rowKey={(row) => row.id}
+          />
+        ),
+      },
+      {
         name: "Empty",
         render: () => (
           <DataTable

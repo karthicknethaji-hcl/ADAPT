@@ -245,6 +245,23 @@ describe("H3 Find an initiative", () => {
     expect(order()).toEqual(["Alpha", "Bravo"]);
   });
 
+  it("HOM-07, FND-17: a row's menu opens on the page, not inside the table, so the table does not clip or scroll it", async () => {
+    stubBackend(response([referenceEntry()]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "List" }));
+    const table = screen.getByRole("table", { name: "Initiatives" });
+    await user.click(within(table).getByRole("button", { name: "Actions for SWIFT PTW" }));
+    const menu = screen.getByRole("menu", { name: "Actions for SWIFT PTW" });
+    expect(within(table).queryByRole("menu")).toBeNull();
+    expect(menu.parentElement?.parentElement).toBe(document.body);
+    // both items and the reason they are unavailable are there to read
+    expect(
+      screen.getAllByText("The reference initiative cannot be renamed or deleted."),
+    ).toHaveLength(2);
+  });
+
   it("HOM-07: List shows the same initiatives as rows with the five columns and the actions", async () => {
     stubBackend(response([referenceEntry(), alpha]));
     renderApp();

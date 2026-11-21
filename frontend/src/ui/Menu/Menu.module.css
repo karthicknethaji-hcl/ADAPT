@@ -55,11 +55,9 @@
   outline-color: var(--color-white);
 }
 
+/* Placed by Floating: fixed to the window at the position measured from the button. */
 .panel {
-  position: absolute;
-  z-index: var(--z-menu);
   min-width: var(--size-menu-min);
-  margin-top: var(--space-1);
   color: var(--color-text);
   background: var(--color-white);
   border: var(--border-width-hairline) solid var(--color-border-panel);
@@ -69,14 +67,6 @@
 
 .compact {
   min-width: var(--size-menu-compact);
-}
-
-.alignEnd {
-  right: 0;
-}
-
-.alignStart {
-  left: 0;
 }
 
 .header {

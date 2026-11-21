@@ -38,6 +38,48 @@ describe("Menu", () => {
     await user.click(screen.getByRole("button", { name: "Actions for Alpha" }));
     expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
     await expectNoAxeViolations(container);
+    // the panel is drawn on the page, outside the container, so it is checked on its own
+    const panel = screen.getByRole("menu").parentElement;
+    expect(panel).not.toBeNull();
+    await expectNoAxeViolations(panel as HTMLElement);
+  });
+
+  it("FND-17, HOM-07: the panel is drawn on the page, not inside a table or card that clips or scrolls", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <div data-testid="a box that scrolls">
+        <KebabMenu label="Actions for Alpha" items={items()} />
+      </div>,
+    );
+    await user.click(screen.getByRole("button", { name: "Actions for Alpha" }));
+    const menu = screen.getByRole("menu");
+    expect(container.contains(menu)).toBe(false);
+    expect(screen.getByTestId("a box that scrolls").contains(menu)).toBe(false);
+    expect(menu.parentElement?.parentElement).toBe(document.body);
+  });
+
+  it("choosing an item with the mouse still works when the panel is outside the button's box", async () => {
+    const onSelect = vi.fn();
+    const user = userEvent.setup();
+    render(<KebabMenu label="Actions for Alpha" items={items({ rename: { onSelect } })} />);
+    await user.click(screen.getByRole("button", { name: "Actions for Alpha" }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("a press anywhere else on the page closes it", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <KebabMenu label="Actions for Alpha" items={items()} />
+        <p>Somewhere else</p>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Actions for Alpha" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    await user.click(screen.getByText("Somewhere else"));
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("the arrow keys, Home and End move between items and wrap", async () => {
