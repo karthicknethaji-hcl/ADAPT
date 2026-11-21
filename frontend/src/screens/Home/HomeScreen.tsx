@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { HomeEntry } from "../../api/client";
 import { useInitiatives } from "../../initiatives/useInitiatives";
+import { focusPageTitle } from "../../shell/focusPageTitle";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
 import {
   Banner,
@@ -54,6 +55,7 @@ export function HomeScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   // Which initiative gets focus back when its rename form closes. A ref: it is not shown.
   const focusAfter = useRef<string | null>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
 
   // When the rename form closes, put focus back on the initiative it was for, not on nothing.
   useEffect(() => {
@@ -87,6 +89,9 @@ export function HomeScreen() {
     if (target === null) return;
     try {
       const result = await remove(target.id);
+      // The dialog gave focus back to the card's menu button, and that card is now gone, so focus
+      // would fall to the page body. Put it on the page title, as a route change does (FND-17).
+      focusPageTitle();
       toast.show({
         message: `Initiative deleted.${result.leftover === null ? "" : LEFTOVER_NOTE}`,
       });
@@ -112,7 +117,13 @@ export function HomeScreen() {
             variant="error"
             title="The initiatives could not be loaded"
             action={
-              <Button variant="secondary" onClick={reload}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  reload();
+                  focusPageTitle(); // the button is replaced by the loading state
+                }}
+              >
                 Retry
               </Button>
             }
@@ -152,7 +163,13 @@ export function HomeScreen() {
             variant="error"
             title="That did not work"
             action={
-              <Button variant="secondary" onClick={() => setProblem(null)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setProblem(null);
+                  focusPageTitle(); // the banner, and this button with it, is gone
+                }}
+              >
                 Dismiss
               </Button>
             }
@@ -180,14 +197,23 @@ export function HomeScreen() {
                 if (entry) open(entry);
               }}
             />
-            <HomeFilters query={query} view={view} onQuery={setQuery} onView={setView} />
+            <HomeFilters
+              query={query}
+              view={view}
+              onQuery={setQuery}
+              onView={setView}
+              searchRef={searchBox}
+            />
             {shown.length === 0 ? (
               <Banner
                 variant="info"
                 action={
                   <Button
                     variant="secondary"
-                    onClick={() => setQuery({ ...query, search: "", phase: "all" })}
+                    onClick={() => {
+                      setQuery({ ...query, search: "", phase: "all" });
+                      searchBox.current?.focus(); // this banner goes; the search box stays
+                    }}
                   >
                     Clear Search and Filter
                   </Button>

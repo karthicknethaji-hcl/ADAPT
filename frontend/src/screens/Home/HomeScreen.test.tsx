@@ -1,7 +1,7 @@
 // Home (spec 03): stories H1 to H6 and requirements HOM-01 to HOM-14, through the real routes with
 // the backend stubbed. Test data is synthetic. H1 scenario 2, H4 and H5 need screens that later
 // milestones build, so they reach a page that says which milestone builds it (change request D6).
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
@@ -120,7 +120,12 @@ describe("H2 See where everything stands", () => {
     stubBackend(response([referenceEntry(), bravo]));
     renderApp();
     const panel = await screen.findByRole("region", { name: "Needs Your Attention" });
-    expect(within(panel).getByRole("button", { name: "SWIFT PTW" })).toBeInTheDocument();
+    // the name says what is needed, so it differs from the card's button of the same initiative
+    expect(
+      within(panel).getByRole("button", { name: "Open SWIFT PTW: Confirm the baseline" }),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "SWIFT PTW" })).toBeNull();
+    expect(within(cards()).getByRole("button", { name: "SWIFT PTW" })).toBeInTheDocument();
     expect(within(panel).getByText("Confirm the baseline")).toBeInTheDocument();
     expect(within(panel).queryByText("Bravo")).toBeNull();
   });
@@ -230,7 +235,9 @@ describe("H4 Open an initiative", () => {
     stubBackend(response([referenceEntry()]));
     renderApp();
     const panel = await screen.findByRole("region", { name: "Needs Your Attention" });
-    await userEvent.setup().click(within(panel).getByRole("button", { name: "SWIFT PTW" }));
+    await userEvent
+      .setup()
+      .click(within(panel).getByRole("button", { name: "Open SWIFT PTW: Confirm the baseline" }));
     expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
   });
 });
@@ -339,6 +346,22 @@ describe("H5 Rename and delete", () => {
     expect(within(cards()).getByRole("button", { name: "Bravo" })).toBeInTheDocument();
   });
 
+  it("HOM-14, FND-17: after a delete, focus is on the page title, not lost to the page body", async () => {
+    const spies = stubBackend(response([alpha, bravo]));
+    spies.deleteInitiative.mockResolvedValue({ deleted: true, leftover: null });
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const user = await menuOf("Alpha");
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    await screen.findByText("Initiative deleted.");
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1, name: "Initiatives" })).toHaveFocus(),
+    );
+  });
+
   it("HOM-11: when some files could not be removed yet the toast says they go at the next start", async () => {
     const spies = stubBackend(response([alpha]));
     spies.deleteInitiative.mockResolvedValue({ deleted: true, leftover: "staging/removed-x" });
@@ -368,6 +391,84 @@ describe("H5 Rename and delete", () => {
     expect(within(cards()).getByRole("button", { name: "Alpha" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText(/Nothing was removed/)).toBeNull();
+    // the button that was pressed is gone, so focus is on the page title, not lost to the body
+    expect(screen.getByRole("heading", { level: 1, name: "Initiatives" })).toHaveFocus();
+  });
+});
+
+describe("HOM-14 Focus never falls to the page body", () => {
+  it("Retry after a failed load hands focus to the page title", async () => {
+    const answers = [
+      () => Promise.reject(new ApiError("The backend could not be reached.", null)),
+      () => Promise.resolve(response([alpha])),
+    ];
+    stubBackend(() => (answers.shift() ?? answers[0] ?? (() => Promise.resolve(response([]))))());
+    renderApp();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Initiatives" })).toHaveFocus();
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(screen.getByRole("heading", { level: 1, name: "Initiatives" })).toHaveFocus();
+  });
+
+  it("Clear Search and Filter puts the cursor back in the search box", async () => {
+    stubBackend(response([alpha, bravo]));
+    renderApp();
+    const user = userEvent.setup();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await user.type(screen.getByRole("searchbox", { name: "Search initiatives" }), "zzz-no-match");
+    await user.click(await screen.findByRole("button", { name: "Clear Search and Filter" }));
+    expect(screen.getByRole("searchbox", { name: "Search initiatives" })).toHaveFocus();
+    expect(screen.getByRole("searchbox", { name: "Search initiatives" })).toHaveValue("");
+    expect(within(cards()).getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+  });
+
+  it("the whole of Home can be used from the keyboard: filters, the view switch, a card's menu, the delete dialog", async () => {
+    stubBackend(response([alpha, bravo]));
+    renderApp();
+    const user = userEvent.setup();
+    await screen.findByRole("list", { name: "Initiatives" });
+
+    // search and filter, in tab order
+    const search = screen.getByRole("searchbox", { name: "Search initiatives" });
+    search.focus();
+    await user.keyboard("alp");
+    expect(within(cards()).queryByRole("button", { name: "Bravo" })).toBeNull();
+    await user.tab();
+    expect(screen.getByRole("combobox", { name: "Phase" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("combobox", { name: "Sort by" })).toHaveFocus();
+
+    // the view switch announces which view is on
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Cards" })).toHaveFocus();
+    await user.tab();
+    const list = screen.getByRole("button", { name: "List" });
+    expect(list).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(list).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Cards" })).toHaveAttribute("aria-pressed", "false");
+    await user.keyboard("{Shift>}{Tab}{/Shift}{Enter}");
+    expect(screen.getByRole("button", { name: "Cards" })).toHaveAttribute("aria-pressed", "true");
+
+    // a card's menu with the arrow keys, then the delete dialog: it traps focus and gives it back
+    const actions = screen.getByRole("button", { name: "Actions for Alpha" });
+    actions.focus();
+    await user.keyboard("{Enter}");
+    const remove = screen.getByRole("menuitem", { name: "Delete" });
+    for (let presses = 0; presses < 3 && document.activeElement !== remove; presses += 1) {
+      await user.keyboard("{ArrowDown}");
+    }
+    expect(remove).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement); // Tab stays inside
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(actions).toHaveFocus();
   });
 });
 

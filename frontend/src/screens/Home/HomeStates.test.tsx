@@ -125,6 +125,44 @@ describe("the reference data (spec 10 section 5.5)", () => {
     expect(spies.getInitiatives).toHaveBeenCalledTimes(2);
   });
 
+  it("HOM-10: a list that was already on its way does not undo a rename made meanwhile", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const alpha = homeEntry({ id: "ini-00000002", name: "Alpha", industry: "Insurance" });
+    let release: (answer: InitiativesResponse) => void = () => undefined;
+    const late = new Promise<InitiativesResponse>((resolve) => {
+      release = resolve;
+    });
+    const answers = [
+      () => Promise.resolve(response([alpha], { reference: { state: "loading" } })),
+      () => late,
+    ];
+    const spies = stubBackend(() =>
+      (answers.shift() ?? (() => Promise.resolve(response([alpha, referenceEntry()]))))(),
+    );
+    spies.renameInitiative.mockResolvedValue({ ...alpha, name: "Alpha two" });
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_MS + 50);
+    });
+    expect(spies.getInitiatives).toHaveBeenCalledTimes(2); // the second answer is still on its way
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole("button", { name: "Actions for Alpha" }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const box = screen.getByRole("textbox", { name: "Rename Initiative" });
+    await user.clear(box);
+    await user.type(box, "Alpha two");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("button", { name: "Alpha two" });
+    // now the old answer arrives, from before the rename, saying the load is finished
+    await act(async () => {
+      release(response([alpha, referenceEntry()], { reference: { state: "loaded" } }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByRole("button", { name: "Alpha two" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Alpha" })).toBeNull();
+  });
+
   it("a load that starts without a step yet says it is starting", async () => {
     stubBackend(response([], { reference: { state: "loading" } }));
     renderApp();

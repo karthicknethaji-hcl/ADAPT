@@ -8,19 +8,32 @@ import { Text } from "../Text/Text";
 import { Value } from "../Value/Value";
 import styles from "./EvidenceBlock.module.css";
 
-export type Basis = "Stated" | "Inferred";
-export type Confidence = "High" | "Medium" | "Low";
-export type Provenance = "Automated" | "Edited" | "Manual";
+// "Not recorded" is a stored word, not a missing value: a unit loaded from the reference data holds
+// it where the file states nothing (M2 change request, decision D1). Only such a unit can carry it;
+// the backend refuses it on a live or manual unit. It shows as a neutral chip with the words.
+export type Basis = "Stated" | "Inferred" | "Not recorded";
+export type Confidence = "High" | "Medium" | "Low" | "Not recorded";
+export type Provenance = "Automated" | "Edited" | "Manual" | "Not recorded";
 export type Verification =
   "proposed" | "verified" | "vision_spot_check_pending" | "verified_by_human" | "rejected";
 
 // The chip colour is a hint. The word beside it carries the meaning.
-const BASIS: Record<Basis, ChipVariant> = { Stated: "green", Inferred: "amber" };
-const CONFIDENCE: Record<Confidence, ChipVariant> = { High: "green", Medium: "blue", Low: "amber" };
+const BASIS: Record<Basis, ChipVariant> = {
+  Stated: "green",
+  Inferred: "amber",
+  "Not recorded": "neutral",
+};
+const CONFIDENCE: Record<Confidence, ChipVariant> = {
+  High: "green",
+  Medium: "blue",
+  Low: "amber",
+  "Not recorded": "neutral",
+};
 const PROVENANCE: Record<Provenance, ChipVariant> = {
   Automated: "purple",
   Edited: "blue",
   Manual: "blue",
+  "Not recorded": "neutral",
 };
 const VERIFICATION: Record<Verification, { variant: ChipVariant; label: string }> = {
   proposed: { variant: "amber", label: "Proposed" },

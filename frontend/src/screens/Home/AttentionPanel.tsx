@@ -17,7 +17,11 @@ export function AttentionPanel({ items, onOpen }: AttentionPanelProps) {
         {items.map((item) => (
           <li key={item.id}>
             <Stack gap="1">
-              <Button variant="tertiary" onClick={() => onOpen(item.id)}>
+              <Button
+                variant="tertiary"
+                aria-label={`Open ${item.name}: ${item.action}`}
+                onClick={() => onOpen(item.id)}
+              >
                 {item.name}
               </Button>
               <Text tone="muted">{item.action}</Text>

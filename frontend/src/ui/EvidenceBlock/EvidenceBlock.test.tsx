@@ -36,6 +36,28 @@ describe("EvidenceBlock", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("FND-09, REF-04: the stored word Not recorded shows as a neutral chip, and a blank source reads Not recorded", async () => {
+    const { container } = render(
+      <EvidenceBlock
+        {...BASE}
+        sourceId=""
+        location=""
+        excerpt=""
+        basis="Not recorded"
+        confidence="Not recorded"
+        provenance="Not recorded"
+      />,
+    );
+    expect(term("Source")).toHaveTextContent("Not recorded");
+    expect(term("Location")).toHaveTextContent("Not recorded");
+    for (const name of ["Basis", "Confidence", "Provenance"]) {
+      // the words carry the meaning, never the colour alone
+      expect(within(term(name)).getByText("Not recorded")).toBeInTheDocument();
+    }
+    expect(screen.getByText("Not stated in source")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+
   it("FND-12: a unit with no source statement says Not stated in source, and the reason a person gave", () => {
     render(
       <EvidenceBlock

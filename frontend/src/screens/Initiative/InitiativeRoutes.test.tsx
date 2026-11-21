@@ -38,7 +38,8 @@ describe("the screens of an initiative", () => {
       stubBackend(response([referenceEntry()]));
       const { unmount } = renderApp(`/initiatives/${REFERENCE_ID}/${page.segment}`);
       await screen.findByRole("heading", { level: 1, name: page.title });
-      expect(screen.getAllByText("Reference run").length).toBeGreaterThan(0);
+      // the badge sits in the screen's own header, not only somewhere on the page
+      expect(within(screen.getByRole("main")).getByText("Reference run")).toBeInTheDocument();
       expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
       unmount();
       vi.restoreAllMocks();
@@ -145,6 +146,36 @@ describe("addresses that lead nowhere", () => {
     expect(
       within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link"),
     ).toHaveLength(1);
+  });
+
+  it("while the reference data is still loading its address says so, not Page not found", async () => {
+    stubBackend(response([], { reference: { state: "loading", step: "Reading the data blocks" } }));
+    renderApp(`/initiatives/${REFERENCE_ID}/overview`);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Opening the initiative" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/This page opens when it is ready/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Page not found" })).toBeNull();
+  });
+
+  it("an id that is still missing once the reference load has failed is Page not found", async () => {
+    stubBackend(response([], { reference: { state: "failed", message: "Nothing was created." } }));
+    renderApp(`/initiatives/${REFERENCE_ID}/overview`);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Page not found" }),
+    ).toBeInTheDocument();
+  });
+
+  it("Retry on an initiative's address hands focus to the content, not the page body", async () => {
+    const answers = [
+      () => Promise.reject(new ApiError("The backend could not be reached.", null)),
+      () => Promise.resolve(response([referenceEntry()])),
+    ];
+    stubBackend(() => (answers.shift() ?? answers[0] ?? (() => Promise.resolve(response([]))))());
+    renderApp(`/initiatives/${REFERENCE_ID}/overview`);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Retry" }));
+    expect(screen.getByRole("main")).toHaveFocus();
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
   });
 
   it("a screen that does not exist under an initiative is Page not found", async () => {

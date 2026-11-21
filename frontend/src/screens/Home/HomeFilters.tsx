@@ -1,5 +1,6 @@
 // Search, the phase filter, the sort and the Cards or List switch (HOM-05). Every control has a
 // visible label, and the view switch announces which view is on (HOM-14).
+import type { Ref } from "react";
 import { Cluster, Field, SegmentedControl, Select, TextInput } from "../../ui";
 import {
   PHASE_FILTER_OPTIONS,
@@ -15,9 +16,11 @@ interface HomeFiltersProps {
   view: ViewKey;
   onQuery: (query: Query) => void;
   onView: (view: ViewKey) => void;
+  /** So the screen can put the cursor in the search box, for example after Clear. */
+  searchRef?: Ref<HTMLInputElement>;
 }
 
-export function HomeFilters({ query, view, onQuery, onView }: HomeFiltersProps) {
+export function HomeFilters({ query, view, onQuery, onView, searchRef }: HomeFiltersProps) {
   return (
     <Cluster gap="3" align="end" justify="between" role="group" aria-label="Find an initiative">
       <Cluster gap="3" align="end">
@@ -25,6 +28,7 @@ export function HomeFilters({ query, view, onQuery, onView }: HomeFiltersProps) 
           {(control) => (
             <TextInput
               {...control}
+              ref={searchRef}
               type="search"
               value={query.search}
               onChange={(event) => onQuery({ ...query, search: event.target.value })}

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router";
 import { useOpenInitiative } from "../initiatives/useInitiatives";
 import { AppShell } from "./AppShell";
+import { focusPageTitle } from "./focusPageTitle";
 import { useActor } from "./useActor";
 
 /** The route that wraps every screen in the shell and loads the local user once. */
@@ -18,11 +19,7 @@ export function ShellRoute() {
   useEffect(() => {
     if (shown.current === pathname) return;
     shown.current = pathname;
-    const target =
-      document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("main");
-    if (!target) return;
-    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-    target.focus();
+    focusPageTitle();
   }, [pathname]);
   return (
     <AppShell initiative={initiative} actor={actor} onRetryActor={retry}>

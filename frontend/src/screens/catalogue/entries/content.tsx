@@ -386,6 +386,21 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "Imported, the file states nothing (stored word Not recorded)",
+        render: () => (
+          <EvidenceBlock
+            {...EVIDENCE}
+            sourceId=""
+            location=""
+            excerpt=""
+            basis="Not recorded"
+            confidence="Not recorded"
+            provenance="Not recorded"
+            verification="proposed"
+          />
+        ),
+      },
+      {
         name: "Values not recorded",
         render: () => (
           <EvidenceBlock

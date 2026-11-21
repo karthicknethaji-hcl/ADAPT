@@ -1,7 +1,7 @@
 // The list of initiatives, loaded once and shared by Home and the shell (so the rail and the
 // breadcrumb can name the initiative that is open). It owns the loading, the polling while the
 // reference data loads, and the two changes Home makes (rename and delete).
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   deleteInitiative,
   getInitiatives,
@@ -28,15 +28,21 @@ export function InitiativesProvider({ children }: { children: ReactNode }) {
   const [slowAttempt, setSlowAttempt] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  // How many renames and deletes have changed the list here. An answer that was already on its way
+  // when one happened describes the list from before it, so it is dropped; the next load is fresh.
+  const changes = useRef(0);
+
   // Load, and load again after Retry.
   useEffect(() => {
     const controller = new AbortController();
+    const startedAt = changes.current;
+    const outdated = () => controller.signal.aborted || changes.current !== startedAt;
     getInitiatives(controller.signal).then(
       (data) => {
-        if (!controller.signal.aborted) setState({ status: "ready", data });
+        if (!outdated()) setState({ status: "ready", data });
       },
       (error: unknown) => {
-        if (controller.signal.aborted) return;
+        if (outdated()) return;
         setState({
           status: "error",
           message: error instanceof Error ? error.message : "The initiatives could not be loaded.",
@@ -70,6 +76,7 @@ export function InitiativesProvider({ children }: { children: ReactNode }) {
 
   const rename = useCallback(async (id: string, name: string): Promise<HomeEntry> => {
     const entry = await renameInitiative(id, name);
+    changes.current += 1;
     setState((current) =>
       current.status === "ready"
         ? {
@@ -86,6 +93,7 @@ export function InitiativesProvider({ children }: { children: ReactNode }) {
 
   const remove = useCallback(async (id: string): Promise<DeleteResult> => {
     const result = await deleteInitiative(id);
+    changes.current += 1;
     setState((current) =>
       current.status === "ready"
         ? {
