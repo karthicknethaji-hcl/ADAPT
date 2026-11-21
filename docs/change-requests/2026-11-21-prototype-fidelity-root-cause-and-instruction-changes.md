@@ -44,6 +44,8 @@ The instructions were not ignored. They were followed, and they were not enough.
 
 **What was mine.** I used the screenshots for text, treated "spec wins" as a general rule, chose stand-ins when the rules made them easy, accepted the M1 look as given, and closed the milestone with the fidelity risk written onto a human checklist. Where I deviated I wrote it down instead of asking. The instruction files made each of those the natural step, which is why they are what is changed.
 
+**A second miss, after the first fix, and what it shows.** Nethaji opened the actions menu in the List view and the panel was cut off and made the table scroll. The panel was drawn inside the table's horizontal-scroll box, which clips it. My comparison had opened every screen the prototype has a picture of, and the prototype has no picture of a list-row menu, so I never opened one. A comparison that covers only what has a screenshot misses everything the screenshots leave out: popovers, dialogs, expandable rows, edge-of-window cases. The review step now says so (section 3, `/review-milestone` and definition of done item 6), and menus are now drawn on the page layer, outside any box that can clip them.
+
 ## 3. Instruction changes made (Claude Code's own files)
 
 | File | Change |

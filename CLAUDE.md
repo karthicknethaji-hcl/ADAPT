@@ -50,7 +50,7 @@ Evidence-bound discovery product: Frame, Discover, Design and validate, Decide, 
 3. Counts on screen equal stored data; blanks say "Not recorded".
 4. Badges are correct on every screen.
 5. `/code-review` and the `code-reviewer` and `spec-conformance` subagents have run; findings are fixed or listed with a reason.
-6. **Fidelity, done by Claude before any human review.** Every screen of the milestone was opened in the built-in browser at 1440 x 960 and compared region by region with its prototype screenshot; sizes were measured from the page; `docs/checks/<milestone>-prototype-comparison.md` lists the measured values and every remaining difference with its reason. A screen that could not be opened is said so, and the milestone is not done.
+6. **Fidelity, done by Claude before any human review.** Every screen of the milestone was opened in the built-in browser at 1440 x 960 and compared region by region with its prototype screenshot, and every menu, dialog, popover, inline form and error or empty state was opened too, in every view, including the ones the prototype has no screenshot of; sizes were measured from the page; `docs/checks/<milestone>-prototype-comparison.md` lists the measured values and every remaining difference with its reason. A screen that could not be opened is said so, and the milestone is not done.
 7. Nethaji (PM) and the Designer review that comparison, the catalogue page and the milestone's screens. They review differences already found and explained, never the first look.
 
 ## Git
