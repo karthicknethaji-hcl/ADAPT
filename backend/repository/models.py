@@ -21,6 +21,10 @@ is, a unit loaded from the reference data, where the file does not state the val
 live pipeline or made by a person must carry a real value: one that arrives with "Not recorded" is
 refused, never repaired (non-negotiable 3). `origin` is protected from review edits (it is a shared
 field), so an edit cannot launder a live unit into an imported one.
+
+"Added by you" (M5 plan decision A7): a fourth stored basis, for a unit a person added with no source
+text behind it. It is allowed ONLY on a unit whose origin is manual, by the same pattern: a live or
+imported unit that carries it is refused, never repaired.
 """
 
 import re
@@ -32,7 +36,10 @@ from pydantic import BaseModel, ConfigDict, JsonValue, field_validator, model_va
 from repository.paths import initiative_id_problem, kind_problem, unit_id_problem
 
 NOT_RECORDED: Final = "Not recorded"
-Basis = Literal["Stated", "Inferred", "Not recorded"]
+#: What a person added without a source stored as its basis (M5 plan decision A7). Shown on screen
+#: as "Added by You". Allowed only on a unit whose origin is manual.
+ADDED_BY_YOU: Final = "Added by you"
+Basis = Literal["Stated", "Inferred", "Not recorded", "Added by you"]
 Confidence = Literal["High", "Medium", "Low", "Not recorded"]
 Provenance = Literal["Automated", "Edited", "Manual", "Not recorded"]
 Origin = Literal["reference_import", "live", "manual"]
@@ -40,7 +47,9 @@ Verification = Literal[
     "proposed", "verified", "vision_spot_check_pending", "verified_by_human", "rejected"
 ]
 Review = Literal["not_reviewed", "accepted", "edited", "rejected"]
-HistoryAction = Literal["accept", "edit", "reject", "reset", "comment"]
+#: "page_checked" is a person marking the image-read units of one page as checked (M5 plan, R2 and
+#: V8). Review behaviour for it is built with the Discover screens; the entry only accepts it here.
+HistoryAction = Literal["accept", "edit", "reject", "reset", "comment", "page_checked"]
 
 TIMESTAMP_PATTERN: Final = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z"
@@ -154,6 +163,19 @@ class Unit(BaseModel):
             raise ValueError(
                 f"{', '.join(unrecorded)}: 'Not recorded' is allowed only on a unit whose origin "
                 "is reference_import; a unit from the live pipeline or a person needs a real value"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _added_by_you_only_on_a_manual_unit(self) -> Self:
+        """M5 plan decision A7: the basis "Added by you" says a person added the unit with no source
+        text behind it. It is allowed only on a manual unit, the same pattern as "Not recorded" on a
+        reference import. A live or imported unit carrying it is refused, never repaired, and a
+        write that revalidates refuses it too."""
+        if self.basis == ADDED_BY_YOU and self.origin != "manual":
+            raise ValueError(
+                f"basis: '{ADDED_BY_YOU}' is allowed only on a unit whose origin is manual; a "
+                "unit from the live pipeline or the reference data needs a basis its source gives"
             )
         return self
 
