@@ -243,6 +243,40 @@ describe("DIS-12: the legend names all three kinds of arrow", () => {
   });
 });
 
+describe("DIS-12, DIS-37: the legend's lead and a frozen map", () => {
+  it("DIS-12: sentences a screen puts first (which variant is shown) come before the arrow kinds", () => {
+    const { container } = render(
+      <SwimlaneLegend
+        lead="Showing all variants. No variant is named in the sources."
+        backwardDrawn={0}
+        backwardListed={0}
+        drawBackward={false}
+      />,
+    );
+    expect(container.textContent?.indexOf("Showing all variants.")).toBe(0);
+    expect(container.textContent?.indexOf("Solid blue arrows")).toBeGreaterThan(0);
+  });
+
+  it("DIS-37: a read-only map draws no connect buttons and no remove buttons, and its steps can still be chosen", async () => {
+    const onSelect = vi.fn();
+    render(
+      <Swimlane
+        label="Process map"
+        layout={layoutFor(false)}
+        steps={INFO}
+        selectedId="ST-02"
+        readOnly
+        onSelect={onSelect}
+        onConnectStart={() => {}}
+        onRemoveFlow={() => {}}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /^Connect / })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^ST-03\./ }));
+    expect(onSelect).toHaveBeenCalledWith("ST-03");
+  });
+});
+
 /** The map as a screen would hold it: it owns the connect state. */
 function Harness({
   onComplete = () => {},

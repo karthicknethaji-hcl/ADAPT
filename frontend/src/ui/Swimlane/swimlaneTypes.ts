@@ -32,6 +32,9 @@ export interface SwimlaneProps {
   /** Take the height its parent has left and scroll inside it (the parent is a column with a set
    * height and `min-height: 0`), as the Process Map's card does. */
   fill?: boolean;
+  /** Bring this step into view, in the middle of the map. A new object asks again for the same
+   * step (Review Next pressed twice on the only step that needs a look). */
+  reveal?: { stepId: string } | null;
   /** No connect buttons: the map is frozen (an approved baseline). Steps can still be chosen. */
   readOnly?: boolean;
 }

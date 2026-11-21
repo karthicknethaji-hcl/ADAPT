@@ -27,6 +27,14 @@ export function Swimlane(props: SwimlaneProps) {
     targetsRef.current = connect?.targets ?? null;
   });
 
+  const reveal = props.reveal;
+  useEffect(() => {
+    if (!reveal) return;
+    boxes.current
+      .get(reveal.stepId)
+      ?.scrollIntoView?.({ block: "center", inline: "center", behavior: "auto" });
+  }, [reveal]);
+
   const sourceId = connect?.sourceId ?? null;
   useEffect(() => {
     const before = previousSource.current;
