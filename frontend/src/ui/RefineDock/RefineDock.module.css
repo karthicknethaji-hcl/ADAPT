@@ -49,6 +49,12 @@
   color: var(--color-red);
 }
 
+/* Why Apply and Undo are off: said once, in the smallest text, under the conversation. */
+.blocked {
+  margin: var(--space-2) 0;
+  font-size: var(--font-size-xs);
+}
+
 /* The note under the box, in the smallest text, 6 px below it (8 px). */
 .note {
   margin: var(--space-2) 0 0;

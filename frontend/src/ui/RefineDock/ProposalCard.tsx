@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { Button } from "../Button/Button";
 import { Chip } from "../Chip/Chip";
 import { LinkButton } from "./LinkButton";
-import type { Proposal } from "./types";
+import type { Proposal, ProposalBlock } from "./types";
 import styles from "./ProposalCard.module.css";
 
 interface ProposalCardProps {
@@ -10,6 +10,8 @@ interface ProposalCardProps {
   onApply: (proposalId: string) => void;
   onDiscard: (proposalId: string) => void;
   onUndo: (proposalId: string) => void;
+  /** Apply and Undo are off, and this is why (Discard is still allowed). */
+  blocked?: ProposalBlock;
 }
 
 /**
@@ -18,7 +20,7 @@ interface ProposalCardProps {
  * the card for a screen reader and describes each button, so several cards in one conversation
  * can be told apart while every button keeps its plain name.
  */
-export function ProposalCard({ proposal, onApply, onDiscard, onUndo }: ProposalCardProps) {
+export function ProposalCard({ proposal, onApply, onDiscard, onUndo, blocked }: ProposalCardProps) {
   const titleId = useId();
   const { id, status } = proposal;
   const card = useRef<HTMLDivElement>(null);
@@ -45,7 +47,11 @@ export function ProposalCard({ proposal, onApply, onDiscard, onUndo }: ProposalC
       <p className={styles.detail}>{proposal.detail}</p>
       {status === "pending" ? (
         <div className={styles.actions}>
-          <Button aria-describedby={titleId} onClick={() => onApply(id)}>
+          <Button
+            aria-describedby={blocked ? `${titleId} ${blocked.noteId}` : titleId}
+            disabled={blocked !== undefined}
+            onClick={() => onApply(id)}
+          >
             Apply
           </Button>
           <Button variant="secondary" aria-describedby={titleId} onClick={() => onDiscard(id)}>
@@ -56,8 +62,12 @@ export function ProposalCard({ proposal, onApply, onDiscard, onUndo }: ProposalC
       {status === "applied" ? (
         <div className={styles.actions}>
           <Chip variant="green">Applied</Chip>
-          {proposal.canUndo ? (
-            <LinkButton aria-describedby={titleId} onClick={() => onUndo(id)}>
+          {proposal.canUndo || blocked ? (
+            <LinkButton
+              aria-describedby={blocked ? `${titleId} ${blocked.noteId}` : titleId}
+              disabled={blocked !== undefined}
+              onClick={() => onUndo(id)}
+            >
               Undo
             </LinkButton>
           ) : null}

@@ -162,6 +162,24 @@ describe("RefineDock, open", () => {
     expect(onClearScope).toHaveBeenCalledTimes(1);
   });
 
+  it("A5, DIS-38: a screen can word the link that widens the scope, and the default words stay", async () => {
+    const onClearScope = vi.fn();
+    render(
+      <RefineDock
+        {...dockProps({
+          canClearScope: true,
+          onClearScope,
+          scopeLabel: "ST-05",
+          clearScopeLabel: "Use All Steps",
+        })}
+      />,
+    );
+    expect(screen.getByText("Scope: ST-05")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use the Whole Map" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Use All Steps" }));
+    expect(onClearScope).toHaveBeenCalledTimes(1);
+  });
+
   it("FND-17: the conversation is a labelled log in the page before anything is in it, and it stays the same element", () => {
     const { rerender } = render(<RefineDock {...dockProps()} />);
     const log = screen.getByRole("log", { name: "Conversation with the AI" });
@@ -501,6 +519,84 @@ describe("RefineDock, proposals", () => {
     expect(within(card).getByText("Undone")).toBeInTheDocument();
     expect(within(card).queryByText("Discarded")).toBeNull();
     expect(within(card).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("RefineDock, Apply and Undo switched off with a reason (A5, DIS-38)", () => {
+  const REASON =
+    "Process Map baseline approved. Version 0.1 is frozen. Open version 0.2 to change it.";
+
+  it("AIS-18: a pending proposal's Apply is disabled and described by the reason, said once; Discard still works", async () => {
+    const onApply = vi.fn();
+    const onDiscard = vi.fn();
+    render(
+      <RefineDock
+        {...dockProps({
+          messages: [ASK, offer({ id: "p-1" }), { ...offer({ id: "p-2" }), id: "m3" }],
+          blockedReason: REASON,
+          onApply,
+          onDiscard,
+        })}
+      />,
+    );
+    expect(screen.getAllByText(REASON)).toHaveLength(1);
+    const apply = screen.getAllByRole("button", { name: "Apply" });
+    expect(apply).toHaveLength(2);
+    for (const button of apply) {
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(expect.stringContaining(REASON));
+    }
+    const user = userEvent.setup();
+    await user.click(apply[0] as HTMLElement);
+    expect(onApply).not.toHaveBeenCalled();
+    const discard = screen.getAllByRole("button", { name: "Discard" });
+    expect(discard[0]).toBeEnabled();
+    await user.click(discard[0] as HTMLElement);
+    expect(onDiscard).toHaveBeenCalledExactlyOnceWith("p-1");
+  });
+
+  it("AIS-18: an applied proposal keeps an Undo that is disabled and says why, even when it could not be undone", async () => {
+    const onUndo = vi.fn();
+    render(
+      <RefineDock
+        {...dockProps({
+          messages: [ASK, offer({ status: "applied", canUndo: false })],
+          blockedReason: REASON,
+          onUndo,
+        })}
+      />,
+    );
+    const undo = screen.getByRole("button", { name: "Undo" });
+    expect(undo).toBeDisabled();
+    expect(undo).toHaveAccessibleDescription(expect.stringContaining(REASON));
+    await userEvent.setup().click(undo);
+    expect(onUndo).not.toHaveBeenCalled();
+  });
+
+  it("A5: with nothing blocked, or with no proposal to act on, the reason is not shown", () => {
+    const { rerender } = render(<RefineDock {...dockProps({ messages: [ASK, offer()] })} />);
+    expect(screen.queryByText(REASON)).toBeNull();
+    expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
+    rerender(<RefineDock {...dockProps({ messages: [ASK], blockedReason: REASON })} />);
+    expect(screen.queryByText(REASON)).toBeNull();
+    rerender(
+      <RefineDock
+        {...dockProps({ messages: [ASK, offer({ status: "discarded" })], blockedReason: REASON })}
+      />,
+    );
+    expect(screen.queryByText(REASON)).toBeNull();
+  });
+
+  it("FND-17: the blocked state passes axe", async () => {
+    const { container } = render(
+      <RefineDock
+        {...dockProps({
+          messages: [ASK, offer(), { ...offer({ id: "p-2", status: "applied" }), id: "m3" }],
+          blockedReason: REASON,
+        })}
+      />,
+    );
+    await expectNoAxeViolations(container);
   });
 });
 

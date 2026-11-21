@@ -3,7 +3,7 @@ import { ScrollBox } from "../layout/ScrollBox";
 import { FailedBubble } from "./FailedBubble";
 import { MessageBubble } from "./MessageBubble";
 import { ThinkingBubble } from "./ThinkingBubble";
-import type { ChatMessage, RefineFailure, RefinePending } from "./types";
+import type { ChatMessage, ProposalBlock, RefineFailure, RefinePending } from "./types";
 import styles from "./MessageLog.module.css";
 
 interface MessageLogProps {
@@ -15,6 +15,7 @@ interface MessageLogProps {
   onApply: (proposalId: string) => void;
   onDiscard: (proposalId: string) => void;
   onUndo: (proposalId: string) => void;
+  blocked?: ProposalBlock;
   /** How tall the log may grow before it scrolls, as the person dragged it; the usual if absent. */
   maxHeight?: number;
   /** The scrolling element, for the handle that sizes it. */
@@ -37,6 +38,7 @@ export function MessageLog({
   onApply,
   onDiscard,
   onUndo,
+  blocked,
   maxHeight,
   listRef,
 }: MessageLogProps) {
@@ -74,6 +76,7 @@ export function MessageLog({
           onApply={onApply}
           onDiscard={onDiscard}
           onUndo={onUndo}
+          blocked={blocked}
         />
       ))}
       {running ? <ThinkingBubble stage={stage} onCancel={onCancel} /> : null}

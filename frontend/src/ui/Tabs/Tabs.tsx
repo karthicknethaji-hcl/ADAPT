@@ -94,11 +94,21 @@ interface TabPanelProps {
   /** The panel is a column that takes the height its parent has left, for content that scrolls
    * inside itself (the Process Map). */
   fill?: boolean;
+  /** Keep the content in the page, hidden, while the tab is not chosen, so what the person was doing
+   * in it (a view, a selection, a draft) is there when they come back. */
+  keepMounted?: boolean;
   children: ReactNode;
 }
 
-/** The panel of one tab. Only the chosen one holds its content. */
-export function TabPanel({ idBase, id, selected, fill = false, children }: TabPanelProps) {
+/** The panel of one tab. Only the chosen one holds its content, unless it is kept mounted. */
+export function TabPanel({
+  idBase,
+  id,
+  selected,
+  fill = false,
+  keepMounted = false,
+  children,
+}: TabPanelProps) {
   return (
     <div
       role="tabpanel"
@@ -108,7 +118,7 @@ export function TabPanel({ idBase, id, selected, fill = false, children }: TabPa
       tabIndex={0}
       className={cx(styles.panel, fill && styles.fillPanel)}
     >
-      {selected ? children : null}
+      {selected || keepMounted ? children : null}
     </div>
   );
 }

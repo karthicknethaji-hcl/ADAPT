@@ -20,6 +20,14 @@ export interface Proposal {
   canUndo: boolean;
 }
 
+/** Why Apply and Undo are off for now (the baseline is frozen, or a run is going). Discard stays on. */
+export interface ProposalBlock {
+  /** The reason in words, shown once in the panel. */
+  reason: string;
+  /** The id of the element that shows it, so a disabled button can point at it. */
+  noteId: string;
+}
+
 /** A line of the conversation. The text is plain text, never HTML. */
 export interface ChatMessage {
   id: string;

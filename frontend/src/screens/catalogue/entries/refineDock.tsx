@@ -60,6 +60,14 @@ interface DemoProps {
   pending?: RefinePending | null;
   failed?: RefineFailure | null;
   error?: string | null;
+  /** Words of the link that widens the scope (the Process Map says "Use All Steps"). */
+  clearScopeLabel?: string;
+  /** Why Apply and Undo are off (an approved baseline). */
+  blockedReason?: string | null;
+  /** The label that stands for the widest scope. */
+  wholeScope?: string;
+  hint?: string;
+  suggestions?: string[];
 }
 
 /** The panel in its dock with the state a screen would keep for it: open or closed, the scope, the
@@ -72,6 +80,11 @@ function RefineDockDemo({
   pending = null,
   failed = null,
   error = null,
+  clearScopeLabel,
+  blockedReason = null,
+  wholeScope = WHOLE_MAP,
+  hint = "Ask for changes to the map in plain words.",
+  suggestions = SUGGESTIONS,
 }: DemoProps) {
   const [open, setOpen] = useState(initiallyOpen);
   const [scope, setScope] = useState(initialScope);
@@ -97,14 +110,16 @@ function RefineDockDemo({
       chat={
         <RefineDock
           scopeLabel={scope}
-          canClearScope={scope !== WHOLE_MAP}
-          onClearScope={() => setScope(WHOLE_MAP)}
+          canClearScope={scope !== wholeScope}
+          clearScopeLabel={clearScopeLabel}
+          onClearScope={() => setScope(wholeScope)}
+          blockedReason={blockedReason}
           open={open}
           onOpen={() => setOpen(true)}
           onMinimize={() => setOpen(false)}
-          hint="Ask for changes to the map in plain words."
+          hint={hint}
           messages={messages}
-          suggestions={SUGGESTIONS}
+          suggestions={suggestions}
           draft={draft}
           onDraft={setDraft}
           onSend={() => {
@@ -234,6 +249,33 @@ export const REFINE_DOCK_ENTRIES: CatalogueEntry[] = [
             messages={[ASK]}
             draft="Remove everything"
             error="That change is outside the chosen scope, so it was not sent."
+          />
+        ),
+      },
+      {
+        name: "On the Process Map: steps as the scope, Use All Steps, only the pills the backend returns",
+        render: () => (
+          <RefineDockDemo
+            scope="ST-05"
+            wholeScope="All steps"
+            clearScopeLabel="Use All Steps"
+            hint="Ask for changes to steps, roles or order."
+            suggestions={["Check the roles"]}
+          />
+        ),
+      },
+      {
+        name: "Apply and Undo off with a reason (an approved baseline), Discard still on",
+        render: () => (
+          <RefineDockDemo
+            messages={[
+              ASK,
+              offer(
+                proposal("p1", "pending"),
+                proposal("p2", "applied", 'Rename "Plan the work" to "Plan the job"'),
+              ),
+            ]}
+            blockedReason="Process Map baseline approved. Version 0.1 is frozen. Open version 0.2 to change it."
           />
         ),
       },

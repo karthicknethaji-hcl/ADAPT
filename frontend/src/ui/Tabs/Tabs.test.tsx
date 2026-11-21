@@ -104,4 +104,28 @@ describe("TabList and TabPanel", () => {
     expect(onChange).toHaveBeenCalledWith("b");
     await expectNoAxeViolations(container);
   });
+
+  it("DIS-10, FND-17: a panel kept mounted stays in the page, hidden, and keeps what was done in it", async () => {
+    const user = userEvent.setup();
+    function Host({ value }: { value: string }) {
+      return (
+        <>
+          <TabPanel idBase="x" id="a" selected={value === "a"} keepMounted>
+            <input aria-label="A draft" />
+          </TabPanel>
+          <TabPanel idBase="x" id="b" selected={value === "b"}>
+            <p>Roles panel</p>
+          </TabPanel>
+        </>
+      );
+    }
+    const { rerender } = render(<Host value="a" />);
+    await user.type(screen.getByRole("textbox", { name: "A draft" }), "kept");
+    rerender(<Host value="b" />);
+    // hidden from the page and from a screen reader, but not gone
+    expect(screen.queryByRole("textbox", { name: "A draft" })).toBeNull();
+    expect(document.getElementById("x-panel-a")).toHaveAttribute("hidden");
+    rerender(<Host value="a" />);
+    expect(screen.getByRole("textbox", { name: "A draft" })).toHaveValue("kept");
+  });
 });

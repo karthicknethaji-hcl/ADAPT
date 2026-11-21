@@ -8,7 +8,7 @@ import { LinkButton } from "./LinkButton";
 import { MessageLog } from "./MessageLog";
 import { ResizeHandle } from "./ResizeHandle";
 import { useChatHeight } from "./useChatHeight";
-import type { ChatMessage, RefineFailure, RefinePending } from "./types";
+import type { ChatMessage, ProposalBlock, RefineFailure, RefinePending } from "./types";
 import styles from "./RefineDock.module.css";
 
 export type { ChatMessage, Proposal, ProposalStatus, RefineFailure, RefinePending } from "./types";
@@ -43,6 +43,11 @@ interface RefineDockProps {
   onUndo: (proposalId: string) => void;
   /** Proposals that wait for Apply or Discard; the closed bar says "<n> to review". */
   pendingCount: number;
+  /** The words of the link that widens the scope. The map's screen says "Use the Whole Map". */
+  clearScopeLabel?: string;
+  /** Why Apply and Undo are off for now, for example a frozen baseline. They are disabled and the
+   * reason is said once in the panel; Discard stays on. Absent: nothing is blocked. */
+  blockedReason?: string | null;
 }
 
 /**
@@ -79,8 +84,11 @@ export function RefineDock({
   onDiscard,
   onUndo,
   pendingCount,
+  clearScopeLabel = "Use the Whole Map",
+  blockedReason = null,
 }: RefineDockProps) {
   const noteId = useId();
+  const blockedId = useId();
   const errorId = useId();
   const bar = useRef<HTMLButtonElement>(null);
   const [chatHeight, setChatHeight] = useChatHeight();
@@ -110,6 +118,14 @@ export function RefineDock({
   }
 
   const canSend = draft.trim() !== "" && pending === null;
+  // The reason is said only while a card has something it would stop (Apply or Undo).
+  const blocked: ProposalBlock | undefined =
+    blockedReason !== null &&
+    messages.some((message) =>
+      message.proposals.some((item) => item.status === "pending" || item.status === "applied"),
+    )
+      ? { reason: blockedReason, noteId: blockedId }
+      : undefined;
   // The error line comes first, as it does on the page, so it is the first thing read.
   const describedBy = error ? `${errorId} ${noteId}` : noteId;
   return (
@@ -121,7 +137,7 @@ export function RefineDock({
         </span>
         <strong className={styles.title}>Refine with AI</strong>
         <Chip variant="purple">{`Scope: ${scopeLabel}`}</Chip>
-        {canClearScope ? <LinkButton onClick={onClearScope}>Use the Whole Map</LinkButton> : null}
+        {canClearScope ? <LinkButton onClick={onClearScope}>{clearScopeLabel}</LinkButton> : null}
         <span className={styles.tools}>
           <Button
             variant="secondary"
@@ -145,7 +161,13 @@ export function RefineDock({
         onApply={onApply}
         onDiscard={onDiscard}
         onUndo={onUndo}
+        blocked={blocked}
       />
+      {blocked ? (
+        <p id={blockedId} className={styles.blocked}>
+          {blocked.reason}
+        </p>
+      ) : null}
       {messages.length === 0 ? (
         <div className={styles.suggestions} role="group" aria-label="Suggested requests">
           {suggestions.map((text) => (

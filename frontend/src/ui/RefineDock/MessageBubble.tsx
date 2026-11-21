@@ -1,6 +1,6 @@
 import { Bubble } from "./Bubble";
 import { ProposalCard } from "./ProposalCard";
-import type { ChatMessage } from "./types";
+import type { ChatMessage, ProposalBlock } from "./types";
 import styles from "./MessageBubble.module.css";
 
 interface MessageBubbleProps {
@@ -8,10 +8,17 @@ interface MessageBubbleProps {
   onApply: (proposalId: string) => void;
   onDiscard: (proposalId: string) => void;
   onUndo: (proposalId: string) => void;
+  blocked?: ProposalBlock;
 }
 
 /** One message of the conversation, with the proposals the assistant offered in it. */
-export function MessageBubble({ message, onApply, onDiscard, onUndo }: MessageBubbleProps) {
+export function MessageBubble({
+  message,
+  onApply,
+  onDiscard,
+  onUndo,
+  blocked,
+}: MessageBubbleProps) {
   return (
     <Bubble from={message.role}>
       {/* Plain text: a line break the person typed is kept, nothing is read as HTML. */}
@@ -23,6 +30,7 @@ export function MessageBubble({ message, onApply, onDiscard, onUndo }: MessageBu
           onApply={onApply}
           onDiscard={onDiscard}
           onUndo={onUndo}
+          blocked={blocked}
         />
       ))}
     </Bubble>
