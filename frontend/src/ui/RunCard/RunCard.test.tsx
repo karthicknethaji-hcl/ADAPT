@@ -138,7 +138,8 @@ describe("RunCard", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("A4: a failure that Retry cannot fix offers no Retry", () => {
+  it("A4, AIS-13: a failure a repeat may not fix still offers Retry, and says so", async () => {
+    const onRetry = vi.fn();
     render(
       card({
         status: "failed",
@@ -147,7 +148,32 @@ describe("RunCard", () => {
           kept: "No unit was kept.",
           retryable: false,
         },
+        onRetry,
+      }),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "A repeat may fail the same way until the cause is fixed.",
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("A4: a failure a repeat is likely to fix does not add the warning", () => {
+    render(
+      card({
+        status: "failed",
+        error: { message: "No reply.", kept: "No unit was kept.", retryable: true },
         onRetry: () => {},
+      }),
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent("A repeat may fail");
+  });
+
+  it("A4: with no Retry handler given, no Retry button is drawn", () => {
+    render(
+      card({
+        status: "failed",
+        error: { message: "No reply.", kept: "No unit was kept.", retryable: true },
       }),
     );
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();

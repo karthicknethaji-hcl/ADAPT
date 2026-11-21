@@ -28,7 +28,8 @@ export interface RunCardError {
   message: string;
   /** What was kept, as the backend says it, for example "No unit was kept." */
   kept: string;
-  /** Whether a Retry makes sense. A rejected key does not get one. */
+  /** Whether a repeat is likely to help. Every failure still offers Retry (AIS-13); one a repeat
+   * may not fix, such as a rejected key, says so beside it. */
   retryable: boolean;
 }
 
@@ -163,7 +164,8 @@ function Outcome({ status, error, keptText, onRetry, onOpenReference }: OutcomeP
     );
   }
   if (status === "failed" && error) {
-    const canRetry = error.retryable && onRetry !== undefined;
+    // Spec 02 AIS-13 and 4.6: every failure names what failed, what was kept, and offers Retry.
+    const canRetry = onRetry !== undefined;
     return (
       <Banner
         variant="error"
@@ -186,6 +188,7 @@ function Outcome({ status, error, keptText, onRetry, onOpenReference }: OutcomeP
         }
       >
         {error.message} {error.kept}
+        {error.retryable ? "" : " A repeat may fail the same way until the cause is fixed."}
       </Banner>
     );
   }

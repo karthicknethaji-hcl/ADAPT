@@ -69,12 +69,42 @@ describe("StageList", () => {
     expect(screen.queryByText("Waiting")).toBeNull();
   });
 
-  it("A3: the list is announced politely as stages change, and is named for a screen reader", () => {
+  it("A3: the list is named for a screen reader and is not itself the live region", () => {
     render(<StageList label="Progress of this run" stages={MID_RUN} />);
-    expect(screen.getByRole("list", { name: "Progress of this run" })).toHaveAttribute(
-      "aria-live",
-      "polite",
+    const list = screen.getByRole("list", { name: "Progress of this run" });
+    expect(list).not.toHaveAttribute("aria-live");
+  });
+
+  it("A3: nothing is announced on the first render", () => {
+    const { container } = render(<StageList label="Progress" stages={MID_RUN} />);
+    const live = container.querySelector('[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    expect(live).toHaveTextContent("");
+  });
+
+  it("A3: a change is announced with the stage name and its new word, not the word alone", () => {
+    const { container, rerender } = render(<StageList label="Progress" stages={MID_RUN} />);
+    rerender(
+      <StageList
+        label="Progress"
+        stages={MID_RUN.map((s, i) => {
+          if (i === 3) return { ...s, status: "done" as const };
+          if (i === 4) return { ...s, status: "in_progress" as const };
+          return s;
+        })}
+      />,
     );
+    const live = container.querySelector('[aria-live="polite"]');
+    expect(live).toHaveAttribute("aria-atomic", "true");
+    expect(live).toHaveTextContent(
+      "Adding capabilities and sub-capabilities: Done. Checking the structure: In progress",
+    );
+  });
+
+  it("A3: a re-render with the same states announces nothing new", () => {
+    const { container, rerender } = render(<StageList label="Progress" stages={MID_RUN} />);
+    rerender(<StageList label="Progress" stages={MID_RUN.map((s) => ({ ...s }))} />);
+    expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent("");
   });
 
   it("A3: a stage that changes state is reflected on the same row, in the same place", () => {

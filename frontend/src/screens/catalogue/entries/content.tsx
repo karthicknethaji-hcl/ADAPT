@@ -741,7 +741,7 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
-        name: `Failed, Retry cannot help (${PROPOSED})`,
+        name: `Failed, a repeat may fail the same way (${PROPOSED})`,
         render: () => (
           <RunCard
             title={RUN_TITLE}
