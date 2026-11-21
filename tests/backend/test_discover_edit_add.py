@@ -314,13 +314,21 @@ def test_R3_the_handovers_are_recomputed_when_a_flow_is_removed_or_added(rig: Ri
     assert state is not None and [h.from_step for h in state.handovers] == ["ST-01", "ST-02"]
 
 
-def test_DIS14_removing_a_flow_the_person_added_needs_no_reason_and_takes_the_unit_away(
+def test_DIS14_removing_a_flow_the_person_added_needs_no_reason_and_keeps_the_unit_as_removed(
     rig: Rig,
 ) -> None:
     rig.service.connect_steps(rig.id, "ST-01", "ST-03")
     rig.service.disconnect_steps(rig.id, "ST-01", "ST-03", None)
     assert ("ST-01", "ST-03") not in active_pairs(rig)
-    assert "FL-ST-01-ST-03" not in [u.id for u in rig.repository.list_units(rig.id, "process_flow")]
+    # M5 review, finding 11: the unit stays, marked removed, with its history.
+    kept = flow_unit(rig, "FL-ST-01-ST-03")
+    assert kept.model_extra is not None and kept.model_extra["removed"] is True
+    assert kept.model_extra["flow_kind"] == "added"
+    (entry,) = kept.history
+    assert (entry.action, entry.actor) == ("edit", "local")
+    assert entry.note == "Taken away by the person who added it."
+    drawn = next(f for f in flows(rig) if (f.from_id, f.to_id) == ("ST-01", "ST-03"))
+    assert drawn.removed is True
 
 
 def test_DIS14_removing_a_flow_that_is_not_there_is_refused(rig: Rig) -> None:

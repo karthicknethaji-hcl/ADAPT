@@ -12,7 +12,8 @@ The rules, each tested:
   you", confidence High and rule-derived (`confidence_source: "rule"`), source "Not stated in
   source" with the reason when one was given, verified by a human. A stated flow (live) and a flow
   derived from the reference are removed by an EDIT that needs a reason kept in history; a flow the
-  person added is simply taken away, and needs none.
+  person added needs none, and is kept too: it is marked removed, with its history, and never
+  deleted (M5 review, finding 11).
 - The reference's loaded units are never rewritten: a derived flow a person removes becomes an
   overlay unit that names it (`removes`), and a flow a person adds is a stored unit the adapter
   also reads.
@@ -20,8 +21,10 @@ The rules, each tested:
 Small decisions taken here, each [P] (a proposal, not agreed):
 - [P] A flow id is `FL-<from>-<to>`; when that id is held by a flow that was removed, the new flow
   gets `FL-<from>-<to>-M2`, `-M3` and so on, so no id is reused.
-- [P] Taking away a person-added flow deletes its unit: it never had a source and nothing was
-  edited. Removing a stated or reference flow keeps everything in history.
+- [P] Taking away a person-added flow keeps its unit, marked removed, with one history entry. It
+  asks for no reason, so the entry's note is "Taken away by the person who added it" unless one was
+  given. Before, the unit was deleted and a later connection of the same two steps reused its id.
+  Handovers and counts leave out a removed flow, as for any removed flow.
 - [P] When a pair has several active flows (for example a stated one and an added one) all of them
   are removed together, and the reason is required if any of them is not person-added.
 """
@@ -57,6 +60,7 @@ REJECTED_STEP: Final = "Rejected steps cannot be connected."
 OTHER_VARIANT: Final = "Steps in different variants cannot be connected."
 ALREADY_CONNECTED: Final = "These two steps are already connected."
 NOT_CONNECTED: Final = "These two steps are not connected."
+TAKEN_AWAY: Final = "Taken away by the person who added it."
 REASON_NEEDED: Final = "Removing a flow the documents show needs a reason. Nothing was changed."
 NOT_CHANGED: Final = " Nothing was changed."
 
@@ -256,7 +260,7 @@ def remove_flow(
         if _is_overlay_removal(unit) or not _is_pair(unit, from_id, to_id) or already_removed:
             kept.append(unit)
         elif _is_added(unit):
-            continue  # a person-added flow is taken away (module note)
+            kept.append(_edit_removed(unit, clean or TAKEN_AWAY, clock))  # kept, marked removed
         else:
             kept.append(_edit_removed(unit, clean, clock))
     if any(flow.kind == "reference" for flow in active):
