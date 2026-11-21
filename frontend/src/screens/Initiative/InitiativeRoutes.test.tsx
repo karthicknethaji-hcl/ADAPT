@@ -95,10 +95,10 @@ describe("the screens of an initiative", () => {
     await screen.findByRole("heading", { level: 1, name: "Overview" });
     await userEvent.setup().click(
       within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
-        name: "Discover",
+        name: "Design and Validate",
       }),
     );
-    expect(screen.getByRole("heading", { level: 1, name: "Discover" })).toHaveFocus();
+    expect(screen.getByRole("heading", { level: 1, name: "Design and Validate" })).toHaveFocus();
   });
 
   it("each screen has exactly one level-one heading, so a route change has a title to land on", async () => {
@@ -110,8 +110,8 @@ describe("the screens of an initiative", () => {
 
   it("a screen of an initiative passes axe as a whole page", async () => {
     stubBackend(response([referenceEntry()]));
-    const { container } = renderApp(`/initiatives/${REFERENCE_ID}/discover`);
-    await screen.findByRole("heading", { level: 1, name: "Discover" });
+    const { container } = renderApp(`/initiatives/${REFERENCE_ID}/design`);
+    await screen.findByRole("heading", { level: 1, name: "Design and Validate" });
     await expectNoAxeViolations(container, { wholePage: true });
   });
 });

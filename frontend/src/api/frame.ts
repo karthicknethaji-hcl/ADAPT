@@ -241,7 +241,7 @@ export function isMapView(value: unknown): value is MapView {
   );
 }
 
-function isRun(value: unknown): value is RunView {
+export function isRun(value: unknown): value is RunView {
   return (
     isRecord(value) &&
     typeof value.run_id === "string" &&

@@ -5,6 +5,7 @@ import { useOutletContext } from "react-router";
 import type { HomeEntry } from "../../api/client";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
 import { Badge, Banner, Page, PageHeader, Stack } from "../../ui";
+import { PendingNotice } from "./PendingNotice";
 import { REFERENCE_HANDLING_NOTE } from "../Home/EntryNotice";
 import type { PendingPageSpec } from "./pages";
 
@@ -22,9 +23,7 @@ export function PendingPage({ page }: { page: PendingPageSpec }) {
         {entry.badge === "reference" ? (
           <Banner variant="info">{REFERENCE_HANDLING_NOTE}</Banner>
         ) : null}
-        <Banner variant="info" title={`Built in milestone ${page.milestone}`}>
-          This screen is not built yet. It will hold: {page.holds}
-        </Banner>
+        <PendingNotice page={page} />
       </Stack>
     </Page>
   );

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as frameApi from "../../api/frame";
 import { ApiError, type FrameState, type MapNode, type MapView } from "../../api/frame";
 import { expectNoAxeViolations } from "../../test/axe";
+import { discoverState, stubDiscover } from "../../test/discoverFixtures";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
 import {
   confirmedState,
@@ -898,6 +899,8 @@ describe("F5 Confirm the baseline", () => {
       const { user } = open(confirmedState());
       expect(await screen.findByText("Baseline version 0.1 is frozen.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Confirm as Baseline" })).toBeNull();
+      // Discover is a real screen now: it reads its own state
+      stubDiscover(discoverState());
       await user.click(screen.getByRole("button", { name: "Continue to Discover" }));
       expect(
         await screen.findByRole("heading", { level: 1, name: "Discover" }),

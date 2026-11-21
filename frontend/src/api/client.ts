@@ -74,12 +74,21 @@ export class ApiError extends Error {
   readonly status: number | null;
   /** The form field a refusal is about, when the backend names one (spec 04 FRM-02). */
   readonly field: string | null;
+  /** The reason as the backend wrote it, without this module's "The backend refused..." lead-in, for
+   * a screen that shows a refusal on its own (a file the Discover page did not add). */
+  readonly detail: string | null;
 
-  constructor(message: string, status: number | null, field: string | null = null) {
+  constructor(
+    message: string,
+    status: number | null,
+    field: string | null = null,
+    detail: string | null = null,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.field = field;
+    this.detail = detail;
   }
 }
 
@@ -141,6 +150,7 @@ async function send(method: Method, path: string, options: RequestOptions): Prom
     `The backend refused the request (HTTP ${response.status}). ${detail ?? (response.statusText || "No detail was given")}`,
     response.status,
     field,
+    detail,
   );
 }
 
