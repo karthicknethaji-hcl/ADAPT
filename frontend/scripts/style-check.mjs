@@ -8,7 +8,7 @@
 //          PAIRS: every rule that sets a background must also set the text colour, and each
 //          text-on-background or border-on-background pair must be in allowedPairs in tokens.json.
 //   TS/TSX raw colours; an inline style outside src/ui/layout; an inline <svg> outside the Icon
-//          component; external URLs.
+//          component and the layout helpers; external URLs.
 //   HTML   external URLs in index.html.
 //   Also   tokens.css must match tokens.json.
 //
@@ -417,9 +417,15 @@ function checkScript(file, source) {
       "styles are not set from code: use a CSS class and a token (FND-24)",
     );
   }
-  if (!file.startsWith("src/ui/Icon/")) {
+  // An icon is drawn only by the Icon component. A diagram's line is not an icon: the layout
+  // helpers (Drawing) are the one other place an inline SVG may be written.
+  if (!file.startsWith("src/ui/Icon/") && !file.startsWith("src/ui/layout/")) {
     for (const match of clean.matchAll(/<svg\b/g)) {
-      add(match.index, "inline-svg", "icons come from the Icon component (FND-25)");
+      add(
+        match.index,
+        "inline-svg",
+        "icons come from the Icon component (FND-25); a diagram's lines from the layout Drawing",
+      );
     }
   }
   for (const match of clean.matchAll(

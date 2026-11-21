@@ -166,6 +166,13 @@ describe("FND-24 and FND-25: inline styles and inline icons", () => {
     expect(script("const a = <svg />;", "src/ui/Icon/Icon.tsx")).toEqual([]);
   });
 
+  it("DIS-10: a diagram's drawing layer may be an svg in the layout helpers and nowhere else in src/ui", () => {
+    expect(script("const a = <svg />;", "src/ui/layout/Drawing.tsx")).toEqual([]);
+    expect(rules(script("const a = <svg />;", "src/ui/Swimlane/Swimlane.tsx"))).toEqual([
+      "inline-svg",
+    ]);
+  });
+
   it("fails a raw colour in code", () => {
     expect(rules(script("const color = '#5F1EBE';"))).toEqual(["raw-colour"]);
     expect(rules(script("const color = 'rgb(1,2,3)';"))).toEqual(["raw-colour"]);

@@ -103,3 +103,28 @@
 .scrollBox {
   overflow: auto;
 }
+
+/* A box at a computed place (see Placed). The nearest positioned parent is the diagram. */
+.placed {
+  position: absolute;
+}
+
+/* A box at a computed size in the flow: the positioned parent of the placed boxes. */
+.sized {
+  position: relative;
+}
+
+/* A header that stays at the top of the scrolling box while its parent is in view. */
+.sticky {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
+/* The drawing layer over a diagram. It never takes the pointer from the boxes under it. */
+.drawing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}

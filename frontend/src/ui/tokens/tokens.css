@@ -98,11 +98,17 @@
   --size-chat-log: 210px;
   --size-composer-max: 96px;
   --size-grip: 48px;
+  --size-card-strip: 20px;
+  --size-card-box: 62px;
+  --size-card-foot: 20px;
+  --size-port: 24px;
   --size-chat-keep: 380px;
   /* border-width */
   --border-width-hairline: 1px;
   --border-width-underline: 3px;
   --border-width-chip: 1.5px;
+  --border-width-selected: 2.5px;
+  --border-width-target: 2px;
   --border-width-focus: 2px;
   /* shadow */
   --shadow-raised: 0 8px 20px rgba(17, 17, 17, 0.08);
