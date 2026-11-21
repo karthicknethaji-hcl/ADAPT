@@ -3,7 +3,7 @@
 // approval of the Process Map baseline. The four tabs after the Process Map are M6 and open the
 // pending notice. The reference initiative opens here with its Reference run badge and its handling
 // note. The Process Map's card fills the height of the area and scrolls inside itself (the prototype).
-import { useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useState, type ReactNode } from "react";
 import type { DiscoverState } from "../../api/discover";
 import { Banner, Button, Dock, ScreenFrame, Stack, TabList, TabPanel } from "../../ui";
 import { DISCOVER_TAB_PAGES } from "../Initiative/pages";
@@ -11,6 +11,7 @@ import { PendingNotice } from "../Initiative/PendingNotice";
 import { FINDINGS_TABS } from "./discoverModel";
 import { GateNotes } from "./GateNotes";
 import { ProcessMapTab } from "./ProcessMapTab";
+import { ProcessRefineDock } from "./ProcessRefineDock";
 import { APPROVE_LABEL, processFoot } from "./processMapModel";
 
 interface FindingsScreenProps {
@@ -37,6 +38,20 @@ export function FindingsScreen({
 }: FindingsScreenProps) {
   const base = useId();
   const [tab, setTab] = useState<string>(FINDINGS_TABS[0].id);
+  // The chosen step lives here: Refine's scope follows it, and it is still chosen when the person
+  // comes back to the Process Map from another tab. Choosing a step narrows the scope again.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [widened, setWidened] = useState(false);
+  const [refineProblem, setRefineProblem] = useState<{ title: string; text: string } | null>(null);
+  const choose = useCallback((stepId: string | null) => {
+    setSelectedId(stepId);
+    setWidened(false);
+  }, []);
+  const findings = state.findings;
+  const scopeStepId =
+    !widened && selectedId !== null && findings?.steps.some((step) => step.id === selectedId)
+      ? selectedId
+      : null;
   const foot = processFoot(state);
   const notice = state.live_ai?.notice ?? null;
   return (
@@ -44,6 +59,18 @@ export function FindingsScreen({
       fill
       dock={
         <Dock
+          chat={
+            tab === "process" && findings !== null ? (
+              <ProcessRefineDock
+                key={state.initiative_id}
+                initiativeId={state.initiative_id}
+                scopeStepId={scopeStepId}
+                onWiden={() => setWidened(true)}
+                onMapChanged={onChanged}
+                onProblem={setRefineProblem}
+              />
+            ) : undefined
+          }
           hint={
             <Stack gap="1">
               <span>{foot.hint}</span>
@@ -80,15 +107,34 @@ export function FindingsScreen({
             {problem.text}
           </Banner>
         ) : null}
+        {refineProblem ? (
+          <Banner
+            variant="error"
+            title={refineProblem.title}
+            onDismiss={() => setRefineProblem(null)}
+          >
+            {refineProblem.text}
+          </Banner>
+        ) : null}
         {FINDINGS_TABS.map((entry) => {
           const page = DISCOVER_TAB_PAGES[entry.id];
           return (
-            <TabPanel key={entry.id} idBase={base} id={entry.id} selected={entry.id === tab} fill>
+            <TabPanel
+              key={entry.id}
+              idBase={base}
+              id={entry.id}
+              selected={entry.id === tab}
+              keepMounted={entry.id === "process"}
+              fill
+            >
               {entry.id === "process" ? (
                 <ProcessMapTab
                   state={state}
                   onChanged={onChanged}
                   onOpenNextVersion={onOpenNextVersion}
+                  selectedId={selectedId}
+                  setSelectedId={choose}
+                  active={entry.id === tab}
                 />
               ) : page === undefined ? null : (
                 <PendingNotice page={page} />

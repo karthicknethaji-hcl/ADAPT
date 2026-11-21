@@ -64,9 +64,23 @@ interface ProcessMapTabProps {
   onChanged: () => Promise<void>;
   /** Open version 0.2 of an approved baseline. Rejects with the backend's refusal. */
   onOpenNextVersion: () => Promise<void>;
+  /** The chosen step. The findings screen holds it, so Refine's scope follows it and it is still
+   * chosen when the person comes back to this tab. */
+  selectedId: string | null;
+  setSelectedId: (stepId: string | null) => void;
+  /** Whether this tab is the one on screen. The tab stays mounted while hidden: its view, variant,
+   * filter and chosen step are kept, and its Details panel is closed while it is away. */
+  active: boolean;
 }
 
-export function ProcessMapTab({ state, onChanged, onOpenNextVersion }: ProcessMapTabProps) {
+export function ProcessMapTab({
+  state,
+  onChanged,
+  onOpenNextVersion,
+  selectedId,
+  setSelectedId,
+  active,
+}: ProcessMapTabProps) {
   const findings = state.findings;
   if (findings === null) {
     return <Text>The Process Map has no findings to show yet.</Text>;
@@ -77,6 +91,9 @@ export function ProcessMapTab({ state, onChanged, onOpenNextVersion }: ProcessMa
       findings={findings}
       onChanged={onChanged}
       onOpenNextVersion={onOpenNextVersion}
+      selectedId={selectedId}
+      setSelectedId={setSelectedId}
+      active={active}
     />
   );
 }
@@ -85,7 +102,15 @@ interface MapBodyProps extends ProcessMapTabProps {
   findings: NonNullable<DiscoverState["findings"]>;
 }
 
-function MapBody({ state, findings, onChanged, onOpenNextVersion }: MapBodyProps) {
+function MapBody({
+  state,
+  findings,
+  onChanged,
+  onOpenNextVersion,
+  selectedId,
+  setSelectedId,
+  active,
+}: MapBodyProps) {
   const initiativeId = state.initiative_id;
   const toast = useToast();
   const side = useSidePanel();
@@ -95,7 +120,6 @@ function MapBody({ state, findings, onChanged, onOpenNextVersion }: MapBodyProps
   const [view, setView] = useState<ProcessView>("swim");
   const [choice, setChoice] = useState(ALL_VARIANTS);
   const [onlyReview, setOnlyReview] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ stepId: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [connect, setConnect] = useState<{ sourceId: string; direction: ConnectDirection } | null>(
@@ -145,14 +169,19 @@ function MapBody({ state, findings, onChanged, onOpenNextVersion }: MapBodyProps
   const panel = side?.panel;
   const closeDetails = side?.closeDetails;
   useEffect(() => {
-    if (panel !== "details") return;
+    if (!active || panel !== "details") return;
     if (adding) openDetails?.({ heading: "Add a Step" });
     else if (selected) openDetails?.({ chip: selected.id, heading: selected.label });
-  }, [panel, adding, selected, openDetails]);
+  }, [active, panel, adding, selected, openDetails]);
 
-  // Closing the panel puts the selection away, so no step stays marked with nothing beside it.
+  // Closing the panel puts the selection away, so no step stays marked with nothing beside it. While
+  // this tab is hidden the panel is closed on purpose and the selection is kept for the way back.
   const wasDetails = useRef(false);
   useEffect(() => {
+    if (!active) {
+      wasDetails.current = false;
+      return;
+    }
     if (panel === "details") wasDetails.current = true;
     else if (panel === "closed" && wasDetails.current) {
       wasDetails.current = false;
@@ -160,7 +189,21 @@ function MapBody({ state, findings, onChanged, onOpenNextVersion }: MapBodyProps
       setAdding(false);
       setConnect(null);
     }
-  }, [panel]);
+  }, [active, panel, setSelectedId]);
+
+  // Going to another tab closes this one's Details panel, the Add Step form and any connect in
+  // progress; the chosen step, the view, the variant and the filter stay.
+  const [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    if (!active) {
+      setConnect(null);
+      setAdding(false);
+    }
+  }
+  useEffect(() => {
+    if (!active) closeDetails?.();
+  }, [active, closeDetails]);
 
   // The panel of a step that is gone is closed.
   const gone = selectedId !== null && selected === null && !adding;
@@ -414,37 +457,39 @@ function MapBody({ state, findings, onChanged, onOpenNextVersion }: MapBodyProps
         onConfirm={() => void openNext()}
       />
 
-      <DetailsContent>
-        {adding ? (
-          <AddStepForm
-            initiativeId={initiativeId}
-            findings={findings}
-            variant={shownVariant}
-            onCancel={closeAdd}
-            onAdded={(details: StepDetails) => {
-              setAdding(false);
-              void onChanged().then(() => {
-                select(details.id);
-                toast.show({ message: `Added ${details.id}. The change is logged.` });
-              });
-            }}
-          />
-        ) : selected ? (
-          <StepDetailsPanel
-            key={selected.id}
-            initiativeId={initiativeId}
-            stepId={selected.id}
-            findings={findings}
-            version={state}
-            locked={frozen}
-            removeRequest={removeRequest}
-            onRequestDone={() => setRemoveRequest(null)}
-            onSelect={(stepId) => select(stepId, true)}
-            onConnect={startConnect}
-            onChanged={onChanged}
-          />
-        ) : null}
-      </DetailsContent>
+      {active ? (
+        <DetailsContent>
+          {adding ? (
+            <AddStepForm
+              initiativeId={initiativeId}
+              findings={findings}
+              variant={shownVariant}
+              onCancel={closeAdd}
+              onAdded={(details: StepDetails) => {
+                setAdding(false);
+                void onChanged().then(() => {
+                  select(details.id);
+                  toast.show({ message: `Added ${details.id}. The change is logged.` });
+                });
+              }}
+            />
+          ) : selected ? (
+            <StepDetailsPanel
+              key={selected.id}
+              initiativeId={initiativeId}
+              stepId={selected.id}
+              findings={findings}
+              version={state}
+              locked={frozen}
+              removeRequest={removeRequest}
+              onRequestDone={() => setRemoveRequest(null)}
+              onSelect={(stepId) => select(stepId, true)}
+              onConnect={startConnect}
+              onChanged={onChanged}
+            />
+          ) : null}
+        </DetailsContent>
+      ) : null}
     </div>
   );
 }
