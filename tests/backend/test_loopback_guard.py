@@ -245,7 +245,8 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
     # state, build the import template, and build the Excel and the PDF download from the stored
     # map: none writes anything. The two Discover GETs (M5) read the whole Discover state, and draw
     # one page of a stored PDF as an image on request (not kept): neither writes anything, and the
-    # state read changes nothing (test_S_F7 in test_discover_service.py).
+    # state read changes nothing (test_S_F7 in test_discover_service.py). The third Discover GET
+    # (M5b) reads the Details of one step from the stored units: it writes nothing.
     assert _routes_by_method()["get"] == [
         "/api/actor",
         "/api/frame/import-template.xlsx",
@@ -253,6 +254,7 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
         "/api/initiatives",
         "/api/initiatives/{initiative_id}/discover",
         "/api/initiatives/{initiative_id}/discover/pages/{source_id}/{page}.png",
+        "/api/initiatives/{initiative_id}/discover/steps/{step_id}",
         "/api/initiatives/{initiative_id}/frame",
         "/api/initiatives/{initiative_id}/frame/export.pdf",
         "/api/initiatives/{initiative_id}/frame/export.xlsx",
@@ -274,12 +276,17 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
     # initiative's uploads), change a source's role, and record that the unread pages were
     # acknowledged (who and when). The two run POSTs start the one P-03 analysis run (it only
     # proposes; refused with a reason when the rules say so) and run again what did not finish.
-    # Each is covered by the same Origin check, and
-    # test_USR05_every_new_post_and_patch_is_refused_without_the_apps_own_origin proves it.
+    # The Process Map's edit routes (M5b) change the stored steps, flows and evidence units, each
+    # with a plain refusal and a history entry: review a step, edit one (a reason is required),
+    # comment on one, add a step, connect two steps, remove a flow, and mark the image-read units of
+    # one page as checked. Each is covered by the same Origin check, and
+    # test_USR05_every_new_post_and_patch_is_refused_without_the_apps_own_origin and
+    # test_USR05_every_edit_route_is_refused_without_the_apps_own_origin prove it.
     routes = _routes_by_method()
     assert routes["patch"] == [
         "/api/initiatives/{initiative_id}",
         "/api/initiatives/{initiative_id}/discover/sources/{source_id}",
+        "/api/initiatives/{initiative_id}/discover/steps/{step_id}",
         "/api/initiatives/{initiative_id}/frame/nodes/{node_id}",
     ]
     assert routes["delete"] == ["/api/initiatives/{initiative_id}"]
@@ -290,7 +297,13 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/initiatives/{initiative_id}/discover/acknowledge",
         "/api/initiatives/{initiative_id}/discover/analyse",
         "/api/initiatives/{initiative_id}/discover/analyse/retry",
+        "/api/initiatives/{initiative_id}/discover/flows",
+        "/api/initiatives/{initiative_id}/discover/flows/remove",
+        "/api/initiatives/{initiative_id}/discover/pages/{source_id}/{page}/check",
         "/api/initiatives/{initiative_id}/discover/sources",
+        "/api/initiatives/{initiative_id}/discover/steps",
+        "/api/initiatives/{initiative_id}/discover/steps/{step_id}/comments",
+        "/api/initiatives/{initiative_id}/discover/steps/{step_id}/review",
         "/api/initiatives/{initiative_id}/frame/baseline",
         "/api/initiatives/{initiative_id}/frame/generate",
         "/api/initiatives/{initiative_id}/frame/import",
