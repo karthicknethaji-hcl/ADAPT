@@ -22,6 +22,7 @@ import {
   type SwimlaneStep,
   type SwimlaneStepInfo,
 } from "../../ui";
+import { nextVersion } from "../Frame/frameModel";
 import { plural } from "./discoverModel";
 
 export type ProcessView = "swim" | "control" | "hand";
@@ -297,7 +298,17 @@ export function handoverRows(
 
 // --- approval (R6) --------------------------------------------------------------------------
 
+/** Beside the Variant list while no source names a variant: the list has nothing to choose from,
+ * so it is off and says why (M5 end-to-end check, O8). */
+export const NO_VARIANT_NAMED = "No variant is named in the sources.";
+
 export const APPROVE_LABEL = "Approve Process Map Baseline";
+
+/** The one sentence for a change to an approved Process Map: the backend's own, shown beside every
+ * control that is off and in every refusal, so the screen never words it a second way (M5
+ * end-to-end check, O7). */
+export const frozenReason = (version: string): string =>
+  `Process Map baseline approved. Version ${version} is frozen. Open version ${nextVersion(version)} to change it.`;
 
 export interface ProcessFootModel {
   /** What the foot says at the left. */
@@ -347,6 +358,24 @@ export function frozenText(approval: ApprovalView): string {
       ? ` ${capital(approval.not_built_text)}: ${approval.not_built.join(", ")}.`
       : "";
   return `${head}${frozen}${notBuilt}`;
+}
+
+/** The dialog before Approve (M5 end-to-end check, O6): what is frozen, what is not built in this
+ * version, that a later change opens the next version, and that the approval cannot be undone. It
+ * is worded from the backend's own lists and never says Discover is approved. The dialog adds "This
+ * cannot be undone." after this effect. */
+export function approveWords(approval: ApprovalView): { title: string; effect: string } {
+  const version = approval.version;
+  const frozen =
+    approval.frozen.length > 0 ? ` What is frozen: ${approval.frozen.join("; ")}.` : "";
+  const notBuilt =
+    approval.not_built.length > 0
+      ? ` ${capital(approval.not_built_text)}: ${approval.not_built.join(", ")}.`
+      : "";
+  return {
+    title: `Approve version ${version} of the Process Map?`,
+    effect: `Approving freezes version ${version} of the Process Map.${frozen}${notBuilt} A later change opens version ${nextVersion(version)}, and version ${version} stays as it is. Opening version ${nextVersion(version)} is the only way to change what is frozen.`,
+  };
 }
 
 /** The open items of one step, for its Details. */

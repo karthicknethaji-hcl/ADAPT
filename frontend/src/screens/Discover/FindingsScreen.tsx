@@ -5,14 +5,23 @@
 // note. The Process Map's card fills the height of the area and scrolls inside itself (the prototype).
 import { useCallback, useId, useState, type ReactNode } from "react";
 import type { DiscoverState } from "../../api/discover";
-import { Banner, Button, Dock, ScreenFrame, Stack, TabList, TabPanel } from "../../ui";
+import {
+  Banner,
+  Button,
+  ConfirmDialog,
+  Dock,
+  ScreenFrame,
+  Stack,
+  TabList,
+  TabPanel,
+} from "../../ui";
 import { DISCOVER_TAB_PAGES } from "../Initiative/pages";
 import { PendingNotice } from "../Initiative/PendingNotice";
 import { FINDINGS_TABS } from "./discoverModel";
 import { GateNotes } from "./GateNotes";
 import { ProcessMapTab } from "./ProcessMapTab";
 import { ProcessRefineDock } from "./ProcessRefineDock";
-import { APPROVE_LABEL, processFoot } from "./processMapModel";
+import { APPROVE_LABEL, approveWords, processFoot } from "./processMapModel";
 
 interface FindingsScreenProps {
   state: DiscoverState;
@@ -42,6 +51,7 @@ export function FindingsScreen({
   // comes back to the Process Map from another tab. Choosing a step narrows the scope again.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [widened, setWidened] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [refineProblem, setRefineProblem] = useState<{ title: string; text: string } | null>(null);
   const choose = useCallback((stepId: string | null) => {
     setSelectedId(stepId);
@@ -53,6 +63,7 @@ export function FindingsScreen({
       ? selectedId
       : null;
   const foot = processFoot(state);
+  const approveText = approveWords(state.approval);
   const notice = state.live_ai?.notice ?? null;
   return (
     <ScreenFrame
@@ -79,7 +90,10 @@ export function FindingsScreen({
           }
           action={
             foot.approveShown ? (
-              <Button disabled={!foot.approveEnabled || approving} onClick={() => void onApprove()}>
+              <Button
+                disabled={!foot.approveEnabled || approving}
+                onClick={() => setConfirming(true)}
+              >
                 {APPROVE_LABEL}
               </Button>
             ) : undefined
@@ -143,6 +157,19 @@ export function FindingsScreen({
           );
         })}
       </Stack>
+      <ConfirmDialog
+        open={confirming}
+        title={approveText.title}
+        effect={approveText.effect}
+        confirmVariant="primary"
+        canUndo={false}
+        confirmLabel={APPROVE_LABEL}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          void onApprove();
+        }}
+      />
     </ScreenFrame>
   );
 }

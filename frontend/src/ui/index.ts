@@ -33,6 +33,7 @@ export {
 } from "./InitiativeCard/InitiativeCard";
 export { KebabMenu } from "./KebabMenu/KebabMenu";
 export { CheckList, type CheckListItem } from "./CheckList/CheckList";
+export { HistoryList, type HistoryChange, type HistoryListItem } from "./HistoryList/HistoryList";
 export { LinkButton } from "./LinkButton/LinkButton";
 export { PageImage } from "./PageImage/PageImage";
 export { QuoteBox } from "./QuoteBox/QuoteBox";

@@ -226,6 +226,9 @@ export interface HistoryItem {
   note: string | null;
   review_before: string;
   review_after: string;
+  /** For an edit: the fields that changed, as they were and as they became. Absent in older data. */
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
 }
 
 export interface PageCheckState {
@@ -550,8 +553,15 @@ function isHistory(value: unknown): value is HistoryItem {
     isStr(value.action) &&
     isStringOrNull(value.note) &&
     isStr(value.review_before) &&
-    isStr(value.review_after)
+    isStr(value.review_after) &&
+    isFieldsOrAbsent(value.before) &&
+    isFieldsOrAbsent(value.after)
   );
+}
+
+/** The fields an edit changed: an object, null, or not sent at all. */
+function isFieldsOrAbsent(value: unknown): boolean {
+  return value === undefined || value === null || isRecord(value);
 }
 
 function isPageCheck(value: unknown): value is PageCheckState {

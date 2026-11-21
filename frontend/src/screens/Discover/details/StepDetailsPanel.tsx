@@ -29,6 +29,7 @@ import {
   ConfirmDialog,
   DetailList,
   Field,
+  HistoryList,
   PageImage,
   QuoteBox,
   ReviewActions,
@@ -46,7 +47,7 @@ import {
   CLOSING_NOTE,
   confidenceText,
   controlPointText,
-  notEditableWhenFrozen,
+  historyItems,
   pageCheckWords,
   REJECTED_NOTE,
 } from "./detailsModel";
@@ -68,8 +69,8 @@ interface StepDetailsPanelProps {
   version: unknown;
   /** The baseline is approved: nothing here changes a step. */
   locked: boolean;
-  /** The label of the version a change would open (0.2 after 0.1), for the frozen note. */
-  nextVersionLabel: string;
+  /** The sentence for a change to the approved map (the backend's), shown beside what is off. */
+  frozenReason: string;
   /** A removal of a flow the sources state, asked for from the map: the reason is asked here. */
   removeRequest: FlowPair | null;
   onRequestDone: () => void;
@@ -113,7 +114,7 @@ function Loaded({
   initiativeId,
   findings,
   locked,
-  nextVersionLabel,
+  frozenReason,
   removeRequest,
   onRequestDone,
   onSelect,
@@ -134,6 +135,11 @@ function Loaded({
   const formArea = useRef<HTMLDivElement>(null);
   const reviewArea = useRef<HTMLDivElement>(null);
   const returnFocus = useRef(false);
+  // The page that was just marked as checked. Its button goes once the new Details arrive, and a
+  // dialog gives focus back to a button that is about to be gone, so focus is placed on the Details
+  // panel itself (the place Review Next and Add Step use) when the page shows as checked (found in
+  // the M5 end-to-end check, O11).
+  const checkedPage = useRef<{ source: string; page: number } | null>(null);
   const rejectedByPerson = details.review === "rejected" && !details.rejected_by_check;
 
   useEffect(() => {
@@ -146,6 +152,17 @@ function Loaded({
         ?.focus({ preventScroll: true });
     }
   }, [editing]);
+
+  useEffect(() => {
+    const waiting = checkedPage.current;
+    if (waiting === null) return;
+    const state = details.page_checks.find(
+      (entry) => entry.source_id === waiting.source && entry.page === waiting.page,
+    );
+    if (state !== undefined && !state.checked && state.units_to_check > 0) return;
+    checkedPage.current = null;
+    reviewArea.current?.closest("aside")?.focus({ preventScroll: true });
+  }, [details]);
 
   // Keep a kept change: show its answer, read the state again, say what happened.
   const keep = async (answer: StepDetails, message: string) => {
@@ -207,6 +224,7 @@ function Loaded({
     setAsking(null);
     try {
       await checkPage(initiativeId, page.source_id, page.page, true);
+      checkedPage.current = { source: page.source_id, page: page.page };
       reload();
       await onChanged();
       toast.show({
@@ -230,7 +248,7 @@ function Loaded({
 
   const first = details.evidence[0];
   const openItems = openItemsOf(findings, details.id);
-  const frozenNote = notEditableWhenFrozen(nextVersionLabel);
+  const frozenNote = frozenReason;
   const lockedReason = locked ? frozenNote : undefined;
   const words =
     asking === null
@@ -496,6 +514,13 @@ function Loaded({
           {frozenNote}
         </Text>
       ) : null}
+
+      <SectionLabel>History</SectionLabel>
+      {details.history.length > 0 ? (
+        <HistoryList label={`History of ${details.id}`} items={historyItems(details.history)} />
+      ) : (
+        <Text>Nothing has been done to this step yet.</Text>
+      )}
 
       <Text small>{CLOSING_NOTE}</Text>
 

@@ -1,7 +1,7 @@
 // Catalogue entries for the parts of the Details panel of a process step (M5b; spec 05 DIS-15 to
-// DIS-18): QuoteBox, PageImage, CheckList and LinkButton. Synthetic content only: no BASF text. The
+// DIS-18): QuoteBox, PageImage, CheckList, HistoryList and LinkButton. Synthetic content only: no BASF text. The
 // page image is a small drawing made here, so nothing is fetched.
-import { CheckList, LinkButton, PageImage, QuoteBox, Stack, Text } from "../../../ui";
+import { CheckList, HistoryList, LinkButton, PageImage, QuoteBox, Stack, Text } from "../../../ui";
 import type { CatalogueEntry } from "../types";
 import PAGE from "./synthetic-page.svg";
 
@@ -73,6 +73,73 @@ export const DETAIL_PART_ENTRIES: CatalogueEntry[] = [
               { ok: true, text: "Quote found on page 3" },
               { ok: true, text: "Location matches the source" },
               { ok: false, text: "Image-read page: the page has not been checked by a person" },
+            ]}
+          />
+        ),
+      },
+    ],
+  },
+  {
+    id: "historylist",
+    title: "HistoryList",
+    covers: ["HistoryList"],
+    description:
+      "What was done to a step, oldest first: the action in words, who, when, the reason or note, and for an edit each field that changed with its value before and after. It is where an edit's original stays visible (FND-11) and where a change an applied Refine proposal made is recorded. The prototype draws no such list; it was added because the history is stored and would otherwise be shown nowhere. Synthetic.",
+    states: [
+      {
+        name: "Edited, accepted and commented",
+        render: () => (
+          <HistoryList
+            label="History of SY-04"
+            items={[
+              {
+                action: "Edited",
+                who: "You",
+                when: "22 Nov 2026, 14:05 UTC",
+                at: "2026-11-22T14:05:00.000Z",
+                note: "A synthetic reason the source names another role.",
+                noteLabel: "Reason",
+                changes: [
+                  {
+                    field: "Description",
+                    before: "“Check the form”",
+                    after: "“Check the form twice”",
+                  },
+                  { field: "Role", before: "Clerk", after: "Manager" },
+                ],
+              },
+              {
+                action: "Accepted",
+                who: "You",
+                when: "22 Nov 2026, 14:06 UTC",
+                at: "2026-11-22T14:06:00.000Z",
+              },
+              {
+                action: "Comment",
+                who: "You",
+                when: "22 Nov 2026, 14:07 UTC",
+                at: "2026-11-22T14:07:00.000Z",
+                note: "A synthetic comment.",
+              },
+            ]}
+          />
+        ),
+      },
+      {
+        name: "Recorded by an applied Refine proposal",
+        render: () => (
+          <HistoryList
+            label="History of SY-05"
+            items={[
+              {
+                action: "Edited",
+                who: "You",
+                when: "22 Nov 2026, 15:10 UTC",
+                at: "2026-11-22T15:10:00.000Z",
+                note: "Lane changed by an applied proposal",
+                noteLabel: "Reason",
+                changes: [{ field: "Role", before: "Clerk", after: "Store keeper" }],
+              },
             ]}
           />
         ),

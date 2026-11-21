@@ -20,7 +20,6 @@ import {
 } from "../../api/discover";
 import type { HomeEntry } from "../../api/client";
 import { cancelRun } from "../../api/frame";
-import { nextVersion } from "../Frame/frameModel";
 import { useInitiatives } from "../../initiatives/useInitiatives";
 import { focusPageTitle } from "../../shell/focusPageTitle";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
@@ -34,6 +33,7 @@ import { DiscoverPhaseBar } from "./DiscoverPhaseBar";
 import { FindingsScreen } from "./FindingsScreen";
 import { GateNotes } from "./GateNotes";
 import { helpFor } from "./help";
+import { frozenReason } from "./processMapModel";
 import { useDiscover } from "./useDiscover";
 
 interface Refusal {
@@ -45,11 +45,6 @@ const reasonOf = (error: unknown, fallback: string): string => {
   if (error instanceof ApiError) return error.detail ?? error.message;
   return error instanceof Error ? error.message : fallback;
 };
-
-/** The backend's sentence for an edit of an approved Process Map, which the controls give while
- * they are off. */
-const frozenReason = (version: string): string =>
-  `Process Map baseline approved. Version ${version} is frozen. Open version ${nextVersion(version)} to change it.`;
 
 /** The page is keyed by the initiative, so opening another one starts from a clean state and never
  * shows the first one's sources under the second's id. */

@@ -17,7 +17,9 @@ import {
 import {
   ALL_VARIANTS,
   badgesOf,
+  approveWords,
   controlRows,
+  frozenReason,
   frozenText,
   handoverRows,
   layoutInput,
@@ -30,7 +32,13 @@ import {
   variantOptions,
   variantValue,
 } from "./processMapModel";
-import { confidenceText, controlPointText, pageCheckWords } from "./details/detailsModel";
+import {
+  confidenceText,
+  controlPointText,
+  historyItems,
+  pageCheckWords,
+  whenText,
+} from "./details/detailsModel";
 import { stepDetails } from "../../test/mapFixtures";
 
 describe("DIS-11: the variant select", () => {
@@ -268,5 +276,97 @@ describe("DIS-15 to DIS-17: the words of the Details", () => {
     expect(pageCheckWords("S1", 24, 3, 0).effect).toBe(
       "You are confirming the page image matches what was read.",
     );
+  });
+});
+
+describe("DIS-37, O7: one frozen sentence", () => {
+  it("is the backend's sentence, with the next version after the frozen one", () => {
+    expect(frozenReason("0.1")).toBe(
+      "Process Map baseline approved. Version 0.1 is frozen. Open version 0.2 to change it.",
+    );
+    expect(frozenReason("0.2")).toBe(
+      "Process Map baseline approved. Version 0.2 is frozen. Open version 0.3 to change it.",
+    );
+  });
+});
+
+describe("DIS-37, O6: the words before Approve", () => {
+  const approval = {
+    version: "0.1",
+    date: null,
+    frozen: ["sources and page inventory", "process steps and flows"],
+    not_built: ["Roles and RACI", "Gaps and Questions"],
+    not_built_text: "not built in this version",
+    approved: false,
+    draft: false,
+    footer: null,
+    versions: [],
+  };
+
+  it("names what is frozen and what is not built, and the next version", () => {
+    const words = approveWords(approval);
+    expect(words.title).toBe("Approve version 0.1 of the Process Map?");
+    expect(words.effect).toContain("Approving freezes version 0.1 of the Process Map.");
+    expect(words.effect).toContain(
+      "What is frozen: sources and page inventory; process steps and flows.",
+    );
+    expect(words.effect).toContain(
+      "Not built in this version: Roles and RACI, Gaps and Questions.",
+    );
+    expect(words.effect).toContain("A later change opens version 0.2");
+    expect(`${words.title} ${words.effect}`).not.toMatch(/Discover is approved|validated/i);
+  });
+
+  it("leaves out a list the backend did not send rather than inventing one", () => {
+    const words = approveWords({ ...approval, frozen: [], not_built: [] });
+    expect(words.effect).not.toContain("What is frozen");
+    expect(words.effect).not.toContain("Not built");
+  });
+});
+
+describe("DIS-15, FND-11, O4: the words of the History", () => {
+  it("writes a stored UTC time as a date and a time, and keeps text it cannot read as it is", () => {
+    expect(whenText("2026-11-22T14:05:09.000Z")).toBe("22 Nov 2026, 14:05 UTC");
+    expect(whenText("2026-01-02T03:04:00.000Z")).toBe("2 Jan 2026, 03:04 UTC");
+    expect(whenText("not a time")).toBe("not a time");
+  });
+
+  it("names each stored action in plain words and shows only the fields a person can read", () => {
+    const items = historyItems([
+      {
+        at: "2026-11-22T14:05:00.000Z",
+        actor: "local",
+        action: "edit",
+        note: "Why",
+        review_before: "not_reviewed",
+        review_after: "edited",
+        before: { is_control: null, stage: "A" },
+        after: { is_control: true, stage: "B", stage_id: "s-2", control_by_person: true },
+      },
+      {
+        at: "2026-11-22T14:06:00.000Z",
+        actor: "local",
+        action: "page_checked",
+        note: null,
+        review_before: "x",
+        review_after: "x",
+      },
+      {
+        at: "2026-11-22T14:07:00.000Z",
+        actor: "someone",
+        action: "unheard_of",
+        note: null,
+        review_before: "x",
+        review_after: "x",
+      },
+    ]);
+    expect(items.map((item) => item.action)).toEqual(["Edited", "Page checked", "Changed"]);
+    expect(items.map((item) => item.who)).toEqual(["You", "You", "someone"]);
+    expect(items[0]?.noteLabel).toBe("Reason");
+    expect(items[0]?.changes).toEqual([
+      { field: "Stage", before: "A", after: "B" },
+      { field: "Control point", before: "Not recorded", after: "Yes" },
+    ]);
+    expect(items[1]?.changes).toEqual([]);
   });
 });

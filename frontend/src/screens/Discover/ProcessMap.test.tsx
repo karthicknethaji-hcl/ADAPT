@@ -49,6 +49,10 @@ const swimlane = () => screen.getByRole("region", { name: "Process map, swimlane
 const stepButton = (id: string) =>
   within(swimlane()).getByRole("button", { name: new RegExp(`^${id}\\.`) });
 const side = () => screen.getByRole("complementary", { name: "Details of the selected item" });
+const confirmApprove = async (user: ReturnType<typeof userEvent.setup>) => {
+  const dialog = await screen.findByRole("alertdialog");
+  await user.click(within(dialog).getByRole("button", { name: "Approve Process Map Baseline" }));
+};
 const toasts = () => screen.getByRole("region", { name: "Notifications" });
 
 async function ready() {
@@ -172,6 +176,25 @@ describe("D3, DIS-10: the three views of the Process Map", () => {
       await screen.findByRole("heading", { level: 2, name: "Add a Step" }),
     ).toBeInTheDocument();
     await expectNoAxeViolations(container, { wholePage: true });
+  });
+});
+
+describe("DIS-11, O8: the Variant list with nothing to choose", () => {
+  it("is off, with the reason in view and joined to the list, when no source names a variant", async () => {
+    open(findingsState());
+    await ready();
+    const select = within(card()).getByRole("combobox", { name: "Variant" });
+    expect(select).toBeDisabled();
+    const reason = within(card()).getByText("No variant is named in the sources.");
+    expect(reason).toBeVisible();
+    expect(select).toHaveAccessibleDescription("No variant is named in the sources.");
+  });
+
+  it("is on, with no note, once a variant is named", async () => {
+    open(findingsState({ findings: variantFindings() }));
+    await ready();
+    expect(within(card()).getByRole("combobox", { name: "Variant" })).toBeEnabled();
+    expect(within(card()).queryByText("No variant is named in the sources.")).toBeNull();
   });
 });
 
@@ -649,6 +672,8 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
     });
     await ready();
     await user.click(screen.getByRole("button", { name: "Approve Process Map Baseline" }));
+    expect(approveBaseline).not.toHaveBeenCalled(); // the dialog asks first (O6)
+    await confirmApprove(user);
     expect(approveBaseline).toHaveBeenCalledWith(ID);
     expect(
       await screen.findByText("Process Map baseline approved. Version 0.1 is frozen.", {
@@ -657,6 +682,44 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve Process Map Baseline" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull();
+  });
+
+  it("DIS-37, O6: Approve asks first, names what is frozen and what is not built, and Cancel changes nothing", async () => {
+    const { user, approveBaseline } = open(
+      findingsState({
+        approval_blockers: { unchecked_image_steps: 0, other: null, footer: null },
+        can_approve: true,
+      }),
+    );
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Approve Process Map Baseline" }));
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Approve version 0.1 of the Process Map?",
+    });
+    expect(dialog).toHaveTextContent("Approving freezes version 0.1 of the Process Map.");
+    expect(dialog).toHaveTextContent("What is frozen:");
+    expect(dialog).toHaveTextContent("Not built in this version:");
+    expect(dialog).toHaveTextContent("A later change opens version 0.2");
+    expect(dialog).toHaveTextContent("This cannot be undone.");
+    expect(dialog).not.toHaveTextContent(/Discover is approved/i);
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(approveBaseline).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Approve Process Map Baseline" })).toBeEnabled();
+  });
+
+  it("DIS-37, O6: the approval dialog has no accessibility violations", async () => {
+    const { user } = open(
+      findingsState({
+        approval_blockers: { unchecked_image_steps: 0, other: null, footer: null },
+        can_approve: true,
+      }),
+    );
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Approve Process Map Baseline" }));
+    await screen.findByRole("alertdialog");
+    await expectNoAxeViolations(screen.getByRole("alertdialog"));
   });
 
   it("an approval the backend refuses says why in its words", async () => {
@@ -676,6 +739,7 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
     );
     await ready();
     await user.click(screen.getByRole("button", { name: "Approve Process Map Baseline" }));
+    await confirmApprove(user);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The baseline was not approved");
   });
@@ -726,7 +790,7 @@ describe("DIS-37, R6: the approved baseline", () => {
     expect(within(panel).getByRole("button", { name: "Add Comment" })).toBeDisabled();
     expect(
       within(panel).getAllByText(
-        "The Process Map baseline is approved. Open version 0.2 to change it.",
+        "Process Map baseline approved. Version 0.1 is frozen. Open version 0.2 to change it.",
       ).length,
     ).toBeGreaterThan(0);
   });

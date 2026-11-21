@@ -631,6 +631,45 @@ describe("D2, DIS-08, AIS-11 to AIS-13: the analysis running", () => {
     expect(retryAssessment).toHaveBeenCalledWith(ID);
   });
 
+  it("AIS-11, O12: after a Retry the card shows the retry run's counts once the next read has them, never the earlier run's", async () => {
+    const stopped = assessState({
+      run: discoverRun({
+        status: "partial",
+        kept: 9,
+        counts: { proposed: 4, verified: 4, rejected: 0 },
+      }),
+      unread: { ...assessState().unread, acknowledged: true },
+      can_start: true,
+      can_retry: true,
+      cannot_start_reason: null,
+    });
+    const retryRun = (counts: {
+      proposed: number | null;
+      verified: number | null;
+      rejected: number | null;
+    }) => runningState({ run: discoverRun({ run_id: "run-0003", counts }) });
+    const answers: DiscoverState[] = [
+      stopped,
+      retryRun({ proposed: null, verified: null, rejected: null }),
+      retryRun({ proposed: 7, verified: 6, rejected: 1 }),
+    ];
+    const { user, retryAssessment } = open(() =>
+      Promise.resolve(answers.shift() ?? retryRun({ proposed: 7, verified: 6, rejected: 1 })),
+    );
+    retryAssessment.mockResolvedValue(undefined);
+    await ready();
+    await user.click(screen.getAllByRole("button", { name: "Retry" })[0] as HTMLElement);
+    const card = await screen.findByRole("heading", { name: "Running the As-Is Assessment" });
+    expect(card).toBeInTheDocument();
+    expect(screen.queryByText(/Proposed: 4/)).toBeNull(); // not the earlier run's counts
+    expect(screen.getAllByText("Not recorded").length).toBeGreaterThanOrEqual(3);
+    expect(
+      await screen.findByText(/Proposed:\s*7/, undefined, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Verified:\s*6/)).toBeInTheDocument();
+    expect(screen.getByText(/Rejected:\s*1/)).toBeInTheDocument();
+  });
+
   it("AIS-12: a run stopped by the person says what was kept and offers Retry and the way back to the sources", async () => {
     const { user } = open(
       assessState({

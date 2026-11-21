@@ -8,7 +8,7 @@
 // A change is made through the backend and the state is read again, so the counts, the handovers and
 // the Needs Review number on screen are always the stored ones. Once the baseline is approved the map
 // can be looked at but not changed: the note at the top says why and how to open the next version.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError, type DiscoverState } from "../../api/discover";
 import { connectSteps, disconnectSteps, type StepDetails } from "../../api/discoverMap";
 import { DetailsContent, useSidePanel } from "../../shell";
@@ -39,11 +39,13 @@ import styles from "./ProcessMap.module.css";
 import { ControlPointsTable, HandoversTable } from "./ProcessTables";
 import {
   ALL_VARIANTS,
+  frozenReason,
   frozenText,
   layoutInput,
   legendLead,
   legendTail,
   nextToReview,
+  NO_VARIANT_NAMED,
   PROCESS_VIEWS,
   rejectedIds,
   reviewOrder,
@@ -130,6 +132,8 @@ function MapBody({
   const [asking, setAsking] = useState(false);
   const [opening, setOpening] = useState(false);
 
+  const variantNoteId = useId();
+  const noVariants = findings.variants.length === 0;
   const variant = variantOfValue(choice);
   const options = useMemo(() => variantOptions(findings), [findings]);
   // A chosen variant that is no longer in the data (a new state) falls back to all variants.
@@ -372,6 +376,8 @@ function MapBody({
               {(control) => (
                 <Select
                   {...control}
+                  aria-describedby={noVariants ? variantNoteId : control["aria-describedby"]}
+                  disabled={noVariants}
                   value={chosenValid ? choice : ALL_VARIANTS}
                   onChange={(event) => changeVariant(event.target.value)}
                   options={options}
@@ -379,6 +385,11 @@ function MapBody({
               )}
             </Field>
           </div>
+          {noVariants ? (
+            <Text small tone="muted" id={variantNoteId}>
+              {NO_VARIANT_NAMED}
+            </Text>
+          ) : null}
           <span className={styles.spacer} />
           {swim ? (
             <>
@@ -493,7 +504,7 @@ function MapBody({
               findings={findings}
               version={state}
               locked={frozen}
-              nextVersionLabel={nextLabel}
+              frozenReason={frozenReason(state.approval.version)}
               removeRequest={removeRequest}
               onRequestDone={() => setRemoveRequest(null)}
               onSelect={(stepId) => select(stepId, true)}

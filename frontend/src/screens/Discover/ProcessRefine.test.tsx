@@ -217,6 +217,26 @@ describe("AIS-18, DIS-38: the scope follows the selected step", () => {
     expect(within(dock()).getByText("Scope: ST-04")).toBeInTheDocument();
   });
 
+  it("DIS-38, O9: Enter sends, Shift+Enter starts a new line, Enter on a blank box sends nothing, and Send is a button too", async () => {
+    const { user, askRefine } = open(findingsState());
+    askRefine.mockResolvedValue(discoverRun());
+    await ready();
+    await openChat(user);
+    await user.click(box());
+    await user.keyboard("{Enter}"); // empty: nothing
+    expect(askRefine).not.toHaveBeenCalled();
+    await user.type(box(), "Check the roles");
+    await user.keyboard("{Shift>}{Enter}{/Shift}more");
+    expect(askRefine).not.toHaveBeenCalled();
+    expect(box()).toHaveValue("Check the roles\nmore");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(askRefine).toHaveBeenCalledTimes(1));
+    expect(askRefine).toHaveBeenLastCalledWith(ID, {
+      message: "Check the roles\nmore",
+      scope: { kind: "steps", ids: "all" },
+    });
+  });
+
   it("a step that is gone from the data is no longer the scope", async () => {
     const { user } = open(findingsState());
     await ready();

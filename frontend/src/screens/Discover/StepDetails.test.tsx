@@ -1,7 +1,7 @@
 // The Details panel of a process step (spec 05 DIS-13 to DIS-18; stories D3, S-F4, S-F5, S-F8) through
 // the real routes, with the backend stubbed. The panel is the shell's; the content is the screen's.
 // Test data is synthetic.
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/discover";
@@ -52,6 +52,94 @@ const sections = () =>
     .getAllByRole("heading", { level: 3 })
     .map((heading) => heading.textContent);
 
+describe("DIS-15, FND-11, O4: the History of a step", () => {
+  it("lists each entry in plain words with who and when, the reason, and what an edit changed", async () => {
+    const { user, container } = open({
+      "ST-01": stepDetails("ST-01", {
+        history: [
+          {
+            at: "2026-11-22T14:05:00.000Z",
+            actor: "local",
+            action: "edit",
+            note: "The source names the manager.",
+            review_before: "not_reviewed",
+            review_after: "edited",
+            before: { label: "Receive the application", lane: "Clerk", lane_id: "l-1" },
+            after: { label: "Receive the signed application", lane: "Manager", lane_id: "l-2" },
+          },
+          {
+            at: "2026-11-22T14:06:00.000Z",
+            actor: "local",
+            action: "page_checked",
+            note: null,
+            review_before: "edited",
+            review_after: "edited",
+          },
+          {
+            at: "2026-11-22T14:07:00.000Z",
+            actor: "local",
+            action: "restore",
+            note: null,
+            review_before: "rejected",
+            review_after: "not_reviewed",
+          },
+        ],
+      }),
+    });
+    await select(user, "ST-01");
+    const list = within(side()).getByRole("list", { name: "History of ST-01" });
+    const [edit, checked, restored] = Array.from(list.children);
+    expect(edit).toHaveTextContent("Edited by You, 22 Nov 2026, 14:05 UTC");
+    expect(edit).toHaveTextContent("Reason: The source names the manager.");
+    expect(edit).toHaveTextContent(
+      "Description: was “Receive the application”, now “Receive the signed application”",
+    );
+    expect(edit).toHaveTextContent("Role: was Clerk, now Manager");
+    expect(edit).not.toHaveTextContent("l-2");
+    expect(checked).toHaveTextContent("Page checked by You, 22 Nov 2026, 14:06 UTC");
+    expect(restored).toHaveTextContent("Restored by You");
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("shows the notes an applied Refine proposal leaves, and says so when nothing was done yet", async () => {
+    const { user } = open({
+      "ST-01": stepDetails("ST-01", {
+        history: [
+          {
+            at: "2026-11-22T15:10:00.000Z",
+            actor: "local",
+            action: "edit",
+            note: "Lane changed by an applied proposal",
+            review_before: "not_reviewed",
+            review_after: "not_reviewed",
+            before: { lane: "Clerk" },
+            after: { lane: "Store keeper" },
+          },
+          {
+            at: "2026-11-22T15:11:00.000Z",
+            actor: "local",
+            action: "accept",
+            note: "Proposed in Refine, applied by you",
+            review_before: "not_reviewed",
+            review_after: "accepted",
+          },
+        ],
+      }),
+      "ST-02": stepDetails("ST-02"),
+    });
+    await select(user, "ST-01");
+    const list = within(side()).getByRole("list", { name: "History of ST-01" });
+    expect(list).toHaveTextContent("Lane changed by an applied proposal");
+    expect(list).toHaveTextContent("Role: was Clerk, now Store keeper");
+    expect(list).toHaveTextContent("Accepted by You");
+    expect(list).toHaveTextContent("Proposed in Refine, applied by you");
+    await user.click(stepButton("ST-02"));
+    expect(
+      await within(side()).findByText("Nothing has been done to this step yet."),
+    ).toBeVisible();
+  });
+});
+
 describe("DIS-15 to DIS-18: the Details of a text step", () => {
   it("shows the sections in the prototype's order, the title as the id and the description", async () => {
     const { user, container } = open();
@@ -64,6 +152,7 @@ describe("DIS-15 to DIS-18: the Details of a text step", () => {
       "Checks",
       "Review",
       "Comments",
+      "History",
     ]);
     const title = within(side()).getByRole("heading", { level: 2 });
     expect(title).toHaveTextContent("Receive the application");
@@ -342,6 +431,33 @@ describe("DIS-15, DIS-18, AIS-17: an image-read step", () => {
     expect(
       await within(toasts()).findByText("Marked 4 units on page 24 of S1 as checked."),
     ).toBeInTheDocument();
+  });
+
+  it("O11: after Mark as Checked focus goes to the Details panel, not to the page body", async () => {
+    const { user, map } = open({ "ST-04": imageReadDetails("ST-04") });
+    map.checkPage.mockResolvedValueOnce({
+      units_affected: 4,
+      units_rejected_on_page: 0,
+      applied: false,
+    });
+    await select(user, "ST-04");
+    await user.click(within(side()).getByRole("button", { name: "Mark This Page as Checked" }));
+    const dialog = await screen.findByRole("alertdialog");
+    map.checkPage.mockResolvedValueOnce({
+      units_affected: 4,
+      units_rejected_on_page: 0,
+      applied: true,
+    });
+    // the next read of the details shows the page as checked
+    map.getStepDetails.mockImplementation((_id, stepId) =>
+      Promise.resolve({
+        ...imageReadDetails(stepId),
+        page_checks: [{ source_id: "S1", page: 24, units_to_check: 0, checked: true }],
+      }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Mark as Checked" }));
+    await within(side()).findByText("Page 24 of S1 was checked by you.");
+    await waitFor(() => expect(side()).toHaveFocus());
   });
 
   it("with no unit that failed the sentence about rejected units is left out, and Cancel changes nothing", async () => {
