@@ -243,12 +243,16 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
     # /api/initiatives is the M2 decision: its one write is the rebuildable Home index. The two
     # runs routes (M3) read a run's record and write nothing. The Frame GETs (M4) read the Frame
     # state, build the import template, and build the Excel and the PDF download from the stored
-    # map: none writes anything.
+    # map: none writes anything. The two Discover GETs (M5) read the whole Discover state, and draw
+    # one page of a stored PDF as an image on request (not kept): neither writes anything, and the
+    # state read changes nothing (test_S_F7 in test_discover_service.py).
     assert _routes_by_method()["get"] == [
         "/api/actor",
         "/api/frame/import-template.xlsx",
         "/api/health",
         "/api/initiatives",
+        "/api/initiatives/{initiative_id}/discover",
+        "/api/initiatives/{initiative_id}/discover/pages/{source_id}/{page}.png",
         "/api/initiatives/{initiative_id}/frame",
         "/api/initiatives/{initiative_id}/frame/export.pdf",
         "/api/initiatives/{initiative_id}/frame/export.xlsx",
@@ -265,11 +269,15 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
     # map with a reason, confirm the baseline and open the next version. PATCH also edits one item
     # of the map with a reason. The four Refine with AI POSTs (M4b) store the consultant's message
     # and start the one P-12 run (it only proposes), then Apply, Discard or Undo one stored
-    # proposal; Apply and Undo change the draft map and log it. Each is covered by the same Origin
-    # check.
+    # proposal; Apply and Undo change the draft map and log it. The Discover routes (M5) add one
+    # PDF as a source (the raw bytes, refused whole when it is not a PDF; kept under the
+    # initiative's uploads), change a source's role, and record that the unread pages were
+    # acknowledged (who and when). Each is covered by the same Origin check, and
+    # test_USR05_every_new_post_and_patch_is_refused_without_the_apps_own_origin proves it.
     routes = _routes_by_method()
     assert routes["patch"] == [
         "/api/initiatives/{initiative_id}",
+        "/api/initiatives/{initiative_id}/discover/sources/{source_id}",
         "/api/initiatives/{initiative_id}/frame/nodes/{node_id}",
     ]
     assert routes["delete"] == ["/api/initiatives/{initiative_id}"]
@@ -277,6 +285,8 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/frame/import/check",
         "/api/initiatives",
         "/api/initiatives/import",
+        "/api/initiatives/{initiative_id}/discover/acknowledge",
+        "/api/initiatives/{initiative_id}/discover/sources",
         "/api/initiatives/{initiative_id}/frame/baseline",
         "/api/initiatives/{initiative_id}/frame/generate",
         "/api/initiatives/{initiative_id}/frame/import",

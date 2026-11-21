@@ -1,5 +1,6 @@
 """The FastAPI application. It serves GET /api/health, GET /api/actor (the local user), the
-initiatives API for Home (app/routes/initiatives.py) and the runs API (app/routes/runs.py). At
+initiatives API for Home (app/routes/initiatives.py), the runs API (app/routes/runs.py), the Frame
+API and the Discover API. At
 start-up it marks any run a stopped app left running as interrupted (spec 02 AIS-12), and loads the
 SWIFT PTW reference initiative in a background thread if it is missing (spec 10 REF-01).
 
@@ -30,11 +31,13 @@ from app import config
 from app.actor import Actor, local_actor
 from app.config import Settings, load_settings
 from app.loopback_guard import LoopbackGuard
+from app.routes.discover import router as discover_router
 from app.routes.frame import router as frame_router
 from app.routes.initiatives import router as initiatives_router
 from app.routes.runs import router as runs_router
 from app.services.initiatives import InitiativeService
 from app.synced_folder import warn_if_synced
+from discover.service import DiscoverService
 from frame.pipeline import PROMPT_ID as FRAME_PROMPT_ID
 from frame.pipeline import ReviewBounds, review_bounds_from
 from frame.service import FrameService
@@ -111,10 +114,14 @@ def create_app(
     application.state.frame = FrameService(
         repository, runs, review_bounds=frame_bounds, library=library
     )
+    application.state.discover = DiscoverService(
+        repository, runs, switch_on=cfg.live_ai_on_non_synthetic_data
+    )
     application.state.reference_status = status
     application.include_router(initiatives_router)
     application.include_router(runs_router)
     application.include_router(frame_router)
+    application.include_router(discover_router)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[cfg.frontend_origin],
