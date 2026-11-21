@@ -9,15 +9,18 @@ import {
   acknowledgeUnread,
   addSource,
   approveBaseline,
+  editItem,
   openNextVersion,
   retryAssessment,
   setRole,
   startAssessment,
   ApiError,
   type DiscoverState,
+  type Disposition,
 } from "../../api/discover";
 import type { HomeEntry } from "../../api/client";
 import { cancelRun } from "../../api/frame";
+import { nextVersion } from "../Frame/frameModel";
 import { useInitiatives } from "../../initiatives/useInitiatives";
 import { focusPageTitle } from "../../shell/focusPageTitle";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
@@ -42,6 +45,11 @@ const reasonOf = (error: unknown, fallback: string): string => {
   if (error instanceof ApiError) return error.detail ?? error.message;
   return error instanceof Error ? error.message : fallback;
 };
+
+/** The backend's sentence for an edit of an approved Process Map, which the controls give while
+ * they are off. */
+const frozenReason = (version: string): string =>
+  `Process Map baseline approved. Version ${version} is frozen. Open version ${nextVersion(version)} to change it.`;
 
 /** The page is keyed by the initiative, so opening another one starts from a clean state and never
  * shows the first one's sources under the second's id. */
@@ -154,6 +162,16 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
         text: reasonOf(error, "The role was not saved."),
       });
     }
+  };
+
+  // A Not Supplied item is changed to Needed or Decide with a reason (DIS-07). The refusal is the
+  // backend's own sentence and goes back to the form that asked; the screen shows what was kept.
+  const changeItem = async (itemId: string, disposition: Disposition, reason: string) => {
+    await editItem(entry.id, itemId, { disposition, reason }).catch((error: unknown) => {
+      throw new Error(reasonOf(error, "Nothing was changed."));
+    });
+    await refresh();
+    toast.show({ message: `${itemId} is now ${disposition}. The change is logged.` });
   };
 
   const acknowledge = async () => {
@@ -327,6 +345,8 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
           readOnly={state.reference}
           onRole={(sourceId, role) => void changeRole(sourceId, role)}
           onAcknowledge={() => void acknowledge()}
+          onEditItem={changeItem}
+          lockedReason={state.phase.approved ? frozenReason(state.approval.version) : null}
         />
       </Stack>
     </ScreenFrame>

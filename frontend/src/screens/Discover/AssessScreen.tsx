@@ -7,33 +7,30 @@ import {
   acknowledgeLabel,
   notSuppliedText,
   pagesText,
-  plural,
   unreadCount,
 } from "./discoverModel";
 import {
   SOURCE_ROLES,
+  type Disposition,
   type DiscoverState,
-  type NotSuppliedItem,
   type SourceItem,
 } from "../../api/discover";
 import {
   Checkbox,
-  Chip,
   Columns,
   CoverageBar,
   DataTable,
   DetailList,
   Field,
   Panel,
-  NOT_RECORDED,
   Select,
-  Stack,
   Text,
   Value,
   type Column,
   type CoverageNumbers,
 } from "../../ui";
 import styles from "./Discover.module.css";
+import { NotSuppliedList } from "./NotSuppliedList";
 
 interface AssessScreenProps {
   state: DiscoverState;
@@ -41,6 +38,11 @@ interface AssessScreenProps {
   readOnly: boolean;
   onRole: (sourceId: string, role: string) => void;
   onAcknowledge: () => void;
+  /** Change a Not Supplied item to Needed or Decide, with a reason (DIS-07). Resolves when it is
+   * kept and shown; rejects with the backend's words. */
+  onEditItem: (itemId: string, disposition: Disposition, reason: string) => Promise<void>;
+  /** Why the Not Supplied items cannot be changed (an approved baseline), or null. */
+  lockedReason: string | null;
 }
 
 const COVERAGE_NOTE =
@@ -58,7 +60,14 @@ function totalCoverage(state: DiscoverState): CoverageNumbers | null {
   return { read_as_text, read_from_images, cannot_be_read };
 }
 
-export function AssessScreen({ state, readOnly, onRole, onAcknowledge }: AssessScreenProps) {
+export function AssessScreen({
+  state,
+  readOnly,
+  onRole,
+  onAcknowledge,
+  onEditItem,
+  lockedReason,
+}: AssessScreenProps) {
   const columns: Column<SourceItem>[] = [
     {
       key: "id",
@@ -119,7 +128,15 @@ export function AssessScreen({ state, readOnly, onRole, onAcknowledge }: AssessS
           />
         </Panel>
       }
-      side={<CoveragePanel state={state} readOnly={readOnly} onAcknowledge={onAcknowledge} />}
+      side={
+        <CoveragePanel
+          state={state}
+          readOnly={readOnly}
+          onAcknowledge={onAcknowledge}
+          onEditItem={onEditItem}
+          lockedReason={lockedReason}
+        />
+      }
     />
   );
 }
@@ -128,9 +145,17 @@ interface CoveragePanelProps {
   state: DiscoverState;
   readOnly: boolean;
   onAcknowledge: () => void;
+  onEditItem: AssessScreenProps["onEditItem"];
+  lockedReason: string | null;
 }
 
-function CoveragePanel({ state, readOnly, onAcknowledge }: CoveragePanelProps) {
+function CoveragePanel({
+  state,
+  readOnly,
+  onAcknowledge,
+  onEditItem,
+  lockedReason,
+}: CoveragePanelProps) {
   const missing = unreadCount(state.unread);
   const items = state.mentioned_not_supplied;
   return (
@@ -151,7 +176,9 @@ function CoveragePanel({ state, readOnly, onAcknowledge }: CoveragePanelProps) {
           },
         ]}
       />
-      {items !== null && items.length > 0 ? <NotSuppliedList items={items} /> : null}
+      {items !== null && items.length > 0 ? (
+        <NotSuppliedList items={items} lockedReason={lockedReason} onEdit={onEditItem} />
+      ) : null}
       <Text small>{COVERAGE_NOTE}</Text>
       {!readOnly && state.unread.has_unreadable ? (
         <Checkbox
@@ -169,33 +196,5 @@ function CoveragePanel({ state, readOnly, onAcknowledge }: CoveragePanelProps) {
         />
       ) : null}
     </Panel>
-  );
-}
-
-/** Documents the sources mention and do not supply (DIS-07), each with Needed or Decide. A model's
- * proposal is labelled as one, with the provenance the item carries. */
-function NotSuppliedList({ items }: { items: readonly NotSuppliedItem[] }) {
-  const proposed = items.some((item) => item.disposition_is_proposal);
-  return (
-    <Stack gap="2">
-      <Text small>
-        {proposed
-          ? `${plural(items.length, "document is", "documents are")} mentioned and not supplied. Needed or Decide is proposed by the model and can be changed.`
-          : `${plural(items.length, "document is", "documents are")} mentioned and not supplied. Shown as the file recorded them.`}
-      </Text>
-      <Stack as="ul" gap="2" aria-label="Documents mentioned and not supplied">
-        {items.map((item) => (
-          <li key={item.id} className={styles.mentioned}>
-            <span className={styles.mentionedName}>{item.name}</span>
-            <Chip variant={item.disposition_is_proposal ? "purple" : "plain"}>
-              {item.disposition ?? NOT_RECORDED}
-            </Chip>
-            <Text as="span" small tone="muted">
-              {item.provenance_wording}
-            </Text>
-          </li>
-        ))}
-      </Stack>
-    </Stack>
   );
 }

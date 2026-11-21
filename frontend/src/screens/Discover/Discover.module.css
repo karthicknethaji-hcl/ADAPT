@@ -33,3 +33,16 @@
 .role {
   min-width: var(--size-select-min);
 }
+
+/* One Not Supplied document: its line, where it comes from, what was proposed, then an edit form. */
+.notSupplied {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Why the Edit controls are off, said once under the list in the smallest text. */
+.lockedNote {
+  margin: 0;
+  font-size: var(--font-size-xs);
+}
