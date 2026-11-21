@@ -77,6 +77,7 @@ function frame(overrides: Partial<FrameState> = {}): FrameState {
     stale: [],
     reference: false,
     badge: "live",
+    chat: null,
     ...overrides,
   };
 }
@@ -155,6 +156,20 @@ describe("the Details panel's words", () => {
     );
   });
 
+  it("F4, FND-13: the basis never claims more than the model or the file said once a person changed the node", () => {
+    expect(basisText(node({ id: "1.1", level: 2, status: "edited", provenance: "Edited" }))).toBe(
+      "Inferred from industry knowledge, then edited by you. Not from your documents.",
+    );
+    expect(basisText(node({ id: "1.1", level: 2, status: "refined", provenance: "Edited" }))).toBe(
+      "Inferred from industry knowledge, then refined with AI. Not from your documents.",
+    );
+    expect(
+      basisText(
+        node({ id: "C1", level: 2, origin: "supplied", status: "edited", provenance: "Edited" }),
+      ),
+    ).toBe("Stated in the supplied model, then edited by you.");
+  });
+
   it("F4: where it sits names the level and walks from the unnumbered root", () => {
     expect(pathText(NODES, "1.1.1")).toBe(
       "Level 3, capability. Equipment loans / 1.1 Request / 1.1.1 Describe the need",
@@ -223,8 +238,9 @@ describe("the note over the map", () => {
     const note = noteFor(view(), true);
     expect(note.lead).toBe("This map is a hypothesis.");
     expect(note.text).toContain("refine it with AI");
+    // the framework line carries the model's reason for the choice (FRM-22: "and why")
     expect(note.framework).toBe(
-      "Structured using A framework: general knowledge, verify externally.",
+      "Structured using A framework: general knowledge, verify externally. Fits.",
     );
   });
 

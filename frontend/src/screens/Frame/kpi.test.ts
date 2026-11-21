@@ -17,6 +17,10 @@ describe("kpiRefusal", () => {
     "5d",
     "1.5k",
     "≥ 90",
+    // Known false positives of a heuristic: a number then a unit letter. The Help says so.
+    "3D printing",
+    "3M supplier",
+    "4K video",
   ])("F1: %s holds a figure and is refused", (kpi) => {
     expect(kpiRefusal(kpi)).toBe(KPI_MESSAGE);
   });
@@ -29,6 +33,7 @@ describe("kpiRefusal", () => {
     "Permit turnaround",
     "Phase 2 handover",
     "Cost down 12",
+    "٤ days",
   ])("F1: %s is a name and is accepted", (kpi) => {
     expect(kpiRefusal(kpi)).toBeNull();
   });

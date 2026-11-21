@@ -95,6 +95,8 @@
   --size-node-id-3: 34px;
   --size-node-id-4: 42px;
   --size-focus-offset: 2px;
+  --size-chat-log: 210px;
+  --size-composer-max: 96px;
   /* border-width */
   --border-width-hairline: 1px;
   --border-width-underline: 3px;
@@ -102,6 +104,7 @@
   --border-width-focus: 2px;
   /* shadow */
   --shadow-raised: 0 8px 20px rgba(17, 17, 17, 0.08);
+  --shadow-pressed: inset 0 -3px 0 #5F1EBE;
   /* z */
   --z-sticky: 2;
   --z-menu: 20;

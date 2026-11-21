@@ -90,6 +90,39 @@ export interface RunView {
   kept: number | null;
 }
 
+export type ProposalStatus = "pending" | "applied" | "discarded" | "undone";
+
+/** One change the model proposed in a chat reply (spec 04 FRM-16): nothing changes until Apply. */
+export interface ProposalView {
+  id: string;
+  op: "add" | "rename" | "move" | "remove" | "split" | "merge";
+  title: string;
+  detail: string;
+  status: ProposalStatus;
+  /** Undo is offered only while nothing else has changed since this proposal was applied. */
+  can_undo: boolean;
+}
+
+export interface ChatMessageView {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  at: string;
+  clarification: string | null;
+  proposals: ProposalView[];
+}
+
+/** The Refine with AI conversation of the map and what is running (spec 02 AIS-18). */
+export interface ChatView {
+  messages: ChatMessageView[];
+  /** The suggested prompts from the prompt's own metadata. */
+  suggestions: string[];
+  /** A request that is running now, with the stage it is in. */
+  pending: { run_id: string; status: "running" | "cancelling"; stage: string | null } | null;
+  /** The latest request failed or was stopped after the last message and nothing answered it. */
+  failed: { run_id: string; message: string; kept: string; retryable: boolean } | null;
+}
+
 export interface FrameState {
   stage: FrameStage;
   mode: FormMode | null;
@@ -104,6 +137,8 @@ export interface FrameState {
   stale: string[];
   reference: boolean;
   badge: "reference" | "live" | null;
+  /** null when there is no map or it is frozen: Refine with AI is for a draft. */
+  chat: ChatView | null;
 }
 
 export interface ImportCheck {
@@ -235,6 +270,53 @@ function isRun(value: unknown): value is RunView {
   );
 }
 
+function isProposal(value: unknown): value is ProposalView {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.op === "string" &&
+    ["add", "rename", "move", "remove", "split", "merge"].includes(value.op) &&
+    typeof value.title === "string" &&
+    typeof value.detail === "string" &&
+    typeof value.status === "string" &&
+    ["pending", "applied", "discarded", "undone"].includes(value.status) &&
+    typeof value.can_undo === "boolean"
+  );
+}
+
+function isChatMessage(value: unknown): value is ChatMessageView {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    (value.role === "user" || value.role === "assistant") &&
+    typeof value.text === "string" &&
+    typeof value.at === "string" &&
+    isStringOrNull(value.clarification) &&
+    Array.isArray(value.proposals) &&
+    value.proposals.every(isProposal)
+  );
+}
+
+function isChat(value: unknown): value is ChatView {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.messages) &&
+    value.messages.every(isChatMessage) &&
+    isStringList(value.suggestions) &&
+    (value.pending === null ||
+      (isRecord(value.pending) &&
+        typeof value.pending.run_id === "string" &&
+        (value.pending.status === "running" || value.pending.status === "cancelling") &&
+        isStringOrNull(value.pending.stage))) &&
+    (value.failed === null ||
+      (isRecord(value.failed) &&
+        typeof value.failed.run_id === "string" &&
+        typeof value.failed.message === "string" &&
+        typeof value.failed.kept === "string" &&
+        typeof value.failed.retryable === "boolean"))
+  );
+}
+
 function isFrameState(value: unknown): value is FrameState {
   return (
     isRecord(value) &&
@@ -250,7 +332,8 @@ function isFrameState(value: unknown): value is FrameState {
     Array.isArray(value.versions) &&
     isStringList(value.stale) &&
     typeof value.reference === "boolean" &&
-    (value.badge === null || value.badge === "reference" || value.badge === "live")
+    (value.badge === null || value.badge === "reference" || value.badge === "live") &&
+    (value.chat === null || isChat(value.chat))
   );
 }
 
@@ -352,6 +435,31 @@ export const confirmBaseline = (id: string) => mapChange("POST", `${frameBase(id
 /** Open the next version of a frozen map for change (FRM-19). */
 export const openNewVersion = (id: string) => mapChange("POST", `${frameBase(id)}/versions`);
 
+/** Ask the model to propose a change to the map (spec 04 FRM-16). Nothing changes until Apply. */
+export async function startRefine(
+  id: string,
+  body: { message: string; scope_ids: string[] },
+): Promise<RunView> {
+  return understood(await request("POST", `${frameBase(id)}/refine`, { body }), isRun);
+}
+
+const proposalPath = (id: string, proposalId: string, action: string): string =>
+  `${frameBase(id)}/refine/proposals/${encodeURIComponent(proposalId)}/${action}`;
+
+/** Apply a proposal: the affected items are marked Refined (FRM-16). */
+export async function applyProposal(id: string, proposalId: string): Promise<FrameState> {
+  return understood(await request("POST", proposalPath(id, proposalId, "apply")), isFrameState);
+}
+
+export async function discardProposal(id: string, proposalId: string): Promise<FrameState> {
+  return understood(await request("POST", proposalPath(id, proposalId, "discard")), isFrameState);
+}
+
+/** Undo an applied proposal while nothing else has changed since (FRM-16, AIS-18). */
+export async function undoProposal(id: string, proposalId: string): Promise<FrameState> {
+  return understood(await request("POST", proposalPath(id, proposalId, "undo")), isFrameState);
+}
+
 /** Offer a file the backend built to the person for saving. */
 function offerFile(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -368,6 +476,12 @@ function offerFile(blob: Blob, filename: string): void {
 export async function downloadMapWorkbook(id: string): Promise<void> {
   const { blob, filename } = await requestFile(`${frameBase(id)}/export.xlsx`);
   offerFile(blob, filename ?? "capability-map.xlsx");
+}
+
+/** Download the map as a PDF (FRM-21, DR-1). */
+export async function downloadMapPdf(id: string): Promise<void> {
+  const { blob, filename } = await requestFile(`${frameBase(id)}/export.pdf`);
+  offerFile(blob, filename ?? "capability-map.pdf");
 }
 
 /** Download the import template. */

@@ -1,0 +1,54 @@
+import { useId } from "react";
+import { Button } from "../Button/Button";
+import { Chip } from "../Chip/Chip";
+import { LinkButton } from "./LinkButton";
+import type { Proposal } from "./types";
+import styles from "./ProposalCard.module.css";
+
+interface ProposalCardProps {
+  proposal: Proposal;
+  onApply: (proposalId: string) => void;
+  onDiscard: (proposalId: string) => void;
+  onUndo: (proposalId: string) => void;
+}
+
+/**
+ * A change the AI offers, inside its bubble (AIS-18): what would change, and the one thing to do
+ * next. Pending offers Apply and Discard; once decided, a word says how it ended. The title names
+ * the card for a screen reader and describes each button, so several cards in one conversation
+ * can be told apart while every button keeps its plain name.
+ */
+export function ProposalCard({ proposal, onApply, onDiscard, onUndo }: ProposalCardProps) {
+  const titleId = useId();
+  const { id, status } = proposal;
+  return (
+    <div className={styles.card} role="group" aria-labelledby={titleId}>
+      <strong id={titleId} className={styles.title}>
+        {proposal.title}
+      </strong>
+      <p className={styles.detail}>{proposal.detail}</p>
+      {status === "pending" ? (
+        <div className={styles.actions}>
+          <Button aria-describedby={titleId} onClick={() => onApply(id)}>
+            Apply
+          </Button>
+          <Button variant="secondary" aria-describedby={titleId} onClick={() => onDiscard(id)}>
+            Discard
+          </Button>
+        </div>
+      ) : null}
+      {status === "applied" ? (
+        <div className={styles.actions}>
+          <Chip variant="green">Applied</Chip>
+          {proposal.canUndo ? (
+            <LinkButton aria-describedby={titleId} onClick={() => onUndo(id)}>
+              Undo
+            </LinkButton>
+          ) : null}
+        </div>
+      ) : null}
+      {status === "discarded" ? <Chip variant="neutral">Discarded</Chip> : null}
+      {status === "undone" ? <Chip variant="neutral">Undone</Chip> : null}
+    </div>
+  );
+}

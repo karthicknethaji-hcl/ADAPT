@@ -45,13 +45,20 @@ export function statusChip(node: MapNode): ChipSpec {
   }
 }
 
-/** Where the node's content comes from, in words (the prototype's Basis row). */
+/** Where the node's content comes from, in words (the prototype's Basis row). A node that was
+ * changed after it came says so, so the words never claim more than the model or the file said. */
 export function basisText(node: MapNode): string {
+  const changed =
+    node.status === "refined"
+      ? ", then refined with AI"
+      : node.provenance === "Edited"
+        ? ", then edited by you"
+        : "";
   switch (node.origin) {
     case "generated":
-      return "Inferred from industry knowledge. Not from your documents.";
+      return `Inferred from industry knowledge${changed}. Not from your documents.`;
     case "supplied":
-      return "Stated in the supplied model.";
+      return `Stated in the supplied model${changed}.`;
     case "added":
       return "Added by you. Not from your documents.";
   }
@@ -192,7 +199,9 @@ export function noteFor(map: MapView, refineAvailable: boolean): NoteModel {
         ? null
         : map.framework.name === null
           ? "No recognised framework used."
-          : `Structured using ${map.framework.name}: general knowledge, verify externally.`;
+          : `Structured using ${map.framework.name}: general knowledge, verify externally.${
+              map.framework.why.trim() === "" ? "" : ` ${map.framework.why.trim()}`
+            }`;
     if (confirmed) {
       return {
         lead: "Baseline confirmed.",
@@ -213,7 +222,7 @@ export function noteFor(map: MapView, refineAvailable: boolean): NoteModel {
   if (confirmed) {
     return {
       lead: "Baseline confirmed.",
-      text: "Supplied model, imported as given. Discover tests it against your documents.",
+      text: "Supplied model, imported as given.",
       framework: null,
       tone: "warning",
     };

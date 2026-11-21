@@ -5,14 +5,17 @@
 import { useNavigate } from "react-router";
 import { createByImport, createInitiative, startGeneration, type FrameForm } from "../../api/frame";
 import { useInitiatives } from "../../initiatives/useInitiatives";
+import { useHelp } from "../../shell/useHelp";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
 import { ScreenFrame } from "../../ui";
 import { DescribeForm } from "../Frame/DescribeForm";
 import { FramePhaseBar } from "../Frame/FramePhaseBar";
+import { DESCRIBE_HELP } from "../Frame/help";
 import { DESCRIBE_HEADER } from "../Frame/frameModel";
 
 export function NewInitiativePage() {
   useDocumentTitle("New Initiative");
+  useHelp(DESCRIBE_HELP);
   const navigate = useNavigate();
   const { upsert, refresh } = useInitiatives();
 

@@ -123,7 +123,7 @@ describe("HOM-09: /initiatives/<id> on its own", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
   });
 
-  it("goes to Frame, where the New Initiative form is, when none is stored", async () => {
+  it("H4, HOM-09: goes to Frame, where the New Initiative form is, when none is stored", async () => {
     stubBackend(
       response([
         homeEntry({ has_map: false, phases: ["current", "todo", "todo", "todo", "todo"] }),
@@ -199,7 +199,7 @@ describe("addresses that lead nowhere", () => {
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
-  it("New Initiative is the form, with its own title in the tab", async () => {
+  it("FRM-01, FND-17: New Initiative is the form, with its own title in the tab", async () => {
     stubBackend(response([]));
     renderApp("/initiatives/new");
     expect(

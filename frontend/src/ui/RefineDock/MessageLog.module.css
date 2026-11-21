@@ -1,0 +1,10 @@
+/* The prototype's list: at most 210 px high, then it scrolls; 10 px between bubbles (12 px, the
+   nearest step) and 6 px above and below (8 px). */
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: var(--size-chat-log);
+  padding: var(--space-2) 0;
+  overflow: auto;
+}

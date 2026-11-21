@@ -14,12 +14,14 @@ import {
   type FrameState,
 } from "../../api/frame";
 import { useInitiatives } from "../../initiatives/useInitiatives";
+import { useHelp } from "../../shell/useHelp";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
 import { Banner, Button, Page, ScreenFrame, Text, useToast } from "../../ui";
 import { DescribeForm, type DescribeFormInitial } from "./DescribeForm";
 import { FramePhaseBar } from "./FramePhaseBar";
 import { phaseHeader } from "./frameModel";
 import { GenerateStage } from "./GenerateStage";
+import { helpFor } from "./help";
 import { MapReview } from "./MapReview";
 import { useFrame } from "./useFrame";
 
@@ -44,16 +46,24 @@ function formFrom(state: FrameState): DescribeFormInitial {
   };
 }
 
+/** The page is keyed by the initiative, so opening another one (for example the reference data from
+ * a failed run) starts from a clean state and never shows the first one's map under the second's id. */
 export function FramePage() {
   const entry = useOutletContext<HomeEntry>();
+  return <FrameBody key={entry.id} entry={entry} />;
+}
+
+function FrameBody({ entry }: { entry: HomeEntry }) {
   useDocumentTitle(`Frame - ${entry.name}`);
   const { load, refresh, retry } = useFrame(entry.id);
+  useHelp(load.status === "ready" ? helpFor(load.frame) : null);
   const initiatives = useInitiatives();
   const toast = useToast();
   const location = useLocation();
   const [notice, setNotice] = useState<string | null>(() => noticeFrom(location.state));
   const [editing, setEditing] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const retrying = useRef(false);
 
   // Keep Home, the rail and the open path right when the stage or the map moved.
   const stage = load.status === "ready" ? load.frame.stage : null;
@@ -131,6 +141,8 @@ export function FramePage() {
   };
 
   const retryRun = async () => {
+    if (retrying.current) return; // a second click while the first is on its way
+    retrying.current = true;
     setRetryError(null);
     const form = formFrom(frame);
     try {
@@ -143,6 +155,8 @@ export function FramePage() {
       await refresh();
     } catch (error: unknown) {
       setRetryError(error instanceof Error ? error.message : "The map could not be started.");
+    } finally {
+      retrying.current = false;
     }
   };
 

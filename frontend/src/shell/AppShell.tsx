@@ -44,6 +44,8 @@ export function AppShell({
   const [panel, setPanel] = useState<PanelState>("closed");
   const [details, setDetails] = useState<DetailsSpec | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // What the open screen says in the Help panel (a screen gives it with useHelp).
+  const [screenHelp, setScreenHelp] = useState<ReactNode | null>(null);
   const helpOpen = panel === "help";
   const helpPanelId = useId();
   const openDetails = useCallback((spec: DetailsSpec) => {
@@ -54,7 +56,7 @@ export function AppShell({
     setPanel((current) => (current === "details" ? "closed" : current));
   }, []);
   const panelApi = useMemo<SidePanelApi>(
-    () => ({ panel, openDetails, closeDetails, slot }),
+    () => ({ panel, openDetails, closeDetails, slot, setHelp: setScreenHelp }),
     [panel, openDetails, closeDetails, slot],
   );
   return (
@@ -106,7 +108,7 @@ export function AppShell({
             id={helpPanelId}
             onClose={() => setPanel("closed")}
           >
-            {help}
+            {help ?? screenHelp}
           </SidePanel>
         )}
       </div>

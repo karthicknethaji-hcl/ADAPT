@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../test/axe";
 import { Heading } from "../ui";
 import { AppShell } from "./AppShell";
+import { useHelp } from "./useHelp";
 import type { ActorState } from "./useActor";
 
 const READY: ActorState = {
@@ -256,6 +257,32 @@ describe("FND-04 the right-hand panel", () => {
     ).toBeInTheDocument();
     await user.click(within(panel).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("FND-04: a screen says its own Help with useHelp, and the Help goes with the screen", async () => {
+    const user = userEvent.setup();
+    const screenHelp = <p>What this screen is for.</p>;
+    function HelpfulScreen() {
+      useHelp(screenHelp);
+      return <Heading level={1}>A helpful screen</Heading>;
+    }
+    const withScreen = (show: boolean) => (
+      <MemoryRouter>
+        <AppShell actor={READY} initiative={null}>
+          {show ? <HelpfulScreen /> : <Heading level={1}>Another screen</Heading>}
+        </AppShell>
+      </MemoryRouter>
+    );
+    const { rerender } = render(withScreen(true));
+    await user.click(screen.getByRole("button", { name: "Help" }));
+    const panel = screen.getByRole("complementary", { name: "Help" });
+    expect(within(panel).getByText("What this screen is for.")).toBeInTheDocument();
+    expect(within(panel).queryByText(/not available for this screen yet/)).toBeNull();
+    rerender(withScreen(false));
+    expect(within(panel).queryByText("What this screen is for.")).toBeNull();
+    expect(
+      within(panel).getByText("Help is not available for this screen yet."),
+    ).toBeInTheDocument();
   });
 
   it("FND-17: focus moves into the panel when it opens and back to the Help button when it closes", async () => {

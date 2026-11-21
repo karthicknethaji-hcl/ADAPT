@@ -102,6 +102,12 @@
   border: var(--border-width-chip) solid var(--color-purple);
 }
 
+/* Meaning is never colour alone: a pressed toggle also has a heavier lower edge, which hover
+   does not (the prototype's pressed and hover looks are the same, so this is a listed difference). */
+.pressed {
+  box-shadow: var(--shadow-pressed);
+}
+
 /* Disabled comes last so it wins over every variant and every hover. */
 .button:disabled,
 .button:disabled:hover,

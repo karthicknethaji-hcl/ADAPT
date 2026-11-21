@@ -143,6 +143,18 @@ const REQUIRED_STATES: Record<string, string[]> = {
   sectionlabel: ["The first label and a later one"],
   screenframe: ["Header, scrolling body and dock", "Centred body", "No dock"],
   dock: ["Hint and action", "Hint only", "With a chat slot"],
+  refinedock: [
+    "Collapsed",
+    "Collapsed, with proposals to review",
+    "Open and empty, with the four suggestion pills",
+    "With a conversation and a pending proposal",
+    "Thinking, with a stage name",
+    "An applied proposal, with Undo",
+    "A discarded and an undone proposal",
+    "A failed answer, with Retry",
+    "A refused send, with the error line",
+    "In a narrow container, with long text",
+  ],
   capabilitytree: [
     "Collapsed",
     "One group expanded",

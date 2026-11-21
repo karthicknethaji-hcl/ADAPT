@@ -1,0 +1,54 @@
+/* The prototype's open panel: 10 px above and 12 px below (12 px each, the nearest step), 24 px at
+   the sides. A hairline under it parts it from the foot of the dock. */
+.panel {
+  padding: var(--space-3) var(--space-5);
+  color: var(--color-text);
+  background: var(--color-white);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+/* The prototype's header: a row that wraps, 8 px between lines and 12 px between parts. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.sparkle {
+  display: inline-flex;
+  color: var(--color-purple);
+}
+
+.title {
+  font-weight: var(--font-weight-bold);
+}
+
+/* The minimise button goes to the right end of the row. */
+.minimize {
+  margin-left: auto;
+}
+
+/* The prototype's suggestions: a wrapping row of pills with 8 px under it. */
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* Not drawn by the prototype: the line under the box when a send is refused. The icon and the
+   words say so; the colour only adds to them. */
+.error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--color-red);
+}
+
+/* The note under the box, in the smallest text, 6 px below it (8 px). */
+.note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+}

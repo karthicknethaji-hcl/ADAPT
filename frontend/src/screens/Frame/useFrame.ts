@@ -17,6 +17,8 @@ export interface FrameApi {
   refresh: () => Promise<FrameState | null>;
   /** Start again from a loading page, after a failed load. */
   retry: () => void;
+  /** Show a state a change already returned, so the screen does not read it again. */
+  replace: (frame: FrameState) => void;
 }
 
 export function useFrame(initiativeId: string): FrameApi {
@@ -47,32 +49,54 @@ export function useFrame(initiativeId: string): FrameApi {
 
   const refresh = useCallback(async (): Promise<FrameState | null> => {
     generation.current += 1;
+    const started = generation.current;
     try {
       const frame = await getFrame(initiativeId);
+      // A newer change or read was made while this answer was on its way: this one is old.
+      if (generation.current !== started) return null;
       setLoad({ status: "ready", frame });
       return frame;
     } catch (error: unknown) {
-      setLoad({
-        status: "error",
-        message: error instanceof Error ? error.message : "The Frame page could not be loaded.",
-      });
+      if (generation.current !== started) return null;
+      // A read that fails while a state is already on screen (a single missed poll) leaves that
+      // state as it is; only a screen with nothing to show says the page could not be loaded.
+      setLoad((current) =>
+        current.status === "ready"
+          ? current
+          : {
+              status: "error",
+              message:
+                error instanceof Error ? error.message : "The Frame page could not be loaded.",
+            },
+      );
       return null;
     }
   }, [initiativeId]);
 
-  const generating = load.status === "ready" && load.frame.stage === "generating";
+  // Asked again while a map is being generated and while a Refine request is running. The next
+  // ask is scheduled after each answer, whether it came or failed, so one missed read does not
+  // end the polling.
+  const generating =
+    load.status === "ready" &&
+    (load.frame.stage === "generating" || load.frame.chat?.pending != null);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!generating) return;
     const timer = setTimeout(() => {
-      void refresh();
+      void refresh().then(() => setTick((count) => count + 1));
     }, POLL_MS);
     return () => clearTimeout(timer);
-  }, [generating, load, refresh]);
+  }, [generating, load, tick, refresh]);
 
   const retry = useCallback(() => {
     setLoad({ status: "loading" });
     setAttempt((count) => count + 1);
   }, []);
 
-  return { load, refresh, retry };
+  const replace = useCallback((frame: FrameState) => {
+    generation.current += 1;
+    setLoad({ status: "ready", frame });
+  }, []);
+
+  return { load, refresh, retry, replace };
 }

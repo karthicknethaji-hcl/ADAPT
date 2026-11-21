@@ -46,6 +46,7 @@ export function GenerateStage({
         mode={run.mode}
         status={CARD_STATUS[run.status]}
         stages={run.stages}
+        counts={run.counts}
         error={run.error}
         warnings={run.warnings}
         onCancel={onCancel}

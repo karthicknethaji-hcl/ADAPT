@@ -1,9 +1,11 @@
 // What the Details panel says about the selected item (spec 04 FRM-15, FRM-17): where it sits, its
 // status and basis, why it is here, what supports it, and the ways to change it. The forms are not
-// drawn by the prototype; they follow its Add a Step form (an intro sentence, fields, a required
-// reason, a primary action and Cancel). Every change needs a reason, is logged, and keeps the
-// original. A frozen map is changed only through the next version (FRM-19).
-import { useState } from "react";
+// drawn by the prototype; they follow its Add a Step form: the form takes the place of the panel's
+// body and gives the header its title, with an intro sentence, fields, a required reason, a primary
+// action and Cancel. Every change needs a reason, is logged, and keeps the original. A frozen map is
+// changed only through the next version (FRM-19). Focus goes into a form when it opens and back to
+// "Change This Item" when it closes, so a keyboard user is never left on a control that is gone.
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   addNode,
   editNode,
@@ -31,18 +33,38 @@ import {
 } from "../../ui";
 import { basisText, levelWord, nextVersion, pathText, statusChip, whyText } from "./frameModel";
 
-type Mode = "view" | "edit" | "add" | "move" | "remove";
+type Mode = "view" | "edit" | "add" | "addGroup" | "move" | "remove";
+
+/** The panel's header while a form is open (the prototype's "Add a Step" form retitles it). */
+const FORM_TITLES: Record<Exclude<Mode, "view">, string> = {
+  edit: "Edit This Item",
+  add: "Add Below",
+  addGroup: "Add a Group",
+  move: "Move This Item",
+  remove: "Remove This Item",
+};
+
+/** What a kept change says, and whether the item is gone. */
+export interface ChangeOutcome {
+  removed: boolean;
+  message: string;
+}
 
 interface NodeDetailsProps {
   initiativeId: string;
   map: MapView;
   node: MapNode;
   /** A change was kept: the map as it now stands. A removal also clears the selection. */
-  onChanged: (map: MapView, removed: boolean) => void;
+  onChanged: (map: MapView, outcome: ChangeOutcome) => void;
   /** Open the next version of a frozen map so it can be changed (FRM-19). */
   onNewVersion: () => Promise<void>;
-  /** What depends on the map and is marked stale by a new version. */
+  /** What depends on the map and is listed as stale by a new version. */
   stale: readonly string[];
+  /** The title the panel's header takes while a form is open; null gives it back to the item. */
+  onTitle?: (title: string | null) => void;
+  /** Ask AI to refine this item: sets the scope of Refine with AI to it and opens the chat. Not
+   * given when Refine is not available (a frozen map, or no conversation). */
+  onRefine?: () => void;
 }
 
 export function NodeDetails({
@@ -52,23 +74,49 @@ export function NodeDetails({
   onChanged,
   onNewVersion,
   stale,
+  onTitle,
+  onRefine,
 }: NodeDetailsProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const frozen = map.state === "confirmed";
   const status = statusChip(node);
+  const root = map.nodes.find((candidate) => candidate.level === 1) ?? null;
+  const formArea = useRef<HTMLDivElement>(null);
+  const changeArea = useRef<HTMLDivElement>(null);
+  // Set when a form closes or a new version opens, so focus goes back to "Change This Item".
+  const returnFocus = useRef(false);
+
+  useEffect(() => {
+    onTitle?.(mode === "view" ? null : FORM_TITLES[mode]);
+    return () => onTitle?.(null);
+  }, [mode, onTitle]);
+
+  useEffect(() => {
+    if (mode !== "view") {
+      formArea.current
+        ?.querySelector<HTMLElement>("input, textarea, select")
+        ?.focus({ preventScroll: true });
+    } else if (returnFocus.current) {
+      returnFocus.current = false;
+      changeArea.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    }
+  }, [mode, frozen]);
 
   const back = () => {
+    returnFocus.current = true;
     setMode("view");
     setError(null);
   };
 
-  const run = async (action: () => Promise<MapView>, removed = false) => {
+  const run = async (action: () => Promise<MapView>, message: string, removed = false) => {
     setError(null);
     try {
-      onChanged(await action(), removed);
+      const changed = await action();
+      returnFocus.current = true;
       setMode("view");
+      onChanged(changed, { removed, message });
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : "Nothing was changed.");
     }
@@ -77,114 +125,160 @@ export function NodeDetails({
   const items: MenuItem[] = [
     { id: "edit", label: "Edit", onSelect: () => setMode("edit") },
     ...(node.level < 4 ? [{ id: "add", label: "Add Below", onSelect: () => setMode("add") }] : []),
+    // The top level has no row in the tree (as in the prototype), so a new group is added from any
+    // group: it goes under the top level, beside this one.
+    ...(node.level === 2 && root !== null
+      ? [{ id: "addGroup", label: "Add Group", onSelect: () => setMode("addGroup") }]
+      : []),
     ...(node.level > 1 ? [{ id: "move", label: "Move", onSelect: () => setMode("move") }] : []),
     ...(node.level > 1
       ? [{ id: "remove", label: "Remove", danger: true, onSelect: () => setMode("remove") }]
       : []),
   ];
 
+  // Escape in an open form gives the form up first, with nothing typed kept; only then does it
+  // close the panel (the panel ignores an Escape that something already used).
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape" && mode !== "view" && !asking) {
+      event.preventDefault();
+      back();
+    }
+  };
+
+  const addParent = mode === "addGroup" && root !== null ? root : node;
+
   return (
-    <Stack gap="3">
-      <SectionLabel first>Where It Sits</SectionLabel>
-      <Text>{pathText(map.nodes, node.id)}</Text>
-      <SectionLabel>Status and Basis</SectionLabel>
-      <DetailList
-        items={[
-          { label: "Status", value: <Chip variant={status.variant}>{status.label}</Chip> },
-          { label: "Basis", value: basisText(node) },
-          { label: "Why It Is Here", value: whyText(node) },
-        ]}
-      />
-      <SectionLabel>What Supports It</SectionLabel>
-      <Text>None yet. Discover links steps to the map.</Text>
-      {error ? (
-        <Banner variant="error" title="Nothing was changed">
-          {error}
-        </Banner>
-      ) : null}
-      {mode === "view" ? (
-        frozen ? (
-          <div>
-            <Button variant="secondary" onClick={() => setAsking(true)}>
-              Change This Item
-            </Button>
-          </div>
-        ) : (
-          <div>
-            <Menu
-              triggerLabel="Change This Item"
-              items={items}
-              renderTrigger={(trigger) => (
-                <Button variant="secondary" {...trigger}>
+    <div onKeyDown={onKeyDown}>
+      <Stack gap="3">
+        {mode === "view" ? (
+          <>
+            <SectionLabel first>Where It Sits</SectionLabel>
+            <Text>{pathText(map.nodes, node.id)}</Text>
+            <SectionLabel>Status and Basis</SectionLabel>
+            <DetailList
+              items={[
+                { label: "Status", value: <Chip variant={status.variant}>{status.label}</Chip> },
+                { label: "Basis", value: basisText(node) },
+                { label: "Why It Is Here", value: whyText(node) },
+              ]}
+            />
+            <SectionLabel>What Supports It</SectionLabel>
+            <Text>None yet. Discover links steps to the map.</Text>
+          </>
+        ) : null}
+        {error ? (
+          <Banner variant="error" title="Nothing was changed">
+            {error}
+          </Banner>
+        ) : null}
+        {mode === "view" ? (
+          <Cluster gap="3">
+            {onRefine && !frozen ? (
+              <Button variant="secondary" onClick={onRefine}>
+                Ask AI to Refine This
+              </Button>
+            ) : null}
+            <div ref={changeArea}>
+              {frozen ? (
+                <Button variant="secondary" onClick={() => setAsking(true)}>
                   Change This Item
                 </Button>
+              ) : (
+                <Menu
+                  triggerLabel="Change This Item"
+                  items={items}
+                  renderTrigger={(trigger) => (
+                    <Button variant="secondary" {...trigger}>
+                      Change This Item
+                    </Button>
+                  )}
+                />
               )}
-            />
+            </div>
+          </Cluster>
+        ) : (
+          <div ref={formArea}>
+            {mode === "edit" ? (
+              <EditForm
+                node={node}
+                onCancel={back}
+                onSave={(name, why, reason) =>
+                  run(
+                    () =>
+                      editNode(initiativeId, node.id, {
+                        ...(name !== node.name ? { name } : {}),
+                        ...(why !== (node.why ?? "") ? { why } : {}),
+                        reason,
+                      }),
+                    `Changed ${node.id}. The change is logged.`,
+                  )
+                }
+              />
+            ) : null}
+            {mode === "add" || mode === "addGroup" ? (
+              <AddForm
+                parent={addParent}
+                onCancel={back}
+                onSave={(name, why) =>
+                  run(
+                    () => addNode(initiativeId, { parent_id: addParent.id, name, why }),
+                    mode === "addGroup"
+                      ? "Added a group. The change is logged."
+                      : `Added under ${node.id}. The change is logged.`,
+                  )
+                }
+              />
+            ) : null}
+            {mode === "move" ? (
+              <MoveForm
+                map={map}
+                node={node}
+                onCancel={back}
+                onSave={(parentId, reason) =>
+                  run(
+                    () => moveNode(initiativeId, node.id, { parent_id: parentId, reason }),
+                    `Moved ${node.id}. The change is logged.`,
+                  )
+                }
+              />
+            ) : null}
+            {mode === "remove" ? (
+              <RemoveForm
+                map={map}
+                node={node}
+                onCancel={back}
+                onRemove={(reason) =>
+                  run(
+                    () => removeNode(initiativeId, node.id, { reason }),
+                    `Removed ${node.id}. The change history keeps it.`,
+                    true,
+                  )
+                }
+              />
+            ) : null}
           </div>
-        )
-      ) : null}
-      {mode === "edit" ? (
-        <EditForm
-          node={node}
-          onCancel={back}
-          onSave={(name, why, reason) =>
-            run(() =>
-              editNode(initiativeId, node.id, {
-                ...(name !== node.name ? { name } : {}),
-                ...(why !== (node.why ?? "") ? { why } : {}),
-                reason,
-              }),
-            )
-          }
+        )}
+        <ConfirmDialog
+          open={asking}
+          title={`Create version ${nextVersionLabel(map)}?`}
+          effect={`This creates version ${nextVersionLabel(map)} and lists what depends on this map as stale${
+            stale.length > 0 ? `: ${stale.join("; ")}` : ". Nothing depends on this map yet"
+          }. Nothing is removed. Version ${map.version ?? ""} stays frozen as it is, and the next version opens as a draft you can change.`}
+          confirmVariant="primary"
+          canUndo={false}
+          confirmLabel={`Create Version ${nextVersionLabel(map)}`}
+          onCancel={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false);
+            returnFocus.current = true;
+            onNewVersion().catch((failure: unknown) => {
+              returnFocus.current = false;
+              setError(failure instanceof Error ? failure.message : "No new version was made.");
+            });
+          }}
         />
-      ) : null}
-      {mode === "add" ? (
-        <AddForm
-          parent={node}
-          onCancel={back}
-          onSave={(name, why) =>
-            run(() => addNode(initiativeId, { parent_id: node.id, name, why }))
-          }
-        />
-      ) : null}
-      {mode === "move" ? (
-        <MoveForm
-          map={map}
-          node={node}
-          onCancel={back}
-          onSave={(parentId, reason) =>
-            run(() => moveNode(initiativeId, node.id, { parent_id: parentId, reason }))
-          }
-        />
-      ) : null}
-      {mode === "remove" ? (
-        <RemoveForm
-          map={map}
-          node={node}
-          onCancel={back}
-          onRemove={(reason) => run(() => removeNode(initiativeId, node.id, { reason }), true)}
-        />
-      ) : null}
-      <ConfirmDialog
-        open={asking}
-        title={`Create version ${nextVersionLabel(map)}?`}
-        effect={`Nothing is removed. Version ${map.version ?? ""} stays frozen as it is, and the next version opens as a draft you can change.${
-          stale.length > 0
-            ? ` What depends on this map is marked stale: ${stale.join("; ")}.`
-            : " Nothing depends on this map yet."
-        }`}
-        confirmVariant="primary"
-        canUndo={false}
-        confirmLabel={`Create Version ${nextVersionLabel(map)}`}
-        onCancel={() => setAsking(false)}
-        onConfirm={() => {
-          setAsking(false);
-          onNewVersion().catch((failure: unknown) => {
-            setError(failure instanceof Error ? failure.message : "No new version was made.");
-          });
-        }}
-      />
-    </Stack>
+      </Stack>
+    </div>
   );
 }
 
@@ -254,8 +348,9 @@ function AddForm({
   return (
     <Stack gap="3">
       <Text tone="muted">
-        Add a {levelWord(parent.level + 1)} under {parent.id} {parent.name}. It is marked as yours,
-        not from your documents.
+        Add a {levelWord(parent.level + 1)} under{" "}
+        {parent.level === 1 ? parent.name : `${parent.id} ${parent.name}`}. It is marked as yours,
+        not from your documents. Why it belongs is the reason that is logged.
       </Text>
       <Field label="Name" required>
         {(control) => (

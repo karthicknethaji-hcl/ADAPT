@@ -97,13 +97,30 @@ export function frameState(overrides: Partial<FrameState> = {}): FrameState {
     stale: [],
     reference: false,
     badge: null,
+    chat: null,
     ...overrides,
   };
 }
 
 /** The state of a map being reviewed. */
 export function reviewState(overrides: Partial<FrameState> = {}): FrameState {
-  return frameState({ stage: "review", map: mapView(), badge: "live", ...overrides });
+  return frameState({
+    stage: "review",
+    map: mapView(),
+    badge: "live",
+    chat: {
+      messages: [],
+      suggestions: [
+        "Add a missing capability",
+        "Use our own terminology",
+        "Split this capability",
+        "Merge duplicates",
+      ],
+      pending: null,
+      failed: null,
+    },
+    ...overrides,
+  });
 }
 
 /** The state of a baseline that was confirmed. */
@@ -140,7 +157,12 @@ export function stubFrame(state: FrameState | (() => Promise<FrameState>)) {
     removeNode: vi.spyOn(frameApi, "removeNode"),
     confirmBaseline: vi.spyOn(frameApi, "confirmBaseline"),
     openNewVersion: vi.spyOn(frameApi, "openNewVersion"),
+    startRefine: vi.spyOn(frameApi, "startRefine"),
+    applyProposal: vi.spyOn(frameApi, "applyProposal"),
+    discardProposal: vi.spyOn(frameApi, "discardProposal"),
+    undoProposal: vi.spyOn(frameApi, "undoProposal"),
     downloadMapWorkbook: vi.spyOn(frameApi, "downloadMapWorkbook"),
+    downloadMapPdf: vi.spyOn(frameApi, "downloadMapPdf"),
     downloadImportTemplate: vi.spyOn(frameApi, "downloadImportTemplate"),
   };
 }

@@ -45,6 +45,14 @@ export { Panel } from "./Panel/Panel";
 export { PickOrType } from "./PickOrType/PickOrType";
 export { ProgressBar } from "./ProgressBar/ProgressBar";
 export { ProgressStrip, type Step, type StepState } from "./ProgressStrip/ProgressStrip";
+export {
+  RefineDock,
+  type ChatMessage,
+  type Proposal,
+  type ProposalStatus,
+  type RefineFailure,
+  type RefinePending,
+} from "./RefineDock/RefineDock";
 export { ReviewActions, type ReviewState } from "./ReviewActions/ReviewActions";
 export { RowButton } from "./RowButton/RowButton";
 export { RunCard, type RunCardError, type RunCardStatus, type RunCounts } from "./RunCard/RunCard";

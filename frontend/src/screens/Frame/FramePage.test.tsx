@@ -3,7 +3,7 @@
 // stage the stored state calls for is the screen: the form, the staged card, the failure, the map
 // to review and the frozen baseline. A spy that is reached is always given an answer: a spy with
 // none would call the real function and reach for the network. Test data is synthetic.
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as frameApi from "../../api/frame";
@@ -20,7 +20,6 @@ import {
   stubFrame,
 } from "../../test/frameFixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
-import { NodeDetails } from "./NodeDetails";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -544,14 +543,12 @@ describe("F4 Review the map", () => {
     expect(await screen.findByText("This map is a hypothesis.")).toBeInTheDocument();
     expect(
       screen.getByText(
-        /It comes from industry knowledge, not from evidence\. Review it, then confirm it as the baseline\. Discover tests it against your documents\./,
+        /It comes from industry knowledge, not from evidence\. Review it, refine it with AI, then confirm it as the baseline\. Discover tests it against your documents\./,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(COUNTS)).toBeInTheDocument();
     expect(screen.getByText("Counts checked by a script.")).toBeInTheDocument();
-    // Refine with AI is not in this milestone, so the note does not promise it
-    expect(screen.queryByText(/refine it with AI/i)).toBeNull();
-    expect(screen.queryByText(/Refine with AI/)).toBeNull();
+    expect(screen.getByRole("button", { name: /Refine with AI/ })).toBeInTheDocument();
   });
 
   it("F4, FRM-22: the framework line says Structured using the named framework, as general knowledge to verify externally", async () => {
@@ -594,8 +591,18 @@ describe("F4 Review the map", () => {
     ]);
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
     expect(
+      screen.getByText("Review the map, refine it if needed, then confirm it as the baseline."),
+    ).toBeInTheDocument();
+  });
+
+  it("F4: a map with no conversation to refine in does not promise Refine with AI", async () => {
+    open(reviewState({ chat: null }));
+    expect(await screen.findByText("This map is a hypothesis.")).toBeInTheDocument();
+    expect(screen.queryByText(/refine it with AI/i)).toBeNull();
+    expect(
       screen.getByText("Review the map, then confirm it as the baseline."),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Refine with AI/ })).toBeNull();
   });
 
   it("F4, FRM-14: the top level has no row, and the first group is open with its capabilities under it", async () => {
@@ -862,7 +869,7 @@ describe("F5 Confirm the baseline", () => {
         .getByText("Baseline confirmed. Version 0.1 is frozen.")
         .closest('[role="status"]');
       expect(green).toHaveTextContent(
-        "A later change creates version 0.2 and marks what depends on it as stale.",
+        "A later change creates version 0.2 and lists what depends on it as stale.",
       );
       // the amber note stays: a generated map is still a hypothesis until Discover tests it
       expect(screen.getByText("Baseline confirmed.")).toBeInTheDocument();
@@ -899,18 +906,34 @@ describe("F5 Confirm the baseline", () => {
       ).toBeInTheDocument();
     });
 
-    it("F5, FRM-21: Download opens a menu titled Capability Map, Version 0.1 with one item, Excel Workbook (.xlsx), and no PDF in this milestone", async () => {
-      const { user, downloadMapWorkbook } = open(confirmedState());
+    it("F5, FRM-21: Download opens a menu titled Capability Map, Version 0.1 with the two formats, Excel and PDF", async () => {
+      const { user, downloadMapWorkbook, downloadMapPdf } = open(confirmedState());
       downloadMapWorkbook.mockResolvedValue();
+      downloadMapPdf.mockResolvedValue();
       await user.click(await screen.findByRole("button", { name: "Download" }));
       const menu = screen.getByRole("menu", { name: "Capability Map, Version 0.1" });
       // the title line is above the items, and it is the menu's name
       expect(screen.getByText("Capability Map, Version 0.1")).toBeInTheDocument();
       const items = within(menu).getAllByRole("menuitem");
-      expect(items.map((item) => item.textContent)).toEqual(["Excel Workbook (.xlsx)"]);
-      expect(within(menu).queryByRole("menuitem", { name: /PDF/ })).toBeNull();
+      expect(items.map((item) => item.textContent)).toEqual([
+        "Excel Workbook (.xlsx)",
+        "PDF (.pdf)",
+      ]);
       await user.click(items[0] ?? menu);
       expect(downloadMapWorkbook).toHaveBeenCalledExactlyOnceWith(ID);
+      expect(downloadMapPdf).not.toHaveBeenCalled();
+      await user.click(await screen.findByRole("button", { name: "Download" }));
+      await user.click(screen.getByRole("menuitem", { name: "PDF (.pdf)" }));
+      expect(downloadMapPdf).toHaveBeenCalledExactlyOnceWith(ID);
+    });
+
+    it("F5, S-F7: a PDF that cannot be made says so in an error banner", async () => {
+      const { user, downloadMapPdf } = open(confirmedState());
+      downloadMapPdf.mockRejectedValue(new ApiError("The PDF could not be made.", 500));
+      await user.click(await screen.findByRole("button", { name: "Download" }));
+      await user.click(screen.getByRole("menuitem", { name: "PDF (.pdf)" }));
+      const banner = (await screen.findByText("That did not work")).closest('[role="alert"]');
+      expect(banner).toHaveTextContent("The PDF could not be made.");
     });
 
     it("F5, S-F7: a download that fails says so in an error banner", async () => {
@@ -952,11 +975,7 @@ describe("F5 Confirm the baseline", () => {
         }),
       );
       expect(await screen.findByText("Baseline Version 0.1")).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          /Supplied model, imported as given\. Discover tests it against your documents\./,
-        ),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Supplied model, imported as given\./)).toBeInTheDocument();
       expect(screen.queryByText(/hypothesis/i)).toBeNull();
       expect(within(main()).queryByText("Live")).toBeNull();
     });
@@ -977,7 +996,7 @@ describe("F5 Confirm the baseline", () => {
       expect(dialog).not.toHaveTextContent("This removes");
       expect(dialog).toHaveTextContent("Version 0.1 stays frozen as it is");
       expect(dialog).toHaveTextContent(
-        "What depends on this map is marked stale: Step links to the map.",
+        "This creates version 0.2 and lists what depends on this map as stale: Step links to the map.",
       );
       expect(
         within(dialog).getByRole("button", { name: "Create Version 0.2" }),
@@ -1027,7 +1046,7 @@ describe("F5 Confirm the baseline", () => {
       expect(asked).toBeLessThan(getFrame.mock.invocationCallOrder[1] ?? 0);
     });
 
-    it("F5, FRM-19: the draft lists what the new version marked stale", async () => {
+    it("F5, FRM-19: the draft lists what the new version listed as stale", async () => {
       open(
         reviewState({
           map: mapView({ version: "0.2", from_baseline: true }),
@@ -1038,7 +1057,7 @@ describe("F5 Confirm the baseline", () => {
       expect(await screen.findByText("Version 0.2 is a draft.")).toBeInTheDocument();
       expect(
         screen.getByText(
-          /Marked stale by this version: Step links to the map; Coverage of the steps\./,
+          /Listed as stale by this version: Step links to the map; Coverage of the steps\./,
         ),
       ).toBeInTheDocument();
     });
@@ -1070,7 +1089,7 @@ describe("F4 Change an item in a draft map (FRM-17)", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Edit", "Add Below", "Move", "Remove"]);
+    ).toEqual(["Edit", "Add Below", "Add Group", "Move", "Remove"]);
   });
 
   it("F4, FRM-17: a sub-capability, which has no level below it, has no Add Below", async () => {
@@ -1086,28 +1105,33 @@ describe("F4 Change an item in a draft map (FRM-17)", () => {
     ).toEqual(["Edit", "Move", "Remove"]);
   });
 
-  it("F4, FRM-17: the top level can be edited and added under, but not moved or removed", async () => {
-    const [top] = mapNodes();
-    if (top === undefined) throw new Error("no top level");
-    const { container } = render(
-      <NodeDetails
-        initiativeId={ID}
-        map={mapView()}
-        node={top}
-        stale={[]}
-        onChanged={vi.fn()}
-        onNewVersion={vi.fn()}
-      />,
-    );
-    const user = userEvent.setup();
-    expect(screen.getByText("Level 1, top level. Equipment loans")).toBeInTheDocument();
-    await user.click(within(container).getByRole("button", { name: "Change This Item" }));
-    const menu = screen.getByRole("menu", { name: "Change This Item" });
+  it("F4, FRM-17: the top level has no row, so a group is added from any group and goes under it", async () => {
+    const { user, addNode, getFrame } = open(reviewState());
+    addNode.mockResolvedValue(mapView());
+    await screen.findByText("This map is a hypothesis.");
+    // the top level is not in the tree (as in the prototype): it cannot be selected
+    expect(screen.queryByRole("button", { name: /^Equipment loans/ })).toBeNull();
+    const aside = await select(user, "1.2");
+    await choose(user, aside, "Add Group");
     expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Edit", "Add Below"]);
+      within(aside).getByRole("heading", { level: 2, name: "Add a Group" }),
+    ).toBeInTheDocument();
+    expect(
+      within(aside).getByText(/Add a group under Equipment loans\. It is marked as yours/),
+    ).toBeInTheDocument();
+    await user.type(within(aside).getByLabelText("Name (required)"), "Maintain");
+    await user.type(
+      within(aside).getByLabelText("Why It Belongs on the Map (required)"),
+      "Upkeep.",
+    );
+    await user.click(within(aside).getByRole("button", { name: "Add Item" }));
+    expect(addNode).toHaveBeenCalledExactlyOnceWith(ID, {
+      parent_id: "1",
+      name: "Maintain",
+      why: "Upkeep.",
+    });
+    await waitFor(() => expect(getFrame).toHaveBeenCalledTimes(2));
+    expect(await within(toasts()).findByText("Added a group. The change is logged.")).toBeVisible();
   });
 
   it("F4, FRM-17: Edit asks for a name and a reason, and Save is off until the reason is given", async () => {
@@ -1138,6 +1162,25 @@ describe("F4 Change an item in a draft map (FRM-17)", () => {
     );
     expect(save).toBeEnabled();
     expect(editNode).not.toHaveBeenCalled();
+  });
+
+  it("F4, FRM-17: Escape in an open form gives the form up and leaves the panel open", async () => {
+    const { user, editNode } = open(reviewState());
+    await screen.findByText("This map is a hypothesis.");
+    await user.click(screen.getByRole("button", { name: "Expand All" }));
+    const aside = await select(user, "1.1.1.1");
+    await choose(user, aside, "Edit");
+    await user.type(within(aside).getByLabelText("Reason for the Change (required)"), "Typed");
+    await user.keyboard("{Escape}");
+    expect(within(aside).queryByLabelText("Reason for the Change (required)")).toBeNull();
+    expect(within(aside).getByRole("button", { name: "Change This Item" })).toBeVisible();
+    expect(await detailsPanel()).toBeVisible();
+    expect(editNode).not.toHaveBeenCalled();
+    // a second Escape, with no form open, closes the panel
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("complementary", { name: "Details of the selected item" }),
+    ).toBeNull();
   });
 
   it("F4, FRM-17: Save Changes sends only what changed and the reason, then the form closes and the state is read again", async () => {
@@ -1230,7 +1273,7 @@ describe("F4 Change an item in a draft map (FRM-17)", () => {
     await choose(user, aside, "Add Below");
     expect(
       within(aside).getByText(
-        "Add a capability under 1.2 Issue. It is marked as yours, not from your documents.",
+        /Add a capability under 1\.2 Issue\. It is marked as yours, not from your documents\./,
       ),
     ).toBeInTheDocument();
     const add = within(aside).getByRole("button", { name: "Add Item" });
@@ -1414,7 +1457,10 @@ describe("F4 Change an item in a draft map (FRM-17)", () => {
     );
     // the item is still on the map and still selected
     expect(pick("1.2")).toHaveAttribute("aria-current", "true");
-    expect(within(aside).getByRole("heading", { level: 2, name: "Issue" })).toBeInTheDocument();
+    // the form is still open, so it still has the panel's body and title
+    expect(
+      within(aside).getByRole("heading", { level: 2, name: "Remove This Item" }),
+    ).toBeInTheDocument();
   });
 
   it("F4, S-F7: a refused Add and a refused Move keep their forms with the message", async () => {
@@ -1502,5 +1548,368 @@ describe("S-F8, FND-17 The Frame screens pass axe and keep one level-one heading
     await screen.findByText("Supplied model, imported as given.");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     await expectNoAxeViolations(container, { wholePage: true });
+  });
+});
+
+describe("Review fixes: Help, run counts, polling, forms, focus and toasts", () => {
+  it("FND-04, F1: Help says the KPI check is a guess, that tags are context, and how an import is read", async () => {
+    const { user } = open(frameState());
+    await screen.findByRole("heading", { level: 1, name: "New Initiative" });
+    await user.click(screen.getByRole("button", { name: "Help" }));
+    const help = await screen.findByRole("complementary", { name: "Help" });
+    expect(within(help).getByText(/This check is a guess/)).toBeInTheDocument();
+    expect(within(help).getByText(/Cost down 12/)).toBeInTheDocument();
+    expect(within(help).getByText(/given to the map generator as context/)).toBeInTheDocument();
+    expect(within(help).getByText(/named Model/)).toBeInTheDocument();
+    expect(within(help).queryByText(/not available for this screen yet/)).toBeNull();
+  });
+
+  it("FND-04, F5: on the map review Help names Change This Item and the baseline", async () => {
+    const { user } = open(reviewState());
+    await screen.findByText("This map is a hypothesis.");
+    await user.click(screen.getByRole("button", { name: "Help" }));
+    const help = await screen.findByRole("complementary", { name: "Help" });
+    expect(within(help).getByText(/Change This Item lets you/)).toBeInTheDocument();
+    expect(within(help).getByText(/Confirm as Baseline freezes/)).toBeInTheDocument();
+  });
+
+  it("A3, AIS-11: the run's counts are on the card, and a count not known says Not recorded", async () => {
+    open(
+      generatingState({
+        run: runView({ counts: { proposed: 15, verified: null, rejected: null } }),
+      }),
+    );
+    const counts = await screen.findByRole("group", { name: "Units counted by the verifiers" });
+    expect(counts).toHaveTextContent("Proposed: 15");
+    expect(counts).toHaveTextContent("Verified: Not recorded");
+    expect(counts).toHaveTextContent("Rejected: Not recorded");
+  });
+
+  it("A3, S-F7: one missed read does not replace the progress card and the next read still comes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let call = 0;
+    const { getFrame } = open(() => {
+      call += 1;
+      if (call === 2) return Promise.reject(new Error("The network dropped."));
+      return Promise.resolve(call === 1 ? generatingState() : reviewState());
+    });
+    expect(await screen.findByText("Generating Your Capability Map")).toBeInTheDocument();
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    await waitFor(() => expect(getFrame).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    // the card is still there: a single failed read is not "the page could not be loaded"
+    expect(screen.getByText("Generating Your Capability Map")).toBeInTheDocument();
+    expect(screen.queryByText("The Frame page could not be loaded")).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(
+      await screen.findByText("This map is a hypothesis.", {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+  });
+
+  it("A4: a second click on Retry while the first is on its way starts the run once", async () => {
+    const { user, startGeneration } = open(failedState());
+    let release: (run: ReturnType<typeof runView>) => void = () => undefined;
+    startGeneration.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    await user.dblClick(retry);
+    expect(startGeneration).toHaveBeenCalledTimes(1);
+    release(runView());
+  });
+
+  it("F4, FRM-17: a form takes the place of the body and retitles the panel; Cancel gives focus back to Change This Item", async () => {
+    const { user } = open(reviewState());
+    await screen.findByText("This map is a hypothesis.");
+    const aside = await select(user, "1.2");
+    expect(within(aside).getByText("Where It Sits")).toBeInTheDocument();
+    await choose(user, aside, "Edit");
+    expect(
+      within(aside).getByRole("heading", { level: 2, name: "Edit This Item" }),
+    ).toBeInTheDocument();
+    expect(within(aside).queryByText("Where It Sits")).toBeNull();
+    // focus is in the form's first field
+    await waitFor(() => expect(within(aside).getByLabelText("Name (required)")).toHaveFocus());
+    await user.click(within(aside).getByRole("button", { name: "Cancel" }));
+    expect(within(aside).getByRole("heading", { level: 2, name: "Issue" })).toBeInTheDocument();
+    expect(within(aside).getByText("Where It Sits")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(aside).getByRole("button", { name: "Change This Item" })).toHaveFocus(),
+    );
+  });
+
+  it("F4, FND-05: a kept change is said in a toast and focus goes back to Change This Item", async () => {
+    const { user, editNode } = open(reviewState());
+    editNode.mockResolvedValue(mapView());
+    await screen.findByText("This map is a hypothesis.");
+    const aside = await select(user, "1.2");
+    await choose(user, aside, "Edit");
+    await user.clear(within(aside).getByLabelText("Name (required)"));
+    await user.type(within(aside).getByLabelText("Name (required)"), "Hand out");
+    await user.type(within(aside).getByLabelText("Reason for the Change (required)"), "Clearer");
+    await user.click(within(aside).getByRole("button", { name: "Save Changes" }));
+    expect(await within(toasts()).findByText("Changed 1.2. The change is logged.")).toBeVisible();
+    await waitFor(() =>
+      expect(within(aside).getByRole("button", { name: "Change This Item" })).toHaveFocus(),
+    );
+  });
+
+  it("F4, FND-05: a removal is said in a toast, the panel closes and focus lands in the tree", async () => {
+    const { user, removeNode } = open(reviewState());
+    removeNode.mockResolvedValue(mapView());
+    await screen.findByText("This map is a hypothesis.");
+    const aside = await select(user, "1.2");
+    await choose(user, aside, "Remove");
+    await user.type(within(aside).getByLabelText("Reason for Removing It (required)"), "Out");
+    await user.click(within(aside).getByRole("button", { name: "Remove Item" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }),
+    );
+    expect(
+      await within(toasts()).findByText("Removed 1.2. The change history keeps it."),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("list", { name: "Capability map" })).getAllByRole("button")[0],
+      ).toHaveFocus(),
+    );
+  });
+
+  it("F5, FND-17: after Confirm as Baseline focus leaves the button, so a held Enter does not go on to Discover", async () => {
+    const { box, read } = stateful(reviewState());
+    const { user, confirmBaseline } = open(read);
+    confirmBaseline.mockImplementation(async () => {
+      box.current = confirmedState();
+      return mapOf(box.current);
+    });
+    const button = await screen.findByRole("button", { name: "Confirm as Baseline" });
+    await user.click(button);
+    await screen.findByRole("button", { name: "Continue to Discover" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Continue to Discover" })).not.toHaveFocus(),
+    );
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("F5, FRM-19: after Create Version the focus is back on Change This Item", async () => {
+    const v1 = { version: "0.1", confirmed_at: "2026-11-21T12:00:00.000Z", confirmed_by: "local" };
+    const { box, read } = stateful(confirmedState());
+    const { user, openNewVersion } = open(read);
+    openNewVersion.mockImplementation(async () => {
+      box.current = reviewState({
+        map: mapView({ version: "0.2", from_baseline: true, changes: 0 }),
+        versions: [v1],
+      });
+      return mapOf(box.current);
+    });
+    const aside = await select(user, "1.1");
+    await user.click(within(aside).getByRole("button", { name: "Change This Item" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Create Version 0.2" }),
+    );
+    await screen.findByText("Version 0.2, Draft");
+    await waitFor(() =>
+      expect(within(aside).getByRole("button", { name: "Change This Item" })).toHaveFocus(),
+    );
+  });
+
+  it("FND-13: after a change the counts note stops claiming the file's totals", async () => {
+    open(
+      importedState({
+        map: mapView({
+          mode: "imported",
+          framework: null,
+          run_id: null,
+          nodes: suppliedNodes(),
+          changes: 2,
+        }),
+      }),
+    );
+    expect(await screen.findByText("Counts read from the map as changed.")).toBeInTheDocument();
+    expect(screen.queryByText("Counts match the file’s declared totals.")).toBeNull();
+  });
+});
+
+describe("A5, F4 Refine with AI on the map review (FRM-16, AIS-18)", () => {
+  const proposalMessage = (status: "pending" | "applied" = "pending", canUndo = true) => ({
+    id: "m-2",
+    role: "assistant" as const,
+    text: "I can split that capability.",
+    at: "2026-11-21T10:00:00.000Z",
+    clarification: null,
+    proposals: [
+      {
+        id: "p-1",
+        op: "rename" as const,
+        title: "Rename 1.2 Issue to Hand out",
+        detail: "Clearer wording.",
+        status,
+        can_undo: canUndo,
+      },
+    ],
+  });
+  const userMessage = {
+    id: "m-1",
+    role: "user" as const,
+    text: "Use our own terminology",
+    at: "2026-11-21T09:59:00.000Z",
+    clarification: null,
+    proposals: [],
+  };
+  const withChat = (chat: Partial<NonNullable<FrameState["chat"]>>) => {
+    const base = reviewState();
+    return reviewState({ chat: { ...(base.chat as NonNullable<FrameState["chat"]>), ...chat } });
+  };
+
+  it("A5: a draft map has the Refine bar closed with the prototype's hint and the scope in words", async () => {
+    open(reviewState());
+    const bar = await screen.findByRole("button", { name: /Refine with AI/ });
+    expect(bar).toHaveTextContent("Ask for changes to the map in plain words.");
+    expect(bar).toHaveTextContent("Whole map");
+  });
+
+  it("A5: a confirmed baseline has no Refine bar", async () => {
+    open(confirmedState({ chat: null }));
+    await screen.findByText("Baseline Version 0.1");
+    expect(screen.queryByRole("button", { name: /Refine with AI/ })).toBeNull();
+  });
+
+  it("A5, FRM-16: Ask AI to Refine This sets the scope to the item and opens the chat; Use the Whole Map widens it", async () => {
+    const { user } = open(reviewState());
+    const aside = await select(user, "1.2");
+    await user.click(within(aside).getByRole("button", { name: "Ask AI to Refine This" }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    expect(within(dock).getByText("Scope: 1.2 Issue")).toBeInTheDocument();
+    await user.click(within(dock).getByRole("button", { name: "Use the Whole Map" }));
+    expect(within(dock).getByText("Scope: Whole map")).toBeInTheDocument();
+  });
+
+  it("A5, FRM-16: a request is sent with the message and the scope, then the state is read again", async () => {
+    const { user, startRefine, getFrame } = open(reviewState());
+    startRefine.mockResolvedValue(runView({ status: "running" }));
+    const aside = await select(user, "1.2");
+    await user.click(within(aside).getByRole("button", { name: "Ask AI to Refine This" }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.type(within(dock).getByRole("textbox"), "Use our own terminology");
+    await user.click(within(dock).getByRole("button", { name: /Send/ }));
+    expect(startRefine).toHaveBeenCalledExactlyOnceWith(ID, {
+      message: "Use our own terminology",
+      scope_ids: ["1.2"],
+    });
+    await waitFor(() => expect(getFrame).toHaveBeenCalledTimes(2));
+  });
+
+  it("A5, S-F7: a send the backend refuses is said under the box and the text is kept", async () => {
+    const { user, startRefine } = open(reviewState());
+    startRefine.mockRejectedValue(new ApiError("Live AI is switched off.", 409));
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.type(within(dock).getByRole("textbox"), "Merge duplicates");
+    await user.click(within(dock).getByRole("button", { name: /Send/ }));
+    expect(await within(dock).findByText("Live AI is switched off.")).toBeInTheDocument();
+    expect(within(dock).getByRole("textbox")).toHaveValue("Merge duplicates");
+  });
+
+  it("A5, FRM-16: a proposal waits for Apply; Apply and Discard call the backend and read the state again", async () => {
+    const { user, applyProposal, discardProposal, getFrame } = open(
+      withChat({ messages: [userMessage, proposalMessage()] }),
+    );
+    applyProposal.mockResolvedValue(reviewState());
+    discardProposal.mockResolvedValue(reviewState());
+    const bar = await screen.findByRole("button", { name: /Refine with AI/ });
+    expect(bar).toHaveTextContent("1 to review");
+    await user.click(bar);
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    expect(within(dock).getByText("Rename 1.2 Issue to Hand out")).toBeInTheDocument();
+    await user.click(within(dock).getByRole("button", { name: "Apply" }));
+    expect(applyProposal).toHaveBeenCalledExactlyOnceWith(ID, "p-1");
+    await waitFor(() => expect(getFrame).toHaveBeenCalledTimes(2));
+    await user.click(within(dock).getByRole("button", { name: "Discard" }));
+    expect(discardProposal).toHaveBeenCalledExactlyOnceWith(ID, "p-1");
+  });
+
+  it("A5, FRM-16: an applied proposal offers Undo and Undo calls the backend", async () => {
+    const { user, undoProposal } = open(
+      withChat({ messages: [userMessage, proposalMessage("applied")] }),
+    );
+    undoProposal.mockResolvedValue(reviewState());
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.click(within(dock).getByRole("button", { name: "Undo" }));
+    expect(undoProposal).toHaveBeenCalledExactlyOnceWith(ID, "p-1");
+  });
+
+  it("A5, S-F7: a proposal that no longer fits says why in the page and nothing changes", async () => {
+    const { user, applyProposal } = open(withChat({ messages: [userMessage, proposalMessage()] }));
+    applyProposal.mockRejectedValue(
+      new ApiError("The map has changed since this was offered. Nothing was changed.", 409),
+    );
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.click(within(dock).getByRole("button", { name: "Apply" }));
+    const banner = (await screen.findByText("That did not work")).closest('[role="alert"]');
+    expect(banner).toHaveTextContent("The map has changed since this was offered.");
+  });
+
+  it("A5, AIS-11: while a request runs the dock says Thinking with the stage, and the state is asked for again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const asking = withChat({
+      messages: [userMessage],
+      pending: { run_id: "run-0002", status: "running", stage: "Asking the model" },
+    });
+    const answers = [asking, withChat({ messages: [userMessage, proposalMessage()] })];
+    const { getFrame, user } = open(() => Promise.resolve(answers.shift() ?? answers[0] ?? asking));
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    expect(within(dock).getByText(/Thinking/)).toBeInTheDocument();
+    expect(within(dock).getByText(/Asking the model/)).toBeInTheDocument();
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    await waitFor(() => expect(getFrame).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(await within(dock).findByText("Rename 1.2 Issue to Hand out")).toBeInTheDocument();
+  });
+
+  it("A5, AIS-13: a failed request names what failed and what was kept, and Retry sends the last message again", async () => {
+    const { user, startRefine } = open(
+      withChat({
+        messages: [userMessage],
+        failed: {
+          run_id: "run-0002",
+          message: "The model did not answer in time.",
+          kept: "Nothing was changed.",
+          retryable: true,
+        },
+      }),
+    );
+    startRefine.mockResolvedValue(runView({ status: "running" }));
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    expect(within(dock).getByText(/The model did not answer in time\./)).toBeInTheDocument();
+    await user.click(within(dock).getByRole("button", { name: "Retry" }));
+    expect(startRefine).toHaveBeenCalledExactlyOnceWith(ID, {
+      message: "Use our own terminology",
+      scope_ids: [],
+    });
+  });
+
+  it("A5, AIS-18: Cancel on a running request asks the backend to stop that run", async () => {
+    const { user, cancelRun } = open(
+      withChat({
+        messages: [userMessage],
+        pending: { run_id: "run-0002", status: "running", stage: null },
+      }),
+    );
+    cancelRun.mockResolvedValue(runView({ status: "cancelling" }));
+    await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
+    const dock = await screen.findByRole("region", { name: "Refine with AI" });
+    await user.click(within(dock).getByRole("button", { name: "Cancel" }));
+    expect(cancelRun).toHaveBeenCalledExactlyOnceWith(ID, "run-0002");
   });
 });

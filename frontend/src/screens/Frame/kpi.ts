@@ -8,7 +8,7 @@
 export const KPI_MESSAGE =
   "KPIs are names only. Remove the figure and add the name, for example Permit turnaround.";
 
-const NUMBER = String.raw`\d+(?:[.,]\d+)*`;
+const NUMBER = String.raw`[0-9]+(?:[.,][0-9]+)*`;
 const TIME_UNITS =
   "seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|d|weeks?|wks?|months?|years?|yrs?";
 const MAGNITUDES = "k|m|bn|million|billion";
