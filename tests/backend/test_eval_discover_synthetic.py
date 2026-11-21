@@ -8,7 +8,6 @@ Everything is synthetic."""
 
 import importlib.util
 import json
-import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -348,7 +347,7 @@ def test_AIS_13_a_run_that_fails_still_writes_a_report_that_says_why_and_exits_1
     assert "NOT SHOWN TO PASS" in text or "NOT PASSED" in text
 
 
-def test_AIS_08_a_call_that_returns_no_unit_ends_the_run_and_later_prompts_are_not_evaluable(
+def test_AIS_08_a_call_that_returns_no_unit_is_a_valid_empty_result_and_the_run_goes_on(
     tmp_path: Path,
 ) -> None:
     """Found by the dry run: an extraction call that returns no unit never runs the unit checks, so
@@ -380,10 +379,8 @@ def test_AIS_08_a_call_that_returns_no_unit_ends_the_run_and_later_prompts_are_n
         out=out,
     )
     text = report.read_text(encoding="utf-8")
-    assert code == 1 and "verifier_missing" in text
-    assert "the run never called this prompt" in text
-    # Never reached: no check held, none is 'not held', all are not evaluable.
-    assert re.search(r"\| p03\.extract_steps v1 \| 0 \| 0 \| [1-9][0-9]* \|", text)
+    assert code == 0 and "verifier_missing" not in text
+    assert "the run never called this prompt" not in text
     # The flag the model gave for that call is still reported.
     assert "| p03.extract_evidence_units | X-S5-001-001 |" in text
 
