@@ -22,9 +22,9 @@ live pipeline or made by a person must carry a real value: one that arrives with
 refused, never repaired (non-negotiable 3). `origin` is protected from review edits (it is a shared
 field), so an edit cannot launder a live unit into an imported one.
 
-"Added by you" (M5 plan decision A7): a fourth stored basis, for a unit a person added with no source
-text behind it. It is allowed ONLY on a unit whose origin is manual, by the same pattern: a live or
-imported unit that carries it is refused, never repaired.
+"Added by you" (M5 plan decision A7): a fourth stored basis, for a unit a person added with no
+source text behind it. It is allowed ONLY on a unit whose origin is manual, by the same pattern: a
+live or imported unit that carries it is refused, never repaired.
 """
 
 import re

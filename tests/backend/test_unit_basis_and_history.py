@@ -1,10 +1,10 @@
 """The basis "Added by you" and the history action "page_checked" (M5 plan decisions A7 and V8,
 R2; spec 01 FND-06, FND-09, FND-11; stories A7 and R2). Test data is synthetic.
 
-"Added by you" is a stored basis allowed only on a unit whose origin is manual, by the same pattern as
-"Not recorded" on a reference import. A live or imported unit that carries it is refused, never
-repaired, and a write that revalidates refuses it too. "page_checked" is a history action: the entry
-accepts it, and nothing else in the review rules changed.
+"Added by you" is a stored basis allowed only on a unit whose origin is manual, by the same pattern
+as "Not recorded" on a reference import. A live or imported unit that carries it is refused, never
+repaired, and a write that revalidates refuses it too. "page_checked" is a history action: the
+entry accepts it, and nothing else in the review rules changed.
 """
 
 from pathlib import Path
