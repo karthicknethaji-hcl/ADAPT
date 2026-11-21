@@ -241,15 +241,16 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
     # (the fetch-site check covers modern browsers), so a GET route must never change anything.
     # Adding one here is a decision: confirm it has no side effects, then add it to this list.
     # /api/initiatives is the M2 decision: its one write is the rebuildable Home index. The two
-    # runs routes (M3) read a run's record and write nothing. The three Frame GETs (M4) read the
-    # Frame state, build the import template, and build the Excel download from the stored map:
-    # none writes anything.
+    # runs routes (M3) read a run's record and write nothing. The Frame GETs (M4) read the Frame
+    # state, build the import template, and build the Excel and the PDF download from the stored
+    # map: none writes anything.
     assert _routes_by_method()["get"] == [
         "/api/actor",
         "/api/frame/import-template.xlsx",
         "/api/health",
         "/api/initiatives",
         "/api/initiatives/{initiative_id}/frame",
+        "/api/initiatives/{initiative_id}/frame/export.pdf",
         "/api/initiatives/{initiative_id}/frame/export.xlsx",
         "/api/initiatives/{initiative_id}/runs",
         "/api/initiatives/{initiative_id}/runs/{run_id}",
@@ -262,7 +263,10 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
     # of M3 only asks a run to stop. The POSTs of M4 (Frame) create an initiative from the form or
     # a workbook, start the one generation run, check a workbook (keeps nothing), change the draft
     # map with a reason, confirm the baseline and open the next version. PATCH also edits one item
-    # of the map with a reason. Each is covered by the same Origin check.
+    # of the map with a reason. The four Refine with AI POSTs (M4b) store the consultant's message
+    # and start the one P-12 run (it only proposes), then Apply, Discard or Undo one stored
+    # proposal; Apply and Undo change the draft map and log it. Each is covered by the same Origin
+    # check.
     routes = _routes_by_method()
     assert routes["patch"] == [
         "/api/initiatives/{initiative_id}",
@@ -279,6 +283,10 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/initiatives/{initiative_id}/frame/nodes",
         "/api/initiatives/{initiative_id}/frame/nodes/{node_id}/move",
         "/api/initiatives/{initiative_id}/frame/nodes/{node_id}/remove",
+        "/api/initiatives/{initiative_id}/frame/refine",
+        "/api/initiatives/{initiative_id}/frame/refine/proposals/{proposal_id}/apply",
+        "/api/initiatives/{initiative_id}/frame/refine/proposals/{proposal_id}/discard",
+        "/api/initiatives/{initiative_id}/frame/refine/proposals/{proposal_id}/undo",
         "/api/initiatives/{initiative_id}/frame/versions",
         "/api/initiatives/{initiative_id}/runs/{run_id}/cancel",
     ]

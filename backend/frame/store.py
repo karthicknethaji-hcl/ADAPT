@@ -125,7 +125,12 @@ class MapStore:
         return self._parse_list(_VERSIONS, raw, VERSIONS_FILE, initiative_id)
 
     def append_version(self, initiative_id: str, record: VersionRecord) -> None:
-        records = [*self.read_versions(initiative_id), record]
+        """Add a version record. One record per version label: a record written again for the same
+        label replaces the earlier one, so a retry after a failed write leaves one record."""
+        records = [
+            *[item for item in self.read_versions(initiative_id) if item.version != record.version],
+            record,
+        ]
         self._repository.write_records(
             initiative_id, VERSIONS_FILE, [item.model_dump(mode="json") for item in records]
         )

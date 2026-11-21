@@ -10,6 +10,7 @@ import io
 import re
 import zipfile
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 import pytest
 from openpyxl import Workbook, load_workbook  # type: ignore[import-untyped]
@@ -721,6 +722,25 @@ def test_F5_the_about_sheet_states_what_the_file_is_and_never_reads_the_clock() 
         ["Total count", 6],
         ["Date", "2026-11-21"],
     ]
+
+
+def test_F5_the_about_sheet_of_a_draft_says_draft_and_names_the_frozen_baseline() -> None:
+    draft = ExportAbout(
+        "Synthetic initiative", "Capability Map", "0.2", "Draft", "Live", False, "2026-11-21",
+        origin_note="Hypothesis", baseline_version="0.1",
+    )  # fmt: skip
+    rows = sheet_values(build_export(EXPORT_NODES, draft), "About")
+    assert rows[2:5] == [["Version", "0.2"], ["State", "Draft"], ["Frozen baseline", "Version 0.1"]]
+    # no other state adds that row, and a Draft without a baseline named does not invent one
+    others = [
+        replace(draft, state="Hypothesis"),
+        replace(draft, state="Supplied"),
+        replace(draft, state="Baseline"),
+        replace(draft, baseline_version=None),
+    ]
+    for other in others:
+        about_rows = sheet_values(build_export(EXPORT_NODES, other), "About")
+        assert all(row[0] != "Frozen baseline" for row in about_rows)
 
 
 def test_F5_the_confidential_marking_appears_only_for_the_reference_initiative() -> None:

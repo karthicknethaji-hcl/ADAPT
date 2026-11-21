@@ -25,6 +25,10 @@ GOOD = FrameInputs(
         "5d",
         "1.5k",
         "≥ 90",
+        # Known false positives of a heuristic: a number then a unit letter. The Help says so.
+        "3D printing",
+        "3M supplier",
+        "4K video",
     ],
 )
 def test_F1_a_kpi_that_holds_a_figure_is_refused(kpi: str) -> None:
@@ -41,6 +45,7 @@ def test_F1_a_kpi_that_holds_a_figure_is_refused(kpi: str) -> None:
         "Permit turnaround",
         "Phase 2 handover",
         "Cost down 12",
+        "٤ days",  # a digit of another script is not read as a figure, here or on the screen
     ],
 )
 def test_F1_a_name_with_an_identifier_or_a_bare_number_is_accepted(kpi: str) -> None:

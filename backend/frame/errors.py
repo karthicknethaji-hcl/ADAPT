@@ -71,3 +71,21 @@ class ImportRefused(FrameError):
 class ImportTooLarge(FrameError):
     def __init__(self, limit_mb: int) -> None:
         super().__init__(f"The file is larger than {limit_mb} MB. Nothing was kept.")
+
+
+class RefineRequestRefused(FrameError):
+    """A Refine request was not accepted (FRM-16): the message or the scope is not usable. Nothing
+    was asked and nothing was stored."""
+
+    def __init__(self, problem: str) -> None:
+        super().__init__(f"{problem} Nothing was asked.")
+
+
+class NoSuchProposal(FrameError):
+    def __init__(self) -> None:
+        super().__init__("There is no such proposal in this chat. Nothing was changed.")
+
+
+class ProposalRefused(FrameError):
+    """Apply, Discard or Undo was refused because of where the proposal or the map stands now
+    (AIS-18, AIS-19). The message says why and that nothing was changed."""

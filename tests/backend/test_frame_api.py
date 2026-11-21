@@ -13,6 +13,7 @@ from frame.workbook import MAX_IMPORT_BYTES, build_template
 from tests.backend.frame_support import PROMPT_DIR, raw_reference_nodes, reply
 from tests.backend.helpers import loopback_client, make_settings
 from tests.backend.runs_support import FakeGateway, result
+from tests.backend.test_frame_review_fixes import THREE_LEVELS
 
 ORIGIN = {"Origin": "http://localhost:5173"}
 FORM: dict[str, Any] = {
@@ -200,7 +201,7 @@ def test_F3_a_bad_file_is_named_and_a_check_reports_it_as_not_ok(api: Api) -> No
 def test_F3_importing_creates_the_initiative_with_the_supplied_map(api: Api) -> None:
     response = api.client.post(
         "/api/initiatives/import",
-        params={"name": "Imported", "industry": "Insurance", "filename": "my%20model.xlsx"},
+        params={"name": "Imported", "industry": "Insurance", "filename": "my model.xlsx"},
         content=build_template(),
         headers=ORIGIN,
     )
@@ -210,6 +211,32 @@ def test_F3_importing_creates_the_initiative_with_the_supplied_map(api: Api) -> 
     state = api.frame(entry["id"])
     assert state["stage"] == "review" and state["map"]["mode"] == "imported"
     assert state["import_file"] == "my model.xlsx" and state["badge"] is None
+
+
+def test_F3_a_file_name_with_a_percent_sign_is_stored_as_written(api: Api) -> None:
+    response = api.client.post(
+        "/api/initiatives/import",
+        params={"name": "Imported", "industry": "Insurance", "filename": "a%20b.xlsx"},
+        content=build_template(),
+        headers=ORIGIN,
+    )
+    assert response.status_code == 201, response.text
+    assert api.frame(response.json()["id"])["import_file"] == "a%20b.xlsx"
+
+
+def test_F3_a_three_level_model_is_refused_by_the_check_and_by_the_import(api: Api) -> None:
+    data = THREE_LEVELS
+    check = api.client.post("/api/frame/import/check", content=data, headers=ORIGIN)
+    assert check.status_code == 200 and check.json()["ok"] is False
+    assert "four-level map" in check.json()["problems"][0]
+    response = api.client.post(
+        "/api/initiatives/import",
+        params={"name": "Imported", "industry": "Insurance"},
+        content=data,
+        headers=ORIGIN,
+    )
+    assert response.status_code == 422 and "four-level map" in response.json()["detail"]
+    assert api.client.get("/api/initiatives").json()["initiatives"] == []
 
 
 def test_F3_a_refused_import_leaves_no_initiative_behind(api: Api) -> None:

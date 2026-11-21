@@ -1,0 +1,25 @@
+Fonts bundled for the capability map PDF (backend/frame/pdf.py)
+================================================================
+
+Family      DejaVu Sans, version 2.35, files DejaVuSans.ttf (regular) and DejaVuSans-Bold.ttf (bold)
+Licence     The Bitstream Vera licence with the Arev additions and public-domain DejaVu changes.
+            Permissive: use, copy, merge, publish, distribute and sell are allowed. The licence
+            text is in LICENSE_DEJAVU.txt, copied byte for byte from the source below.
+Coverage    Latin, Greek, Cyrillic and the common punctuation (about 5,900 glyphs). It has no CJK or
+            Thai. A character the font lacks is replaced in the PDF by a visible placeholder, and
+            the PDF says how many were replaced (see pdf.py).
+Embedding   The font's own permission flag (OS/2 fsType) is 0: embedding in a document is allowed.
+
+Source      The files were NOT downloaded by the app and nothing is fetched at run time. They were
+            copied at build time, on 21 Nov 2026, out of the matplotlib 3.11.2 wheel
+            (matplotlib-3.11.2-cp314-cp314-win_amd64.whl, from PyPI, path
+            matplotlib/mpl-data/fonts/ttf/). The wheel was downloaded only to read these files and
+            matplotlib is not installed or used. Only the three files below came from it.
+
+SHA-256     3fdf69cabf06049ea70a00b5919340e2ce1e6d02b0cc3c4b44fb6801bd1e0d22  DejaVuSans.ttf
+            b184b89e3c1075f22f6b71575b6fc20d4972b3cfd3b23322ca6fd596dcaef167  DejaVuSans-Bold.ttf
+            d75938dec098f06f0ac3c00853065d94f020be1c3c62ef1dc2975ba15b4d9b0e  LICENSE_DEJAVU.txt
+
+A test (tests/backend/test_frame_pdf.py) checks these three hashes. The licence allows modified
+fonts only under a different name, so a changed file is a defect: replace it with the original, or
+rename the family and record the change here.

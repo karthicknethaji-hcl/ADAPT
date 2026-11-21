@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from ai.runs import RunRecord
+from frame.chat import ChatRole, ProposalOp, ProposalStatus
 from frame.models import (
     CapabilityNode,
     FormMode,
@@ -119,6 +120,74 @@ class MapView(BaseModel):
 Stage = Literal["describe", "generating", "failed", "review", "confirmed"]
 
 
+class RefineBody(BaseModel):
+    """A Refine with AI request (FRM-16). An empty scope is the whole map."""
+
+    model_config = _STRICT
+
+    message: str
+    scope_ids: list[str] = Field(default_factory=list)
+
+
+class ProposalView(BaseModel):
+    """One proposal on a card (M4 plan 3.6). `can_undo` is true only while Undo is allowed: the
+    proposal is applied and nothing has been logged since."""
+
+    model_config = _OUT
+
+    id: str
+    op: ProposalOp
+    title: str
+    detail: str
+    status: ProposalStatus
+    can_undo: bool
+
+
+class ChatMessageView(BaseModel):
+    model_config = _OUT
+
+    id: str
+    role: ChatRole
+    text: str
+    at: str
+    #: The one short question the assistant asked, when it could not tell what was meant.
+    clarification: str | None
+    proposals: list[ProposalView]
+
+
+class ChatPending(BaseModel):
+    """The latest Refine request while it is running: the stage in progress is shown with a
+    Cancel link (AIS-11)."""
+
+    model_config = _OUT
+
+    run_id: str
+    status: Literal["running", "cancelling"]
+    #: The name of the stage in progress, or None between stages.
+    stage: str | None
+
+
+class ChatFailed(BaseModel):
+    """The latest Refine request after it failed or was cancelled, with no answer stored."""
+
+    model_config = _OUT
+
+    run_id: str
+    message: str
+    kept: str
+    retryable: bool
+
+
+class ChatView(BaseModel):
+    model_config = _OUT
+
+    messages: list[ChatMessageView]
+    #: The prompt's suggested requests, for the pills; empty when they cannot be read.
+    suggestions: list[str]
+    pending: ChatPending | None
+    failed: ChatFailed | None
+
+
 class FrameState(BaseModel):
     """What the Frame screen needs, in one read."""
 
@@ -140,3 +209,5 @@ class FrameState(BaseModel):
     reference: bool
     #: "reference", "live" or null: which badge the screens carry (FND-07).
     badge: Literal["reference", "live"] | None
+    #: The Refine with AI conversation (FRM-16). Null when there is no map or it is confirmed.
+    chat: ChatView | None = None

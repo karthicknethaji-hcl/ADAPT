@@ -156,6 +156,12 @@ def _nodes_from_reply(
     return nodes
 
 
+def _unit_count(value: JsonValue | None) -> int:
+    """How many items the reply lists under `nodes`; 0 when it has none."""
+    items = value.get("nodes") if isinstance(value, dict) else None
+    return len(items) if isinstance(items, list) else 0
+
+
 def _framework(value: Mapping[str, JsonValue]) -> Framework | None:
     raw = value.get("framework")
     if not isinstance(raw, dict):
@@ -272,6 +278,17 @@ def build_generate_pipeline(
     def parsing(ctx: RunContext) -> None:
         assert work.rendered is not None and work.reply is not None
         work.value = _as_dict(ctx.require_units(work.rendered, work.reply, key="nodes"))
+        # A map is one thing (DR-3). A unit taken out for not fitting its schema would leave a map
+        # with a hole that nothing on the review screen shows, so the run fails and keeps nothing;
+        # the run record still names each unit and its rule.
+        dropped = _unit_count(work.reply.raw) - _unit_count(work.value)
+        if dropped > 0:
+            raise RunFailed(
+                "structure",
+                f"{dropped} proposed item(s) did not fit the expected form, so the map would be "
+                "incomplete. Nothing was kept. Retrying may give a complete map.",
+                retryable=True,
+            )
         where = f"{work.rendered.prompt_id} v{work.rendered.version}"
         work.nodes = _nodes_from_reply(work.value, ctx.run_id, where)
         work.framework = _framework(work.value)
@@ -303,6 +320,15 @@ def build_generate_pipeline(
 
     def saving(ctx: RunContext) -> None:
         assert work.checks is not None
+        if store.read_stored(initiative_id) is not None:
+            # A model was imported into this initiative while the map was being built (another
+            # tab): the person's map is kept and this one is not written over it.
+            raise RunFailed(
+                "map_exists",
+                "A map was added to this initiative while this one was being built. "
+                "The existing map was kept and this one was not saved.",
+                retryable=False,
+            )
         capability_map = CapabilityMap(
             version=None,  # a label only exists once the baseline is confirmed (FRM-18)
             state="draft",

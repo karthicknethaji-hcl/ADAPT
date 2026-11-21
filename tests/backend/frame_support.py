@@ -64,6 +64,57 @@ def reply(
     )
 
 
+def new_item(
+    temp_id: str, level: int, name: str, parent: str, why: str = "It belongs here."
+) -> dict[str, Any]:
+    """One node a p12.refine_map proposal adds (its `new_nodes` entry)."""
+    return {"temp_id": temp_id, "level": level, "name": name, "parent_id": parent, "why": why}
+
+
+def proposal(
+    op: str,
+    *,
+    targets: Sequence[str] = (),
+    new_name: str | None = None,
+    new_parent: str | None = None,
+    new_nodes: Sequence[dict[str, Any]] = (),
+    removes: int | None = None,
+    reason: str = "The consultant asked for it.",
+    evidence: Sequence[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    """One proposal of a p12.refine_map reply, in the prompt's schema."""
+    item: dict[str, Any] = {
+        "op": op,
+        "target_ids": list(targets),
+        "new_name": new_name,
+        "new_parent_id": new_parent,
+        "new_nodes": list(new_nodes),
+        "removes_node_count": removes,
+        "reason": reason,
+    }
+    if evidence is not None:
+        item["evidence"] = list(evidence)
+    return item
+
+
+def refine_reply(
+    message: str = "Here is what I propose.",
+    proposals: Sequence[dict[str, Any]] = (),
+    *,
+    clarification: str | None = None,
+    flags: Sequence[dict[str, str]] = (),
+) -> str:
+    """A p12.refine_map reply as the model would send it."""
+    return json.dumps(
+        {
+            "message": message,
+            "needs_clarification": clarification,
+            "proposals": list(proposals),
+            "flags": list(flags),
+        }
+    )
+
+
 class FrameRig:
     def __init__(
         self,
@@ -92,6 +143,7 @@ class FrameRig:
             self.runs,
             review_bounds=lambda: review_bounds_from(self.library.load(PROMPT_ID).meta),
             clock=ticking_clock(),
+            library=self.library,
         )
 
     def new_initiative(self, name: str = "Equipment loans", industry: str = "Manufacturing") -> str:

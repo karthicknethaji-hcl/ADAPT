@@ -15,6 +15,16 @@
 #                      3.1.5 is the newest release, from 28 Jun 2024. It brings et-xmlfile 2.0.0,
 #                      MIT (both checked from installed metadata and PyPI, 21 Nov 2026). pip-audit
 #                      was not installed, so no audit ran
+#   reportlab          BSD-3-Clause. Writes the PDF download of the capability map (FRM-21, DR-1;
+#                      backend/frame/pdf.py). Chosen over pymupdf (AGPL) and fpdf2 because its
+#                      `invariant` flag fixes the creation date and document id, which the PDF
+#                      determinism test relies on. 5.1.0 is the newest release, from 22 Oct 2026
+#                      (30 days old on 21 Nov 2026). It brings pillow 13.0.0 (MIT-CMU, 16 Oct 2026)
+#                      and charset-normalizer 3.5.2 (MIT, 30 Sep 2026); all licences read from the
+#                      installed metadata. pip-audit 2.10.1 (21 Nov 2026, run from a separate
+#                      scratch venv) found no known vulnerability in reportlab, pillow or
+#                      charset-normalizer, nor in this file's pins; its only hits were in pip 25.3,
+#                      the installer in the venv, which the app never imports
 # Not added yet: pymupdf, python-multipart, python-docx. Each arrives with the milestone that uses it.
 # pymupdf is dual-licensed AGPL-3.0 or commercial: it is not added without Nethaji's explicit approval.
 anthropic==2.12.0
@@ -24,4 +34,5 @@ jsonschema==4.26.0
 openpyxl==3.1.5
 pydantic==2.14.4
 pydantic-settings==2.16.3
+reportlab==5.1.0
 uvicorn==0.54.0

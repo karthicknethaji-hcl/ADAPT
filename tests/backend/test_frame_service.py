@@ -314,7 +314,7 @@ def test_F5_a_new_version_lists_what_depends_on_the_map_and_writes_nothing_to_it
 
     placed = make_unit(id="EU-1", kind="evidence_unit", placement={"l3_id": "1.1.1"})
     rig.repository.put_unit(initiative_id, placed)
-    assert rig.frame.state(initiative_id).stale == ["1 evidence units placed on the map"]
+    assert rig.frame.state(initiative_id).stale == ["1 evidence unit placed on the map"]
     rig.frame.new_version(initiative_id)
     assert rig.repository.get_unit(initiative_id, "evidence_unit", "EU-1") == placed
 

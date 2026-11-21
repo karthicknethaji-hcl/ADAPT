@@ -30,7 +30,8 @@ _TIME_UNITS: Final = (
     "seconds?|secs?|minutes?|mins?|hours?|hrs?|h|days?|d|weeks?|wks?|months?|years?|yrs?"
 )
 _MAGNITUDES: Final = "k|m|bn|million|billion"
-_NUMBER: Final = r"\d+(?:[.,]\d+)*"
+# ASCII digits only, so this and the screen's rule (which cannot read other scripts' digits) agree.
+_NUMBER: Final = r"[0-9]+(?:[.,][0-9]+)*"
 _CURRENCY_CODES: Final = "USD|EUR|GBP|INR|MYR"
 
 _FIGURE_PATTERNS: Final = (

@@ -13,18 +13,20 @@
     POST  /api/initiatives/{id}/frame/nodes/{node}/remove
     POST  /api/initiatives/{id}/frame/baseline          confirm the baseline (FRM-18)
     POST  /api/initiatives/{id}/frame/versions          open the next version (FRM-19)
+    POST  /api/initiatives/{id}/frame/refine            ask Refine with AI (starts the P-12 run)
+    POST  /api/initiatives/{id}/frame/refine/proposals/{proposal}/apply | /discard | /undo
     GET   /api/initiatives/{id}/frame/export.xlsx       the Excel download (FRM-21)
+    GET   /api/initiatives/{id}/frame/export.pdf        the PDF download (FRM-21, DR-1)
 
 Uploads are sent as the raw bytes of the file (no multipart), read up to a size limit, and
 treated as data. Every state-changing route needs the app's own Origin (loopback_guard.py).
 """
 
-import urllib.parse
 from typing import Annotated, Final, NoReturn, cast
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from frame.workbook import MAX_IMPORT_BYTES
 
 from ai.runs import RunConflict, RunRecord, RunRefused
 from app.schemas import HomeEntry
@@ -36,9 +38,12 @@ from frame.errors import (
     MapFrozen,
     MapNotFrozen,
     NoSuchMap,
+    NoSuchProposal,
     NothingToConfirm,
+    ProposalRefused,
     ReasonRefused,
     ReasonRequired,
+    RefineRequestRefused,
     StructureRefused,
 )
 from frame.inputs import FormRefused
@@ -51,10 +56,12 @@ from frame.schemas import (
     ImportCheck,
     MapView,
     MoveBody,
+    RefineBody,
     RemoveBody,
 )
 from frame.service import FrameService
 from frame.tree import TreeError
+from frame.workbook import MAX_IMPORT_BYTES
 from repository.errors import (
     RecordNotFound,
     RecordUnreadable,
@@ -67,6 +74,7 @@ router = APIRouter()
 
 NO_SUCH_INITIATIVE: Final = "No initiative with that id exists. Nothing was changed."
 XLSX_TYPE: Final = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+PDF_TYPE: Final = "application/pdf"
 MAX_NAME_QUERY: Final = 300
 
 _Name = Annotated[str, Query(max_length=MAX_NAME_QUERY)]
@@ -87,13 +95,16 @@ def _fail(error: Exception) -> NoReturn:
         raise HTTPException(422, str(error)) from None
     if isinstance(error, ImportRefused):
         raise HTTPException(422, str(error)) from None
-    if isinstance(error, TreeError | StructureRefused | ReasonRequired | ReasonRefused):
+    if isinstance(
+        error,
+        TreeError | StructureRefused | ReasonRequired | ReasonRefused | RefineRequestRefused,
+    ):
         raise HTTPException(422, str(error)) from None
     if isinstance(error, MapExists | MapFrozen | MapNotFrozen | NothingToConfirm | RunConflict):
         raise HTTPException(409, str(error)) from None
-    if isinstance(error, RunRefused):
+    if isinstance(error, RunRefused | ProposalRefused):
         raise HTTPException(409, str(error)) from None
-    if isinstance(error, NoSuchMap):
+    if isinstance(error, NoSuchMap | NoSuchProposal):
         raise HTTPException(404, str(error)) from None
     if isinstance(error, RecordNotFound | UnsafeIdentifier):
         raise HTTPException(404, NO_SUCH_INITIATIVE) from None
@@ -126,7 +137,10 @@ async def _read_upload(request: Request) -> bytes:
 
 
 def _file_name(raw: str) -> str:
-    return urllib.parse.unquote(raw).replace("\\", "/").rsplit("/", 1)[-1][:200] or "model.xlsx"
+    # The query string was decoded once by the framework; decoding again would change a name that
+    # holds a percent sign. Control characters never reach the stored name.
+    cleaned = "".join(ch for ch in raw if ch.isprintable())
+    return cleaned.replace("\\", "/").rsplit("/", 1)[-1][:200] or "model.xlsx"
 
 
 # --- the form and the run -----------------------------------------------------------------------
@@ -171,7 +185,10 @@ def generate(initiative_id: str, body: FormBody, request: Request) -> RunRecord 
 @router.post("/api/frame/import/check", response_model=ImportCheck)
 async def check_import(request: Request) -> ImportCheck:
     data = await _read_upload(request)
-    return _service(request).check_import(data)[1]
+    # Parsing a workbook is slow work: it runs off the event loop, so polling and Cancel on every
+    # other initiative are not held up while it runs.
+    checked = await run_in_threadpool(_service(request).check_import, data)
+    return checked[1]
 
 
 @router.get("/api/frame/import-template.xlsx")
@@ -190,13 +207,16 @@ async def create_by_import(
     data = await _read_upload(request)
     service = _service(request)
     try:
-        # Checked before anything is created, so a refused file leaves no initiative behind.
-        checked, _ = FrameService.check_import(data)
+        # Read once and checked before anything is created, so a refused file leaves no
+        # initiative behind and the file is not parsed a second time.
+        checked = await run_in_threadpool(service.read_import, data)
         if not checked.ok:
             raise ImportRefused(checked.problems)
         record = service.create_initiative("import", name, industry, FrameInputs())
         try:
-            service.import_model(record.id, name, industry, _file_name(filename), data)
+            service.import_model(
+                record.id, name, industry, _file_name(filename), data, read=checked
+            )
         except FrameError, RepositoryError:
             _initiatives(request).delete(record.id)
             raise
@@ -218,7 +238,9 @@ async def import_into(
     data = await _read_upload(request)
     service = _service(request)
     try:
-        service.import_model(initiative_id, name, industry, _file_name(filename), data)
+        await run_in_threadpool(
+            service.import_model, initiative_id, name, industry, _file_name(filename), data
+        )
         return service.state(initiative_id)
     except FormRefused as error:
         return _refused(error)
@@ -269,6 +291,50 @@ def remove_node(initiative_id: str, node_id: str, body: RemoveBody, request: Req
         _fail(error)
 
 
+# --- Refine with AI -----------------------------------------------------------------------------
+
+
+@router.post("/api/initiatives/{initiative_id}/frame/refine", response_model=RunRecord)
+def refine(initiative_id: str, body: RefineBody, request: Request) -> RunRecord:
+    try:
+        return _service(request).start_refine(initiative_id, body.message, body.scope_ids)
+    except (RepositoryError, FrameError, RunRefused, RunConflict) as error:
+        _fail(error)
+
+
+@router.post(
+    "/api/initiatives/{initiative_id}/frame/refine/proposals/{proposal_id}/apply",
+    response_model=FrameState,
+)
+def apply_proposal(initiative_id: str, proposal_id: str, request: Request) -> FrameState:
+    try:
+        return _service(request).apply_proposal(initiative_id, proposal_id)
+    except (RepositoryError, FrameError) as error:
+        _fail(error)
+
+
+@router.post(
+    "/api/initiatives/{initiative_id}/frame/refine/proposals/{proposal_id}/discard",
+    response_model=FrameState,
+)
+def discard_proposal(initiative_id: str, proposal_id: str, request: Request) -> FrameState:
+    try:
+        return _service(request).discard_proposal(initiative_id, proposal_id)
+    except (RepositoryError, FrameError) as error:
+        _fail(error)
+
+
+@router.post(
+    "/api/initiatives/{initiative_id}/frame/refine/proposals/{proposal_id}/undo",
+    response_model=FrameState,
+)
+def undo_proposal(initiative_id: str, proposal_id: str, request: Request) -> FrameState:
+    try:
+        return _service(request).undo_proposal(initiative_id, proposal_id)
+    except (RepositoryError, FrameError) as error:
+        _fail(error)
+
+
 # --- baseline, versions, download ---------------------------------------------------------------
 
 
@@ -297,5 +363,18 @@ def export_xlsx(initiative_id: str, request: Request) -> Response:
     return Response(
         content=content,
         media_type=XLSX_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/api/initiatives/{initiative_id}/frame/export.pdf")
+def export_pdf(initiative_id: str, request: Request) -> Response:
+    try:
+        content, filename = _service(request).export_pdf(initiative_id)
+    except (RepositoryError, FrameError) as error:
+        _fail(error)
+    return Response(
+        content=content,
+        media_type=PDF_TYPE,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

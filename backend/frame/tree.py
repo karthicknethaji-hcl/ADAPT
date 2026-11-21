@@ -8,10 +8,11 @@ Ids are identities. A new node gets `<parent id>.<next free number>`, a moved no
 nothing is renumbered (M4 plan, section 4).
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Final, Literal
 
 from ai.verifiers import Finding, MapNode, norm, structure_four_levels
+from app.actor import LOCAL_ACTOR
 from frame.models import CapabilityNode, NodeSource
 
 MAX_NAME_CHARS: Final = 120
@@ -168,14 +169,18 @@ def edit_node(
     return _replace(nodes, {node.id: edited(node, name=new_name, why=new_why)})
 
 
-def next_child_id(nodes: Sequence[CapabilityNode], parent_id: str) -> str:
-    """`<parent id>.<n>` with the next free number under the parent."""
-    taken = {node.id for node in nodes}
+def next_child_id(
+    nodes: Sequence[CapabilityNode], parent_id: str, retired: Collection[str] = ()
+) -> str:
+    """`<parent id>.<n>` with the next free number under the parent. `retired` holds ids that were
+    used once and are gone (removed items): they are never given out again, so the change log and
+    later links to an id keep meaning the item they named."""
+    taken = {node.id for node in nodes} | set(retired)
     prefix = f"{parent_id}."
     highest = 0
-    for node in nodes:
-        if node.parent_id == parent_id and node.id.startswith(prefix):
-            tail = node.id[len(prefix) :]
+    for used in taken:
+        if used.startswith(prefix):
+            tail = used[len(prefix) :]
             if tail.isdecimal():
                 highest = max(highest, int(tail))
     number = highest + 1
@@ -185,7 +190,12 @@ def next_child_id(nodes: Sequence[CapabilityNode], parent_id: str) -> str:
 
 
 def add_node(
-    nodes: Sequence[CapabilityNode], parent_id: str, *, name: str, why: str
+    nodes: Sequence[CapabilityNode],
+    parent_id: str,
+    *,
+    name: str,
+    why: str,
+    retired: Collection[str] = (),
 ) -> tuple[list[CapabilityNode], CapabilityNode]:
     """Add a child under a node (FRM-17). The new node is a person's own: origin added, basis
     Stated (the consultant states it), provenance Manual, status edited."""
@@ -200,7 +210,7 @@ def add_node(
         raise TreeError("Say why the item belongs on the map. Nothing was changed.")
     _no_sibling_with_name(nodes, parent.id, clean, ignoring=None)
     created = CapabilityNode(
-        id=next_child_id(nodes, parent.id),
+        id=next_child_id(nodes, parent.id, retired),
         level=_LEVEL_BELOW[parent.level],
         name=clean,
         parent_id=parent.id,
@@ -210,7 +220,7 @@ def add_node(
         basis="Stated",
         provenance="Manual",
         verification="Not recorded",
-        source=NodeSource(kind="person", ref="local"),
+        source=NodeSource(kind="person", ref=LOCAL_ACTOR),
     )
     return [*nodes, created], created
 

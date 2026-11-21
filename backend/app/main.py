@@ -108,7 +108,9 @@ def create_app(
         except PromptError:
             return None  # the bounds only add review warnings; the run reports a broken prompt
 
-    application.state.frame = FrameService(repository, runs, review_bounds=frame_bounds)
+    application.state.frame = FrameService(
+        repository, runs, review_bounds=frame_bounds, library=library
+    )
     application.state.reference_status = status
     application.include_router(initiatives_router)
     application.include_router(runs_router)

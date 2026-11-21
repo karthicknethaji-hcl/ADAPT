@@ -51,6 +51,9 @@ logger = logging.getLogger(__name__)
 
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 MAX_IMPORT_ROWS = 5000
+# Cells read from one sheet. A stray cell far to the right widens every row, and reading must
+# stay bounded in time whatever the file holds.
+MAX_IMPORT_CELLS = 200_000
 # What the file may unpack to. A zip bomb is small on the wire and huge once opened.
 MAX_UNPACKED_BYTES = 50 * 1024 * 1024
 MAX_NAME_LENGTH = 120
@@ -78,6 +81,9 @@ _LABEL_LENGTH = 60
 _MAIN_CONTENT_TYPE = b"spreadsheetml.sheet.main+xml"
 _FORMULA_START = re.compile(r"^\s*[=+\-@]")
 _WHOLE_NUMBER = re.compile(r"[0-9]{1,15}")
+# An id travels in the address of an edit, move or remove. These characters cannot, so a file that
+# uses one is refused with the reason instead of being kept and then failing every edit.
+_ID_UNSAFE = re.compile(r"[/\\?#%]")
 
 _CREATOR = "Blueprint Studio"
 _FIXED_TIME = datetime(2026, 1, 1, 0, 0, 0)
@@ -136,7 +142,8 @@ class _Scan:
     """The rows of one sheet that hold something: (sheet row number, cell values)."""
 
     rows: tuple[tuple[int, tuple[Any, ...]], ...]
-    too_long: bool
+    # What stopped the reading, in words; None when the whole sheet was read.
+    limit: str | None
 
 
 @dataclass(frozen=True)
@@ -293,7 +300,7 @@ def _listed(items: list[str], noun: str) -> tuple[str, ...]:
 
 
 def _read_model_sheet(sheet: Any) -> _ModelRead:
-    scan = _scan_sheet(sheet)
+    scan = _scan_sheet(sheet, SHEET_MODEL)
     header = _read_header(SHEET_MODEL, _header_values(scan), MODEL_COLUMNS)
     counts = dict.fromkeys(LEVELS, 0)
     problems = list(header.problems)
@@ -315,9 +322,9 @@ def _read_model_sheet(sheet: Any) -> _ModelRead:
     not_imported.extend(_unnamed_with_data(SHEET_MODEL, body, header.named))
     first_use = _check_structure(records, row_problems)
     problems.extend(text for _, text in sorted(row_problems, key=lambda item: item[0]))
-    if scan.too_long:
-        problems.append(f"The sheet {SHEET_MODEL} has more than {MAX_IMPORT_ROWS} rows.")
-    if not scan.too_long and counts[1] != 1:
+    if scan.limit is not None:
+        problems.append(scan.limit)
+    elif counts[1] != 1:
         problems.append("There must be exactly one level 1 item.")
 
     nodes = tuple(
@@ -331,7 +338,7 @@ def _read_model_sheet(sheet: Any) -> _ModelRead:
         problems=tuple(problems),
         warnings=tuple(_sibling_warnings(records, first_use)),
         not_imported=tuple(not_imported),
-        complete=not scan.too_long,
+        complete=scan.limit is None,
     )
 
 
@@ -389,6 +396,9 @@ def _id_text(raw: Any, label: str, problem: Callable[[str], None]) -> str | None
         return None
     if len(text) > MAX_ID_LENGTH:
         problem(f"the {label} is longer than {MAX_ID_LENGTH} characters.")
+        return None
+    if _ID_UNSAFE.search(text):
+        problem(f"the {label} cannot contain a slash, a backslash, ?, # or %.")
         return None
     return text
 
@@ -486,22 +496,22 @@ def _unnamed_with_data(
     sheet: str, body: list[tuple[int, tuple[Any, ...]]], named: frozenset[int]
 ) -> list[str]:
     """Columns with no heading that still hold data: said, since they are not imported."""
-    width = max((len(values) for _, values in body), default=0)
-    lines: list[str] = []
-    for position in range(width):
-        if position in named:
-            continue
-        if any(not _is_blank(_value_at(values, position)) for _, values in body):
-            letter = get_column_letter(position + 1)
-            lines.append(f'the unnamed column {letter} of sheet "{sheet}"')
-    return lines
+    holding: set[int] = set()
+    for _, values in body:
+        for position, value in enumerate(values):
+            if position not in named and position not in holding and not _is_blank(value):
+                holding.add(position)
+    return [
+        f'the unnamed column {get_column_letter(position + 1)} of sheet "{sheet}"'
+        for position in sorted(holding)
+    ]
 
 
 # --- Reading the Totals sheet ---------------------------------------------------------------
 
 
 def _read_totals_sheet(sheet: Any) -> _TotalsRead:
-    scan = _scan_sheet(sheet)
+    scan = _scan_sheet(sheet, SHEET_TOTALS)
     header = _read_header(SHEET_TOTALS, _header_values(scan), TOTALS_COLUMNS)
     not_imported = list(header.extras)
     if header.problems:
@@ -532,8 +542,8 @@ def _read_totals_sheet(sheet: Any) -> _TotalsRead:
         else:
             declared[level] = count
         answered.add(level)
-    if scan.too_long:
-        problems.append(f"The sheet {SHEET_TOTALS} has more than {MAX_IMPORT_ROWS} rows.")
+    if scan.limit is not None:
+        problems.append(scan.limit)
     problems.extend(
         f"The sheet {SHEET_TOTALS} does not declare level {level}."
         for level in LEVELS
@@ -545,24 +555,29 @@ def _read_totals_sheet(sheet: Any) -> _TotalsRead:
 # --- Shared reading helpers -----------------------------------------------------------------
 
 
-def _scan_sheet(sheet: Any) -> _Scan:
+def _scan_sheet(sheet: Any, name: str) -> _Scan:
     """The rows that hold something, with their real sheet row numbers.
 
     The sheet's own size record is dropped: some programs write it wrongly, and openpyxl would
-    then cut cells off. Reading stops at the first content past the row cap.
+    then cut cells off. Reading stops at the first content past the row cap, and when the cells
+    read pass the cell cap, so the time spent is bounded by the caps and not by the file.
     """
     sheet.reset_dimensions()
     last_allowed = MAX_IMPORT_ROWS + 1
     rows: list[tuple[int, tuple[Any, ...]]] = []
+    cells = 0
     for number, values in enumerate(sheet.iter_rows(values_only=True), start=1):
         if number > _EXCEL_ROW_CEILING:
             break
+        cells += len(values)
+        if cells > MAX_IMPORT_CELLS:
+            return _Scan(tuple(rows), f"The sheet {name} holds more than {MAX_IMPORT_CELLS} cells.")
         if all(_is_blank(value) for value in values):
             continue
         if number > last_allowed:
-            return _Scan(tuple(rows), too_long=True)
+            return _Scan(tuple(rows), f"The sheet {name} has more than {MAX_IMPORT_ROWS} rows.")
         rows.append((number, tuple(values)))
-    return _Scan(tuple(rows), too_long=False)
+    return _Scan(tuple(rows), None)
 
 
 def _read_header(sheet: str, header: tuple[Any, ...], required: Sequence[str]) -> _Header:
@@ -673,15 +688,30 @@ class ExportNode:
 
 @dataclass(frozen=True)
 class ExportAbout:
-    """The About sheet. `generated_on` is an ISO date given by the caller: no clock is read."""
+    """The About sheet, and the first page of the PDF. `generated_on` is an ISO date given by the
+    caller: no clock is read.
+
+    state    Hypothesis (generated, not confirmed), Supplied (imported or reference, not confirmed),
+             Baseline (confirmed and frozen) or Draft (a later version opened from a baseline)
+    The fields below are optional and have defaults, so earlier callers are unchanged. The PDF band
+    reads them; the About sheet reads only `baseline_version`.
+    origin_note       for a Baseline or a Draft: how the map began, so the PDF can say it again
+    frozen_on         for a Baseline: the ISO date it was frozen
+    baseline_version  for a Draft: the version that is the frozen baseline
+    source_file       for an imported model: the name of the file it came from
+    """
 
     initiative: str
     deliverable: str
     version: str
-    state: Literal["Hypothesis", "Supplied", "Baseline"]
+    state: Literal["Hypothesis", "Supplied", "Baseline", "Draft"]
     mode_badge: Literal["Reference run", "Live", "Not applicable"]
     confidential: bool
     generated_on: str
+    origin_note: Literal["Hypothesis", "Supplied"] | None = None
+    frozen_on: str | None = None
+    baseline_version: str | None = None
+    source_file: str | None = None
 
 
 def build_template() -> bytes:
@@ -737,6 +767,12 @@ def _recorded(text: str | None) -> str:
     return text if text is not None and text.strip() else NOT_RECORDED
 
 
+def export_order(nodes: Sequence[ExportNode]) -> list[ExportNode]:
+    """The order every download lists a map in (the .xlsx and the PDF): parents before children,
+    siblings as given, every node exactly once."""
+    return _tree_order(nodes)
+
+
 def _tree_order(nodes: Sequence[ExportNode]) -> list[ExportNode]:
     """Parents before children, siblings in the order given. Every node appears exactly once.
 
@@ -784,6 +820,11 @@ def _write_about(sheet: Any, about: ExportAbout, counts: dict[int, int], total: 
         ("Deliverable", about.deliverable),
         ("Version", about.version),
         ("State", about.state),
+        *(
+            [("Frozen baseline", f"Version {about.baseline_version}")]
+            if about.state == "Draft" and about.baseline_version
+            else []
+        ),
         ("Reference run or Live", about.mode_badge),
         *((f"Level {level} count", counts[level]) for level in LEVELS),
         ("Total count", total),

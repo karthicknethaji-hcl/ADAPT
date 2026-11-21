@@ -14,24 +14,35 @@ Rules worth knowing (each is tested):
 - Every change is logged with a reason and keeps the original in `before` (FRM-17).
 """
 
+import contextlib
 import hashlib
 import re
 import threading
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Final, Literal
 
+from pydantic import TypeAdapter, ValidationError
+
+from ai.prompt_loader import PromptError, PromptLibrary
 from ai.runs import RunRecord, RunService
+from ai.verifiers import DEFAULT_FORBIDDEN_TERMS
 from ai.verifiers.findings import REJECT
-from frame import tree
+from app.actor import LOCAL_ACTOR
+from frame import refine, tree
+from frame.chat import ChatMessage, ChatRecord, ChatStore, StoredProposal
 from frame.errors import (
     ImportRefused,
     MapExists,
     MapFrozen,
     MapNotFrozen,
     NoSuchMap,
+    NoSuchProposal,
     NothingToConfirm,
+    ProposalRefused,
     ReasonRefused,
     ReasonRequired,
+    RefineRequestRefused,
     StructureRefused,
 )
 from frame.inputs import validate_form
@@ -48,8 +59,22 @@ from frame.models import (
     VersionRecord,
     to_level,
 )
+from frame.pdf import build_pdf
 from frame.pipeline import PIPELINE_ID, ReviewBounds, build_generate_pipeline
-from frame.schemas import FrameState, ImportCheck, MapView, VersionSummary
+from frame.refine_pipeline import PIPELINE_ID as REFINE_PIPELINE_ID
+from frame.refine_pipeline import PROMPT_ID as REFINE_PROMPT_ID
+from frame.refine_pipeline import build_refine_pipeline
+from frame.schemas import (
+    ChatFailed,
+    ChatMessageView,
+    ChatPending,
+    ChatView,
+    FrameState,
+    ImportCheck,
+    MapView,
+    ProposalView,
+    VersionSummary,
+)
 from frame.store import MapStore
 from frame.workbook import (
     ExportAbout,
@@ -61,13 +86,17 @@ from frame.workbook import (
     read_model,
 )
 from repository.clock import Clock, utc_now
-from repository.errors import RecordNotFound
+from repository.errors import RecordNotFound, RepositoryError
 from repository.interface import Repository
 from repository.models import InitiativeRecord
 
 MAX_REASON_CHARS: Final = 300
+MAX_REFINE_MESSAGE_CHARS: Final = 2000
+NO_LONGER_FITS: Final = "This proposal no longer fits the map, so nothing was changed."
+CANNOT_UNDO: Final = "Other changes were made after this one, so it cannot be undone."
+_NODES: Final = TypeAdapter(list[CapabilityNode])
 MODEL_SOURCE_ID: Final = "MODEL-1"
-ACTOR: Final = "local"
+ACTOR: Final = LOCAL_ACTOR
 EXPORT_CONFIDENTIAL_NOTE: Final = "BASF-confidential working data; not hosted"
 
 
@@ -119,6 +148,18 @@ def _slug(text: str) -> str:
     return (slug or "initiative")[:40]
 
 
+@dataclass(frozen=True)
+class _Export:
+    """What the two downloads of a map share (DR-1), so the .xlsx and the PDF cannot disagree on
+    the nodes, the counts, or the state, badge and version words."""
+
+    nodes: list[ExportNode]
+    about: ExportAbout
+    framework_line: str | None
+    counts: dict[int, int]
+    file_stem: str
+
+
 class FrameService:
     def __init__(
         self,
@@ -127,12 +168,17 @@ class FrameService:
         *,
         review_bounds: Callable[[], ReviewBounds | None] = lambda: None,
         clock: Clock = utc_now,
+        library: PromptLibrary | None = None,
     ) -> None:
         self._repository = repository
         self._runs = runs
         self._store = MapStore(repository)
+        self._chats = ChatStore(repository)
         self._bounds = review_bounds
         self._clock = clock
+        #: Read for the Refine prompt's suggested requests and its excluded terms. Without one
+        #: there are no suggestions and the product's default excluded terms apply.
+        self._library = library
         self._lock = threading.RLock()
 
     # --- creating and generating --------------------------------------------------------------
@@ -163,8 +209,9 @@ class FrameService:
     def start_generation(
         self, initiative_id: str, name: str, industry: str, inputs: FrameInputs
     ) -> RunRecord:
-        """Save the form and start the P-04 run (FRM-09). Raises FormRefused, MapExists,
-        RunRefused or RunConflict (nothing was saved or started)."""
+        """Save the form and start the P-04 run (FRM-09). Raises FormRefused or MapExists (nothing
+        was saved or started), or RunRefused or RunConflict (the form was saved, so a second try
+        needs nothing re-entered, and no run was started)."""
         clean_name, clean_industry, clean_inputs = validate_form("generate", name, industry, inputs)
         with self._lock:
             if self._store.read_map(initiative_id) is not None:
@@ -198,10 +245,33 @@ class FrameService:
 
     # --- importing ----------------------------------------------------------------------------
 
-    @staticmethod
-    def check_import(data: bytes) -> tuple[ImportResult, ImportCheck]:
-        """What a workbook holds, with nothing kept (FRM-07)."""
+    @classmethod
+    def read_import(cls, data: bytes) -> ImportResult:
+        """What a workbook holds, read once and checked as a map: the file's own checks, then the
+        structure check every stored map passes (FRM-11, DR-3), so a file that would be kept and
+        then refuse every edit is refused here, with the reason, and nothing is kept."""
         result = read_model(data)
+        if not result.ok:
+            return result
+        findings = [
+            finding
+            for finding in tree.structure_findings([cls._supplied(node) for node in result.nodes])
+            if finding.action == REJECT
+        ]
+        if not findings:
+            return result
+        return replace(
+            result,
+            nodes=(),
+            problems=(f"The model is not a four-level map: {tree.describe_findings(findings)}.",),
+        )
+
+    @classmethod
+    def check_import(
+        cls, data: bytes, read: ImportResult | None = None
+    ) -> tuple[ImportResult, ImportCheck]:
+        """What a workbook holds, with nothing kept (FRM-07)."""
+        result = read if read is not None else cls.read_import(data)
         counted = {str(level): count for level, count in result.counts.items()}
         declared = {str(level): count for level, count in result.declared.items()}
         summary = (
@@ -224,12 +294,14 @@ class FrameService:
         industry: str,
         filename: str,
         data: bytes,
+        read: ImportResult | None = None,
     ) -> CapabilityMap:
-        """Keep a supplied model exactly as written (FRM-06 to FRM-08). The bytes are read again
-        here, never trusted from an earlier check. Raises FormRefused, MapExists or ImportRefused;
-        nothing is kept then."""
+        """Keep a supplied model exactly as written (FRM-06 to FRM-08). The bytes are read here,
+        never trusted from an earlier request; `read` is the reading of these same bytes made a
+        moment ago in this request, so one file is not parsed twice. Raises FormRefused, MapExists
+        or ImportRefused; nothing is kept then."""
         clean_name, clean_industry, _ = validate_form("import", name, industry, FrameInputs())
-        result = read_model(data)
+        result = read if read is not None else self.read_import(data)
         if not result.ok:
             raise ImportRefused(result.problems)
         with self._lock:
@@ -295,6 +367,10 @@ class FrameService:
 
     def state(self, initiative_id: str) -> FrameState:
         record = self._repository.get_initiative(initiative_id)
+        # The run is read before the map. A run that saves its map between the two reads is then
+        # seen as "running" with no map, and the next read shows the map; read the other way round,
+        # a finished run with no map would look like a cancelled one.
+        latest_run = self._latest_run(initiative_id)
         capability_map = self._store.read_map(initiative_id)
         versions = self._store.read_versions(initiative_id)
         frame = FrameData.model_validate(record.frame) if record.frame else None
@@ -303,7 +379,7 @@ class FrameService:
         if capability_map is not None:
             stage = "confirmed" if capability_map.state == "confirmed" else "review"
         else:
-            run = self._latest_run(initiative_id)
+            run = latest_run
             if run is not None and run.status in ("running", "cancelling"):
                 stage = "generating"
             elif run is not None and run.status == "failed":
@@ -336,6 +412,7 @@ class FrameService:
             stale=self._dependents(initiative_id) if capability_map is not None else [],
             reference=record.reference,
             badge=badge,
+            chat=self._chat_view(initiative_id, capability_map),
         )
 
     def _latest_run(self, initiative_id: str) -> RunRecord | None:
@@ -376,7 +453,10 @@ class FrameService:
         except RecordNotFound:
             return []
         placed = sum(1 for unit in units if _is_placed(unit.model_extra or {}))
-        return [f"{placed} evidence units placed on the map"] if placed else []
+        if not placed:
+            return []
+        noun = "evidence unit" if placed == 1 else "evidence units"
+        return [f"{placed} {noun} placed on the map"]
 
     # --- changing the map ---------------------------------------------------------------------
 
@@ -387,6 +467,32 @@ class FrameService:
         if capability_map.state == "confirmed":
             raise MapFrozen(capability_map.version)
         return capability_map
+
+    def _retired_ids(self, initiative_id: str) -> frozenset[str]:
+        """Every id the change log names: used once, so never given to a new item."""
+        return frozenset(
+            node_id
+            for change in self._store.read_changes(initiative_id)
+            for node_id in change.node_ids
+        )
+
+    def _commit(
+        self,
+        initiative_id: str,
+        previous: CapabilityMap,
+        updated: CapabilityMap,
+        changes: Sequence[MapChange],
+    ) -> None:
+        """Keep the new map and log it. The map and its log never disagree: when the log cannot be
+        written the map is put back as it was and the error is raised, so a change that is not in
+        the log is not on the map."""
+        self._store.write_map(initiative_id, updated)
+        try:
+            self._store.append_changes(initiative_id, changes)
+        except RepositoryError:
+            with contextlib.suppress(RepositoryError):
+                self._store.write_map(initiative_id, previous)
+            raise
 
     def _apply(
         self,
@@ -407,10 +513,11 @@ class FrameService:
             if findings:
                 raise StructureRefused(what, tree.describe_findings(findings))
             updated = capability_map.model_copy(update={"nodes": new_nodes})
-            self._store.write_map(initiative_id, updated)
             after_nodes = {node.id: node for node in new_nodes}
-            self._store.append_changes(
+            self._commit(
                 initiative_id,
+                capability_map,
+                updated,
                 [
                     MapChange(
                         at=self._clock(),
@@ -447,7 +554,9 @@ class FrameService:
 
     def add_node(self, initiative_id: str, parent_id: str, *, name: str, why: str) -> MapView:
         def change(nodes: Sequence[CapabilityNode]) -> tuple[list[CapabilityNode], list[str]]:
-            new_nodes, node = tree.add_node(nodes, parent_id, name=name, why=why)
+            new_nodes, node = tree.add_node(
+                nodes, parent_id, name=name, why=why, retired=self._retired_ids(initiative_id)
+            )
             return new_nodes, [node.id]
 
         return self._apply(initiative_id, "add", "This item", why, change)
@@ -471,6 +580,317 @@ class FrameService:
             reason,
             lambda nodes: tree.remove_node(nodes, node_id),
         )
+
+    # --- Refine with AI (FRM-16; spec 02 AIS-18, AIS-19) --------------------------------------
+    #
+    # The model PROPOSES (a P-12 run stores its verified proposals in the chat), the scripts VERIFY
+    # (frame/refine.py), a person APPLIES. Nothing changes the map until Apply, which marks what it
+    # touched "Refined", logs the change with the whole map as it was, and can be undone while
+    # nothing has been logged since.
+
+    @staticmethod
+    def _clean_message(message: str) -> str:
+        cleaned = message.replace("\r\n", "\n").replace("\r", "\n").strip()
+        if not cleaned:
+            raise RefineRequestRefused("Write what you want changed.")
+        if len(cleaned) > MAX_REFINE_MESSAGE_CHARS:
+            raise RefineRequestRefused(
+                f"The message is longer than {MAX_REFINE_MESSAGE_CHARS} characters."
+            )
+        if not all(char.isprintable() or char in "\n\t" for char in cleaned):
+            raise RefineRequestRefused("The message has a character that cannot be shown.")
+        return cleaned
+
+    @staticmethod
+    def _scope(nodes: Sequence[CapabilityNode], scope_ids: Sequence[str]) -> list[str]:
+        """The ids the request is about. Nothing chosen is the whole map, which is the root."""
+        roots = refine.root_ids(nodes)
+        if not roots:
+            raise RefineRequestRefused("The map has nothing to refine.")
+        if not scope_ids:
+            return roots[:1]
+        known = {node.id for node in nodes}
+        chosen = list(dict.fromkeys(scope_ids))
+        if any(node_id not in known for node_id in chosen):
+            raise RefineRequestRefused("The chosen scope is not on the map.")
+        return chosen
+
+    def _store_user_message(self, initiative_id: str, text: str) -> tuple[str, bool]:
+        """Store the consultant's message before the run starts, so it comes before the reply. The
+        same text sent again straight after (Retry of a failed run) is not stored twice. Returns
+        the message id and whether this call stored it."""
+        outcome: list[tuple[str, bool]] = []
+
+        def add(chat: ChatRecord) -> ChatRecord:
+            last = chat.messages[-1] if chat.messages else None
+            if last is not None and last.role == "user" and last.text == text:
+                outcome.append((last.id, False))
+                return chat
+            message = ChatMessage(
+                id=chat.next_message_id(), role="user", text=text, at=self._clock()
+            )
+            outcome.append((message.id, True))
+            return chat.with_message(message)
+
+        self._chats.update(initiative_id, add)
+        return outcome[0]
+
+    def start_refine(self, initiative_id: str, message: str, scope_ids: Sequence[str]) -> RunRecord:
+        """Store the message and start the P-12 run (FRM-16). Raises RefineRequestRefused (a message
+        that is blank, too long or not printable; a scope that is not on the map), NoSuchMap,
+        MapFrozen, RunRefused or RunConflict (the live-AI switches, or a run is already going).
+        Nothing is stored when it raises."""
+        cleaned = self._clean_message(message)
+        with self._lock:
+            capability_map = self._working_map(initiative_id)
+            scope = self._scope(capability_map.nodes, scope_ids)
+            message_id, stored_now = self._store_user_message(initiative_id, cleaned)
+            pipeline = build_refine_pipeline(
+                store=self._store,
+                chats=self._chats,
+                initiative_id=initiative_id,
+                user_message=cleaned,
+                user_message_id=message_id,
+                scope_ids=scope,
+                clock=self._clock,
+            )
+            try:
+                return self._runs.start(initiative_id, pipeline)
+            except Exception:
+                if stored_now:  # no run started, so the message is not left unanswered
+                    self._chats.update(initiative_id, lambda chat: chat.without_message(message_id))
+                raise
+
+    def _proposal(self, initiative_id: str, proposal_id: str) -> tuple[StoredProposal, ChatMessage]:
+        chat = self._chats.read(initiative_id)
+        for message in chat.messages:
+            for proposal in message.proposals:
+                if proposal.id == proposal_id:
+                    return proposal, message
+        raise NoSuchProposal
+
+    @staticmethod
+    def _settled(status: str) -> ProposalRefused:
+        return ProposalRefused(f"This proposal was already {status}. Nothing was changed.")
+
+    def _forbidden_terms(self) -> Sequence[str]:
+        """The excluded terms for Refine: the prompt's own list, else the product's default."""
+        if self._library is not None:
+            try:
+                terms = self._library.load(REFINE_PROMPT_ID).forbidden_terms
+            except PromptError:
+                terms = ()
+            if terms:
+                return terms
+        return DEFAULT_FORBIDDEN_TERMS
+
+    def apply_proposal(self, initiative_id: str, proposal_id: str) -> FrameState:
+        """Apply a pending proposal (FRM-16). It is checked again against the map as it is now,
+        over the whole map: a proposal the map has moved away from is refused and nothing changes.
+        What it creates or changes is marked Refined with provenance Edited. The change is logged
+        with the whole map as it was, which is what Undo restores. Raises NoSuchMap, MapFrozen,
+        NoSuchProposal or ProposalRefused."""
+        with self._lock:
+            capability_map = self._working_map(initiative_id)
+            proposal, message = self._proposal(initiative_id, proposal_id)
+            if proposal.status != "pending":
+                raise self._settled(proposal.status)
+            nodes = capability_map.nodes
+            if refine.check_proposal(nodes, proposal, [], forbidden=self._forbidden_terms()):
+                raise ProposalRefused(NO_LONGER_FITS)
+            try:
+                new_nodes, touched, removed = refine.apply_proposal(
+                    nodes,
+                    proposal,
+                    message.run_id or "Not recorded",
+                    f"{message.prompt or REFINE_PROMPT_ID} {proposal.id}",
+                    self._retired_ids(initiative_id),
+                )
+            except refine.ProposalError:
+                raise ProposalRefused(NO_LONGER_FITS) from None
+            if any(f.action == REJECT for f in tree.structure_findings(new_nodes)):
+                raise ProposalRefused(NO_LONGER_FITS)
+            after = {node.id: node for node in new_nodes}
+            self._commit(
+                initiative_id,
+                capability_map,
+                capability_map.model_copy(update={"nodes": new_nodes}),
+                [
+                    MapChange(
+                        at=self._clock(),
+                        actor=ACTOR,
+                        action="apply",
+                        version=capability_map.version,
+                        node_ids=[*removed, *touched],
+                        reason=proposal.reason,
+                        before=[node.model_dump(mode="json") for node in nodes],
+                        after=[after[i].model_dump(mode="json") for i in touched if i in after],
+                    )
+                ],
+            )
+            logged = len(self._store.read_changes(initiative_id))
+            self._chats.update(
+                initiative_id,
+                lambda chat: chat.with_proposal(
+                    proposal_id, status="applied", applied_change_count=logged
+                ),
+            )
+            return self.state(initiative_id)
+
+    def discard_proposal(self, initiative_id: str, proposal_id: str) -> FrameState:
+        """Discard a pending proposal. The map is not touched. Raises NoSuchMap, MapFrozen,
+        NoSuchProposal or ProposalRefused."""
+        with self._lock:
+            self._working_map(initiative_id)
+            proposal, _ = self._proposal(initiative_id, proposal_id)
+            if proposal.status != "pending":
+                raise self._settled(proposal.status)
+            self._chats.update(
+                initiative_id, lambda chat: chat.with_proposal(proposal_id, status="discarded")
+            )
+            return self.state(initiative_id)
+
+    def undo_proposal(self, initiative_id: str, proposal_id: str) -> FrameState:
+        """Undo an applied proposal (FRM-16): the map as it was before is put back, exactly. Allowed
+        only while the change log holds no entry after the Apply; otherwise nothing is restored,
+        because that would also undo what was done since. Raises NoSuchMap, MapFrozen,
+        NoSuchProposal or ProposalRefused."""
+        with self._lock:
+            capability_map = self._working_map(initiative_id)
+            proposal, _ = self._proposal(initiative_id, proposal_id)
+            if proposal.status != "applied":
+                raise ProposalRefused(
+                    "This proposal has not been applied, so there is nothing to undo. "
+                    "Nothing was changed."
+                )
+            changes = self._store.read_changes(initiative_id)
+            if (
+                not changes
+                or len(changes) != proposal.applied_change_count
+                or changes[-1].action != "apply"
+            ):
+                raise ProposalRefused(CANNOT_UNDO)
+            applied = changes[-1]
+            try:
+                before = _NODES.validate_python(applied.before)
+            except ValidationError:
+                raise ProposalRefused(
+                    "The map as it was before this change cannot be read, so it cannot be undone. "
+                    "Nothing was changed."
+                ) from None
+            now = {node.id: node for node in capability_map.nodes}
+            back = {node.id: node for node in before}
+            self._commit(
+                initiative_id,
+                capability_map,
+                capability_map.model_copy(update={"nodes": before}),
+                [
+                    MapChange(
+                        at=self._clock(),
+                        actor=ACTOR,
+                        action="undo",
+                        version=capability_map.version,
+                        node_ids=applied.node_ids,
+                        reason=f"Undid: {proposal.title}"[:MAX_REASON_CHARS],
+                        before=[
+                            now[i].model_dump(mode="json") for i in applied.node_ids if i in now
+                        ],
+                        after=[
+                            back[i].model_dump(mode="json") for i in applied.node_ids if i in back
+                        ],
+                    )
+                ],
+            )
+            self._chats.update(
+                initiative_id, lambda chat: chat.with_proposal(proposal_id, status="undone")
+            )
+            return self.state(initiative_id)
+
+    # --- the conversation in the state --------------------------------------------------------
+
+    def _chat_view(
+        self, initiative_id: str, capability_map: CapabilityMap | None
+    ) -> ChatView | None:
+        """The Refine conversation, or None when there is no map or it is confirmed."""
+        if capability_map is None or capability_map.state == "confirmed":
+            return None
+        chat = self._chats.read(initiative_id)
+        logged = len(self._store.read_changes(initiative_id))
+        messages = [
+            ChatMessageView(
+                id=message.id,
+                role=message.role,
+                text=message.text,
+                at=message.at,
+                clarification=message.clarification,
+                proposals=[
+                    ProposalView(
+                        id=proposal.id,
+                        op=proposal.op,
+                        title=proposal.title,
+                        detail=proposal.detail,
+                        status=proposal.status,
+                        can_undo=proposal.status == "applied"
+                        and proposal.applied_change_count == logged,
+                    )
+                    for proposal in message.proposals
+                ],
+            )
+            for message in chat.messages
+        ]
+        pending, failed = (
+            self._chat_progress(initiative_id, chat) if chat.messages else (None, None)
+        )
+        return ChatView(
+            messages=messages, suggestions=self._suggestions(), pending=pending, failed=failed
+        )
+
+    def _chat_progress(
+        self, initiative_id: str, chat: ChatRecord
+    ) -> tuple[ChatPending | None, ChatFailed | None]:
+        """The latest Refine run while it is running, or its failure when it failed or was
+        cancelled and the consultant's last message has no answer."""
+        runs = [
+            r for r in self._runs.list_runs(initiative_id).runs if r.pipeline == REFINE_PIPELINE_ID
+        ]
+        if not runs:
+            return None, None
+        latest = runs[-1]
+        if latest.status in ("running", "cancelling"):
+            stage = next((s.name for s in latest.stages if s.status == "in_progress"), None)
+            status: Literal["running", "cancelling"] = (
+                "cancelling" if latest.status == "cancelling" else "running"
+            )
+            return ChatPending(run_id=latest.run_id, status=status, stage=stage), None
+        if chat.messages[-1].role != "user" or latest.status not in (
+            "failed",
+            "cancelled",
+            "partial",
+        ):
+            return None, None
+        if latest.error is not None:
+            return None, ChatFailed(
+                run_id=latest.run_id,
+                message=latest.error.message,
+                kept=latest.error.kept,
+                retryable=latest.error.retryable,
+            )
+        return None, ChatFailed(
+            run_id=latest.run_id,
+            message="The request was cancelled. Nothing was offered.",
+            kept="Nothing was changed.",
+            retryable=True,
+        )
+
+    def _suggestions(self) -> list[str]:
+        """The prompt's suggested requests (its meta `suggested_prompt_chips`), or none."""
+        if self._library is None:
+            return []
+        try:
+            chips = self._library.load(REFINE_PROMPT_ID).meta.get("suggested_prompt_chips")
+        except PromptError:
+            return []
+        return [chip for chip in chips if isinstance(chip, str)] if isinstance(chips, list) else []
 
     # --- baseline and versions ----------------------------------------------------------------
 
@@ -523,10 +943,13 @@ class FrameService:
                 input_change_impact=[] if not versions else self._dependents(initiative_id),
                 nodes=nodes,
             )
-            self._store.write_map(initiative_id, frozen)
+            # The version record first: it is replaced by label, so a second try after a failed
+            # write converges, and a frozen map never has a missing record.
             self._store.append_version(initiative_id, record)
-            self._store.append_changes(
+            self._commit(
                 initiative_id,
+                capability_map,
+                frozen,
                 [
                     MapChange(
                         at=at,
@@ -564,10 +987,11 @@ class FrameService:
             versions = self._store.read_versions(initiative_id)
             label = _next_version(versions)
             draft = capability_map.model_copy(update={"version": label, "state": "draft"})
-            self._store.write_map(initiative_id, draft)
             impact = self._dependents(initiative_id)
-            self._store.append_changes(
+            self._commit(
                 initiative_id,
+                capability_map,
+                draft,
                 [
                     MapChange(
                         at=self._clock(),
@@ -585,16 +1009,19 @@ class FrameService:
 
     # --- downloads ----------------------------------------------------------------------------
 
-    def export_xlsx(self, initiative_id: str) -> tuple[bytes, str]:
-        """The flat Excel workbook of the map and its file name (DR-1, FRM-21, DLV-06)."""
+    def _export(self, initiative_id: str) -> _Export:
+        """The map as both downloads state it (DR-1). Reads only; nothing is written."""
         record = self._repository.get_initiative(initiative_id)
         capability_map = self._store.read_map(initiative_id)
         if capability_map is None:
             raise NoSuchMap
+        versions = self._store.read_versions(initiative_id)
         nodes = tree.tree_order(capability_map.nodes)
-        state: Literal["Hypothesis", "Supplied", "Baseline"]
+        state: Literal["Hypothesis", "Supplied", "Baseline", "Draft"]
         if capability_map.state == "confirmed":
             state = "Baseline"
+        elif versions:
+            state = "Draft"  # a later version opened from a frozen baseline (FRM-19)
         elif capability_map.mode == "generated":
             state = "Hypothesis"
         else:
@@ -606,6 +1033,24 @@ class FrameService:
             badge = "Live"
         else:
             badge = "Not applicable"
+        origin: Literal["Hypothesis", "Supplied"] = (
+            "Hypothesis" if capability_map.mode == "generated" else "Supplied"
+        )
+        frozen_on = None
+        if state == "Baseline":
+            frozen_on = next(
+                (v.date for v in versions if v.version == capability_map.version), None
+            )
+        frame = FrameData.model_validate(record.frame) if record.frame else None
+        import_info = frame.import_info if frame else None
+        framework_line = None
+        if capability_map.mode == "generated" and capability_map.framework is not None:
+            named = capability_map.framework.name
+            framework_line = (
+                "No recognised framework used."
+                if named is None
+                else f"Structured using {named}: general knowledge, verify externally."
+            )
         about = ExportAbout(
             initiative=record.name,
             deliverable="Capability Map",
@@ -614,6 +1059,12 @@ class FrameService:
             mode_badge=badge,
             confidential=record.reference,
             generated_on=self._clock()[:10],
+            origin_note=origin,
+            frozen_on=frozen_on,
+            baseline_version=versions[-1].version if state == "Draft" else None,
+            source_file=import_info.file
+            if import_info and capability_map.mode == "imported"
+            else None,
         )
         exported = [
             ExportNode(
@@ -630,4 +1081,22 @@ class FrameService:
             for n in nodes
         ]
         label = capability_map.version or "unconfirmed"
-        return build_export(exported, about), f"capability-map-{_slug(record.name)}-v{label}.xlsx"
+        return _Export(
+            nodes=exported,
+            about=about,
+            framework_line=framework_line,
+            counts=tree.level_counts(nodes),
+            file_stem=f"capability-map-{_slug(record.name)}-v{label}",
+        )
+
+    def export_xlsx(self, initiative_id: str) -> tuple[bytes, str]:
+        """The flat Excel workbook of the map and its file name (DR-1, FRM-21, DLV-06)."""
+        export = self._export(initiative_id)
+        return build_export(export.nodes, export.about), f"{export.file_stem}.xlsx"
+
+    def export_pdf(self, initiative_id: str) -> tuple[bytes, str]:
+        """The PDF of the map and its file name (DR-1, FRM-21, DLV-06): the same nodes, counts,
+        state, badge and version words as the .xlsx; the layout is the design brief's."""
+        export = self._export(initiative_id)
+        data = build_pdf(export.nodes, export.about, export.framework_line, export.counts)
+        return data, f"{export.file_stem}.pdf"
