@@ -1,0 +1,10 @@
+{
+  "note": "Synthetic. SHA-256 of the committed synthetic test PDFs. A file counts as synthetic for the live-AI guard only if its hash is here. No BASF or client content.",
+  "sha256": {
+    "synthetic_injection_page.pdf": "0f678de0777c8ac8d5685080742b2516201454093f4604696a248e80bb7034a7",
+    "synthetic_mixed_pages.pdf": "a98120fd128bbea6ef9bd6fa6cb9b3a255675581d165a33c881248cd63426aac",
+    "synthetic_s1_equipment_loan_procedure.pdf": "5d3036e54558df045ebb26497c88cdcd23828389d6128fd83606f160ee9f1b8b",
+    "synthetic_s2_equipment_loan_quick_guide.pdf": "54540602901b3135790a869def99fb10fe68fa4c6423aa652e77c7e8d7eed219",
+    "synthetic_s3_loan_tool_manual.pdf": "a1c51ff9ddc8e5974c01bcc94c09568bd13ebccc0954d159b468df2201ed969d"
+  }
+}

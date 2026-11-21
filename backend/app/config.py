@@ -127,6 +127,9 @@ class Settings(BaseSettings):
     demo_data_dir: Path = Path("engagements/basf-ptw")
     live_ai_enabled: bool = False  # fails closed: live calls need LIVE_AI_ENABLED=true
     live_ai_on_reference_data: bool = False  # read here, used from M3 (needs initiative context)
+    # Discover (M5, R1): lets AI calls run on sources that are not in the synthetic allow-list. It
+    # records no clearance; see backend/discover/guard.py. Fails closed.
+    live_ai_on_non_synthetic_data: bool = False
 
     @classmethod
     def settings_customise_sources(

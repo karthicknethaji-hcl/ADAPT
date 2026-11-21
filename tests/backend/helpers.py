@@ -46,6 +46,7 @@ ENV_NAMES = (
     "DEMO_DATA_DIR",
     "LIVE_AI_ENABLED",
     "LIVE_AI_ON_REFERENCE_DATA",
+    "LIVE_AI_ON_NON_SYNTHETIC_DATA",
     # Ambient variables the SDK or its HTTP library would also read.
     "ANTHROPIC_AUTH_TOKEN",
     "ANTHROPIC_BASE_URL",
