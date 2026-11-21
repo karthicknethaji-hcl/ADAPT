@@ -11,6 +11,7 @@ import pytest
 from app.services import initiatives as service_module
 from app.services.initiatives import (
     INDEX_NAME,
+    INDEX_VERSION,
     InitiativeProtected,
     InitiativeService,
     NameRefused,
@@ -64,6 +65,7 @@ def test_H6_the_reference_initiative_shows_the_values_derived_from_its_loaded_da
     assert entry.id == INITIATIVE_ID and entry.name == "SWIFT PTW"
     assert entry.badge == "reference" and entry.protected is True
     assert entry.industry == "Manufacturing"
+    assert entry.has_map is True
     assert entry.phases == ["supplied", "current", "todo", "todo", "todo"]
     assert entry.open_items == 3  # the synthetic file has 2 differences and 1 not-supplied item
     assert entry.deliverables is None  # no deliverable logic until M8
@@ -90,6 +92,7 @@ def test_H2_a_new_initiative_has_no_recorded_open_items_deliverables_or_industry
     record = repository.create_initiative("Synthetic new initiative")
     entry = service.entry(record.id)
     assert entry.open_items is None and entry.deliverables is None and entry.industry is None
+    assert entry.has_map is False  # opening it goes to the form, not Overview (HOM-09)
     assert entry.phases == ["current", "todo", "todo", "todo", "todo"]
     assert entry.next == "Generate the capability map" and entry.attention is None
     assert entry.badge is None and entry.protected is False and entry.load is None
@@ -191,7 +194,7 @@ def test_spec03_a_missing_unreadable_or_foreign_index_is_rebuilt_and_loses_nothi
     damage(_index_file(data_dir))
     after = InitiativeService(repository).listing()
     assert after.entries == before.entries
-    assert json.loads(_index_file(data_dir).read_text(encoding="utf-8"))["version"] == 1
+    assert json.loads(_index_file(data_dir).read_text(encoding="utf-8"))["version"] == INDEX_VERSION
 
 
 def test_spec03_an_index_that_cannot_be_written_does_not_stop_home(

@@ -32,6 +32,8 @@ class HomeEntry(BaseModel):
     #: True for the reference initiative: it cannot be renamed or deleted (HOM-12).
     protected: bool
     updated_at: str
+    #: A capability map is stored. Opening an initiative with none goes to the form (HOM-09).
+    has_map: bool
     #: Frame, Discover, Design and Validate, Decide, Deliver, in that order.
     phases: list[PhaseState]
     open_items: int | None

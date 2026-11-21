@@ -25,7 +25,7 @@ from repository.models import InitiativeRecord
 logger = logging.getLogger(__name__)
 
 INDEX_NAME: Final = "home_index"
-INDEX_VERSION: Final = 1
+INDEX_VERSION: Final = 2  # 2: an entry gained has_map
 MAX_NAME_CHARS: Final = 120
 
 PROTECTED_MESSAGE: Final = (
@@ -165,6 +165,7 @@ class InitiativeService:
             badge="reference" if record.reference else "synthetic" if record.synthetic else None,
             protected=record.reference,
             updated_at=record.updated_at,
+            has_map=facts.has_map,
             phases=list(phases),
             open_items=progress.open_item_count(facts, phases[1]),
             deliverables=None,  # no deliverable logic until M8 (change request D5)
