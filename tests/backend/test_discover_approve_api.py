@@ -109,7 +109,7 @@ def test_DIS37_a_refusal_is_plain_text_409_and_changes_nothing(api: Api) -> None
     unchecked = approve(api, initiative_id)
     assert unchecked.status_code == 409
     assert unchecked.json()["detail"].startswith(
-        "1 image-read step needs a Review before approval."
+        "1 image-read step needs a spot-check before approval."
     )
     assert api.repository.change_marker(initiative_id) == before
     state = api.state(initiative_id)

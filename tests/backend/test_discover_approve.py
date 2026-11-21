@@ -22,7 +22,9 @@ from tests.backend.test_discover_service import Rig
 FROZEN_SENTENCE = (
     "Process Map baseline approved. Version 0.1 is frozen. Open version 0.2 to change it."
 )
-IMAGE_FOOTER = "1 image-read step needs a Review before approval. Select a step marked “To check”."
+IMAGE_FOOTER = (
+    "1 image-read step needs a spot-check before approval. Select a step marked “Review”."
+)
 FROZEN_LIST = [
     "Sources and page inventory",
     "Evidence units",
@@ -142,11 +144,11 @@ def test_DIS37_an_unchecked_image_read_step_blocks_approval_and_is_counted(tmp_p
     assert cleared.approval_blockers.footer is None
 
 
-def test_DIS37_the_footer_counts_in_the_plural_and_says_review_not_spot_check() -> None:
+def test_DIS37_the_footer_counts_in_the_plural_and_names_the_review_marker() -> None:
     assert approve.image_steps_text(2) == (
-        "2 image-read steps need a Review before approval. Select a step marked “To check”."
+        "2 image-read steps need a spot-check before approval. Select a step marked “Review”."
     )
-    assert "spot-check" not in approve.image_steps_text(2)
+    assert "To check" not in approve.image_steps_text(2)
 
 
 def test_DIS37_an_active_run_blocks_approval(

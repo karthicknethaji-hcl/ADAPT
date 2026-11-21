@@ -117,9 +117,10 @@ class ApprovalRefused(EditConflict):
 
 
 def image_steps_text(count: int) -> str:
-    """The footer when image-read steps are still unchecked (DIS-37; "Review" per R6)."""
+    """The footer when image-read steps are still unchecked (DIS-37). The plan's wording: a
+    spot-check is needed and the step is marked "Review" (the spec's "To check" is corrected)."""
     subject = "1 image-read step needs" if count == 1 else f"{count} image-read steps need"
-    return f"{subject} a Review before approval. Select a step marked “To check”."
+    return f"{subject} a spot-check before approval. Select a step marked “Review”."
 
 
 # --- versions -------------------------------------------------------------------------------------
