@@ -210,6 +210,7 @@ class InitiativeService:
             capabilities=facts.capabilities,
             phases=list(phases),
             open_items=progress.open_item_count(facts, phases[1]),
+            computed_open_items=progress.computed_open_item_count(facts, phases[1]),
             deliverables=None,  # no deliverable logic until M8 (change request D5)
             next=next_step,
             attention=progress.attention(next_step),

@@ -40,6 +40,8 @@ class HomeEntry(BaseModel):
     #: Frame, Discover, Design and Validate, Decide, Deliver, in that order.
     phases: list[PhaseState]
     open_items: int | None
+    #: Not Read plus Outside the Map, computed on read (M5 plan R12). null until computed.
+    computed_open_items: int | None = None
     deliverables: int | None
     next: str | None
     attention: str | None

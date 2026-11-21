@@ -7,6 +7,7 @@ from app.services import progress
 from app.services.progress import (
     InitiativeFacts,
     attention,
+    computed_open_item_count,
     next_action,
     open_item_count,
     phase_states,
@@ -181,3 +182,28 @@ def test_decide_and_deliver_are_never_started_in_this_version() -> None:
         open_items=7,
     )
     assert phase_states(everything)[3:] == ("todo", "todo")
+
+
+# --- R12: the computed count, separate from the recorded one (story H6) ---------------------------
+
+
+def test_H6_the_reference_keeps_its_recorded_count_and_has_no_computed_count_until_computed() -> (
+    None
+):
+    discover = phase_states(REFERENCE)[1]
+    assert open_item_count(REFERENCE, discover) == 49  # unchanged: the recorded count
+    assert computed_open_item_count(REFERENCE, discover) is None  # never computed: Not recorded
+
+
+def test_H6_a_computed_zero_is_zero_and_not_the_same_as_never_computed() -> None:
+    computed_none = InitiativeFacts(has_evidence=True, open_items=3, computed_open_items=0)
+    discover = phase_states(computed_none)[1]
+    assert computed_open_item_count(computed_none, discover) == 0
+    assert open_item_count(computed_none, discover) == 3
+
+
+def test_H6_the_computed_count_is_not_recorded_before_discover_is_reached() -> None:
+    before = InitiativeFacts(computed_open_items=4)
+    assert phase_states(before)[1] == "todo"
+    assert computed_open_item_count(before, "todo") is None
+    assert computed_open_item_count(before, "current") == 4
