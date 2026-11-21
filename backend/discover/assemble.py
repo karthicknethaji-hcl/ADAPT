@@ -129,6 +129,7 @@ def build_evidence_unit(
     run_id: str,
     created_by: str,
     findings: Sequence[Finding],
+    call_pages: Sequence[int] = (),
 ) -> Unit:
     """An evidence unit as stored. The `kind` of the stored unit is "evidence_unit"; the model's own
     kind word is kept as `statement_kind` (plan section 5), so the two never collide."""
@@ -162,6 +163,7 @@ def build_evidence_unit(
             "placement": None,
             "confidence_source": RULE,
             "call_id": call_id,
+            "call_pages": list(call_pages),
             "temp_id": temp_id,
             "run_id": run_id,
         },

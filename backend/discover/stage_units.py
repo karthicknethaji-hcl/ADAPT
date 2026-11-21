@@ -11,7 +11,12 @@ another. For each call:
 2. code assigns the real ids, in the order the unit were returned (a rejected unit gets one too);
 3. every unit is checked by the verifiers; a unit that fails is REJECTED, never repaired, and is
    stored as rejected with the reasons;
-4. the units are stored, and the call is recorded as done.
+4. the units are stored, the pages are marked read and the call is recorded as done.
+   A call is NOT one atomic write (three files change), so a failure between them is made safe by
+   the order and by the Retry: the units go first, in one write; a page that has units is never
+   extracted again (`calls_to_run`), and `settle_written_calls` finishes what the failure left (the
+   pages marked read, the call recorded done) before the next call is planned. A Retry therefore
+   never adds a second set of units for the same pages (M5 review, finding 2).
 A call that fails (three failed asks, or a gateway failure after the gateway's retries) is listed,
 its pages are Not Read with the reason, and the run goes on to the other calls. Cancel stops at the
 next call boundary and keeps the verified units. When every call has been tried the run fails, with
@@ -75,6 +80,7 @@ from discover.stores import (
     StoredPage,
 )
 from discover.work import MAX_TOKENS_UNITS, PROMPT_UNITS, Environment, Work
+from repository.models import Unit
 
 FAILED_CALL_REASON = REASON_FAILED
 
@@ -86,9 +92,75 @@ def serialised(page: StoredPage) -> SerialisedPage:
     )
 
 
+def _unit_page(unit: Unit) -> tuple[str, int] | None:
+    page = page_number(unit.location)
+    return None if page is None else (unit.source_id, page)
+
+
+def pages_with_units(units: Sequence[Unit]) -> set[tuple[str, int]]:
+    """The (source, page) pairs that already hold an evidence unit, rejected ones included: the
+    page was extracted, whatever happened to the writes after."""
+    return {pair for unit in units if (pair := _unit_page(unit)) is not None}
+
+
+def settle_written_calls(env: Environment, run_id: str, units: Sequence[Unit]) -> None:
+    """Finish what a failure between the writes of a call left (M5 review, finding 2). A page that
+    has units is marked read (clearing an earlier failure), and a call whose units are stored but
+    which is not recorded done is recorded done, with the pages that hold its units. Nothing is
+    rewritten that is already right, and no unit is written or removed.
+
+    [P] Each unit stores the page set of the call that made it (`call_pages`), so the record is
+    rebuilt whole, a page that gave no unit included. A unit stored before that field existed has no
+    page set; its call is rebuilt from the pages that hold its units, and a page of that call that
+    gave no unit is asked about once more, which adds no duplicate because it has no unit."""
+    held = pages_with_units(units)
+    stored = env.store.read_page_text(env.initiative_id)
+    for source in env.sources:
+        stale = [
+            page.model_copy(update={"status": "read", "reason": None, "run_id": run_id})
+            for page in stored.ordered(source.id)
+            if (source.id, page.page_no) in held and (page.status != "read" or page.reason)
+        ]
+        if stale:
+            env.store.put_pages(env.initiative_id, source.id, stale)
+    recorded = {
+        call.call_id
+        for call in env.store.read_state(env.initiative_id).calls
+        if call.status == "done"
+    }
+    by_call: dict[str, tuple[str, set[int], str]] = {}
+    for unit in units:
+        extra = unit.model_extra or {}
+        call_id, made_in, whole = extra.get("call_id"), extra.get("run_id"), extra.get("call_pages")
+        pair = _unit_page(unit)
+        if not isinstance(call_id, str) or call_id in recorded or pair is None:
+            continue
+        _, pages, _ = by_call.setdefault(
+            call_id, (pair[0], set(), made_in if isinstance(made_in, str) else run_id)
+        )
+        pages.add(pair[1])
+        if isinstance(whole, list):
+            pages.update(page for page in whole if isinstance(page, int))
+    if by_call:
+        env.store.record_calls(
+            env.initiative_id,
+            [
+                CallRecord(
+                    call_id=call_id,
+                    source_id=source_id,
+                    pages=sorted(pages),
+                    status="done",
+                    run_id=made_in,
+                )
+                for call_id, (source_id, pages, made_in) in sorted(by_call.items())
+            ],
+        )
+
+
 def calls_to_run(env: Environment) -> list[CallPlan]:
-    """The extraction calls still to be made: pages that have text and are not in a call that is
-    done, in source order and page order. A page whose earlier call failed is included again."""
+    """The extraction calls still to be made: pages that have text, are not in a call that is done
+    and hold no unit yet, in source order and page order. A page whose earlier call failed is
+    included again; a page that already has units is never extracted a second time."""
     state = env.store.read_state(env.initiative_id)
     stored = env.store.read_page_text(env.initiative_id)
     done = {
@@ -96,7 +168,7 @@ def calls_to_run(env: Environment) -> list[CallPlan]:
         for call in state.calls
         if call.status == "done"
         for page in call.pages
-    }
+    } | pages_with_units(env.store.units(env.initiative_id, KIND_EVIDENCE))
     candidates: list[PageInput] = []
     for source in env.sources:
         for page in stored.ordered(source.id):
@@ -290,6 +362,7 @@ def _run_call(
                 line_index=index,
                 from_arrow=relation_from_arrow(index, serial),
                 call_id=call.call_id,
+                call_pages=call.pages,
                 temp_id=unit.temp_id,
                 run_id=ctx.run_id,
                 created_by=creator(PROMPT_UNITS, rendered.version),
@@ -297,7 +370,8 @@ def _run_call(
             )
         )
     work.units.extend(new_units)
-    env.store.replace_units(env.initiative_id, KIND_EVIDENCE, work.units)
+    with env.writing():  # the shared lock; refuses if the baseline was frozen meanwhile
+        env.store.replace_units(env.initiative_id, KIND_EVIDENCE, work.units)
     work.kept_units += len(verified)
     _mark_pages(env, call, ctx.run_id, read=True, pages=pages)
     work.sections.setdefault("no_content_locations", [])
@@ -363,6 +437,7 @@ def extract_units(ctx: RunContext, env: Environment, work: Work) -> None:
     store = env.store
     work.units = store.units(env.initiative_id, KIND_EVIDENCE)
     allocator = UnitIdAllocator(unit.id for unit in work.units)
+    settle_written_calls(env, ctx.run_id, work.units)
     plan = calls_to_run(env)
     work.parameters.update(
         {
