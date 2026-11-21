@@ -23,7 +23,6 @@ from ai.runs.models import RunFailed
 from ai.verifiers.discover_units import (
     VISION_SPOT_CHECK_PENDING,
     UnitStatus,
-    force_vision_spot_check_pending,
     status_forced_to_vision_spot_check_pending_by_code,
 )
 from ai.verifiers.ran import VerifierRun
@@ -254,15 +253,29 @@ def _transcribe(
         return
     record_failures(work, failed)
     ref = f"{source.id}/{location}"
-    forced = force_vision_spot_check_pending("vision", "verified")
+    stored_page = _stored_transcription(page, record, rendered.version, ctx.run_id)
+    # The check runs on the state the page record is about to be stored in (M5 review, finding 9),
+    # not on a constant, so a fault in how the record is built is caught. A page the model could
+    # not read has no verification to check.
     run = VerifierRun()
-    run.run(status_forced_to_vision_spot_check_pending_by_code, [UnitStatus(ref, "vision", forced)])
-    ctx.account(rendered, [ref], run.findings, ran=run.names)
-    env.store.put_pages(
-        env.initiative_id,
-        source.id,
-        [_stored_transcription(page, record, rendered.version, ctx.run_id)],
+    states = (
+        []
+        if stored_page.verification is None and stored_page.status == "not_read"
+        else [UnitStatus(ref, stored_page.mode or "text", stored_page.verification or "none")]
     )
+    run.run(status_forced_to_vision_spot_check_pending_by_code, states)
+    verified = ctx.account(rendered, [ref], run.findings, ran=run.names)
+    if states and ref not in verified:
+        # A record that fails its own check is not kept as read: the page is listed Not Read and
+        # the rejection stays on the run. Nothing is repaired.
+        ctx.warn(f"Page {location} of {source.id} was not kept: its stored state failed a check.")
+        env.store.put_pages(
+            env.initiative_id,
+            source.id,
+            [_not_read(record, REASON_FAILED, mode="vision", run_id=ctx.run_id)],
+        )
+        return
+    env.store.put_pages(env.initiative_id, source.id, [stored_page])
     work.kept_pages += 1
     work.transcribed.append(call_id)
     work.keep(ctx)
