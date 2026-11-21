@@ -106,15 +106,14 @@ class ReferenceLoader:
         """Create the reference initiative if it is missing; do nothing if it is there. Raises a
         ReferenceLoadError (nothing created), LoaderBusy (another start is loading) or a repository
         error (nothing created)."""
-        present = self._present()
-        if present is not None:
-            return present
         staging = StagingArea(self._data_dir)
         with staging.exclusive(wait_seconds=LOCK_WAIT_SECONDS):
-            present = self._present()  # another start may have finished while this one waited
+            # Every start clears what a crash or a blocked deletion left in staging, whether or not
+            # the initiative is there: holding the lock means no load is running.
+            staging.clear_orphans()
+            present = self._present()
             if present is not None:
                 return present
-            staging.clear_orphans()
             area = staging.new_area()
             try:
                 return self._build_and_install(area, staging)

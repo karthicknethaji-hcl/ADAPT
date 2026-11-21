@@ -11,7 +11,6 @@ from typing import Any
 
 import pytest
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from starlette.types import Message, Receive, Scope, Send
 
@@ -226,17 +225,32 @@ def test_USR05_a_same_origin_or_user_typed_request_is_not_refused_by_the_fetch_s
     assert reached
 
 
-def test_USR05_the_only_get_routes_are_the_two_read_only_ones() -> None:
+def _routes_by_method() -> dict[str, list[str]]:
+    """Every route, by method. It reads the OpenAPI paths, because this FastAPI wraps an included
+    router in one object and a walk over `application.routes` would not see inside it."""
+    application = create_app(make_settings())
+    by_method: dict[str, list[str]] = {}
+    for path, operations in application.openapi()["paths"].items():
+        for method in operations:
+            by_method.setdefault(method, []).append(path)
+    return {method: sorted(paths) for method, paths in sorted(by_method.items())}
+
+
+def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
     # The guard cannot stop a cross-site no-cors GET that browsers send without an Origin header
     # (the fetch-site check covers modern browsers), so a GET route must never change anything.
     # Adding one here is a decision: confirm it has no side effects, then add it to this list.
-    application = create_app(make_settings())
-    get_routes = sorted(
-        route.path
-        for route in application.routes
-        if isinstance(route, APIRoute) and "GET" in (route.methods or set())
-    )
-    assert get_routes == ["/api/actor", "/api/health"]
+    # /api/initiatives is the M2 decision: its one write is the rebuildable Home index.
+    assert _routes_by_method()["get"] == ["/api/actor", "/api/health", "/api/initiatives"]
+
+
+def test_USR05_the_only_routes_that_change_anything_are_the_rename_and_the_delete() -> None:
+    # PATCH and DELETE need the app's own Origin (guard check 5). Adding another changing route is
+    # a decision: say here what it changes and that the guard covers its method.
+    routes = _routes_by_method()
+    assert routes["patch"] == ["/api/initiatives/{initiative_id}"]
+    assert routes["delete"] == ["/api/initiatives/{initiative_id}"]
+    assert set(routes) == {"get", "patch", "delete"}
 
 
 # --- Through create_app(): the guard is the outermost layer -------------------------------------
@@ -332,3 +346,87 @@ def test_USR05_a_foreign_origin_from_a_loopback_client_is_refused_through_the_ap
 def test_USR05_an_unknown_scope_type_is_an_error_not_a_pass() -> None:
     with pytest.raises(RuntimeError, match="does not know the scope type"):
         _drive({"type": "mystery", "asgi": {"version": "3.0"}}, {"type": "x"})
+
+
+# --- Check 5: a request that changes something must carry the app's own Origin ------------------
+
+CHANGING = ["PATCH", "DELETE", "POST", "PUT"]
+
+
+def _http_with(method: str, client: Client, headers: Headers) -> tuple[bool, list[Message]]:
+    scope = _scope("http", client, headers)
+    scope["method"] = method
+    return _drive(scope, {"type": "http.request", "body": b""})
+
+
+@pytest.mark.parametrize("method", CHANGING)
+def test_USR05_a_changing_request_with_the_apps_own_origin_is_let_through(method: str) -> None:
+    reached, sent = _http_with(method, LOOPBACK_CLIENT, [*GOOD_HOST, (b"origin", ORIGIN.encode())])
+    assert reached and sent == []
+
+
+@pytest.mark.parametrize("method", CHANGING)
+def test_USR05_a_changing_request_with_no_origin_is_refused_so_a_local_tool_cannot_delete(
+    method: str,
+) -> None:
+    # curl, a script or a stray program sends no Origin. A browser always sends one on these
+    # methods, so refusing is free for the app and shuts the door on everything else.
+    reached, sent = _http_with(method, LOOPBACK_CLIENT, GOOD_HOST)
+    assert not reached
+    assert "no authentication" in _refusal_body(sent)["detail"]
+
+
+@pytest.mark.parametrize("method", CHANGING)
+@pytest.mark.parametrize("origin", [b"https://evil.example", b"null", b"http://127.0.0.1:5173"])
+def test_USR05_a_changing_request_from_another_origin_is_refused(
+    method: str, origin: bytes
+) -> None:
+    reached, _ = _http_with(method, LOOPBACK_CLIENT, [*GOOD_HOST, (b"origin", origin)])
+    assert not reached
+
+
+@pytest.mark.parametrize("method", CHANGING)
+def test_USR05_a_changing_request_with_two_origins_is_refused(method: str) -> None:
+    headers = [*GOOD_HOST, (b"origin", ORIGIN.encode()), (b"origin", ORIGIN.encode())]
+    reached, _ = _http_with(method, LOOPBACK_CLIENT, headers)
+    assert not reached
+
+
+@pytest.mark.parametrize("method", CHANGING)
+def test_USR05_a_cross_site_or_remote_changing_request_is_refused_even_with_the_origin(
+    method: str,
+) -> None:
+    origin = (b"origin", ORIGIN.encode())
+    cross_site = [*GOOD_HOST, origin, (b"sec-fetch-site", b"cross-site")]
+    assert not _http_with(method, LOOPBACK_CLIENT, cross_site)[0]
+    assert not _http_with(method, ("203.0.113.5", 1), [*GOOD_HOST, origin])[0]
+    assert not _http_with(method, LOOPBACK_CLIENT, [(b"host", b"evil.example"), origin])[0]
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD", "OPTIONS"])
+def test_USR05_a_reading_request_still_needs_no_origin(method: str) -> None:
+    reached, _ = _http_with(method, LOOPBACK_CLIENT, GOOD_HOST)
+    assert reached
+
+
+def test_USR05_the_guard_logs_origin_required_without_the_value(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="app.loopback_guard"):
+        _http_with("DELETE", LOOPBACK_CLIENT, GOOD_HOST)
+    assert "origin_required" in caplog.text
+
+
+def test_USR05_a_cors_preflight_for_patch_and_delete_is_answered_for_the_app_origin_only() -> None:
+    allowed = {"Origin": ORIGIN, "Access-Control-Request-Method": "PATCH"}
+    app = create_app(make_settings())
+    answer = loopback_client(app).options("/api/initiatives/ini-00000001", headers=allowed)
+    assert answer.status_code == 200
+    assert answer.headers["access-control-allow-origin"] == ORIGIN
+    assert {"PATCH", "DELETE", "GET"} <= set(
+        answer.headers["access-control-allow-methods"].split(", ")
+    )
+    foreign = {"Origin": "https://evil.example", "Access-Control-Request-Method": "DELETE"}
+    refused = loopback_client(app).options("/api/initiatives/ini-00000001", headers=foreign)
+    assert refused.status_code == 403
+    assert "access-control-allow-origin" not in refused.headers

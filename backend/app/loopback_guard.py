@@ -1,7 +1,7 @@
 """Refuse any request that does not come from this computer (spec 08 USR-05; spec 01 FND-14).
 
 The app has no authentication, so it must only ever answer this computer. This is a pure ASGI
-middleware that checks four things on every HTTP and websocket request:
+middleware that checks five things on every HTTP and websocket request:
 
 1. The client address is a loopback IP address (127.0.0.0/8, ::1, or an IPv4-mapped loopback).
    A missing or unreadable address is refused: the guard fails closed.
@@ -16,6 +16,10 @@ middleware that checks four things on every HTTP and websocket request:
    alone does not stop those. Every GET route must therefore stay free of side effects, and a test
    pins the list of GET routes so that adding one is a decision. The Vite dev proxy makes the
    browser's calls same-origin, so it is not affected.
+5. A request whose method changes something (anything but GET, HEAD or OPTIONS) must carry exactly
+   one Origin header equal to the configured one. A browser always sends Origin on such a request,
+   so only the app's own page, or a program that deliberately sets it, can make one. A tool such as
+   curl that sends a PATCH or a DELETE with no Origin is refused (M2 change request, gap 13).
 
 Open the app at http://localhost:5173, the configured origin. http://127.0.0.1:5173 loads, and its
 GET calls work, but a later POST would carry that other origin and be refused.
@@ -45,6 +49,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 logger = logging.getLogger(__name__)
 
 ALLOWED_HOSTNAMES: Final = frozenset({"127.0.0.1", "localhost"})
+SAFE_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS"})
 WEBSOCKET_POLICY_VIOLATION: Final = 1008
 MAX_LOGGED_ADDRESS_CHARS: Final = 64
 
@@ -89,6 +94,15 @@ def _is_allowed_origin(scope: Scope, allowed_origin: str) -> bool:
     return len(values) == 1 and values[0].decode("latin-1") == allowed_origin
 
 
+def _changes_something_without_an_origin(scope: Scope) -> bool:
+    """True for a request that may change data and does not say where it came from. If an Origin
+    is present, _is_allowed_origin has already checked there is one and that it is the app's."""
+    if scope["type"] != "http":
+        return False
+    method = str(scope.get("method", "")).upper()
+    return method not in SAFE_METHODS and not _header_values(scope, b"origin")
+
+
 def _is_cross_site_fetch(scope: Scope) -> bool:
     return any(
         value.strip().lower() == b"cross-site" for value in _header_values(scope, b"sec-fetch-site")
@@ -103,6 +117,8 @@ def _refusal_reason(scope: Scope, allowed_origin: str) -> str | None:
         return "host_header"
     if not _is_allowed_origin(scope, allowed_origin):
         return "origin_header"
+    if _changes_something_without_an_origin(scope):
+        return "origin_required"
     if _is_cross_site_fetch(scope):
         return "fetch_site"
     return None
