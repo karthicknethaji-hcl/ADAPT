@@ -31,8 +31,9 @@
 #                      a decision [P] by Claude Code on Nethaji's instruction to use best judgement
 #                      while he was away, on the record that CLAUDE.md (Stack) names PyMuPDF and spec
 #                      00 v0.5 decision 11 says "PyMuPDF is accepted for the demo". It is used
-#                      unmodified, locally and not distributed; its licence terms still need external
-#                      verification before anything is shared outside HCLTech (spec 00 risk 9).
+#                      unmodified, locally and not distributed. Licence: Nethaji states on 21 Nov 2026
+#                      that the licence is held (reference not seen by Claude Code); the licence risk
+#                      (spec 00 risk 9, D5) is closed as "stated by Nethaji". Do not swap libraries.
 #                      2.1 was released on 2 Nov 2026 (19 days old on 21 Nov 2026); the licence was
 #                      read from PyPI. No pip-audit ran. Reversible: remove this line and
 #                      backend/discover/pdf_pages.py
