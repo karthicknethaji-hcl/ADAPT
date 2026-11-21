@@ -40,7 +40,7 @@ Notes:
 |---|---|---|
 | 00 | `00_Blueprint_Studio_Solution_Document_v0.5.md` | Problem, scope, decisions, architecture, demo plan |
 | 01 | `01_Foundation_Spec.md` | Shell, tokens, component inventory, unit model, states |
-| 02 | `02_AI_Service_Spec.md` | Gateway, 17 prompts, verifiers, runs, failure handling |
+| 02 | `02_AI_Service_Spec.md` | Gateway, 19 prompts, verifiers, runs, failure handling |
 | 03 | `03_Home_Spec.md` | Home and initiatives |
 | 04 | `04_Frame_Spec.md` | Capability map: generate, import, baseline |
 | 05 | `05_Discover_Spec.md` | Evidence, process map, Roles and RACI, coverage, gaps, options |

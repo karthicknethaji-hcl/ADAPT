@@ -74,11 +74,11 @@ Counts are computed from the file on 20 Nov 2026 [F: computed].
 | Questions (05) | `reg.questions`, `cm.oq`, `rm.rq` | Q 24, OQ 21, RQ 10 | One clarification entity with `namespace` Q, OQ or RQ; original IDs kept as aliases [F: seed D7] |
 | BASF answers | `cm.ans`, `cm.unm` | 17 mapped, 10 unmapped | Attached to the questions they address |
 | Not-supplied documents | `cm.rns` | 22 | Open items of type Not Supplied |
-| Map vs Evidence | `cm.items`, `cm.links` | 119 items; 117 linked [F] | Coverage status computed by the product (spec 05 5.2), not copied |
+| Map vs Evidence | `cm.units` placements (`l3`, `l4`); `cm.items` and `cm.links` as a cross-check | 336 units | Coverage status computed from the unit placements (spec 05 5.2), not copied; the recorded items and links are used only to check the result |
 | Roles (05) | `rm.roles` | 24: 13 Core, 11 Supporting | Tier as recorded |
 | Responsibilities, duties, authority | `rm.resp`, `duties`, `auth` | 63; 56; 20 | Under the role they belong to |
 | RACI rows and cells (05) | `rm.rows` | 111 rows (CW 36, HW 38, CS 37); 234 cells: 200 Stated, 34 Inferred; R 142, A 58, C 3, I 31 | One row per entry with its permit type as a plain column (no switcher) |
-| Rules (05) | `rm.rules` | 23: 8 segregation of duties, 3 precondition, 3 delegation, 4 qualification restriction, 5 legal or audit reference | Legal or audit rules carry "Verify Externally" [F] |
+| Rules (05) | `rm.rules` | 23: 8 segregation of duties, 3 precondition, 3 delegation, 4 qualification restriction, 5 legal or audit reference | Loaded as recorded. These are only the rules about roles. The product's rules register is wide (DIS-27) and no recorded wide register exists for BASF, so the rest comes from a live run. Legal or audit rules carry "Verify Externally" [F] |
 | Role conflicts | `rm.anom` | 15 (A-01 to A-15) | With the proposed interpretation as recorded |
 | Role questions | `rm.rq`, `rm.qx` | 10 role questions; 16 process-map questions that touch roles | Linked as recorded |
 | Other permit types | `rm.other` | 6 | Shown as "not enough information" |
