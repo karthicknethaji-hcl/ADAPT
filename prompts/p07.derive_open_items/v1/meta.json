@@ -1,0 +1,43 @@
+{
+  "id": "p07.derive_open_items",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "generate",
+  "pipeline": "P-07",
+  "pattern": "Augmented LLM workflow",
+  "model_task": "ANTHROPIC_MODEL_GENERATE",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "units_json",
+    "existing_items_json"
+  ],
+  "derived_by_code": [
+    "Not Read",
+    "Not Evidenced",
+    "Role Gap",
+    "Role Conflict",
+    "Outside the Map"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "two_distinct_units",
+    "not_supplied_is_not_a_source",
+    "name_appears_in_cited_unit",
+    "precedence_matches_table"
+  ],
+  "golden_reference": "The approved BASF difference and not-supplied lists (read from engagements\\ at test time). Severity in the BASF run was a human assessment, so a proposal is compared, not scored.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

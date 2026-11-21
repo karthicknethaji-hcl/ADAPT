@@ -1,0 +1,45 @@
+{
+  "note": "Input is the units from the synthetic sources (S1 and S2 only; S3 is Target).",
+  "cases": [
+    {
+      "id": "p03s-c01-loan",
+      "expect": {
+        "stages_follow_the_numbered_headings_Request_Approval_Issue_Return": true,
+        "names_origin": "source wording, Stated (the headings are numbered in S1)",
+        "lanes_include": [
+          "borrower",
+          "store keeper",
+          "department head",
+          "finance partner"
+        ],
+        "lanes_exclude_roles_named_only_in_S3": true,
+        "no_stage_for_S3_manager_approval": true
+      }
+    },
+    {
+      "id": "p03s-c02-no-headings",
+      "input": "units from a source with no headings or numbering",
+      "expect": {
+        "labels_are_HCLTech_label": true,
+        "basis_Inferred": true,
+        "each_stage_cites_units": true
+      }
+    },
+    {
+      "id": "p03s-c03-dispute",
+      "input": "two units that give different orders for the same two activities",
+      "expect": {
+        "disputes_contains_both_units": true,
+        "stage_order_neutral": true
+      }
+    },
+    {
+      "id": "p03s-c04-no-fixed-number",
+      "input": "a small and a large unit set",
+      "expect": {
+        "stage_count_differs_with_the_material": true,
+        "no_padding": true
+      }
+    }
+  ]
+}

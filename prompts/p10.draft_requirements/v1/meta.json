@@ -1,0 +1,42 @@
+{
+  "id": "p10.draft_requirements",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "generate",
+  "pipeline": "P-10",
+  "pattern": "Gen AI with word-trace verifier",
+  "model_task": "ANTHROPIC_MODEL_GENERATE",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "rules_json",
+    "units_json"
+  ],
+  "derived_by_code": [
+    "Today column (the rule's exact statement)",
+    "Must-Have carried from the rule",
+    "counts",
+    "requirement ids"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "rules_accounted",
+    "statement_words_trace_to_rules",
+    "scope_scan",
+    "no_silent_merge"
+  ],
+  "golden_reference": "none recorded for BASF (the requirements register was not delivered in the reference run); hand-made expected results for synthetic cases",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

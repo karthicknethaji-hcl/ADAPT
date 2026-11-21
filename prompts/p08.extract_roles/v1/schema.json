@@ -1,0 +1,214 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p08.extract_roles output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "roles",
+    "signature_lines",
+    "possible_duplicates",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "temp_id",
+          "name",
+          "aliases",
+          "tier",
+          "tier_unit_ids",
+          "variants",
+          "qualification_unit_ids",
+          "authority_unit_ids",
+          "responsibilities",
+          "absent_items",
+          "question_hint"
+        ],
+        "properties": {
+          "temp_id": {
+            "type": "string",
+            "pattern": "^r-[0-9]+$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "unit_id"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "unit_id": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "core",
+              "supporting"
+            ]
+          },
+          "tier_unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qualification_unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "authority_unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "responsibilities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "heading",
+                "unit_id"
+              ],
+              "properties": {
+                "heading": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit_id": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "absent_items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "question_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "signature_lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit_id",
+          "role_name",
+          "basis",
+          "note"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          },
+          "role_name": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "Stated",
+              "Inferred"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "possible_duplicates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role_a",
+          "role_b",
+          "reason"
+        ],
+        "properties": {
+          "role_a": {
+            "type": "string"
+          },
+          "role_b": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

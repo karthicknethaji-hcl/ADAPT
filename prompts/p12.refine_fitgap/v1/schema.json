@@ -1,0 +1,194 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p12.refine_fitgap output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "message",
+    "needs_clarification",
+    "proposals",
+    "flags"
+  ],
+  "properties": {
+    "message": {
+      "type": "string"
+    },
+    "needs_clarification": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "line_id",
+          "req_id",
+          "new_disposition",
+          "new_gap_type",
+          "evidence_unit_ids",
+          "trigger_words",
+          "recheck_hint",
+          "new_statement",
+          "must_have",
+          "question",
+          "comment",
+          "reason"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "change_disposition",
+              "change_gap_type",
+              "request_recheck",
+              "reword_requirement",
+              "set_must_have",
+              "add_question",
+              "add_comment"
+            ]
+          },
+          "line_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "req_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_disposition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Standard Fit",
+              "Configurable",
+              "Local Process Change",
+              "Unsupported",
+              "Not Evidenced",
+              null
+            ]
+          },
+          "new_gap_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Process",
+              "Compliance or Control",
+              "Feature",
+              "Migration Blocker",
+              "None",
+              null
+            ]
+          },
+          "evidence_unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "trigger_words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recheck_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_statement": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "must_have": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "criteria",
+              "trigger_words"
+            ],
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "Yes",
+                  "Unsure",
+                  "No"
+                ]
+              },
+              "criteria": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "trigger_words": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

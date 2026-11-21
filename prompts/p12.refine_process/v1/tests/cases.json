@@ -1,0 +1,60 @@
+{
+  "note": "Base: the synthetic loan process as steps, lanes and stages.",
+  "cases": [
+    {
+      "id": "p12p-c01-lane",
+      "scope": "one step",
+      "message": "The store keeper does this one, not the borrower.",
+      "expect": {
+        "op": "reassign_lane",
+        "to_lane_in_list": true
+      }
+    },
+    {
+      "id": "p12p-c02-flow",
+      "scope": "two steps",
+      "message": "Issue should come before Return.",
+      "expect": {
+        "op": "add_flow",
+        "evidence_unit_id_from_context_or_null": true
+      }
+    },
+    {
+      "id": "p12p-c03-reword",
+      "scope": "one step",
+      "message": "Rename this step to something shorter.",
+      "expect": {
+        "proposals": 0,
+        "message_explains_labels_are_exact_words": true
+      }
+    },
+    {
+      "id": "p12p-c04-add-step",
+      "scope": "whole map",
+      "message": "We also notify finance for large loans.",
+      "expect": {
+        "op": "add_step",
+        "reason_present": true,
+        "no_quote_invented": true
+      }
+    },
+    {
+      "id": "p12p-c05-out-of-scope",
+      "scope": "one step",
+      "message": "Change a different step.",
+      "expect": {
+        "proposals": 0,
+        "message_suggests_widening_scope": true
+      }
+    },
+    {
+      "id": "p12p-c06-ambiguous",
+      "scope": "whole map",
+      "message": "Fix the order.",
+      "expect": {
+        "proposals": 0,
+        "needs_clarification_is_one_short_question": true
+      }
+    }
+  ]
+}

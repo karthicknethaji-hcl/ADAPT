@@ -1,0 +1,39 @@
+{
+  "id": "p12.refine_questions",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "chat",
+  "pipeline": "P-12",
+  "pattern": "Augmented LLM workflow (scoped retrieval, schema-bound proposal, verifier, human Apply)",
+  "model_task": "ANTHROPIC_MODEL_CHAT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "scope_label",
+    "scope_ids",
+    "context_json",
+    "recent_messages",
+    "user_message"
+  ],
+  "context_built_by": "the system from stored data, never by the model (spec 02, AIS-18)",
+  "verifiers": [
+    "schema_valid",
+    "targets_within_scope",
+    "id_resolves",
+    "unit_ids_exist",
+    "duplicate_check",
+    "forbidden_terms_absent"
+  ],
+  "golden_reference": "none; hand-made expected results for synthetic cases",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

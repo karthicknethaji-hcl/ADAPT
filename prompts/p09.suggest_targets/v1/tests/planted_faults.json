@@ -1,0 +1,39 @@
+{
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "commonly_considered_for contains an id not in the capability list",
+      "expect_fail": "id_resolves"
+    },
+    {
+      "id": "f02",
+      "mutation": "driven_by contains a key not in the findings",
+      "expect_fail": "driven_by_keys_exist"
+    },
+    {
+      "id": "f03",
+      "mutation": "a product with name_certainty Unsure but vendor set",
+      "expect_fail": "unsure_products_are_category_only"
+    },
+    {
+      "id": "f04",
+      "mutation": "vendor set and product null",
+      "expect_fail": "vendor_and_product_together"
+    },
+    {
+      "id": "f05",
+      "mutation": "fit_line contains a currency symbol, 'price', 'rated', 'meets' or 'best'",
+      "expect_fail": "forbidden_terms_absent"
+    },
+    {
+      "id": "f06",
+      "mutation": "products in a category not in alphabetical order by vendor then product",
+      "expect_fail": "product_order_is_alphabetical"
+    },
+    {
+      "id": "f07",
+      "mutation": "basis set to anything other than General knowledge",
+      "expect_fail": "schema_valid"
+    }
+  ]
+}

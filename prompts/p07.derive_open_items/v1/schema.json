@@ -1,0 +1,148 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p07.derive_open_items output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "not_supplied",
+    "differences",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "not_supplied": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name_as_referred",
+          "unit_ids",
+          "disposition_proposal",
+          "why",
+          "existing_item_id"
+        ],
+        "properties": {
+          "name_as_referred": {
+            "type": "string"
+          },
+          "unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "disposition_proposal": {
+            "type": "string",
+            "enum": [
+              "Needed",
+              "Decide"
+            ]
+          },
+          "why": {
+            "type": "string"
+          },
+          "existing_item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "topic",
+          "unit_a",
+          "unit_b",
+          "what_differs",
+          "current_per_precedence",
+          "precedence_note",
+          "severity_proposal",
+          "severity_criteria",
+          "interpretation",
+          "existing_item_id"
+        ],
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "unit_a": {
+            "type": "string"
+          },
+          "unit_b": {
+            "type": "string"
+          },
+          "what_differs": {
+            "type": "string"
+          },
+          "current_per_precedence": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b",
+              "none"
+            ]
+          },
+          "precedence_note": {
+            "type": "string"
+          },
+          "severity_proposal": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ]
+          },
+          "severity_criteria": {
+            "type": "string"
+          },
+          "interpretation": {
+            "type": "string"
+          },
+          "existing_item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

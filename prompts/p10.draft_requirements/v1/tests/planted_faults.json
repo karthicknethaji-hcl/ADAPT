@@ -1,0 +1,34 @@
+{
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "add a number that is not in the rule",
+      "expect_fail": "statement_words_trace_to_rules"
+    },
+    {
+      "id": "f02",
+      "mutation": "add a role name not in the rule",
+      "expect_fail": "statement_words_trace_to_rules"
+    },
+    {
+      "id": "f03",
+      "mutation": "leave a rule out of requirements and excluded",
+      "expect_fail": "rules_accounted"
+    },
+    {
+      "id": "f04",
+      "mutation": "merge two rules from different sources that differ",
+      "expect_fail": "no_silent_merge (flag for review)"
+    },
+    {
+      "id": "f05",
+      "mutation": "use a tool word from the scope scan list",
+      "expect_fail": "scope_scan"
+    },
+    {
+      "id": "f06",
+      "mutation": "requirement with no rule_ids",
+      "expect_fail": "schema_valid"
+    }
+  ]
+}

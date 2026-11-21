@@ -1,0 +1,61 @@
+{
+  "note": "Base: the synthetic rows, roles and rules.",
+  "cases": [
+    {
+      "id": "p12r-c01-letter-with-evidence",
+      "message": "The finance partner is also accountable for the approval.",
+      "expect": {
+        "op": "set_letter",
+        "evidence_unit_id_from_context_or_labelled_added_by_you": true
+      }
+    },
+    {
+      "id": "p12r-c02-c-without-verb",
+      "message": "Add the store keeper as consulted on the request.",
+      "expect": {
+        "verb_required_or_explains_why_not": true
+      }
+    },
+    {
+      "id": "p12r-c03-must-have",
+      "message": "Make the return deadline rule a Must-Have.",
+      "expect": {
+        "op": "set_must_have",
+        "criteria_and_trigger_words_from_the_unit_or_declined_with_reason": true
+      }
+    },
+    {
+      "id": "p12r-c04-reword-rule",
+      "message": "Reword rule BR-2.",
+      "expect": {
+        "proposals": 0,
+        "message_explains_statements_are_exact_words": true
+      }
+    },
+    {
+      "id": "p12r-c05-score",
+      "message": "Score each role by importance.",
+      "expect": {
+        "proposals": 0,
+        "message_says_why": true
+      }
+    },
+    {
+      "id": "p12r-c06-out-of-scope",
+      "message": "Change a row outside the scope.",
+      "expect": {
+        "proposals": 0,
+        "message_suggests_widening_scope": true
+      }
+    },
+    {
+      "id": "p12r-c07-add-role",
+      "message": "We also have an auditor.",
+      "expect": {
+        "op": "add_role",
+        "reason_present": true,
+        "labelled_not_stated_in_source": true
+      }
+    }
+  ]
+}

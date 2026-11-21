@@ -1,0 +1,39 @@
+{
+  "id": "p06.map_units_to_capabilities",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "extract",
+  "pipeline": "P-06",
+  "pattern": "Augmented LLM workflow",
+  "model_task": "ANTHROPIC_MODEL_EXTRACT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "capability_nodes_json",
+    "units_json"
+  ],
+  "derived_by_code": [
+    "step to capability link",
+    "coverage status per capability",
+    "Outside the Map items",
+    "roll-ups"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "one_parent",
+    "id_resolves",
+    "units_accounted"
+  ],
+  "golden_reference": "The BASF L3 and L4 placements of the approved units (read from engagements\\ at test time). Report the overlap honestly.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

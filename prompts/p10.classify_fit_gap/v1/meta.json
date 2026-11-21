@@ -1,0 +1,57 @@
+{
+  "id": "p10.classify_fit_gap",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "extract",
+  "pipeline": "P-10",
+  "pattern": "Augmented LLM workflow with tagged judgement",
+  "model_task": "ANTHROPIC_MODEL_EXTRACT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "requirements_json",
+    "target_units_json",
+    "search_coverage"
+  ],
+  "search_design": "Decided: the model is given every target unit (in batches when large). If the target set is too large to do that, search_coverage is 'partial' and the screen shows Partial search. No retrieval by code, no agentic search in v1.",
+  "derived_by_code": [
+    "counts by disposition (Not Evidenced reported separately)",
+    "the clarification-log entry for Not Evidenced",
+    "a sample of classifications for a person to review",
+    "the gate check on Must-Have requirements"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "every_requirement_has_an_item",
+    "one_item_per_requirement",
+    "units_are_target_only",
+    "trigger_words_in_unit",
+    "unsupported_has_explicit_quote",
+    "unsupported_trigger_is_negative",
+    "not_evidenced_cites_nothing",
+    "not_evidenced_has_question",
+    "gap_type_matches_disposition",
+    "search_partial_follows_coverage"
+  ],
+  "left_out_of_v1": [
+    "retain, standardise or retire",
+    "origin classes",
+    "effect on safety, compliance and operations",
+    "change management"
+  ],
+  "open_question": "Migration Blocker is in the enum because the BASF rules list it, but the approved prototype lacks it. Spec 06 keeps this as an open decision.",
+  "golden_reference": "No BASF fit-gap exists to compare against. The seed asks for a sampled reviewer agreement check; the product records agreement only when a reviewer has actually reviewed a sample.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "cite a unit id that does not exist",
+      "expect_fail": "id_resolves"
+    },
+    {
+      "id": "f02",
+      "mutation": "set unit_a equal to unit_b",
+      "expect_fail": "two_distinct_units"
+    },
+    {
+      "id": "f03",
+      "mutation": "name a not-supplied document that is in the sources table",
+      "expect_fail": "not_supplied_is_not_a_source"
+    },
+    {
+      "id": "f04",
+      "mutation": "name a not-supplied document whose name appears in no cited unit quote",
+      "expect_fail": "name_appears_in_cited_unit"
+    },
+    {
+      "id": "f05",
+      "mutation": "set current_per_precedence to a when the sources table sets no rank",
+      "expect_fail": "precedence_matches_table"
+    }
+  ]
+}

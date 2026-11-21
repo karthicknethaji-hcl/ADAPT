@@ -1,0 +1,168 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p12.refine_questions output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "message",
+    "needs_clarification",
+    "proposals",
+    "flags"
+  ],
+  "properties": {
+    "message": {
+      "type": "string"
+    },
+    "needs_clarification": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "question_ids",
+          "new_text",
+          "new_questions",
+          "new_priority",
+          "new_batch_group",
+          "new_position",
+          "open_item_id",
+          "reason"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "reword",
+              "merge",
+              "split",
+              "reorder",
+              "change_priority",
+              "add_from_item",
+              "remove"
+            ]
+          },
+          "question_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "new_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_questions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "temp_id",
+                "question",
+                "why_it_matters",
+                "how_answer_helps",
+                "unit_ids",
+                "open_item_ids"
+              ],
+              "properties": {
+                "temp_id": {
+                  "type": "string",
+                  "pattern": "^new-[0-9]+$"
+                },
+                "question": {
+                  "type": "string"
+                },
+                "why_it_matters": {
+                  "type": "string"
+                },
+                "how_answer_helps": {
+                  "type": "string"
+                },
+                "unit_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "open_item_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "new_priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "High",
+              "Medium",
+              "Low",
+              null
+            ]
+          },
+          "new_batch_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "open_item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

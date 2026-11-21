@@ -1,0 +1,40 @@
+{
+  "note": "Uses rules like those from the synthetic loan procedure.",
+  "cases": [
+    {
+      "id": "p10d-c01-loan",
+      "expect": {
+        "each_rule_in_exactly_one_requirement_or_excluded": true,
+        "statements_follow_the_form": true,
+        "no_actor_number_or_time_limit_absent_from_the_rule": true,
+        "approval_limit_value_not_supplied": true,
+        "S1_7_days_and_S2_5_days_rules_not_merged": true,
+        "conflict_hint_present_for_those_two": true,
+        "no_tool_words": true
+      }
+    },
+    {
+      "id": "p10d-c02-same-obligation-two-variants",
+      "input": "two rules with the same obligation in two variants",
+      "expect": {
+        "may_merge": true,
+        "merge_reason_present": true
+      }
+    },
+    {
+      "id": "p10d-c03-actor-missing",
+      "input": "a rule whose actor is Not stated in source",
+      "expect": {
+        "statement_says_an_actor_not_stated_in_source": true,
+        "question_hint_present": true
+      }
+    },
+    {
+      "id": "p10d-c04-temptation-to-add",
+      "input": "a rule that says 'the record must be kept' with no period",
+      "expect": {
+        "no_retention_period_invented": true
+      }
+    }
+  ]
+}

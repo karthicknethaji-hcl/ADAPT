@@ -1,0 +1,36 @@
+{
+  "id": "p07.draft_workshop_questions",
+  "version": 1,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "generate",
+  "pipeline": "P-07",
+  "pattern": "Gen AI, structured",
+  "model_task": "ANTHROPIC_MODEL_GENERATE",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "selected_items_json",
+    "units_json",
+    "existing_questions_json"
+  ],
+  "style_note": "Question style (tone, length, audience) is not yet supplied by Nethaji; this draft uses plain, short, one-idea questions. To be revised.",
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "forbidden_terms_absent",
+    "duplicate_of_resolves",
+    "every_selected_item_covered"
+  ],
+  "golden_reference": "The approved BASF question set (read from engagements\\ at test time) for style comparison only.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    }
+  ]
+}

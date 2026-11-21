@@ -1,0 +1,34 @@
+{
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "cite a unit that does not mention the role name or have it as subject",
+      "expect_fail": "role_named_in_unit"
+    },
+    {
+      "id": "f02",
+      "mutation": "give a core role no tier_unit_ids",
+      "expect_fail": "schema_valid"
+    },
+    {
+      "id": "f03",
+      "mutation": "cite a unit id that does not exist",
+      "expect_fail": "id_resolves"
+    },
+    {
+      "id": "f04",
+      "mutation": "cite a unit from the Target source",
+      "expect_fail": "units_are_as_is_sources_only"
+    },
+    {
+      "id": "f05",
+      "mutation": "merge two role names into one without a unit saying they are the same",
+      "expect_fail": "no_silent_merge (flag for review)"
+    },
+    {
+      "id": "f06",
+      "mutation": "signature_line points to a unit that is not of kind field",
+      "expect_fail": "signature_unit_is_field"
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p12.refine_process output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "message",
+    "needs_clarification",
+    "proposals",
+    "flags"
+  ],
+  "properties": {
+    "message": {
+      "type": "string"
+    },
+    "needs_clarification": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "op",
+          "step_id",
+          "to_lane",
+          "to_stage",
+          "from_step_id",
+          "to_step_id",
+          "evidence_unit_id",
+          "new_step",
+          "comment",
+          "reason"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "reassign_lane",
+              "reassign_stage",
+              "add_flow",
+              "remove_flow",
+              "add_step",
+              "reject_step",
+              "add_comment"
+            ]
+          },
+          "step_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_lane": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_stage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_step_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_step_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence_unit_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_step": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "lane",
+              "stage"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "lane": {
+                "type": "string"
+              },
+              "stage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

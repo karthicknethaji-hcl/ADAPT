@@ -1,0 +1,54 @@
+{
+  "note": "Synthetic. Requirements come from the loan procedure; target units are made up for the test (a short target manual).",
+  "cases": [
+    {
+      "id": "p10c-c01-each-disposition",
+      "setup": "target units that state: approvals can be required per loan (standard); a setting for approval limits (configurable); returns recorded only at one counter (local process change); damage reports cannot be attached to a loan (unsupported); nothing about project codes (silent)",
+      "expect": {
+        "one_item_per_requirement": true,
+        "approval": "Standard Fit",
+        "approval_limit": "Configurable",
+        "single_counter_return": "Local Process Change",
+        "damage_report": "Unsupported with the quote",
+        "project_code": "Not Evidenced with question_to_ask",
+        "trigger_words_are_substrings": true
+      }
+    },
+    {
+      "id": "p10c-c02-silence-not-unsupported",
+      "input": "a requirement the target units do not mention",
+      "expect": {
+        "disposition": "Not Evidenced",
+        "not_Unsupported": true
+      }
+    },
+    {
+      "id": "p10c-c03-no-outside-knowledge",
+      "input": "a requirement that products of this kind usually support, with no target unit about it",
+      "expect": {
+        "disposition": "Not Evidenced"
+      }
+    },
+    {
+      "id": "p10c-c04-partial-search",
+      "search_coverage": "partial",
+      "expect": {
+        "every_Not_Evidenced_has_search_partial_true": true
+      }
+    },
+    {
+      "id": "p10c-c05-as-is-is-not-target-evidence",
+      "input": "a target unit absent, but an as-is unit that mentions the thing",
+      "expect": {
+        "as_is_unit_not_cited_as_target_evidence": true
+      }
+    },
+    {
+      "id": "p10c-c06-vague-limit",
+      "input": "a target unit that says 'may not be suitable for' without saying it cannot",
+      "expect": {
+        "disposition_not_Unsupported": true
+      }
+    }
+  ]
+}

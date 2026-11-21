@@ -1,0 +1,121 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p07.draft_workshop_questions output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "questions",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "open_item_ids",
+          "question",
+          "why_it_matters",
+          "how_answer_helps",
+          "unit_ids",
+          "proposed_interpretation",
+          "priority_proposal",
+          "blocking",
+          "batch_group",
+          "coverage",
+          "duplicate_of"
+        ],
+        "properties": {
+          "open_item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "why_it_matters": {
+            "type": "string"
+          },
+          "how_answer_helps": {
+            "type": "string"
+          },
+          "unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "proposed_interpretation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority_proposal": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ]
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "batch_group": {
+            "type": "string"
+          },
+          "coverage": {
+            "type": "string",
+            "enum": [
+              "new",
+              "partly",
+              "full"
+            ]
+          },
+          "duplicate_of": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

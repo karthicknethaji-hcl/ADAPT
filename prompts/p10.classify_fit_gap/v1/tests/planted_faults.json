@@ -1,0 +1,54 @@
+{
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "Unsupported with no target_unit_ids",
+      "expect_fail": "unsupported_has_explicit_quote"
+    },
+    {
+      "id": "f02",
+      "mutation": "Unsupported whose trigger words contain no word of limitation (cannot, not, no, unable, does not)",
+      "expect_fail": "unsupported_trigger_is_negative (flag for review)"
+    },
+    {
+      "id": "f03",
+      "mutation": "cite a unit from an As-Is source",
+      "expect_fail": "units_are_target_only"
+    },
+    {
+      "id": "f04",
+      "mutation": "trigger_words not found in the cited unit quote",
+      "expect_fail": "trigger_words_in_unit"
+    },
+    {
+      "id": "f05",
+      "mutation": "Not Evidenced with target_unit_ids",
+      "expect_fail": "not_evidenced_cites_nothing"
+    },
+    {
+      "id": "f06",
+      "mutation": "Not Evidenced with no question_to_ask",
+      "expect_fail": "not_evidenced_has_question"
+    },
+    {
+      "id": "f07",
+      "mutation": "leave a requirement without an item",
+      "expect_fail": "every_requirement_has_an_item"
+    },
+    {
+      "id": "f08",
+      "mutation": "two items for one requirement",
+      "expect_fail": "one_item_per_requirement"
+    },
+    {
+      "id": "f09",
+      "mutation": "Standard Fit with gap_type Feature",
+      "expect_fail": "gap_type_matches_disposition"
+    },
+    {
+      "id": "f10",
+      "mutation": "search_partial false on Not Evidenced while coverage is partial",
+      "expect_fail": "search_partial_follows_coverage"
+    }
+  ]
+}

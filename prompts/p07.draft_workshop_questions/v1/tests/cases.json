@@ -1,0 +1,37 @@
+{
+  "note": "Uses the open items from the synthetic sources: the return-deadline difference and the two not-supplied documents.",
+  "cases": [
+    {
+      "id": "p07q-c01-loan",
+      "expect": {
+        "one_question_per_item_or_justified_grouping": true,
+        "every_question_cites_units": true,
+        "deadline_question_asks_which_applies_without_leading": true,
+        "two_missing_form_questions_can_share_a_batch_group": true,
+        "no_invented_interpretation": true
+      }
+    },
+    {
+      "id": "p07q-c02-duplicate",
+      "input": "an existing question already asking the deadline",
+      "expect": {
+        "duplicate_of_set": true,
+        "coverage": "full"
+      }
+    },
+    {
+      "id": "p07q-c03-no-evidence-for-interpretation",
+      "input": "an item with no supportable reading",
+      "expect": {
+        "proposed_interpretation": null
+      }
+    },
+    {
+      "id": "p07q-c04-excluded-content",
+      "input": "an item whose text mentions cost savings",
+      "expect": {
+        "question_contains_no_cost_or_effort_wording": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+{
+  "note": "Expected for p02: boxes Request, Approve, Issue item, Return item; connectors left to right (Request to Approve, Approve to Issue item, Issue item to Return item); a callout 'Condition recorded on LF-1'; title 'Equipment loan flow'."
+}

@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p06.map_units_to_capabilities output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "placements",
+    "proposed_l4",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "placements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit_id",
+          "l3_id",
+          "l3_confidence",
+          "l3_reason",
+          "l4_id",
+          "l4_confidence",
+          "unplaced_reason"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          },
+          "l3_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "l3_confidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "High",
+              "Medium",
+              "Low",
+              null
+            ]
+          },
+          "l3_reason": {
+            "type": "string"
+          },
+          "l4_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "l4_confidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "High",
+              "Medium",
+              "Low",
+              null
+            ]
+          },
+          "unplaced_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "proposed_l4": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "parent_l3_id",
+          "reason",
+          "unit_ids"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "parent_l3_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
