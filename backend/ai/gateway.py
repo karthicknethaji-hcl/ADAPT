@@ -1,6 +1,6 @@
 """The Anthropic gateway: the only module in the project that imports the SDK (spec 02 AIS-01).
 
-What it guarantees (M0 scope; M3 adds task pipelines, verifiers, run records and the retry policy):
+What it guarantees:
 - The HTTP transport is built here from an allow-list, not from the shell. Its inputs are the fixed
   base URL and the optional ANTHROPIC_PROXY and ANTHROPIC_CA_BUNDLE settings. The transport and the
   client use trust_env=False, so HTTPS_PROXY, ALL_PROXY, SSL_CERT_FILE, netrc and the like are
@@ -16,10 +16,20 @@ What it guarantees (M0 scope; M3 adds task pipelines, verifiers, run records and
   its OpenTelemetry tracing is switched off (AIS-02, AIS-04).
 - Redirects are never followed, so a prompt cannot be re-sent to another host.
 - LIVE_AI_ENABLED must be true, or the gateway refuses before sending anything.
-- The call log is checked for writability BEFORE anything is sent (kind log_unwritable). Every call
-  that reaches the API then writes one line, success or failure (AIS-20), including a reply that is
-  not a usable message. If that write fails after a reply, the reply is still returned, with
+- The call log is checked for writability BEFORE anything is sent (kind log_unwritable). Every
+  attempt that reaches the API then writes one line, success or failure (AIS-20), including a reply
+  that is not a usable message. If that write fails after a reply, the reply is still returned, with
   log_status "failed"; it is never discarded. Errors raised before sending write no line.
+- The retry policy is this module's own (spec 02 AIS-03, section 4.6); the SDK's retrying is off.
+  A timeout, a lost connection, a server error (5xx, including overload) and a rate limit are
+  retried, up to ANTHROPIC_MAX_RETRIES more times. The wait is the server's Retry-After when it
+  sends one, else 2, 4, 8 seconds and so on, never more than ANTHROPIC_RETRY_WAIT_MAX_SECONDS. A
+  Retry-After longer than that stops the retrying instead of cutting the wait short. Nothing else
+  is retried: a refusal, a reply cut at max_tokens, a bad request, a rejected key, a wrong model.
+  The wait can be ended by the caller (a Cancel), and it makes no call while it waits.
+- A reply can be asked for in a JSON schema (structured output). The API accepts only part of JSON
+  Schema, so the schema sent is a reduced copy (reduce_schema); the full schema is checked on the
+  reply by the verifier library (AIS-07), not here. An image is sent as base64 before the text.
 - Anything that goes wrong after a request is sent becomes a GatewayError, so no other module sees
   SDK types or raw exceptions. The message names what failed and whether a retry makes sense
   (spec 02 section 4.6).
@@ -32,8 +42,10 @@ What it guarantees (M0 scope; M3 adds task pipelines, verifiers, run records and
 
 import base64
 import contextlib
+import hashlib
 import json
 import logging
+import math
 import os
 import re
 import socket
@@ -41,13 +53,14 @@ import ssl
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Final, Literal
 from urllib.parse import unquote, urlsplit
 
 import anthropic
 import httpx2
+from anthropic.types import ImageBlockParam, OutputConfigParam, TextBlockParam
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 from ai.call_log import (
@@ -68,6 +81,11 @@ logger = logging.getLogger(__name__)
 ANTHROPIC_API_BASE_URL: Final = "https://api.anthropic.com"
 MAX_DETAIL_CHARS: Final = 300
 CONNECT_TIMEOUT_SECONDS: Final = 10.0  # the SDK's own default is 5; the read timeout is per task
+RETRY_BASE_SECONDS: Final = 2.0  # the first wait; each later wait doubles
+WAIT_SLICE_SECONDS: Final = 0.25  # a wait is made in slices this long, so Cancel is heard
+# The API takes an image of up to 10 MB as base64, which is about 7.5 MB of file. Refused earlier.
+MAX_IMAGE_BYTES: Final = 7_000_000
+MAX_IMAGES: Final = 20
 # A model name or request id is kept only if it looks like one. Anything else is "Not recorded".
 _PLAIN_IDENTIFIER: Final = re.compile(r"[A-Za-z0-9._:/@-]{1,200}")
 
@@ -85,6 +103,7 @@ ErrorKind = Literal[
     "server",  # HTTP 5xx, including 529 overloaded
     "connection",  # no response: network, proxy or TLS failure
     "timeout",  # no response within the configured time
+    "cancelled",  # the caller cancelled while the gateway waited to retry; no call was made
     "refusal",  # the model declined (stop_reason refusal)
     "truncated",  # the reply stopped at max_tokens
     "unexpected",  # anything else, including a reply that is not a usable message
@@ -146,6 +165,15 @@ def _format_host_port(host: str, port: int | None) -> str:
     return f"{shown}:{port}" if port else shown
 
 
+class ImageInput(BaseModel):
+    """One image sent with a prompt, for example a page that has no text layer (AIS-16)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    media_type: Literal["image/jpeg", "image/png", "image/gif", "image/webp"]
+    data: bytes = Field(min_length=1, max_length=MAX_IMAGE_BYTES)
+
+
 class GatewayRequest(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -158,6 +186,9 @@ class GatewayRequest(BaseModel):
     user_text: str
     max_tokens: int = Field(gt=0)
     effort: Effort | None = None
+    #: The prompt's full output schema. The reply is asked for in a reduced copy of it.
+    output_schema: dict[str, JsonValue] | None = None
+    images: tuple[ImageInput, ...] = Field(default=(), max_length=MAX_IMAGES)
 
     @field_validator("stage", "unit", "prompt_id", "system", "user_text")
     @classmethod
@@ -181,6 +212,8 @@ class GatewayResult(BaseModel):
     output_tokens: int
     request_id: str
     latency_ms: int
+    #: How many calls were made, the first included.
+    attempts: int
     # "failed" means the reply is real and returned, but its call-log line could not be written.
     log_status: Literal["written", "failed"]
 
@@ -221,6 +254,8 @@ class GatewayError(Exception):
         status_code: int | None = None,
         request_id: str | None = None,
         log_status: LogStatus = "not_attempted",
+        retry_after: float | None = None,
+        attempts: int = 0,
     ) -> None:
         super().__init__(message)
         self.kind: ErrorKind = kind
@@ -229,6 +264,10 @@ class GatewayError(Exception):
         self.status_code = status_code
         self.request_id = request_id
         self.log_status: LogStatus = log_status
+        #: Seconds the server asked us to wait (Retry-After), when it said.
+        self.retry_after = retry_after
+        #: How many calls were made before this error was raised (0 when nothing was sent).
+        self.attempts = attempts
 
 
 class _Reply(BaseModel):
@@ -243,6 +282,96 @@ class _Reply(BaseModel):
     request_id: str
 
 
+def _content(request: GatewayRequest) -> str | list[ImageBlockParam | TextBlockParam]:
+    """The user message: the text alone, or the images first and then the text."""
+    if not request.images:
+        return request.user_text
+    blocks: list[ImageBlockParam | TextBlockParam] = [
+        {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": image.media_type,
+                "data": base64.b64encode(image.data).decode("ascii"),
+            },
+        }
+        for image in request.images
+    ]
+    blocks.append({"type": "text", "text": request.user_text})
+    return blocks
+
+
+def _retry_after_seconds(exc: anthropic.APIStatusError) -> float | None:
+    """The Retry-After header as seconds, if it is a plain non-negative number. A date, a negative
+    number, infinity or text is ignored: the server controls this value."""
+    try:
+        raw = exc.response.headers.get("retry-after")
+        seconds = float(raw) if raw is not None else None
+    except AttributeError, TypeError, ValueError:
+        return None
+    if seconds is None or not math.isfinite(seconds) or seconds < 0:
+        return None
+    return seconds
+
+
+# What the API refuses in a schema (structured outputs). Removed from the copy that is sent; the
+# full schema still checks the reply (AIS-07), so nothing is relaxed in what the product accepts.
+_UNSUPPORTED_KEYWORDS: Final = frozenset(
+    {
+        "$schema",
+        "title",
+        "minLength",
+        "maxLength",
+        "minimum",
+        "maximum",
+        "multipleOf",
+        "maxItems",
+        "pattern",
+        "format",
+    }
+)
+_SCHEMA_MAPS: Final = ("properties", "$defs", "definitions")
+_SCHEMA_VALUES: Final = ("items", "additionalProperties", "anyOf", "allOf")
+
+
+def reduce_schema(schema: JsonValue) -> JsonValue:
+    """A copy of a prompt's output schema that the API accepts.
+
+    Removed: keywords the API refuses (_UNSUPPORTED_KEYWORDS), and a minItems above 1 (lowered to
+    1). A nullable type such as ["string", "null"] becomes an anyOf of the type and null. Everything
+    else is kept: types, enums, required, additionalProperties false. The reply is then checked
+    against the FULL schema by the verifier library, so this reduction never loosens what is
+    accepted."""
+    if isinstance(schema, list):
+        return [reduce_schema(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    reduced: dict[str, JsonValue] = {}
+    for key, value in schema.items():
+        if key in _UNSUPPORTED_KEYWORDS:
+            continue
+        if key in _SCHEMA_MAPS and isinstance(value, dict):
+            reduced[key] = {name: reduce_schema(sub) for name, sub in value.items()}
+        elif key in _SCHEMA_VALUES:
+            reduced[key] = reduce_schema(value)
+        elif key == "minItems" and isinstance(value, int) and value > 1:
+            reduced[key] = 1
+        else:
+            reduced[key] = value
+    kinds = reduced.get("type")
+    if isinstance(kinds, list) and "null" in kinds:
+        others = [kind for kind in kinds if kind != "null"]
+        branch: dict[str, JsonValue] = {
+            k: v for k, v in reduced.items() if k not in ("type", "enum")
+        }
+        branch["type"] = others[0] if len(others) == 1 else others
+        values = reduced.get("enum")
+        if isinstance(values, list):
+            branch["enum"] = [item for item in values if item is not None]
+        return {"anyOf": [branch, {"type": "null"}]}
+    return reduced
+
+
 class Gateway:
     def __init__(
         self,
@@ -250,8 +379,10 @@ class Gateway:
         *,
         call_log: CallLog | None = None,
         transport: httpx2.BaseTransport | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._settings = settings
+        self._sleep = sleep  # a test seam: no test waits for real
         self._call_log = call_log if call_log is not None else CallLog(settings.llm_call_log)
         self._transport = transport  # a test seam: a fake transport. The client settings stay ours
         self._client: anthropic.Anthropic | None = None
@@ -263,14 +394,48 @@ class Gateway:
     def call_log(self) -> CallLog:
         return self._call_log
 
-    def complete(self, request: GatewayRequest) -> GatewayResult:
-        """Send one prompt. Returns the reply, or raises GatewayError. Logs every call sent."""
+    def complete(
+        self,
+        request: GatewayRequest,
+        *,
+        run_id: str | None = None,
+        should_stop: Callable[[], bool] | None = None,
+    ) -> GatewayResult:
+        """Send one prompt, retrying as the policy says. Returns the reply, or raises GatewayError.
+
+        Every attempt that reaches the API writes a call-log line. `run_id` links the lines to a run
+        record. `should_stop` is asked between attempts and during a wait; when it says yes the
+        gateway stops with kind "cancelled" and makes no further call."""
         self._require_live()
         model = self._model_for(request.task_kind)
         client = self._get_client()
         unwritable = self._log_problem()
         if unwritable is not None:
             raise unwritable  # before anything is sent
+        attempt = 0
+        while True:
+            attempt += 1
+            outcome = self._attempt(client, request, model, attempt, run_id)
+            if isinstance(outcome, GatewayResult):
+                return outcome
+            outcome.attempts = attempt
+            wait = self._retry_wait(outcome, attempt)
+            if wait is None:
+                raise outcome  # raised here, outside every except block: see _attempt
+            stopped = self._wait(wait, should_stop)
+            if stopped is not None:
+                stopped.attempts = attempt
+                raise stopped
+
+    def _attempt(
+        self,
+        client: anthropic.Anthropic,
+        request: GatewayRequest,
+        model: str,
+        attempt: int,
+        run_id: str | None,
+    ) -> GatewayResult | GatewayError:
+        """One call, then one log line. Returns the result or the error; raises nothing."""
         started = time.monotonic()
         sent = self._send(client, request, model)
         latency_ms = int((time.monotonic() - started) * 1000)
@@ -286,14 +451,15 @@ class Gateway:
                 reply = read
                 failure = self._reply_problem(reply, request.max_tokens)
 
-        # Raise only here, outside every except block: an SDK exception holds the request headers,
-        # including the key, and must never end up as __context__ of what we raise.
-        log_status = self._record(request, model, reply, failure)
+        # An SDK exception holds the request headers, including the key, and must never end up as
+        # __context__ of what we raise: _send and _read have already turned it into a GatewayError,
+        # and the caller raises that outside every except block.
+        log_status = self._record(request, model, reply, failure, attempt, run_id)
         if failure is not None:
             failure.log_status = log_status
-            raise failure
+            return failure
         if reply is None:  # cannot happen: a missing reply always carries a failure
-            raise GatewayError("unexpected", "No reply was produced.", log_status=log_status)
+            return GatewayError("unexpected", "No reply was produced.", log_status=log_status)
         return GatewayResult(
             text=reply.text,
             stop_reason=str(reply.stop_reason),
@@ -302,8 +468,34 @@ class Gateway:
             output_tokens=reply.tokens.output_tokens,
             request_id=reply.request_id,
             latency_ms=latency_ms,
+            attempts=attempt,
             log_status=log_status,
         )
+
+    def _retry_wait(self, failure: GatewayError, attempt: int) -> float | None:
+        """Seconds to wait before the next attempt, or None if there is not to be one."""
+        if not failure.retryable or attempt > self._settings.anthropic_max_retries:
+            return None
+        limit = self._settings.anthropic_retry_wait_max_seconds
+        if failure.retry_after is not None:
+            # The server said how long. Waiting less would only be refused again, so a wait over
+            # the limit ends the retrying and the user retries when they choose.
+            return failure.retry_after if failure.retry_after <= limit else None
+        return min(RETRY_BASE_SECONDS * 2.0 ** (attempt - 1), limit)
+
+    def _wait(self, seconds: float, should_stop: Callable[[], bool] | None) -> GatewayError | None:
+        """Wait in short slices so a Cancel is heard. Returns an error if it was cancelled."""
+        remaining = seconds
+        while True:
+            if should_stop is not None and should_stop():
+                return GatewayError(
+                    "cancelled", "Stopped while waiting to retry. No further call was made."
+                )
+            if remaining <= 0:
+                return None
+            piece = min(remaining, WAIT_SLICE_SECONDS)
+            self._sleep(piece)
+            remaining -= piece
 
     def describe_models(self) -> list[ModelInfo]:
         """Look up each distinct configured model string. Uses no tokens; nothing is logged."""
@@ -395,15 +587,20 @@ class Gateway:
     def _send(
         self, client: anthropic.Anthropic, request: GatewayRequest, model: str
     ) -> anthropic.types.Message | GatewayError:
+        output_config: OutputConfigParam = {}
+        if request.effort is not None:
+            output_config["effort"] = request.effort
+        if request.output_schema is not None:
+            reduced = reduce_schema(request.output_schema)
+            assert isinstance(reduced, dict)
+            output_config["format"] = {"type": "json_schema", "schema": {**reduced}}
         try:
             return client.messages.create(
                 model=model,
                 max_tokens=request.max_tokens,
-                messages=[{"role": "user", "content": request.user_text}],
+                messages=[{"role": "user", "content": _content(request)}],
                 system=request.system if request.system is not None else anthropic.omit,
-                output_config=(
-                    {"effort": request.effort} if request.effort is not None else anthropic.omit
-                ),
+                output_config=output_config if output_config else anthropic.omit,
                 timeout=self._timeout_for(request.task_kind),
             )
         except anthropic.APIError as exc:
@@ -508,7 +705,7 @@ class Gateway:
             client = anthropic.Anthropic(
                 api_key=key.get_secret_value(),
                 base_url=ANTHROPIC_API_BASE_URL,
-                max_retries=self._settings.anthropic_max_retries,
+                max_retries=0,  # the gateway's own retry policy decides, and logs each attempt
                 http_client=http_client,
                 open_telemetry=False,  # no tracing of requests, now or if a tracer is installed
             )
@@ -682,6 +879,8 @@ class Gateway:
         request_id = self._plain_identifier(exc.request_id)
         detail = self._api_detail(exc)
 
+        retry_after = _retry_after_seconds(exc)
+
         def error(kind: ErrorKind, summary: str, *, retryable: bool = False) -> GatewayError:
             return GatewayError(
                 kind,
@@ -689,6 +888,7 @@ class Gateway:
                 retryable=retryable,
                 status_code=status,
                 request_id=request_id,
+                retry_after=retry_after if retryable else None,
             )
 
         if status == 401:
@@ -741,6 +941,8 @@ class Gateway:
         model: str,
         reply: _Reply | None,
         failure: GatewayError | None,
+        attempt: int,
+        run_id: str | None,
     ) -> Literal["written", "failed"]:
         """Write the call-log line. Never raises: a failed write is reported as "failed"."""
         if reply is not None:
@@ -748,7 +950,7 @@ class Gateway:
         else:
             request_id = failure.request_id if failure is not None else None
         try:
-            self._write_log(request, model, reply, failure, request_id)
+            self._write_log(request, model, reply, failure, request_id, attempt, run_id)
         except OSError, ValueError:  # ValueError covers a field that cannot be encoded
             logger.error("The call log %s could not be written.", self._call_log.path)
             return "failed"
@@ -761,11 +963,18 @@ class Gateway:
         reply: _Reply | None,
         failure: GatewayError | None,
         request_id: str | None,
+        attempt: int,
+        run_id: str | None,
     ) -> None:
-        sent: JsonValue = {
+        sent: dict[str, JsonValue] = {
             "system": request.system,
             "messages": [{"role": "user", "content": request.user_text}],
         }
+        # Added only when present, so a request without them hashes as it always did.
+        if request.images:
+            sent["images"] = [hashlib.sha256(image.data).hexdigest() for image in request.images]
+        if request.output_schema is not None:
+            sent["schema"] = request.output_schema
         training_flag = self._settings.training_use_blocked_confirmed
         confirmed: bool | NotRecorded = NOT_RECORDED if training_flag is None else training_flag
         self._call_log.append(
@@ -791,5 +1000,7 @@ class Gateway:
                 status="ok" if failure is None else "error",
                 error_type=failure.kind if failure is not None else NOT_RECORDED,
                 request_id=request_id or NOT_RECORDED,
+                attempt=attempt,
+                run_id=run_id or NOT_RECORDED,
             )
         )

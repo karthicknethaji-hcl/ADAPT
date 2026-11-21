@@ -1,6 +1,7 @@
 """The call log: one JSON line per model call (spec 02 AIS-20, AIS-22, section 4.5).
 
-Fields follow spec 02 section 4.5, plus status, error_type and request_id (agreed for failed calls).
+Fields follow spec 02 section 4.5, plus status, error_type and request_id (agreed for failed calls)
+and, from M3, attempt and run_id (one line per attempt, and the run it belongs to).
 A value that is not known reads "Not recorded", never an invented value. The log holds hashes of
 the request and reply, never the prompt or reply text.
 """
@@ -90,6 +91,9 @@ class CallLogEntry(BaseModel):
     status: Literal["ok", "error"]
     error_type: str  # the gateway error kind, or "Not recorded" when status is ok
     request_id: str
+    # Added in M3. One line is written for each attempt, and run_id links the line to its run.
+    attempt: int = 1
+    run_id: str = NOT_RECORDED
 
 
 class CallLog:

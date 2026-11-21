@@ -104,6 +104,8 @@ class Settings(BaseSettings):
     anthropic_timeout_seconds_extract: float = Field(default=180, gt=0)
     anthropic_timeout_seconds_chat: float = Field(default=60, gt=0)
     anthropic_max_retries: int = Field(default=2, ge=0, le=10)
+    # The longest the gateway waits before a retry. A Retry-After above it stops the retrying.
+    anthropic_retry_wait_max_seconds: float = Field(default=30, gt=0, le=300)
     # The connection to the Anthropic API. Unset means the default: a direct connection that
     # trusts the operating system certificate store. The URL may carry credentials, so it is secret.
     anthropic_proxy: SecretStr | None = None

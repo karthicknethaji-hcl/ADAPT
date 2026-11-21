@@ -84,6 +84,9 @@ def test_A1_entry_has_exactly_the_agreed_fields_and_none_for_prompt_or_reply_tex
         "status",
         "error_type",
         "request_id",
+        # added in M3: one line per attempt, and the run it belongs to
+        "attempt",
+        "run_id",
     }
 
 

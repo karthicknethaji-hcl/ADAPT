@@ -91,6 +91,7 @@ class Harness:
 
     def __init__(self, tmp_path: Path, handler: Handler, **settings: Any) -> None:
         self.requests: list[httpx2.Request] = []
+        self.sleeps: list[float] = []  # what the gateway would have waited; no test waits for real
 
         def record(request: httpx2.Request) -> httpx2.Response:
             self.requests.append(request)
@@ -106,7 +107,9 @@ class Harness:
             "llm_call_log": tmp_path / "calls.jsonl",
         }
         self.settings = make_settings(**{**defaults, **settings})
-        self.gateway = Gateway(self.settings, transport=httpx2.MockTransport(record))
+        self.gateway = Gateway(
+            self.settings, transport=httpx2.MockTransport(record), sleep=self.sleeps.append
+        )
 
     @property
     def log_path(self) -> Path:
@@ -325,14 +328,17 @@ def test_A1_each_task_kind_uses_its_own_model_and_timeout(tmp_path: Path) -> Non
     assert [request.extensions["timeout"]["read"] for request in harness.requests] == [111, 222, 33]
 
 
-def test_A1_retry_count_comes_from_configuration_and_a_retried_call_is_logged_once(
+def test_A1_retry_count_comes_from_configuration_and_every_attempt_is_logged(
     tmp_path: Path,
 ) -> None:
+    """M3 changed this: the gateway retries by its own policy (the SDK's is off) and writes one line
+    for each attempt that reached the API, numbered, so the log shows what really happened."""
     harness = Harness(tmp_path, lambda request: error_response(500), anthropic_max_retries=1)
-    with pytest.raises(GatewayError):
+    with pytest.raises(GatewayError) as caught:
         harness.gateway.complete(chat_request())
     assert len(harness.requests) == 2  # the first attempt and one retry
-    assert len(harness.log_rows()) == 1  # one gateway call, one log line
+    assert [row["attempt"] for row in harness.log_rows()] == [1, 2]
+    assert caught.value.attempts == 2
 
 
 def test_A1_a_missing_key_is_a_config_error_naming_the_variable_and_sends_nothing(
