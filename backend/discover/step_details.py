@@ -334,7 +334,7 @@ def build_details(
     comments = [
         CommentOut(at=entry.at, actor=entry.actor, text=entry.note or "")
         for entry in unit.history
-        if entry.action == "comment"
+        if entry.action == "comment" and not (entry.model_extra or {}).get("withdrawn")
     ]
     cited = view.unit_ids
     known = linked and cited is not None
