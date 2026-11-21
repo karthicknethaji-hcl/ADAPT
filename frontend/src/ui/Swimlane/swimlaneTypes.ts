@@ -1,0 +1,32 @@
+import type { StepBadgeSpec } from "../StepBadge/StepBadge";
+import type { ConnectDirection, ConnectState } from "./connect";
+import type { SwimlaneLayout } from "./layoutSwimlane";
+
+/** What a card shows besides what the layout knows (its label, stage, role and shape). */
+export interface SwimlaneStepInfo {
+  /** Where the step comes from, for example "S1, page 6". Null: Not recorded. */
+  source: string | null;
+  badges?: readonly StepBadgeSpec[];
+}
+
+export interface SwimlaneProps {
+  /** Names the scrolling region for a screen reader, for example "Process map, swimlane". */
+  label: string;
+  layout: SwimlaneLayout;
+  /** Display data by step id. A step with no entry shows Not recorded as its source. */
+  steps: Readonly<Record<string, SwimlaneStepInfo>>;
+  selectedId?: string | null;
+  /** Steps dimmed by a filter, for example "Needs Review". */
+  dimmedIds?: ReadonlySet<string>;
+  rejectedIds?: ReadonlySet<string>;
+  /** Connect mode, from connectTargets. */
+  connect?: ConnectState | null;
+  onSelect: (stepId: string) => void;
+  onConnectStart?: (stepId: string, direction: ConnectDirection) => void;
+  onConnectComplete?: (stepId: string) => void;
+  onConnectCancel?: () => void;
+  /** Gives the selected step's arrows a remove button each. */
+  onRemoveFlow?: (from: string, to: string) => void;
+  /** The tallest the map grows before it scrolls inside its card, in pixels. */
+  maxHeight?: number;
+}

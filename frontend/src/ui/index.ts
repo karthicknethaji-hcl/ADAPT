@@ -10,6 +10,7 @@ export { CapabilityTree, type TreeNode } from "./CapabilityTree/CapabilityTree";
 export { Card } from "./Card/Card";
 export { Chip, type ChipVariant } from "./Chip/Chip";
 export { ConfirmDialog } from "./ConfirmDialog/ConfirmDialog";
+export { ConnectBar } from "./ConnectBar/ConnectBar";
 export { DataTable, type Column } from "./DataTable/DataTable";
 export { DetailList, type DetailItem } from "./DetailList/DetailList";
 export { Dock } from "./Dock/Dock";
@@ -62,6 +63,42 @@ export { Select, type SelectOption } from "./Select/Select";
 export { StageList, STAGE_WORDS, type StageItem, type StageStatus } from "./StageList/StageList";
 export { StatTile } from "./StatTile/StatTile";
 export { StepNav, type StepNavState, type StepNavStep } from "./StepNav/StepNav";
+export { StepBadge, badgeWords, type StepBadgeSpec } from "./StepBadge/StepBadge";
+export { ConnectPort, portLabel, type PortSide } from "./StepCard/ConnectPort";
+export {
+  StepCard,
+  stepAccessibleName,
+  type StepCardShape,
+  type StepCardState,
+} from "./StepCard/StepCard";
+export { Swimlane, type SwimlaneProps, type SwimlaneStepInfo } from "./Swimlane/Swimlane";
+export { SwimlaneLegend, backwardSentence } from "./Swimlane/SwimlaneLegend";
+export { RemoveFlowButton } from "./Swimlane/RemoveFlowButton";
+export {
+  CONNECT_REASONS,
+  connectTargets,
+  connectText,
+  type ConnectDirection,
+  type ConnectState,
+} from "./Swimlane/connect";
+export {
+  ROLE_NOT_STATED,
+  STAGE_NOT_STATED,
+  SWIMLANE_GEOMETRY,
+  VARIANT_NOT_NAMED,
+  layoutSwimlane,
+  type LayoutBand,
+  type LayoutCard,
+  type LayoutEdge,
+  type SwimlaneFlow,
+  type SwimlaneInput,
+  type SwimlaneLane,
+  type SwimlaneLayout,
+  type SwimlaneMode,
+  type SwimlaneStage,
+  type SwimlaneStep,
+} from "./Swimlane/layoutSwimlane";
+export { measureLayout, type LayoutMeasure } from "./Swimlane/measureLayout";
 export { Tabs, type TabItem } from "./Tabs/Tabs";
 export { TagInput } from "./TagInput/TagInput";
 export { Text } from "./Text/Text";

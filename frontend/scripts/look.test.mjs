@@ -94,3 +94,47 @@ describe("the look of the buttons (prototype, DR-7 of 21 Nov)", () => {
     expect(tokens.radius.md.value).toBe("8px");
   });
 });
+
+describe("the look of the step card on the process map (plan R13, M5 slice 5)", () => {
+  const card = read("ui/StepCard/StepCard.module.css");
+  const badge = read("ui/StepBadge/StepBadge.module.css");
+
+  it("R13: a dimmed step is muted text on the surface fill with a neutral border", () => {
+    const dimmed = rule(card, ".dimmed,\n.dimmed:hover");
+    expect(dimmed).toMatch(/(^|[;\s])color:\s*var\(--color-muted\)/);
+    expect(dimmed).toMatch(/background:\s*var\(--color-surface\)/);
+    expect(dimmed).toMatch(/border:[^;]*var\(--color-border-panel\)/);
+  });
+
+  it("R13: the dimmed id, source line and badge are muted too", () => {
+    expect(rule(card, ".fadedStrip .id")).toMatch(/color:\s*var\(--color-muted\)/);
+    expect(rule(card, ".fadedFoot")).toMatch(/color:\s*var\(--color-muted\)/);
+    const dimmedBadge = rule(badge, ".dimmed");
+    expect(dimmedBadge).toMatch(/(^|[;\s])color:\s*var\(--color-muted\)/);
+    expect(dimmedBadge).toMatch(/background:\s*var\(--color-surface\)/);
+  });
+
+  it("R13: nothing dims a card, its text or its badges by opacity", () => {
+    // The one opacity in the card's sheet is the connect buttons' hidden state: they hold no text.
+    const withoutPorts = card.replace(/\.block[^{}]*\[data-connect-port\][^{}]*\{[^{}]*\}/g, "");
+    expect(withoutPorts).not.toMatch(/opacity/);
+    expect(badge).not.toMatch(/opacity/);
+  });
+
+  it("R14: the connect buttons are hidden by opacity and the pointer, never display:none or visibility, so they stay in the focus order", () => {
+    const ports = read("ui/StepCard/ConnectPort.module.css");
+    expect(rule(ports, ".prev,\n.next")).toMatch(/opacity:\s*0/);
+    expect(rule(ports, ".prev,\n.next")).toMatch(/pointer-events:\s*none/);
+    expect(ports).not.toMatch(/display:\s*none|visibility:\s*hidden/);
+    expect(card).toMatch(/\.block:focus-within \[data-connect-port\]/);
+    expect(card).toMatch(/\.block:hover \[data-connect-port\]/);
+  });
+
+  it("R14: the connect and remove buttons are 44 px around a 24 px circle", () => {
+    const ports = read("ui/StepCard/ConnectPort.module.css");
+    expect(rule(ports, ".prev,\n.next")).toMatch(/width:\s*var\(--size-control-min\)/);
+    expect(rule(ports, ".dot")).toMatch(/width:\s*var\(--size-port\)/);
+    const swim = read("ui/Swimlane/Swimlane.module.css");
+    expect(rule(swim, ".removeDot")).toMatch(/width:\s*var\(--size-port\)/);
+  });
+});

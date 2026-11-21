@@ -1,0 +1,21 @@
+/* The prototype's connect band: amber tint, an amber line under it, the sentence in bold, the rule
+   in small text and Cancel at the right. The 36 px Cancel becomes 44 px (RD-1). */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-amber-tint);
+  border-bottom: var(--border-width-chip) solid var(--color-amber);
+}
+
+.rule {
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.spacer {
+  flex: 1 1 0;
+}

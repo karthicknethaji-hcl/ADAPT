@@ -126,3 +126,49 @@ describe("values written twice outside the colour list stay in step with it", ()
     expect(shadow.toUpperCase()).toContain((colours.purple?.value ?? "none").toUpperCase());
   });
 });
+
+describe("R13: a dimmed step card is told by tokens, and its words stay readable", () => {
+  // The dimmed card, its id, its source line and its badges all use these pairs: muted text on the
+  // surface fill, with the panel border as the neutral edge. Opacity is never used (R13).
+  const dimmedText: Pair[] = [["muted", "surface"]];
+  const dimmedBorders: Pair[] = [["border-panel", "surface"]];
+
+  it.each(dimmedText)(
+    "R13: dimmed text %s on %s is at least 4.5:1 and is an allowed pair",
+    (foreground, background) => {
+      expect(ratio(foreground, background)).toBeGreaterThanOrEqual(4.5);
+      expect(pairs.text.some(([f, b]) => f === foreground && b === background)).toBe(true);
+    },
+  );
+
+  it.each(dimmedBorders)(
+    "R13: the dimmed border %s on %s is an allowed decorative pair",
+    (foreground, background) => {
+      expect(pairs.decorative.some(([f, b]) => f === foreground && b === background)).toBe(true);
+    },
+  );
+
+  it("R13: muted on the surface tint is the 4.94:1 spec 01 section 5.2 records", () => {
+    expect(ratio("muted", "surface")).toBeCloseTo(4.94, 2);
+  });
+
+  it("R14: the badges of a step card, filled with text on them, are all pairs of at least 4.5:1", () => {
+    // open item, review and to check; handover; edited; rejected; and the connect target card
+    const badgePairs: Pair[] = [
+      ["text", "amber-tint"],
+      ["white", "purple"],
+      ["deep-purple", "tint"],
+      ["white", "red"],
+      ["text", "tint"],
+      ["blue", "white"],
+      ["blue", "surface"],
+    ];
+    for (const [foreground, background] of badgePairs) {
+      expect(
+        ratio(foreground, background),
+        `${foreground} on ${background}`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(pairs.text.some(([f, b]) => f === foreground && b === background)).toBe(true);
+    }
+  });
+});
