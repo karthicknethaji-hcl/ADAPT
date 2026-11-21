@@ -129,6 +129,8 @@ function total(counts: (number | null)[]): Total {
 export interface Totals {
   initiatives: number;
   openItems: Total;
+  /** The computed open items (M5 R12), kept apart from the recorded ones. */
+  computedOpenItems: Total;
   deliverables: Total;
 }
 
@@ -138,8 +140,27 @@ export function totals(entries: readonly HomeEntry[]): Totals {
   return {
     initiatives: entries.length,
     openItems: total(entries.map((entry) => entry.open_items)),
+    computedOpenItems: total(entries.map((entry) => entry.computed_open_items)),
     deliverables: total(entries.map((entry) => entry.deliverables)),
   };
+}
+
+/**
+ * The computed open items beside the recorded ones (M5 R12): "3 computed", "computed: None" for a
+ * computed zero, "computed: Not recorded" before the sources were analysed. The words never add the
+ * computed count into the recorded one.
+ */
+export function computedText(count: number | null): string {
+  if (count === null) return "computed: Not recorded";
+  return count === 0 ? "computed: None" : `${count} computed`;
+}
+
+/** Under the Open Items tile: the sum of the computed counts, "plus 3 computed", and what it is made
+ * from when some initiative has none yet. */
+export function computedNote(sum: Total): string {
+  if (sum.value === null) return computedText(null);
+  const made = sum.recorded < sum.of ? ` (from ${sum.recorded} of ${sum.of} initiatives)` : "";
+  return sum.value === 0 ? `computed: None${made}` : `plus ${sum.value} computed${made}`;
 }
 
 /** The label of a tile whose total is made from fewer initiatives than there are. */

@@ -37,6 +37,10 @@ interface InitiativeCardProps {
   /** Each count is null when nothing records it yet. Shown as Not recorded, never 0. */
   capabilities: number | null;
   openItems: number | null;
+  /** The computed open items (Not Read plus Outside the Map), already worded ("3 computed",
+   * "computed: None", "computed: Not recorded"). Given, the card says its recorded count is
+   * recorded and shows this beside it. Left out, the card shows the recorded count alone. */
+  computedOpenItems?: string;
   deliverables: number | null;
   next: string | null;
   onOpen: () => void;
@@ -72,6 +76,7 @@ export function InitiativeCard({
   updated,
   capabilities,
   openItems,
+  computedOpenItems,
   deliverables,
   next,
   onOpen,
@@ -111,6 +116,11 @@ export function InitiativeCard({
           <dt className={styles.label}>Open Items</dt>
           <dd className={styles.number}>
             <Value value={openItems} compact />
+            {computedOpenItems !== undefined ? (
+              <span className={styles.beside}>
+                {openItems !== null ? " recorded" : ""}, {computedOpenItems}
+              </span>
+            ) : null}
           </dd>
         </div>
         <div className={styles.count}>

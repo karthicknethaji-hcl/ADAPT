@@ -18,6 +18,7 @@ export function homeEntry(overrides: Partial<HomeEntry> = {}): HomeEntry {
     capabilities: 14,
     phases: ["done", "current", "todo", "todo", "todo"],
     open_items: 4,
+    computed_open_items: null,
     deliverables: null,
     next: "Add documents",
     attention: null,

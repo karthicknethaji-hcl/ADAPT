@@ -420,6 +420,10 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         name: "Not recorded",
         render: () => <StatTile label="Deliverables Generated" value={null} />,
       },
+      {
+        name: "A count with a line under it for a count kept apart",
+        render: () => <StatTile label="Open Items" value={49} note="plus 3 computed" />,
+      },
       { name: "A bar", render: () => <ProgressBar label="Pages read" value={40} /> },
       { name: "A bar at zero", render: () => <ProgressBar label="Pages read" value={0} /> },
       {
@@ -538,6 +542,19 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
             deliverables: null,
             next: null,
           }),
+      },
+      {
+        name: "Initiative card, open items recorded and computed",
+        render: () => card({ openItems: 49, computedOpenItems: "3 computed" }),
+      },
+      {
+        name: "Initiative card, computed zero and a computed count not recorded yet",
+        render: () => (
+          <>
+            {card({ openItems: 49, computedOpenItems: "computed: None" })}
+            {card({ openItems: null, computedOpenItems: "computed: Not recorded" })}
+          </>
+        ),
       },
       {
         name: "Initiative card, with a menu",

@@ -114,8 +114,9 @@ describe("H2 See where everything stands", () => {
       .getAllByText("Open Items", { selector: "dt" })
       .map((label) => label.nextElementSibling?.textContent);
     expect(shown).toHaveLength(2);
-    expect(shown).toContain("Not recorded");
-    expect(shown).toContain("0");
+    // the recorded count comes first, then the computed one beside it (M5 R12)
+    expect(shown).toContain("Not recorded, computed: Not recorded");
+    expect(shown).toContain("0 recorded, computed: Not recorded");
   });
 
   it("HOM-06: a card shows Capabilities, Open Items and Deliverables, and a blank reads Not recorded, not None", async () => {
@@ -674,5 +675,68 @@ describe("HOM-14, FND-17: accessibility", () => {
     renderApp();
     await screen.findByRole("list", { name: "Initiatives" });
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+});
+
+describe("R12: the recorded and the computed open items", () => {
+  const openItemsOf = (card: HTMLElement) =>
+    within(card).getByText("Open Items", { selector: "dt" }).nextElementSibling;
+  // the tile comes before the cards, and a card has its own Open Items label
+  const openTile = () =>
+    screen.getAllByText("Open Items", { selector: "dt" })[0]?.nextElementSibling ?? null;
+  const cardOf = (name: string) =>
+    within(screen.getByRole("list", { name: "Initiatives" }))
+      .getByRole("button", { name })
+      .closest("article") as HTMLElement;
+
+  it("HOM-06, R12: the reference card keeps 49 recorded and shows the computed count beside it", async () => {
+    stubBackend(response([referenceEntry({ computed_open_items: 3 })]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    const shown = openItemsOf(cardOf("SWIFT PTW"));
+    expect(shown).toHaveTextContent("49");
+    expect(shown?.textContent).toBe("49 recorded, 3 computed");
+  });
+
+  it("R12: a computed zero reads None, never 0, and an unknown computed count reads Not recorded", async () => {
+    stubBackend(
+      response([
+        referenceEntry({ computed_open_items: 0 }),
+        homeEntry({ id: "ini-00000009", name: "Delta", open_items: 2, computed_open_items: null }),
+      ]),
+    );
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(openItemsOf(cardOf("SWIFT PTW"))?.textContent).toBe("49 recorded, computed: None");
+    expect(openItemsOf(cardOf("Delta"))?.textContent).toBe("2 recorded, computed: Not recorded");
+  });
+
+  it("R12: the summary tile shows the recorded sum and says what is computed beneath it", async () => {
+    stubBackend(
+      response([
+        referenceEntry({ computed_open_items: 3 }),
+        homeEntry({ id: "ini-00000009", name: "Delta", open_items: 2, computed_open_items: 4 }),
+      ]),
+    );
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(openTile()).toHaveTextContent("51");
+    expect(openTile()?.textContent).toBe("51plus 7 computed");
+  });
+
+  it("R12: the tile says what its computed total is made from, and Not recorded when none is computed", async () => {
+    stubBackend(response([referenceEntry({ computed_open_items: 3 }), alpha]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(tile("Open Items (from 1 of 2 initiatives)")?.textContent).toBe(
+      "49plus 3 computed (from 1 of 2 initiatives)",
+    );
+  });
+
+  it("R12, FND-06: with no computed count anywhere the tile says Not recorded, not 0", async () => {
+    stubBackend(response([referenceEntry(), bravo]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    expect(openTile()?.textContent).toBe("49computed: Not recorded");
   });
 });

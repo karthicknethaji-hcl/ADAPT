@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { homeEntry, referenceEntry } from "../../test/fixtures";
 import {
   attentionItems,
+  computedNote,
+  computedText,
   currentPhaseName,
   openPath,
   tileLabel,
@@ -266,5 +268,29 @@ describe("opening an initiative (HOM-09, H4)", () => {
 
   it("H4: one with a stored map opens Overview", () => {
     expect(openPath(referenceEntry())).toBe("/initiatives/ini-00000001/overview");
+  });
+});
+
+describe("R12: the computed open items stay apart from the recorded ones", () => {
+  it("a computed count is worded: a number, None for a computed zero, Not recorded before analysis", () => {
+    expect(computedText(3)).toBe("3 computed");
+    expect(computedText(0)).toBe("computed: None");
+    expect(computedText(null)).toBe("computed: Not recorded");
+  });
+
+  it("the recorded sum is not changed by the computed counts, and the computed sum is its own", () => {
+    const entries = [
+      homeEntry({ open_items: 49, computed_open_items: 3 }),
+      homeEntry({ id: "ini-0000000b", open_items: 1, computed_open_items: null }),
+    ];
+    const sums = totals(entries);
+    expect(sums.openItems).toEqual({ value: 50, recorded: 2, of: 2 });
+    expect(sums.computedOpenItems).toEqual({ value: 3, recorded: 1, of: 2 });
+    expect(computedNote(sums.computedOpenItems)).toBe("plus 3 computed (from 1 of 2 initiatives)");
+  });
+
+  it("a computed total of none is None and of nothing known is Not recorded", () => {
+    expect(computedNote({ value: 0, recorded: 2, of: 2 })).toBe("computed: None");
+    expect(computedNote({ value: null, recorded: 0, of: 2 })).toBe("computed: Not recorded");
   });
 });

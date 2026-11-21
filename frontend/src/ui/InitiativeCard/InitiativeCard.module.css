@@ -67,6 +67,13 @@
   line-height: var(--line-height-tight);
 }
 
+/* The words after the recorded count ("recorded, 3 computed"): body size, regular, so the figure
+   stays the one large thing. */
+.beside {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+}
+
 .facts {
   display: flex;
   flex-wrap: wrap;

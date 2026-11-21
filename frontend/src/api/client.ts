@@ -33,6 +33,9 @@ export interface HomeEntry {
   /** Frame, Discover, Design and Validate, Decide, Deliver. */
   phases: PhaseState[];
   open_items: number | null;
+  /** Not Read plus Outside the Map, computed on read once Discover has analysed the sources (M5 R12).
+   * null before then ("Not recorded"); a computed zero is 0. Never added into `open_items`. */
+  computed_open_items: number | null;
   deliverables: number | null;
   next: string | null;
   attention: string | null;
@@ -232,6 +235,7 @@ export function isHomeEntry(value: unknown): value is HomeEntry {
     value.phases.length === 5 &&
     value.phases.every((state) => typeof state === "string" && PHASE_STATES.includes(state)) &&
     isCountOrNull(value.open_items) &&
+    isCountOrNull(value.computed_open_items) &&
     isCountOrNull(value.deliverables) &&
     isStringOrNull(value.next) &&
     isStringOrNull(value.attention) &&
