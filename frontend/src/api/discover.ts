@@ -316,12 +316,12 @@ export async function acknowledgeUnread(id: string): Promise<DiscoverState> {
 
 /** Start the As-Is Assessment run (DIS-08). The screen reads the state again for the run. */
 export async function startAssessment(id: string): Promise<void> {
-  await request("POST", `${base(id)}/start`);
+  await request("POST", `${base(id)}/analyse`);
 }
 
 /** Run again only what failed or was stopped (AIS-13). The screen reads the state again. */
 export async function retryAssessment(id: string): Promise<void> {
-  await request("POST", `${base(id)}/retry`);
+  await request("POST", `${base(id)}/analyse/retry`);
 }
 
 /** Where a page is drawn from the stored file (AIS-17). Used as an image address, never fetched

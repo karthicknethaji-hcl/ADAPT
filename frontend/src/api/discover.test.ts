@@ -71,7 +71,7 @@ describe("the Discover calls", () => {
     await startAssessment("ini-00000002");
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
       "/api/initiatives/ini-00000002/discover/acknowledge",
-      "/api/initiatives/ini-00000002/discover/start",
+      "/api/initiatives/ini-00000002/discover/analyse",
     ]);
   });
 
