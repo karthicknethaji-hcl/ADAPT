@@ -781,8 +781,10 @@ class DiscoverService:
         missing: tuple[str, ...] = ()
         if completed is not None:
             missing = tuple(stage for stage in approve.STAGE_WORDS if stage not in completed)
-            if "assembled" not in missing and "linked" in completed and (
-                findings is None or findings.map_version is None
+            if (
+                "assembled" not in missing
+                and "linked" in completed
+                and (findings is None or findings.map_version is None)
             ):
                 missing = (*missing, "linked")
         return approve.Facts(

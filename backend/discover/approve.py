@@ -9,11 +9,11 @@ never written by this code, because they would say more than was approved.
 
 Rules, each tested:
 - The gate refuses, with a plain reason and nothing changed, when: the baseline is already approved
-  and frozen; an analysis is running; there is no process map; the analysis of a live initiative did
-  not finish all three of its stages (the map, the capability links and the open items: "Run Retry
-  first"; the reference initiative's loaded data stands in for them); the map has no step that is not
-  rejected; there is no confirmed Frame baseline (the reference initiative counts its supplied map,
-  and is allowed); or an image-read step is still unchecked (the count is given).
+  and frozen; an analysis is running; there is no process map; the analysis of a live initiative
+  did not finish all three of its stages (the map, the capability links and the open items: "Run
+  Retry first"; the reference initiative's loaded data stands in for them); the map has no step
+  that is not rejected; there is no confirmed Frame baseline (the reference initiative counts its
+  supplied map, and is allowed); or an image-read step is still unchecked (the count is given).
 - Once approved, every edit is refused with one sentence (`frozen_sentence`) until the next version
   is opened as a draft; the earlier version record stays; the next approval writes the next label.
 - The record and the open draft live in one records file, so a record and the flip of the state are
@@ -96,6 +96,8 @@ NO_STEPS: Final = "The process map has no step that is not rejected. Nothing was
 NO_BASELINE: Final = (
     "Confirm the capability map baseline in Frame before approving. Nothing was changed."
 )
+
+
 def incomplete_text(missing: Sequence[str]) -> str:
     """The refusal when an analysis did not finish every stage (M5 review, finding 1)."""
     words = [STAGE_WORDS.get(stage, stage) for stage in missing]

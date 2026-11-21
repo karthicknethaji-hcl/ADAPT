@@ -15,7 +15,7 @@ from tests.backend.test_discover_service import Rig, seed_analysis
 def unfinished(tmp_path: Path, completed: tuple[str, ...]) -> Rig:
     rig = Rig(tmp_path)
     rig.add()
-    seed_analysis(rig, completed=completed)  # type: ignore[arg-type]
+    seed_analysis(rig, completed=completed)
     rig.confirm_baseline()
     rig.service.check_page(rig.id, "S1", 1, confirm=True)
     return rig
@@ -94,9 +94,7 @@ def test_R6_the_record_is_built_from_the_stages_that_really_completed() -> None:
 def test_R6_build_record_uses_the_completed_stages_and_the_default_is_the_full_record() -> None:
     from discover.stores import VersionCounts, VersionsFile
 
-    counts = VersionCounts(
-        sources=1, pages=1, units=1, steps=1, flows=1, stages=1, lanes=1
-    )
+    counts = VersionCounts(sources=1, pages=1, units=1, steps=1, flows=1, stages=1, lanes=1)
     common = {
         "at": "2026-11-22T10:00:00.000Z",
         "mode": "live",
