@@ -18,6 +18,7 @@ import {
   type ChipVariant,
 } from "../../../ui";
 import type { CatalogueEntry } from "../types";
+import { OnNavy } from "./OnNavy";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary: "Primary",
@@ -25,6 +26,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   tertiary: "Tertiary",
   danger: "Danger",
   pill: "Pill",
+  inverse: "Inverse (on a navy bar)",
 };
 
 const CHIP_VARIANTS: Record<ChipVariant, string> = {
@@ -71,21 +73,28 @@ export const FOUNDATION_ENTRIES: CatalogueEntry[] = [
     id: "button",
     title: "Button",
     covers: ["Button"],
-    description: "One button with five variants. 44 px high at least. A toggle announces pressed.",
+    description:
+      "One button with six variants. 44 px high at least. A toggle announces pressed. An icon-only button keeps its words as the accessible name and a tooltip.",
     states: [
       ...(Object.keys(BUTTON_VARIANTS) as ButtonVariant[]).map((variant) => ({
         name: `${BUTTON_VARIANTS[variant]}`,
-        render: () => (
-          <Cluster>
-            <Button variant={variant}>{BUTTON_VARIANTS[variant]}</Button>
-            <Button variant={variant} icon="plus">
-              With an icon
-            </Button>
-            <Button variant={variant} disabled>
-              Disabled
-            </Button>
-          </Cluster>
-        ),
+        render: () => {
+          const row = (
+            <Cluster>
+              <Button variant={variant}>{BUTTON_VARIANTS[variant]}</Button>
+              <Button variant={variant} icon="plus">
+                With an icon
+              </Button>
+              <Button variant={variant} icon="help" iconOnly>
+                Icon only
+              </Button>
+              <Button variant={variant} disabled>
+                Disabled
+              </Button>
+            </Cluster>
+          );
+          return variant === "inverse" ? <OnNavy>{row}</OnNavy> : row;
+        },
       })),
       {
         name: "Pill, pressed and not pressed",

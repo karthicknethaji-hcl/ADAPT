@@ -25,6 +25,8 @@ interface MenuProps {
   /** What the trigger shows: an icon, or the initials in an avatar. */
   triggerContent: ReactNode;
   triggerShape?: "icon" | "avatar";
+  /** onDark is for a trigger that sits on the navy top bar: a white circle with navy initials. */
+  triggerTone?: "default" | "onDark";
   items: MenuItem[];
   align?: "start" | "end";
   /** Text above the items that is not itself an action, such as the user's name. */
@@ -38,6 +40,7 @@ export function Menu({
   triggerLabel,
   triggerContent,
   triggerShape = "icon",
+  triggerTone = "default",
   items,
   align = "end",
   header,
@@ -133,7 +136,11 @@ export function Menu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? `${base}-menu` : undefined}
-        className={cx(styles.trigger, triggerShape === "avatar" ? styles.avatar : styles.icon)}
+        className={cx(
+          styles.trigger,
+          triggerShape === "avatar" ? styles.avatar : styles.icon,
+          triggerShape === "avatar" && triggerTone === "onDark" && styles.avatarOnDark,
+        )}
         onClick={() => {
           pinned.current = false;
           focusFirstItem.current = !open;

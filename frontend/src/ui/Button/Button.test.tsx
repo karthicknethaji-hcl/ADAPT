@@ -1,12 +1,12 @@
 // FND-20: one Button with a variant prop. FND-17: a real button, with a name, that can be pressed
 // by keyboard and announces pressed or not pressed when it is a toggle.
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../../test/axe";
 import { Button, type ButtonVariant } from "./Button";
 
-const VARIANTS: ButtonVariant[] = ["primary", "secondary", "tertiary", "danger", "pill"];
+const VARIANTS: ButtonVariant[] = ["primary", "secondary", "tertiary", "danger", "pill", "inverse"];
 
 describe("Button", () => {
   it.each(VARIANTS)(
@@ -68,5 +68,25 @@ describe("Button", () => {
   it("an icon beside the text does not become part of the name", () => {
     render(<Button icon="plus">New Initiative</Button>);
     expect(screen.getByRole("button", { name: "New Initiative" })).toBeInTheDocument();
+  });
+
+  it("FND-17: an icon-only button shows no words, but keeps them as its name and its tooltip", async () => {
+    const { container } = render(
+      <Button variant="secondary" icon="collapse" iconOnly>
+        Collapse navigation
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Collapse navigation" });
+    expect(button).toHaveAttribute("title", "Collapse navigation");
+    expect(button.className).toContain("iconOnly");
+    expect(within(button).getByText("Collapse navigation").className).toContain("visually-hidden");
+    await expectNoAxeViolations(container);
+  });
+
+  it("a button that is not icon-only has no tooltip of its own and shows its words", () => {
+    render(<Button icon="plus">Add</Button>);
+    const button = screen.getByRole("button", { name: "Add" });
+    expect(button).not.toHaveAttribute("title");
+    expect(within(button).getByText("Add").className).not.toContain("visually-hidden");
   });
 });

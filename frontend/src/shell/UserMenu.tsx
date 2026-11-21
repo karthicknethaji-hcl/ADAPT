@@ -19,9 +19,11 @@ interface UserMenuProps {
   onRetry?: () => void;
   /** For the catalogue: show the menu open. A screen leaves it closed. */
   initiallyOpen?: boolean;
+  /** onDark when the avatar sits on the navy top bar. */
+  tone?: "default" | "onDark";
 }
 
-export function UserMenu({ actor, onRetry, initiallyOpen }: UserMenuProps) {
+export function UserMenu({ actor, onRetry, initiallyOpen, tone = "default" }: UserMenuProps) {
   const ready = actor.status === "ready";
   return (
     <Menu
@@ -29,6 +31,7 @@ export function UserMenu({ actor, onRetry, initiallyOpen }: UserMenuProps) {
         ready ? `Account menu for ${actor.actor.name} (${actor.actor.initials})` : "Account menu"
       }
       triggerShape="avatar"
+      triggerTone={tone}
       initiallyOpen={initiallyOpen}
       triggerContent={ready ? actor.actor.initials : <Icon name="user" />}
       items={ITEMS}

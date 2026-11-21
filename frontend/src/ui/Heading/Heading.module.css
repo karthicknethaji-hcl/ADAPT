@@ -4,18 +4,19 @@
   line-height: var(--line-height-tight);
 }
 
+/* The prototype's page title is 22 px, a section 16 and a sub-section 14. */
 .h1 {
-  font-size: var(--font-size-2xl);
-}
-
-.h2 {
   font-size: var(--font-size-xl);
 }
 
+.h2 {
+  font-size: var(--font-size-md);
+}
+
 .h3 {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-sm);
 }
 
 .h4 {
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
 }

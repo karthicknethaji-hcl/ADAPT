@@ -40,4 +40,37 @@ describe("Rail", () => {
     expect(screen.getByRole("link", { name: "Discover" }).className).toContain("active");
     expect(screen.getByRole("link", { name: "Frame" }).className).not.toContain("active");
   });
+
+  it("FND-02: the toggle is icon only: the words are its name and tooltip, not visible text", () => {
+    render(rail("/"));
+    const toggle = screen.getByRole("button", { name: "Collapse navigation" });
+    expect(toggle).toHaveAttribute("title", "Collapse navigation");
+    expect(toggle.className).toContain("iconOnly");
+    expect(toggle).not.toHaveAttribute("aria-expanded");
+  });
+
+  it("FND-02: expanded, the rail is headed Navigation; collapsed, only the toggle is left", () => {
+    const { rerender } = render(rail("/"));
+    expect(screen.getByText("Navigation")).toBeInTheDocument();
+    rerender(
+      <MemoryRouter initialEntries={["/"]}>
+        <Rail initiative={INITIATIVE} collapsed onToggle={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText("Navigation")).toBeNull();
+    expect(screen.getByRole("button", { name: "Expand navigation" })).toHaveAttribute(
+      "title",
+      "Expand navigation",
+    );
+  });
+
+  it("with no toggle (a narrow screen) the rail has neither the button nor the heading", () => {
+    render(
+      <MemoryRouter>
+        <Rail initiative={INITIATIVE} collapsed />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText("Navigation")).toBeNull();
+  });
 });

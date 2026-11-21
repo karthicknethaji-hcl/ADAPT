@@ -81,13 +81,24 @@ export function Rail({
   return (
     <nav aria-label={label} className={cx(styles.rail, collapsed && styles.collapsed)}>
       {onToggle ? (
-        // The label says what pressing does, so it carries no aria-expanded as well: a screen
-        // reader would read "Expand navigation, expanded".
-        <Button variant="secondary" icon={collapsed ? "expand" : "collapse"} onClick={onToggle}>
-          <span className={collapsed ? "visually-hidden" : undefined}>
+        <div className={styles.head}>
+          {collapsed ? null : (
+            <Text as="span" small>
+              <strong>Navigation</strong>
+            </Text>
+          )}
+          {/* Icon only, as in the prototype. The words are the accessible name and the tooltip.
+              They say what pressing does, so there is no aria-expanded as well: a screen reader
+              would read "Expand navigation, expanded". */}
+          <Button
+            variant="secondary"
+            icon={collapsed ? "expand" : "collapse"}
+            iconOnly
+            onClick={onToggle}
+          >
             {collapsed ? "Expand navigation" : "Collapse navigation"}
-          </span>
-        </Button>
+          </Button>
+        </div>
       ) : null}
       <ul className={styles.list}>
         <li>

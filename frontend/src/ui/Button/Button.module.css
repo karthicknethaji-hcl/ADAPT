@@ -13,6 +13,12 @@
   cursor: pointer;
 }
 
+/* A square button with the icon only. Still at least 44 px each way. */
+.iconOnly {
+  min-width: var(--size-control-min);
+  padding: var(--space-2);
+}
+
 .primary {
   color: var(--color-white);
   background: var(--color-purple);
@@ -47,6 +53,24 @@
   color: var(--color-deep-purple);
   background: var(--color-tint);
   border: var(--border-width-chip) solid var(--color-tint);
+}
+
+/* For a navy bar: white text, no fill until hovered, and a white focus ring (purple on navy cannot
+   be seen). */
+.inverse {
+  color: var(--color-white);
+  background: transparent;
+  border: var(--border-width-chip) solid transparent;
+}
+
+.inverse:hover {
+  color: var(--color-white);
+  background: var(--color-purple);
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.inverse:focus-visible {
+  outline-color: var(--color-white);
 }
 
 .danger {

@@ -31,6 +31,16 @@
   font-weight: var(--font-weight-bold);
 }
 
+.avatarOnDark {
+  color: var(--color-navy);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-white);
+}
+
+.avatarOnDark:focus-visible {
+  outline-color: var(--color-white);
+}
+
 .panel {
   position: absolute;
   z-index: var(--z-menu);

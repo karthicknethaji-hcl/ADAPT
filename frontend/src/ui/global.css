@@ -43,6 +43,14 @@ textarea {
   outline-offset: var(--size-focus-offset);
 }
 
+/* The content area and the Help panel take focus from code (after a page change, when Help opens)
+   so a keyboard user is placed there. They are not controls and are not tab stops, so a ring around
+   the whole area says nothing. The page title keeps its ring. */
+main:focus-visible,
+aside:focus-visible {
+  outline: none;
+}
+
 /* Text for screen readers only. One hairline is the smallest box that still gets read out. */
 .visually-hidden {
   position: absolute;

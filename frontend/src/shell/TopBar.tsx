@@ -1,5 +1,6 @@
 // The top bar (spec 01 FND-01): the breadcrumb (Blueprint Studio, then the initiative name when one
-// is open), the Help button, and the account menu. No "Restart Prototype", no Sign Out screen.
+// is open), the Help button, and the account menu, on a solid navy bar as in the prototype. No
+// "Restart Prototype", no Sign Out screen.
 import { Link } from "react-router";
 import { Button } from "../ui";
 import styles from "./TopBar.module.css";
@@ -53,7 +54,7 @@ export function TopBar({
       </nav>
       <div className={styles.actions}>
         <Button
-          variant="tertiary"
+          variant="inverse"
           icon="help"
           aria-expanded={helpOpen}
           aria-controls={helpOpen ? helpPanelId : undefined}
@@ -61,7 +62,7 @@ export function TopBar({
         >
           Help
         </Button>
-        <UserMenu actor={actor} onRetry={onRetryActor} />
+        <UserMenu actor={actor} onRetry={onRetryActor} tone="onDark" />
       </div>
     </header>
   );

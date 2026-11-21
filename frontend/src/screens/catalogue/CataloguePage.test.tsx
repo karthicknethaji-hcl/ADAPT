@@ -76,7 +76,7 @@ const REQUIRED_STATES: Record<string, string[]> = {
   sidepanel: ["Help, with nothing to say yet", "Help, with content"],
   phasebar: ["Live, with Download"],
   icon: ["Every icon"],
-  button: ["Pill, pressed and not pressed"],
+  button: ["Inverse (on a navy bar)", "Pill, pressed and not pressed"],
   chip: ["All variants"],
   text: ["Headings", "Text"],
   layout: ["Stack", "Cluster", "Grid"],

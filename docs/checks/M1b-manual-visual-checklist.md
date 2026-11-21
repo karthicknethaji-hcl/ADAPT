@@ -21,6 +21,7 @@ Mark each row Pass, Fail (say what) or Not applicable. A Fail is a finding for t
 | 1.5 | Open the delete dialog (catalogue, ConfirmDialog). Focus starts on Cancel. Tab and Shift+Tab never leave the dialog. Escape closes it and focus returns to the button that opened it. | |
 
 | 1.6 | Open Help with the mouse, then with Enter on the keyboard. Focus lands in the panel. Escape closes it and focus returns to the Help button. | |
+| 1.11 | On the navy top bar, the product link, Help and the avatar show a **white** focus ring. The content area and the Help panel show no outline when the page places focus there. | |
 | 1.7 | In the rail, the active item is distinguishable without colour: it is bold and has a purple edge. | |
 | 1.8 | Go from Home to another address (the catalogue, then back, with the browser's Back). After each move focus is on the new page's title, not lost to the top of the page. | |
 | 1.9 | Open a delete dialog on a card, confirm it, and watch where focus goes: to the page content, never to nowhere. Click the dialog's own text, then press Escape: it closes. | |
@@ -44,12 +45,13 @@ The pairs are proven from the token values by `contrast.test.ts`. This is the ch
 
 | # | Check | Result |
 |---|---|---|
-| 3.1 | Top bar: product name at the left, Help and the avatar at the right, 1 px divider below. Compare with `08-account-menu.png`. | |
-| 3.2 | Rail: 232 px wide, collapses to 56 px, Home first. Same items in the same order when collapsed (catalogue, Rail). | |
+| 3.1 | Top bar: a solid navy bar with the product name in white at the left, Help in white and the avatar as a white circle with navy initials at the right, and no divider line. Compare with `08-account-menu.png`. (Changed after the first review: it was white.) | |
+| 3.2 | Rail: 232 px wide, collapses to 56 px, Home first. Headed "Navigation" with an icon-only toggle at the right (hover shows "Collapse navigation"); collapsed, only the icon is left. Same items in the same order when collapsed (catalogue, Rail). | |
 | 3.3 | Account menu: initials and name, then Profile, Preferences and Sign Out, each greyed with "Not available in this version". There is no Restart Prototype. | |
-| 3.4 | Type: DM Sans, sizes 12, 14, 16, 18, 22, 26 only. The smallest text (12 px) is readable. | |
+| 3.4 | Type: DM Sans, sizes 12, 14, 16, 18, 22, 26 only. The smallest text (12 px) is readable. Page titles are 22 px, sections 16 and sub-sections 14, as in the prototype (changed after the first review: titles were 26). | |
 | 3.5 | Radii: 4, 8 and 12 px and the pill. Controls are at least 44 px high. | |
 | 3.6 | Cards and chips: compare the InitiativeCard states with `03-home-cards.png` (layout, badge position, "Next:" line). Differences are expected where the spec changed the prototype: "Sample" is now "Reference run". | |
+| 3.8 | The page title colour: ours is the dark Text colour, the prototype's is navy. Say which you want. | |
 | 3.7 | The tokens marked proposed (amber tint, green tint, purple border, the whole spacing scale) look right. Say whether to confirm or change them in `tokens.json`. | |
 
 ## 3b. Components that spec 01 section 5.5 does not name (FND-23: Designer approval)
