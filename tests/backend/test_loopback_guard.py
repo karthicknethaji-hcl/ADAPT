@@ -240,17 +240,28 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
     # The guard cannot stop a cross-site no-cors GET that browsers send without an Origin header
     # (the fetch-site check covers modern browsers), so a GET route must never change anything.
     # Adding one here is a decision: confirm it has no side effects, then add it to this list.
-    # /api/initiatives is the M2 decision: its one write is the rebuildable Home index.
-    assert _routes_by_method()["get"] == ["/api/actor", "/api/health", "/api/initiatives"]
+    # /api/initiatives is the M2 decision: its one write is the rebuildable Home index. The two
+    # runs routes (M3) read a run's record and write nothing.
+    assert _routes_by_method()["get"] == [
+        "/api/actor",
+        "/api/health",
+        "/api/initiatives",
+        "/api/initiatives/{initiative_id}/runs",
+        "/api/initiatives/{initiative_id}/runs/{run_id}",
+    ]
 
 
-def test_USR05_the_only_routes_that_change_anything_are_the_rename_and_the_delete() -> None:
-    # PATCH and DELETE need the app's own Origin (guard check 5). Adding another changing route is
-    # a decision: say here what it changes and that the guard covers its method.
+def test_USR05_the_only_routes_that_change_anything_are_the_rename_the_delete_and_the_cancel() -> (
+    None
+):
+    # PATCH, DELETE and POST need the app's own Origin (guard check 5). Adding another changing
+    # route is a decision: say here what it changes and that the guard covers its method. The POST
+    # (M3) only asks a run to stop; no route starts a run.
     routes = _routes_by_method()
     assert routes["patch"] == ["/api/initiatives/{initiative_id}"]
     assert routes["delete"] == ["/api/initiatives/{initiative_id}"]
-    assert set(routes) == {"get", "patch", "delete"}
+    assert routes["post"] == ["/api/initiatives/{initiative_id}/runs/{run_id}/cancel"]
+    assert set(routes) == {"get", "post", "patch", "delete"}
 
 
 # --- Through create_app(): the guard is the outermost layer -------------------------------------

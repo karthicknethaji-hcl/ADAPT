@@ -1,6 +1,7 @@
-"""The FastAPI application. It serves GET /api/health, GET /api/actor (the local user) and the
-initiatives API for Home (app/routes/initiatives.py). At start-up it loads the SWIFT PTW reference
-initiative in a background thread if it is missing (spec 10 REF-01).
+"""The FastAPI application. It serves GET /api/health, GET /api/actor (the local user), the
+initiatives API for Home (app/routes/initiatives.py) and the runs API (app/routes/runs.py). At
+start-up it marks any run a stopped app left running as interrupted (spec 02 AIS-12), and loads the
+SWIFT PTW reference initiative in a background thread if it is missing (spec 10 REF-01).
 
 Start it with the launcher, from backend/ with the project venv: `python -m app` (app/launcher.py).
 The launcher passes the validated host and port to uvicorn itself, one worker, with proxy headers
@@ -22,11 +23,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from ai.gateway import Gateway
+from ai.prompt_loader import PromptLibrary
+from ai.runs import ModelGateway, RunService
 from app import config
 from app.actor import Actor, local_actor
 from app.config import Settings, load_settings
 from app.loopback_guard import LoopbackGuard
 from app.routes.initiatives import router as initiatives_router
+from app.routes.runs import router as runs_router
 from app.services.initiatives import InitiativeService
 from app.synced_folder import warn_if_synced
 from loaders.reference_loader import ProgressCallback, ReferenceLoader
@@ -44,6 +49,7 @@ def create_app(
     *,
     load_reference: bool = True,
     reference_manifest: Manifest | None = None,
+    gateway: ModelGateway | None = None,
 ) -> FastAPI:
     """Build the application. Invalid configuration raises ConfigError: the app does not start.
 
@@ -52,12 +58,20 @@ def create_app(
     `load_reference` says whether start-up (the ASGI lifespan) loads the reference initiative. It
     runs only when a server starts the app: a test client that is not used as a context manager
     never runs it. `reference_manifest` is what that load checks the file against; it is the real
-    one unless a test passes its own.
+    one unless a test passes its own. `gateway` is what runs call the model through: the real one
+    unless a test passes a fake, so no test can reach the network by accident.
     """
     cfg = settings if settings is not None else load_settings()
     warn_if_synced(cfg.data_dir)
     repository = JsonFileRepository(cfg.data_dir)
     status = StatusHolder()
+    runs = RunService(
+        repository,
+        PromptLibrary(cfg.prompt_dir),
+        gateway if gateway is not None else Gateway(cfg),
+        live_ai_enabled=cfg.live_ai_enabled,
+        live_ai_on_reference_data=cfg.live_ai_on_reference_data,
+    )
 
     def make_loader(progress: ProgressCallback) -> ReferenceLoader:
         return ReferenceLoader(
@@ -66,6 +80,7 @@ def create_app(
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        runs.recover()
         if load_reference:
             start_reference_load(make_loader, status)
         yield
@@ -79,15 +94,17 @@ def create_app(
         openapi_url=None,
         lifespan=lifespan,
     )
-    application.state.initiatives = InitiativeService(repository)
+    application.state.initiatives = InitiativeService(repository, is_busy=runs.has_active_run)
+    application.state.runs = runs
     application.state.reference_status = status
     application.include_router(initiatives_router)
+    application.include_router(runs_router)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[cfg.frontend_origin],
-        # PATCH and DELETE are the rename and delete of Home. The guard also requires the app's own
-        # Origin on them (loopback_guard.py check 5).
-        allow_methods=["GET", "PATCH", "DELETE"],
+        # PATCH and DELETE are the rename and delete of Home; POST is the cancel of a run. The guard
+        # also requires the app's own Origin on them (loopback_guard.py check 5).
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Content-Type"],
     )
     # Added last, so it is the outermost layer: every route and every CORS preflight passes it.

@@ -12,6 +12,7 @@ that writes, under the initiative's lock, so nothing can slip between the check 
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
@@ -33,6 +34,16 @@ PROTECTED_MESSAGE: Final = (
     "{name} is the reference initiative, the fallback for the demo. It cannot be renamed or "
     "deleted. Nothing was changed."
 )
+
+
+BUSY_MESSAGE: Final = (
+    "{name} has a run in progress. Cancel it or wait for it to end, then delete the initiative. "
+    "Nothing was deleted."
+)
+
+
+class InitiativeBusy(Exception):
+    """An initiative with a run in progress was asked to be deleted. Nothing was deleted."""
 
 
 class InitiativeProtected(Exception):
@@ -65,8 +76,13 @@ class _IndexFile(BaseModel):
 
 
 class InitiativeService:
-    def __init__(self, repository: Repository) -> None:
+    def __init__(
+        self, repository: Repository, *, is_busy: Callable[[str], bool] | None = None
+    ) -> None:
         self._repository = repository
+        # Whether an initiative has a run in progress (M3). Asked before a delete, so a run is not
+        # left writing into a folder that was removed under it.
+        self._is_busy = is_busy
 
     # --- listing ------------------------------------------------------------------------------
 
@@ -150,10 +166,13 @@ class InitiativeService:
     def delete(self, initiative_id: str) -> str | None:
         """Remove an initiative and its uploads (HOM-11). Returns None when all of it went, or what
         could not be removed yet (it goes when the app next starts). Raises InitiativeProtected,
-        RecordNotFound, RecordUnreadable or DeleteFailed (then nothing was removed)."""
+        RecordNotFound, RecordUnreadable or DeleteFailed (then nothing was removed). Raises
+        InitiativeBusy while a run of the initiative is in progress."""
         record = self._repository.get_initiative(initiative_id)
         if record.reference:
             raise InitiativeProtected(PROTECTED_MESSAGE.format(name=record.name))
+        if self._is_busy is not None and self._is_busy(initiative_id):
+            raise InitiativeBusy(BUSY_MESSAGE.format(name=record.name))
         leftover = self._repository.delete_initiative(initiative_id)
         self._forget(initiative_id)
         return leftover

@@ -23,7 +23,12 @@ from app.schemas import (
     ReferenceStatusModel,
     RenameRequest,
 )
-from app.services.initiatives import InitiativeProtected, InitiativeService, NameRefused
+from app.services.initiatives import (
+    InitiativeBusy,
+    InitiativeProtected,
+    InitiativeService,
+    NameRefused,
+)
 from loaders.reference_status import StatusHolder
 from repository.errors import (
     DataFolderUnreadable,
@@ -53,7 +58,7 @@ def _fail(error: Exception) -> NoReturn:
     kept; it never repeats a rejected value."""
     if isinstance(error, NameRefused):
         raise HTTPException(422, str(error)) from None
-    if isinstance(error, InitiativeProtected):
+    if isinstance(error, InitiativeProtected | InitiativeBusy):
         raise HTTPException(409, str(error)) from None
     if isinstance(error, RecordNotFound | UnsafeIdentifier):
         raise HTTPException(404, NO_SUCH_INITIATIVE) from None
@@ -101,6 +106,6 @@ def rename_initiative(initiative_id: str, body: RenameRequest, request: Request)
 def delete_initiative(initiative_id: str, request: Request) -> DeleteResponse:
     try:
         leftover = _service(request).delete(initiative_id)
-    except (InitiativeProtected, RepositoryError) as error:
+    except (InitiativeProtected, InitiativeBusy, RepositoryError) as error:
         _fail(error)
     return DeleteResponse(deleted=True, leftover=leftover)

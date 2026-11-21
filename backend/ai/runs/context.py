@@ -1,0 +1,544 @@
+"""What a stage of a pipeline can do (spec 02 AIS-05 to AIS-14).
+
+A pipeline is a list of named stages (pipeline.py). A stage is a function that receives a
+RunContext. Through it a stage renders a prompt, calls the model, has the reply checked against the
+prompt's full schema, hands its units to be counted against the verifiers' findings, and keeps its
+verified result. Everything the product claims about a run is done here, in one place, so a module
+configures a pipeline and writes no call code (spec 02 section 1).
+
+- The model proposes, scripts verify. `account` counts a unit as verified only when no verifier
+  rejected it. Counts are computed here, never read from a model reply (AIS-08).
+- A reply that is not JSON, or does not fit its schema, is a parse failure. It is recorded with the
+  rule and the position, and never repaired (AIS-07, section 4.6).
+- A Cancel is heard at every checkpoint: before a stage, before a call, and after a call returns
+  (a call already on its way cannot be recalled). A reply that arrives after Cancel is stored, so
+  the cost is on the log, and its units are not verified or kept.
+- A reference run replays recorded replies in order and never calls the gateway. If the recording
+  does not fit, the run fails; it does not fall back to a live call (AIS-14).
+"""
+
+import hashlib
+import threading
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Final, Protocol
+
+from pydantic import JsonValue, ValidationError
+
+from ai.call_log import NOT_RECORDED
+from ai.gateway import (
+    Effort,
+    GatewayError,
+    GatewayRequest,
+    GatewayResult,
+    ImageInput,
+)
+from ai.prompt_loader import Profile, PromptError, PromptLibrary, RenderedPrompt
+from ai.runs.models import (
+    MAX_FLAG_TEXT,
+    Counts,
+    ParseFailure,
+    PromptRef,
+    Rejection,
+    ReviewFlag,
+    RunCancelled,
+    RunError,
+    RunFailed,
+    RunFlag,
+    RunMode,
+    RunRecord,
+    Stage,
+    StageStatus,
+)
+from ai.runs.store import RunStore, file_ref
+from ai.verifiers import Finding, parse_reply, schema_valid
+from repository.clock import Clock
+
+MAX_PARSE_REASON: Final = 400
+SHOWN_SCHEMA_PROBLEMS: Final = 3
+
+
+class ModelGateway(Protocol):
+    """What a run needs from the gateway. The real Gateway satisfies it; a test passes a fake."""
+
+    def complete(
+        self,
+        request: GatewayRequest,
+        *,
+        run_id: str | None = None,
+        should_stop: Callable[[], bool] | None = None,
+    ) -> GatewayResult: ...
+
+
+@dataclass(frozen=True)
+class RecordedCall:
+    """One reply of an earlier run, kept to be replayed (spec 02 section 4.4)."""
+
+    prompt_id: str
+    prompt_version: int
+    text: str
+    model: str = NOT_RECORDED
+
+
+@dataclass(frozen=True)
+class Recording:
+    calls: tuple[RecordedCall, ...]
+
+
+@dataclass(frozen=True)
+class ParsedReply:
+    """A reply after it was parsed and checked against the prompt's schema."""
+
+    call: int
+    text: str
+    #: The reply as JSON when it parsed and fits its schema, else None.
+    value: JsonValue | None
+    #: Why it does not, in rules and positions. Empty when the reply is usable.
+    findings: list[Finding]
+
+    @property
+    def usable(self) -> bool:
+        return self.value is not None and not self.findings
+
+
+class RunContext:
+    def __init__(
+        self,
+        *,
+        record: RunRecord,
+        store: RunStore,
+        library: PromptLibrary,
+        gateway: ModelGateway | None,
+        recording: Recording | None,
+        cancel: threading.Event,
+        profile: Profile | None,
+        clock: Clock,
+    ) -> None:
+        self._record = record
+        self._store = store
+        self._library = library
+        self._gateway = gateway
+        self._recording = recording
+        self._cancel = cancel
+        self._profile = profile
+        self._clock = clock
+        self._lock = threading.RLock()
+        self._calls = 0
+        self.stage_name = ""
+
+    # --- the record ---------------------------------------------------------------------------
+
+    @property
+    def initiative_id(self) -> str:
+        return self._record.initiative
+
+    @property
+    def run_id(self) -> str:
+        return self._record.run_id
+
+    @property
+    def mode(self) -> RunMode:
+        return self._record.mode
+
+    def snapshot(self) -> RunRecord:
+        with self._lock:
+            return self._record
+
+    def update(self, **changes: object) -> RunRecord:
+        """Change the record, write it, and tell the service. Raises a RepositoryError if the
+        record cannot be written."""
+        # Written inside the lock, so two changes (a stage finishing, a Cancel) reach the disk and
+        # the service in the order they were made, and the file never holds the older one.
+        with self._lock:
+            self._record = self._record.model_copy(update=changes)
+            record = self._record
+            self._store.save_record(record)
+        return record
+
+    def set_stage(self, index: int, status: StageStatus) -> None:
+        with self._lock:
+            stages = [
+                stage.model_copy(update={"status": status}) if i == index else stage
+                for i, stage in enumerate(self._record.stages)
+            ]
+        self.update(stages=stages)
+
+    # --- cancel -------------------------------------------------------------------------------
+
+    def request_cancel(self) -> RunRecord:
+        """Called by the service when the user chooses Cancel. The run stops at its next
+        checkpoint."""
+        with self._lock:
+            already = self._cancel.is_set()
+            self._cancel.set()
+            if already or self._record.status != "running":
+                return self._record
+            return self.update(status="cancelling", cancel_requested_at=self._clock())
+
+    @property
+    def cancel_requested(self) -> bool:
+        return self._cancel.is_set()
+
+    def checkpoint(self) -> None:
+        """A safe point. Raises RunCancelled if the user asked to Cancel."""
+        if self._cancel.is_set():
+            raise RunCancelled
+
+    # --- prompts and calls --------------------------------------------------------------------
+
+    def render(
+        self, prompt_id: str, inputs: Mapping[str, str], *, version: int | None = None
+    ) -> RenderedPrompt:
+        """The prompt with its inputs in place. Raises RunFailed if it cannot be built, so a
+        missing input or a document holding a closing tag stops the run before anything is sent."""
+        try:
+            prompt = self._library.load(prompt_id, version)
+            rendered = self._library.render(prompt, inputs, self._profile)
+        except PromptError as error:
+            raise RunFailed("prompt", f"{error} Nothing was sent.") from None
+        ref = PromptRef(
+            id=rendered.prompt_id,
+            version=rendered.version,
+            fragments=rendered.fragments,
+            profile=rendered.profile.name,
+            profile_version=rendered.profile.version,
+            template_hash=rendered.template_hash,
+        )
+        with self._lock:
+            known = self._record.prompts
+        if ref not in known:
+            self.update(prompts=[*known, ref])
+        return rendered
+
+    def call(
+        self,
+        rendered: RenderedPrompt,
+        *,
+        max_tokens: int,
+        unit: str | None = None,
+        effort: Effort | None = None,
+        system: str | None = None,
+        images: Sequence[ImageInput] = (),
+    ) -> ParsedReply:
+        """Send the prompt (or replay its recorded reply), store both, parse the reply and check it
+        against the prompt's full schema. Raises RunCancelled or RunFailed; a reply that does not
+        fit is returned with its findings and is also listed as a parse failure."""
+        self.checkpoint()
+        with self._lock:
+            self._calls += 1
+            number = self._calls
+        self._store.add_request(
+            self._request_item(rendered, number, unit, max_tokens, effort, system, images)
+        )
+        if self.mode == "reference":
+            text = self._replay(rendered, number)
+        else:
+            text = self._send(rendered, number, unit, max_tokens, effort, system, images)
+        self.checkpoint()  # a reply that came after Cancel is stored, and nothing more is done
+        return self._parse(rendered, number, text)
+
+    def require(self, reply: ParsedReply) -> JsonValue:
+        """The reply's value, or end the run. A reply that is not JSON or does not fit its schema
+        gives nothing to verify, and it is not repaired (AIS-07, section 4.6); the run fails with
+        Retry offered, because another reply may fit."""
+        if reply.value is None or reply.findings:
+            raise RunFailed(
+                "reply_unreadable",
+                "The model's reply did not fit the expected form, so nothing from it was kept. "
+                "Retrying may give a usable reply.",
+                retryable=True,
+            )
+        return reply.value
+
+    def _request_item(
+        self,
+        rendered: RenderedPrompt,
+        number: int,
+        unit: str | None,
+        max_tokens: int,
+        effort: Effort | None,
+        system: str | None,
+        images: Sequence[ImageInput],
+    ) -> JsonValue:
+        return {
+            "call": number,
+            "stage": self.stage_name,
+            "unit": unit,
+            "prompt": {
+                "id": rendered.prompt_id,
+                "version": rendered.version,
+                "template_hash": rendered.template_hash,
+            },
+            "task_kind": rendered.task_kind,
+            "max_tokens": max_tokens,
+            "effort": effort,
+            "system": system,
+            "user_text": rendered.text,
+            "images": [
+                {
+                    "media_type": image.media_type,
+                    "bytes": len(image.data),
+                    "sha256": hashlib.sha256(image.data).hexdigest(),
+                }
+                for image in images
+            ],
+        }
+
+    def _send(
+        self,
+        rendered: RenderedPrompt,
+        number: int,
+        unit: str | None,
+        max_tokens: int,
+        effort: Effort | None,
+        system: str | None,
+        images: Sequence[ImageInput],
+    ) -> str:
+        if self._gateway is None:
+            raise RunFailed("config", "No model gateway is available to this run.")
+        try:
+            request = GatewayRequest(
+                task_kind=rendered.task_kind,
+                stage=self.stage_name,
+                unit=unit,
+                prompt_id=rendered.prompt_id,
+                prompt_version=rendered.version,
+                system=system,
+                user_text=rendered.text,
+                max_tokens=max_tokens,
+                effort=effort,
+                output_schema=rendered.schema,
+                images=tuple(images),
+            )
+        except ValidationError:
+            raise RunFailed(
+                "bad_request", "The request could not be built from the inputs. Nothing was sent."
+            ) from None
+        try:
+            result = self._gateway.complete(
+                request, run_id=self.run_id, should_stop=self._cancel.is_set
+            )
+        except GatewayError as error:
+            self._count_attempts(error.attempts)
+            self._store.add_response(
+                {
+                    "call": number,
+                    "error": {
+                        "kind": error.kind,
+                        "message": error.message,
+                        "retryable": error.retryable,
+                        "attempts": error.attempts,
+                        "request_id": error.request_id,
+                    },
+                }
+            )
+            if error.kind == "cancelled":
+                raise RunCancelled from None
+            raise RunFailed.from_gateway(error) from None
+        self._count_attempts(result.attempts)
+        self._note_model(result.model_served)
+        self._store.add_response(
+            {
+                "call": number,
+                "text": result.text,
+                "stop_reason": result.stop_reason,
+                "model": result.model_served,
+                "tokens": {"input": result.input_tokens, "output": result.output_tokens},
+                "request_id": result.request_id,
+                "attempts": result.attempts,
+                "latency_ms": result.latency_ms,
+                "replayed": False,
+            }
+        )
+        return result.text
+
+    def _replay(self, rendered: RenderedPrompt, number: int) -> str:
+        if self._recording is None:
+            raise RunFailed(
+                "recording_missing",
+                "This reference run has no recording to replay. No call was made.",
+            )
+        if number > len(self._recording.calls):
+            raise RunFailed(
+                "recording_exhausted",
+                f"The recording holds {len(self._recording.calls)} repl"
+                f"{'y' if len(self._recording.calls) == 1 else 'ies'} and the run needed more. "
+                "No live call was made in its place.",
+            )
+        recorded = self._recording.calls[number - 1]
+        if (recorded.prompt_id, recorded.prompt_version) != (rendered.prompt_id, rendered.version):
+            raise RunFailed(
+                "recording_mismatch",
+                f"Call {number} of the recording was made with {recorded.prompt_id} version "
+                f"{recorded.prompt_version}, not {rendered.prompt_id} version {rendered.version}. "
+                "No live call was made in its place.",
+            )
+        self._store.add_response(
+            {"call": number, "text": recorded.text, "model": recorded.model, "replayed": True}
+        )
+        return recorded.text
+
+    def _count_attempts(self, attempts: int) -> None:
+        with self._lock:
+            total = self._record.attempts + attempts
+        self.update(attempts=total)
+
+    def _note_model(self, model: str) -> None:
+        with self._lock:
+            known = self._record.models
+        if model != NOT_RECORDED and model not in known:
+            self.update(models=sorted([*known, model]))
+
+    def _parse(self, rendered: RenderedPrompt, number: int, text: str) -> ParsedReply:
+        value, problem = parse_reply(text)
+        findings = [problem] if problem is not None else []
+        if problem is None:
+            findings = schema_valid(value, rendered.schema)
+        if findings:
+            shown = [
+                f"{finding.unit_ref} {finding.reason}" if finding.unit_ref else finding.reason
+                for finding in findings[:SHOWN_SCHEMA_PROBLEMS]
+            ]
+            more = len(findings) - len(shown)
+            reason = "; ".join(shown) + (f"; and {more} more" if more > 0 else "")
+            with self._lock:
+                failures = [
+                    *self._record.parse_failures,
+                    ParseFailure(call=number, reason=reason[:MAX_PARSE_REASON]),
+                ]
+            self.update(parse_failures=failures)
+            return ParsedReply(call=number, text=text, value=None, findings=findings)
+        self._note_flags(value)
+        return ParsedReply(call=number, text=text, value=value, findings=[])
+
+    def _note_flags(self, value: JsonValue) -> None:
+        """Instructions the model found inside the documents and ignored (AIS-06). The prompts ask
+        for them under `flags`; they are listed on the run so a person sees them."""
+        if not isinstance(value, dict):
+            return
+        raw = value.get("flags")
+        if not isinstance(raw, list):
+            return
+        found: list[RunFlag] = []
+        for entry in raw:
+            if not isinstance(entry, dict):
+                continue
+            text = entry.get("text")
+            if entry.get("kind") == "embedded_instruction" and isinstance(text, str):
+                found.append(RunFlag(kind="embedded_instruction", text=text[:MAX_FLAG_TEXT]))
+        if found:
+            with self._lock:
+                flags = [*self._record.flags, *found]
+            self.update(flags=flags)
+
+    # --- units and results --------------------------------------------------------------------
+
+    def account(self, proposed: Sequence[str], findings: Sequence[Finding]) -> list[str]:
+        """Count the units a model proposed against what the verifiers found. A unit is verified
+        when no verifier rejected it. Returns the verified ids. Counts add up over several calls."""
+        ids = list(dict.fromkeys(proposed))
+        listed = set(ids)
+        rejected = {
+            finding.unit_ref
+            for finding in findings
+            if finding.action == "reject" and finding.unit_ref in listed
+        }
+        rejections = [
+            Rejection(unit=f.unit_ref, verifier=f.verifier, reason=f.reason)
+            for f in findings
+            if f.action == "reject"
+        ]
+        reviews = [
+            ReviewFlag(unit=f.unit_ref, verifier=f.verifier, reason=f.reason)
+            for f in findings
+            if f.action == "review"
+        ]
+        with self._lock:
+            before = self._record.counts
+            record = self._record
+        counts = Counts(
+            proposed=(before.proposed or 0) + len(ids),
+            verified=(before.verified or 0) + len(ids) - len(rejected),
+            rejected=(before.rejected or 0) + len(rejected),
+        )
+        self.update(
+            counts=counts,
+            rejections=[*record.rejections, *rejections],
+            reviews=[*record.reviews, *reviews],
+        )
+        return [unit for unit in ids if unit not in rejected]
+
+    def keep_result(self, data: JsonValue) -> None:
+        """Keep the verified output of the run in result.json (what a module promotes to units
+        when a person accepts it). Written at once, so a later failure or Cancel keeps it."""
+        self._store.save_result(data)
+        self.update(result_ref=file_ref(self.run_id, "result"))
+
+    def warn(self, text: str) -> None:
+        with self._lock:
+            warnings = [*self._record.warnings, text]
+        self.update(warnings=warnings)
+
+    # --- the end ------------------------------------------------------------------------------
+
+    def finalize(self, *, cancelled: bool, failure: RunFailed | None) -> RunRecord:
+        """End the run: its status, its stages, what failed and what was kept. Written last, and
+        with the initiative's updated time touched once."""
+        with self._lock:
+            record = self._record
+            verified = record.counts.verified or 0
+            stages = [
+                stage.model_copy(update={"status": self._ended_stage(stage, failure)})
+                for stage in record.stages
+            ]
+            warnings = list(record.warnings)
+            if record.flags:
+                warnings.append(
+                    f"{len(record.flags)} instruction(s) found inside the documents were ignored "
+                    "and flagged."
+                )
+            counts = record.counts
+            if failure is None and not cancelled and counts.proposed and not verified:
+                warnings.append("Every unit was rejected, so none was kept.")
+            if failure is not None:
+                status = "failed"
+            elif cancelled:
+                status = "partial" if verified else "cancelled"
+            else:
+                status = "completed"
+            error = (
+                RunError(
+                    kind=failure.kind,
+                    message=failure.message,
+                    retryable=failure.retryable,
+                    kept=self._kept(verified),
+                )
+                if failure is not None
+                else None
+            )
+            final = record.model_copy(
+                update={
+                    "status": status,
+                    "stages": stages,
+                    "warnings": warnings,
+                    "error": error,
+                    "ended_at": self._clock(),
+                }
+            )
+            self._record = final
+            self._store.save_record(final, final=True)
+            return final
+
+    @staticmethod
+    def _ended_stage(stage: Stage, failure: RunFailed | None) -> StageStatus:
+        if stage.status == "in_progress":
+            return "failed" if failure is not None else "stopped"
+        if stage.status == "waiting":
+            return "not_run"
+        return stage.status
+
+    @staticmethod
+    def _kept(verified: int) -> str:
+        if verified:
+            return f"{verified} verified unit(s) were kept."
+        return "No unit was kept."
