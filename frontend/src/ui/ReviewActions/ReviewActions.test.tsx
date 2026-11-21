@@ -77,4 +77,39 @@ describe("ReviewActions", () => {
       expect(screen.getByRole("button", { name }), name).toBeInTheDocument();
     }
   });
+
+  it("DIS-16: a rejected step that can be restored offers Restore in place of Reject", async () => {
+    const onRestore = vi.fn();
+    render(
+      <ReviewActions review="rejected" canRestore showComment={false} onRestore={onRestore} />,
+    );
+    expect(button("Reject")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Restore" }));
+    expect(onRestore).toHaveBeenCalledOnce();
+    expect(button("Comment")).toBeNull();
+  });
+
+  it("DIS-37: a locked group switches every action off and says why", () => {
+    render(<ReviewActions review="accepted" locked="Version 0.1 is frozen." />);
+    for (const name of ["Accept", "Edit", "Reject", "Reset Review"]) {
+      expect(button(name)).toBeDisabled();
+    }
+    expect(screen.getByText("Version 0.1 is frozen.")).toBeInTheDocument();
+  });
+
+  it("the screen can switch Accept and Edit off with what it knows, and add chips after the state", () => {
+    render(
+      <ReviewActions
+        review="not_reviewed"
+        canAccept={false}
+        canEdit={false}
+        labelled={false}
+        flags={<span>Image Page to Check</span>}
+      />,
+    );
+    expect(button("Accept")).toBeDisabled();
+    expect(button("Edit")).toBeDisabled();
+    expect(screen.queryByText("Review:")).toBeNull();
+    expect(screen.getByText("Image Page to Check")).toBeInTheDocument();
+  });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
+import { cx } from "../cx";
 import { Placed } from "../layout/Placed";
 import { ScrollBox } from "../layout/ScrollBox";
 import { SwimlaneBand } from "./SwimlaneBand";
@@ -18,7 +19,7 @@ export type { SwimlaneProps, SwimlaneStepInfo } from "./swimlaneTypes";
  * Escape cancels and puts focus back on the step that started it.
  */
 export function Swimlane(props: SwimlaneProps) {
-  const { label, layout, connect, onConnectCancel, maxHeight } = props;
+  const { label, layout, connect, onConnectCancel, maxHeight, fill = false } = props;
   const boxes = useRef(new Map<string, HTMLButtonElement>());
   const previousSource = useRef<string | null>(null);
   const targetsRef = useRef<ReadonlySet<string> | null>(null);
@@ -55,7 +56,7 @@ export function Swimlane(props: SwimlaneProps) {
 
   return (
     <ScrollBox
-      className={styles.scroller}
+      className={cx(styles.scroller, fill && styles.fill)}
       maxHeight={maxHeight}
       role="region"
       aria-label={label}

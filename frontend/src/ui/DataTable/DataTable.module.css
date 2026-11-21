@@ -79,3 +79,55 @@
   width: 1%;
   white-space: nowrap;
 }
+
+/* A choosable row: the button in its first cell is stretched over the whole row (the row is at
+   least 44 px high, the control size), so the row is one target for a mouse and one tab stop for a
+   keyboard. The chosen row takes the tint, and the button
+   keeps the focus ring. */
+.selectable {
+  position: relative;
+  cursor: pointer;
+}
+
+.rowButton {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.rowButton::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.chosen,
+.chosen:hover {
+  color: var(--color-text);
+  background: var(--color-tint);
+}
+
+/* Bare: the card around the table is its border. */
+.scroll.bare,
+.table.bare {
+  border: 0;
+  border-radius: 0;
+}
+
+.bare thead tr:first-child .header:first-child,
+.bare thead tr:first-child .header:last-child {
+  border-radius: 0;
+}
+
+.bare thead .cell {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}

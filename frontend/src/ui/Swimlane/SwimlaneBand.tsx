@@ -163,7 +163,7 @@ export function SwimlaneBand({
               dimmed={!connect && (dimmedIds?.has(card.stepId) ?? false)}
               rejected={rejected}
               unavailableReason={connect?.unavailable[card.stepId]}
-              ports={!connect}
+              ports={!connect && !props.readOnly}
               tabbable={connect ? isTarget : true}
               boxRef={boxRef(card.stepId)}
               onSelect={() => {

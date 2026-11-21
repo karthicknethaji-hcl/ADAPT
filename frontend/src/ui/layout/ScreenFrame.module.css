@@ -44,3 +44,16 @@
   align-items: center;
   justify-content: center;
 }
+
+/* A filled screen: the content is as tall as the area, and never shorter than the least height that
+   leaves the map a usable window. Its one child grows to the content and may shrink below its own
+   content, so the card inside scrolls instead of the whole body. */
+.fill {
+  flex: 1 0 var(--size-fill-min);
+  min-height: 0;
+}
+
+.fill > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}

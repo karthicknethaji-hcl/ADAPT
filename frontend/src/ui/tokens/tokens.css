@@ -89,6 +89,9 @@
   --size-tag-text: 120px;
   --size-aside-min: 280px;
   --size-row-min: 52px;
+  --size-flow-label: 44px;
+  --size-flow-step: 140px;
+  --size-fill-min: 480px;
   --size-empty-max: 720px;
   --size-topbar: 48px;
   --size-lift: 2px;

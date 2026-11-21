@@ -91,11 +91,14 @@ interface TabPanelProps {
   idBase: string;
   id: string;
   selected: boolean;
+  /** The panel is a column that takes the height its parent has left, for content that scrolls
+   * inside itself (the Process Map). */
+  fill?: boolean;
   children: ReactNode;
 }
 
 /** The panel of one tab. Only the chosen one holds its content. */
-export function TabPanel({ idBase, id, selected, children }: TabPanelProps) {
+export function TabPanel({ idBase, id, selected, fill = false, children }: TabPanelProps) {
   return (
     <div
       role="tabpanel"
@@ -103,7 +106,7 @@ export function TabPanel({ idBase, id, selected, children }: TabPanelProps) {
       aria-labelledby={`${idBase}-tab-${id}`}
       hidden={!selected}
       tabIndex={0}
-      className={styles.panel}
+      className={cx(styles.panel, fill && styles.fillPanel)}
     >
       {selected ? children : null}
     </div>

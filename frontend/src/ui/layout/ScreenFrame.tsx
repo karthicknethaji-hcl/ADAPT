@@ -9,6 +9,10 @@ interface ScreenFrameProps {
   dock?: ReactNode;
   /** Put the body's content in the middle of the area, both ways (the generation card). */
   centerBody?: boolean;
+  /** The body's content takes the height of the area, at least `--size-fill-min`, and the block
+   * inside it that grows (the Process Map's card) scrolls inside itself. Below that height the body
+   * scrolls as a whole. */
+  fill?: boolean;
   /** The body: the only part of the screen that scrolls. */
   children: ReactNode;
 }
@@ -20,12 +24,20 @@ interface ScreenFrameProps {
  * the same widest line of content as a Page. Home and the other pages do not use it: they scroll
  * as a whole, as before.
  */
-export function ScreenFrame({ header, dock, centerBody = false, children }: ScreenFrameProps) {
+export function ScreenFrame({
+  header,
+  dock,
+  centerBody = false,
+  fill = false,
+  children,
+}: ScreenFrameProps) {
   return (
     <div className={styles.frame}>
       {header ? <div className={styles.header}>{header}</div> : null}
       <div className={styles.body}>
-        <div className={cx(styles.content, centerBody && styles.centered)}>{children}</div>
+        <div className={cx(styles.content, centerBody && styles.centered, fill && styles.fill)}>
+          {children}
+        </div>
       </div>
       {dock ? <div className={styles.dock}>{dock}</div> : null}
     </div>

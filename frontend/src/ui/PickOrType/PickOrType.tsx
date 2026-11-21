@@ -5,8 +5,9 @@ type PickOrTypeProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
   "className" | "style" | "type" | "list" | "width"
 > & {
-  /** The suggestions the browser offers. Any other text may still be typed. */
-  options: readonly string[];
+  /** The suggestions the browser offers. Any other text may still be typed. An option may carry a
+   * label that the browser shows beside the value (a step's id and its description). */
+  options: readonly (string | { value: string; label: string })[];
   /** Lets a screen move focus to the box. */
   ref?: Ref<HTMLInputElement>;
 };
@@ -21,9 +22,13 @@ export function PickOrType({ options, ...rest }: PickOrTypeProps) {
     <>
       <TextInput {...rest} list={listId} />
       <datalist id={listId}>
-        {options.map((option) => (
-          <option key={option} value={option} />
-        ))}
+        {options.map((option) =>
+          typeof option === "string" ? (
+            <option key={option} value={option} />
+          ) : (
+            <option key={option.value} value={option.value} label={option.label} />
+          ),
+        )}
       </datalist>
     </>
   );

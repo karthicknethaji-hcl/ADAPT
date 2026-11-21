@@ -80,4 +80,20 @@ describe("PickOrType", () => {
     );
     expect(screen.getByLabelText("Industry")).toBeInvalid();
   });
+
+  it("S-F8: an option can carry a label that the browser shows beside its value", () => {
+    const { container } = render(
+      <Field label="Comes after">
+        {(control) => (
+          <PickOrType
+            {...control}
+            options={[{ value: "ST-01", label: "ST-01 Receive the form" }]}
+          />
+        )}
+      </Field>,
+    );
+    const option = container.querySelector("datalist option");
+    expect(option).toHaveAttribute("value", "ST-01");
+    expect(option).toHaveAttribute("label", "ST-01 Receive the form");
+  });
 });

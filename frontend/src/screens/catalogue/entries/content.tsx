@@ -1,5 +1,6 @@
 // Catalogue entries for the content components. Everything here is synthetic and labelled
 // Illustrative at the top of the page. No BASF text appears anywhere.
+import { useState } from "react";
 import {
   Banner,
   Button,
@@ -123,6 +124,30 @@ function stagesAt(current: number, last: StageStatus = "in_progress"): StageItem
 const RUN_DETAIL = "The map is built in stages, then checked.";
 const RUN_TITLE = "Generating Your Capability Map";
 const PROPOSED = "proposed, not approved";
+
+/** Two synthetic rows whose first cell is the button that chooses the row. */
+function ChoosableRows() {
+  const [chosen, setChosen] = useState<string | null>("SY-02");
+  const rows = [
+    { id: "SY-01", label: "Check the papers", role: "Clerk" },
+    { id: "SY-02", label: "Approve the file", role: "Manager" },
+  ];
+  return (
+    <DataTable
+      caption="Synthetic steps, choosable"
+      columns={[
+        { key: "id", header: "Step", render: (row) => row.id },
+        { key: "label", header: "Control", render: (row) => row.label },
+        { key: "role", header: "Role", render: (row) => row.role },
+      ]}
+      rows={rows}
+      rowKey={(row) => row.id}
+      selectedKey={chosen}
+      selectLabel={(row) => `Select ${row.id}`}
+      onSelectRow={(row) => setChosen(row.id)}
+    />
+  );
+}
 
 export const CONTENT_ENTRIES: CatalogueEntry[] = [
   {
@@ -628,6 +653,10 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "Choosable rows, the second chosen (the Process Map's Control Points and Handovers)",
+        render: () => <ChoosableRows />,
+      },
+      {
         name: "Empty",
         render: () => (
           <DataTable
@@ -734,6 +763,20 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
       {
         name: "A verifier rejected the unit",
         render: () => <ReviewActions review="not_reviewed" failedVerifier />,
+      },
+      {
+        name: "Rejected by a person: Restore takes the place of Reject, no Comment button",
+        render: () => <ReviewActions review="rejected" canRestore showComment={false} />,
+      },
+      {
+        name: "Locked, with the reason (an approved baseline)",
+        render: () => (
+          <ReviewActions
+            review="accepted"
+            locked="Version 0.1 is frozen. Open version 0.2 to change it."
+            showComment={false}
+          />
+        ),
       },
     ],
   },

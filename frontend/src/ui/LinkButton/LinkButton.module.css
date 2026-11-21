@@ -1,0 +1,24 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control-min);
+  padding: var(--space-1);
+  color: var(--color-blue);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  text-align: left;
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--color-deep-purple);
+}
+
+.link:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}

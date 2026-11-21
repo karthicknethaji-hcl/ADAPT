@@ -59,3 +59,17 @@
   border-bottom-color: var(--color-purple);
   font-weight: var(--font-weight-bold);
 }
+
+/* A panel that fills: a column with the height its parent leaves, whose one child may shrink. A
+   panel that is not chosen stays hidden. */
+.fillPanel:not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fillPanel > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}

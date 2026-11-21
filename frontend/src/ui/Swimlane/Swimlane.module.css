@@ -5,6 +5,12 @@
   color: var(--color-text);
 }
 
+/* In a card with a set height the map takes what is left and scrolls inside it. */
+.fill {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 /* The variant line above a band's header, when the map shows one band per variant. */
 .bandLabel {
   display: flex;

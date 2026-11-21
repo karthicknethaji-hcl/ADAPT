@@ -1,0 +1,34 @@
+/* The page as it was stored: a solid panel border where the prototype draws a dashed placeholder
+   (a real image is not a placeholder), at most as wide as the panel. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  color: var(--color-text);
+  background: var(--color-white);
+}
+
+/* Until it has loaded the image takes no room; the words above it say it is coming. */
+.pending {
+  width: 0;
+  height: 0;
+}
+
+.failed {
+  padding: var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-chip) dashed var(--color-control-border);
+  border-radius: var(--radius-md);
+}

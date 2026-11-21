@@ -29,4 +29,9 @@ export interface SwimlaneProps {
   onRemoveFlow?: (from: string, to: string) => void;
   /** The tallest the map grows before it scrolls inside its card, in pixels. */
   maxHeight?: number;
+  /** Take the height its parent has left and scroll inside it (the parent is a column with a set
+   * height and `min-height: 0`), as the Process Map's card does. */
+  fill?: boolean;
+  /** No connect buttons: the map is frozen (an approved baseline). Steps can still be chosen. */
+  readOnly?: boolean;
 }

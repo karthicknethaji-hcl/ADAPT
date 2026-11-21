@@ -6,6 +6,8 @@ interface SwimlaneLegendProps {
   backwardDrawn: number;
   backwardListed: number;
   drawBackward: boolean;
+  /** Sentences before the three kinds of arrow, for example which variant is shown. */
+  lead?: ReactNode;
   /** More sentences for the screen, for example how to connect steps. */
   children?: ReactNode;
 }
@@ -28,10 +30,12 @@ export function SwimlaneLegend({
   backwardDrawn,
   backwardListed,
   drawBackward,
+  lead,
   children,
 }: SwimlaneLegendProps) {
   return (
     <Text small>
+      {lead ? <>{lead} </> : null}
       Solid blue arrows with a filled head follow the order the sources give. Dashed purple arrows
       with a filled head are flows you added. Dotted arrows with a hollow head go back to an earlier
       stage. {backwardSentence(backwardDrawn, backwardListed, drawBackward)}

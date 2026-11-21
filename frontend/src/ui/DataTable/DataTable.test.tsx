@@ -1,7 +1,8 @@
 // S-F8 scenario 3 (FND-22): "Given a screen shows the sources list, when a screen reader reads it,
 // then it is announced as a table with column headers."
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../../test/axe";
 import { DataTable, type Column } from "./DataTable";
 
@@ -78,5 +79,30 @@ describe("DataTable", () => {
     const box = screen.getByRole("group", { name: "As-is sources" });
     expect(box).toHaveAttribute("tabindex", "0");
     expect(within(box).getByRole("table", { name: "As-is sources" })).toBeInTheDocument();
+  });
+
+  it("DIS-14: a choosable row is one button in its first cell, marks the chosen row, and names the row", async () => {
+    const onSelectRow = vi.fn();
+    const { container } = render(
+      <DataTable
+        caption="Steps"
+        columns={COLUMNS}
+        rows={ROWS}
+        rowKey={(row) => row.id}
+        selectedKey="S2"
+        selectLabel={(row) => `Select ${row.id}`}
+        onSelectRow={onSelectRow}
+      />,
+    );
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Select S1",
+      "Select S2",
+    ]);
+    expect(buttons[1]).toHaveAttribute("aria-current", "true");
+    expect(buttons[0]).not.toHaveAttribute("aria-current");
+    await userEvent.click(buttons[0] as HTMLElement);
+    expect(onSelectRow).toHaveBeenCalledWith(ROWS[0]);
+    await expectNoAxeViolations(container);
   });
 });
