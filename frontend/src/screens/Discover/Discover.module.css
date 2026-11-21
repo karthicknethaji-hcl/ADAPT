@@ -14,16 +14,17 @@
   max-width: var(--size-run-card-max);
 }
 
-/* One document that is mentioned and not supplied: its name and, beside it, its disposition. */
+/* One document that is mentioned and not supplied: its name, then its disposition and its Edit
+   button in two columns of their own, so a long name wraps in its column and never pushes them
+   about. */
 .mentioned {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-2);
 }
 
 .mentionedName {
-  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }

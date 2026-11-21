@@ -28,17 +28,17 @@ Small decisions taken here, each [P] (a proposal, not agreed):
   never read through this module: loaded data is not analysed again (REF-09), and a read-time
   adapter shows it.
 - [P] Page numbers are JSON keys, so they are text ("6") in `page_text` and numbers everywhere else.
-- [P] Read-modify-write of a records file happens under this object's lock. One run writes at a
-  time (one active run per initiative), and the lock stops a person's acknowledgement and a run
-  from losing each other's write.
+- [P] Read-modify-write of a records file happens under the initiative's one shared lock
+  (`discover.locks`), the same lock the services and the run's writes take, so a person's
+  acknowledgement, a Refine apply and a run cannot lose each other's write (M5 review, finding 3).
 """
 
-import threading
 from collections.abc import Callable, Mapping, Sequence
 from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, ValidationError
 
+from discover.locks import initiative_lock
 from discover.models import PageRecord
 from repository.clock import Clock, utc_now
 from repository.errors import RecordNotFound, RecordUnreadable
@@ -341,7 +341,6 @@ class DiscoverStore:
     def __init__(self, repository: Repository, *, clock: Clock = utc_now) -> None:
         self._repository = repository
         self._clock = clock
-        self._lock = threading.RLock()
 
     # --- plumbing ---------------------------------------------------------------------------------
 
@@ -382,7 +381,7 @@ class DiscoverStore:
 
     def put_pages(self, initiative_id: str, source_id: str, pages: Sequence[StoredPage]) -> None:
         """Add or replace pages of one source, in one write."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             current = self.read_page_text(initiative_id)
             merged = dict(current.pages.get(source_id, {}))
             for page in pages:
@@ -403,7 +402,7 @@ class DiscoverStore:
         self, initiative_id: str, change: Callable[[DiscoverState], DiscoverState]
     ) -> DiscoverState:
         """Read the state, apply `change`, write it. `change` is pure and quick."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             updated = change(self.read_state(initiative_id))
             self._write(initiative_id, STATE_FILE, _STATE, updated)
             return updated

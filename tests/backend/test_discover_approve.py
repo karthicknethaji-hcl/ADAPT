@@ -240,6 +240,9 @@ def test_R6_a_blank_in_the_record_says_not_recorded_and_is_never_zero(tmp_path: 
 def test_R6_the_checks_run_name_the_verifiers_of_the_finished_runs_only(tmp_path: Path) -> None:
     rig = ready(tmp_path)
     put_finished_run(rig, "p03.extract_steps")
+    # An earlier run of p07 failed. Approval is allowed here only because the stored state says the
+    # open items were found by a later run (a Retry): a failed run alone never opens the gate (it
+    # needs every stage complete, M5 review finding 1), and its checks are not counted as run.
     put_finished_run(rig, "p07.derive_open_items", status="failed")
     rig.service.approve_baseline(rig.id)
     (record,) = stored(rig)["versions"]

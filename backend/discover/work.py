@@ -15,14 +15,18 @@ Small decisions taken here, each [P] (a proposal, not agreed):
 """
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Final
 
 from pydantic import JsonValue
 
 from ai.runs import RunContext
+from ai.runs.models import RunFailed
+from discover import approve
 from discover.assemble import creator
+from discover.locks import initiative_lock
 from discover.models import PageRecord, SourceRecord
 from discover.stores import DiscoverStore, LaneRecord, StageRecord
 from frame.models import CapabilityNode
@@ -107,6 +111,21 @@ class Environment:
     @property
     def roles(self) -> dict[str, str]:
         return {source.id: source.role for source in self.sources}
+
+    @contextmanager
+    def writing(self) -> Iterator[None]:
+        """Hold the initiative's one shared lock while the run writes what it made, and refuse the
+        write when the baseline was frozen in the meantime (M5 review, finding 3). Approval is
+        refused while a run is active, so this should never fire; it makes the freeze hold even if
+        a bug or a stopped app let it through. Raises RunFailed, not retryable."""
+        with initiative_lock(self.initiative_id):
+            versions = self.store.read_versions(self.initiative_id)
+            if approve.is_frozen(versions):
+                raise RunFailed(
+                    "baseline_frozen",
+                    f"{approve.frozen_sentence(versions)} The analysis wrote nothing more.",
+                )
+            yield
 
 
 @dataclass

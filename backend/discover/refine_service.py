@@ -26,13 +26,15 @@ Small decisions taken here, each [P] (a proposal, not agreed):
 - [P] Discard changes nothing but the conversation, so it is allowed while the map is frozen.
 - [P] A pending proposal's title is described from the map as it is now, so a step whose
   description was edited since reads as it does on the map; a settled one keeps its words.
+- [P] Start, Apply, Discard and Undo hold the initiative's one shared lock (`discover.locks`), the
+  same lock the Discover service's edits and approval take, and Apply and Undo check the freeze
+  INSIDE it, so an approval cannot slip in between the check and the write (M5 review, finding 3).
 - [P] A write of one changed unit goes through `update_unit` and of one added unit through
   `put_unit`, which hold the file's lock, so a change made to another unit at the same moment is not
   overwritten. A change to several units replaces the kind's list, as the person's edits do.
 """
 
 import logging
-import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Final, Literal, Protocol
@@ -47,6 +49,7 @@ from discover.edit_errors import EditConflict, EditRefused
 from discover.errors import AllowListUnreadable, DiscoverError
 from discover.guard import DEFAULT_ALLOW_LIST_PATH, live_ai_decision
 from discover.ingest import DiscoverIngest
+from discover.locks import initiative_lock
 from discover.map_context import MapContext
 from discover.models import SourceRecord
 from discover.refine_apply import (
@@ -149,7 +152,6 @@ class DiscoverRefineService:
         self._store = DiscoverStore(repository, clock=clock)
         self._ingest = DiscoverIngest(repository, clock=clock, allow_list_path=allow_list_path)
         self._chats = RefineChatStore(repository)
-        self._lock = threading.RLock()
 
     # --- asking -------------------------------------------------------------------------------
 
@@ -233,7 +235,7 @@ class DiscoverRefineService:
         RepositoryError. Nothing is stored when it raises."""
         cleaned = self._clean_message(body.message)
         scope = StoredScope(kind=body.scope.kind, ids=body.scope.ids)
-        with self._lock:
+        with initiative_lock(initiative_id):
             self._repository.get_initiative(initiative_id)
             self._refuse_if_busy(initiative_id, applying=False)
             refusal = self._live_ai_refusal(initiative_id)
@@ -447,7 +449,7 @@ class DiscoverRefineService:
         """Apply a pending proposal. It is checked again against the map as it is now: a proposal
         the map has moved away from is refused and nothing changes. Raises NoSuchProposal,
         RefineConflict, EditRefused or EditConflict (from the edit rules and the freeze)."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             self._repository.get_initiative(initiative_id)
             self._discover.ensure_editable(initiative_id)
             self._refuse_if_busy(initiative_id, applying=True)
@@ -507,7 +509,7 @@ class DiscoverRefineService:
     def discard(self, initiative_id: str, proposal_id: str) -> RefineState:
         """Discard a pending proposal. The map is not touched. Raises NoSuchProposal or
         RefineConflict."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             self._repository.get_initiative(initiative_id)
             proposal, _ = self._proposal(initiative_id, proposal_id)
             if proposal.status != "pending":
@@ -530,7 +532,7 @@ class DiscoverRefineService:
         """Undo an applied proposal: the units it changed are put back exactly as they were, and
         what it made is withdrawn as a recorded removal. Allowed only while those units are as the
         Apply left them. Raises NoSuchProposal, RefineConflict or EditConflict (the freeze)."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             self._repository.get_initiative(initiative_id)
             self._discover.ensure_editable(initiative_id)
             self._refuse_if_busy(initiative_id, applying=True)

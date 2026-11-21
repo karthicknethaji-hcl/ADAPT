@@ -196,6 +196,11 @@ describe("DIS-07, FND-11: after the baseline is approved the controls are off, w
       expect(button).toHaveAccessibleDescription(expect.stringContaining(FROZEN));
     }
     expect(region.getAllByText(FROZEN)).toHaveLength(1);
+    // said above the list, where it is seen before the first disabled button
+    const list = region.getByRole("list", { name: "Documents mentioned and not supplied" });
+    expect(
+      region.getByText(FROZEN).compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await user.click(buttons[0] as HTMLElement);
     expect(editItem).not.toHaveBeenCalled();
     expect(region.queryByRole("textbox")).toBeNull();

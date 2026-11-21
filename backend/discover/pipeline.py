@@ -213,17 +213,20 @@ def building_stage(ctx: RunContext, env: Environment, work: Work) -> None:
     store, initiative_id = env.store, env.initiative_id
     if "assembled" in store.read_state(initiative_id).completed:
         return
-    store.write_stages(
-        initiative_id,
-        StagesFile(
-            stages=work.stage_records,
-            disputes=[build_dispute(topic, ids) for topic, ids in work.disputes],
-        ),
-    )
-    store.write_lanes(initiative_id, LanesFile(lanes=work.lane_records))
-    store.replace_units(initiative_id, KIND_STEP, work.steps)
-    store.replace_units(initiative_id, KIND_FLOW, work.flows)
-    store.mark_complete(initiative_id, "assembled", fingerprint=sources_fingerprint(env.sources))
+    with env.writing():  # the shared lock; refuses if the baseline was frozen meanwhile
+        store.write_stages(
+            initiative_id,
+            StagesFile(
+                stages=work.stage_records,
+                disputes=[build_dispute(topic, ids) for topic, ids in work.disputes],
+            ),
+        )
+        store.write_lanes(initiative_id, LanesFile(lanes=work.lane_records))
+        store.replace_units(initiative_id, KIND_STEP, work.steps)
+        store.replace_units(initiative_id, KIND_FLOW, work.flows)
+        store.mark_complete(
+            initiative_id, "assembled", fingerprint=sources_fingerprint(env.sources)
+        )
     work.kept_assembled = (
         sum(1 for s in work.stage_records if s.verification == "verified")
         + sum(1 for lane in work.lane_records if lane.verification == "verified")

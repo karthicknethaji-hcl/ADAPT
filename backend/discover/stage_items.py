@@ -213,8 +213,9 @@ def find_open_items(ctx: RunContext, env: Environment, work: Work) -> None:
             )
         )
         df_number += 1
-    env.store.write_open_items(env.initiative_id, OpenItemsFile(items=[*stored, *new_items]))
-    env.store.mark_complete(env.initiative_id, "items")
+    with env.writing():  # the shared lock; refuses if the baseline was frozen meanwhile
+        env.store.write_open_items(env.initiative_id, OpenItemsFile(items=[*stored, *new_items]))
+        env.store.mark_complete(env.initiative_id, "items")
     work.kept_items = len(new_items)
     work.sections["open_items"] = {
         "proposed": len(ns_refs) + len(df_refs),

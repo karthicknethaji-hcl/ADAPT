@@ -156,9 +156,10 @@ def link_units(ctx: RunContext, env: Environment, work: Work) -> None:
                 ),
             )
         )
-    env.store.replace_units(env.initiative_id, KIND_EVIDENCE, updated)
+    with env.writing():  # the shared lock; refuses if the baseline was frozen meanwhile
+        env.store.replace_units(env.initiative_id, KIND_EVIDENCE, updated)
+        env.store.mark_complete(env.initiative_id, "linked", map_version=env.baseline.version)
     work.units = updated
-    env.store.mark_complete(env.initiative_id, "linked", map_version=env.baseline.version)
     work.kept_placements = len(chosen)
     work.sections["links"] = {
         "map_version": env.baseline.version,

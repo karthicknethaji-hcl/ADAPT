@@ -4,7 +4,7 @@
 // it. An Edit control opens an inline form: Needed or Decide and a required reason. The backend keeps
 // the original proposal and the reason in the item's history. A value the reference file recorded
 // that is neither Needed nor Decide is shown as it was recorded. After the baseline is approved the
-// controls are off and the reason is said in words.
+// controls are off and the reason is said in words, once, above the list.
 import { useEffect, useId, useRef, useState } from "react";
 import { DISPOSITIONS, type Disposition, type NotSuppliedItem } from "../../api/discover";
 import {
@@ -40,6 +40,11 @@ export function NotSuppliedList({ items, lockedReason, onEdit }: NotSuppliedList
           ? `${plural(items.length, "document is", "documents are")} mentioned and not supplied. Needed or Decide is proposed by the model and can be changed.`
           : `${plural(items.length, "document is", "documents are")} mentioned and not supplied. Shown as the file recorded them. Needed or Decide can be changed.`}
       </Text>
+      {lockedReason ? (
+        <p id={lockedId} className={styles.lockedNote}>
+          {lockedReason}
+        </p>
+      ) : null}
       <Stack as="ul" gap="3" aria-label="Documents mentioned and not supplied">
         {items.map((item) => (
           <NotSuppliedRow
@@ -51,11 +56,6 @@ export function NotSuppliedList({ items, lockedReason, onEdit }: NotSuppliedList
           />
         ))}
       </Stack>
-      {lockedReason ? (
-        <p id={lockedId} className={styles.lockedNote}>
-          {lockedReason}
-        </p>
-      ) : null}
     </Stack>
   );
 }

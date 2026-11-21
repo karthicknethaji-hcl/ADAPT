@@ -19,12 +19,12 @@ Small decisions taken here, each [P] (a proposal, not agreed):
 """
 
 import re
-import threading
 from collections.abc import Callable
 from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
+from discover.locks import initiative_lock
 from repository.errors import RecordNotFound, RecordUnreadable
 from repository.interface import Repository
 
@@ -188,7 +188,6 @@ class RefineChatStore:
 
     def __init__(self, repository: Repository) -> None:
         self._repository = repository
-        self._lock = threading.RLock()
 
     def read(self, initiative_id: str) -> ChatRecord:
         try:
@@ -206,7 +205,7 @@ class RefineChatStore:
             ) from None
 
     def update(self, initiative_id: str, change: Callable[[ChatRecord], ChatRecord]) -> ChatRecord:
-        with self._lock:
+        with initiative_lock(initiative_id):
             record = change(self.read(initiative_id))
             self._repository.write_records(initiative_id, CHAT_FILE, record.model_dump(mode="json"))
             return record

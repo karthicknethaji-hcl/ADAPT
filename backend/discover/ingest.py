@@ -18,7 +18,6 @@ added in this slice.
 import hashlib
 import logging
 import re
-import threading
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
@@ -27,6 +26,7 @@ from pydantic import JsonValue, TypeAdapter
 
 from discover.errors import AllowListUnreadable, NoSuchSource, RoleRefused, SourceRefused
 from discover.guard import DEFAULT_ALLOW_LIST_PATH, is_synthetic, load_allow_list
+from discover.locks import initiative_lock
 from discover.models import (
     DEFAULT_ROLE,
     ROLES,
@@ -92,7 +92,6 @@ class DiscoverIngest:
         self._repository = repository
         self._clock = clock
         self._allow_list_path = allow_list_path
-        self._lock = threading.RLock()
 
     # --- reading ------------------------------------------------------------------------------
 
@@ -146,7 +145,7 @@ class DiscoverIngest:
         check_bytes(data)
         sha256 = hashlib.sha256(data).hexdigest()
         pages = inventory_pages(data)  # refuses an encrypted, empty or over-long file whole
-        with self._lock:
+        with initiative_lock(initiative_id):
             sources = self._sources_file(initiative_id)
             for existing in sources.sources:
                 if existing.sha256 == sha256:
@@ -187,7 +186,7 @@ class DiscoverIngest:
         """Change a source's role. Raises NoSuchSource or RoleRefused; nothing is changed then."""
         if role not in ROLES:
             raise RoleRefused(ROLES)
-        with self._lock:
+        with initiative_lock(initiative_id):
             sources = self._sources_file(initiative_id)
             changed: SourceRecord | None = None
             updated: list[SourceRecord] = []

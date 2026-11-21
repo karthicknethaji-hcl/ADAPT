@@ -9,7 +9,9 @@ never written by this code, because they would say more than was approved.
 
 Rules, each tested:
 - The gate refuses, with a plain reason and nothing changed, when: the baseline is already approved
-  and frozen; an analysis is running; there is no process map; the map has no step that is not
+  and frozen; an analysis is running; there is no process map; the analysis of a live initiative did
+  not finish all three of its stages (the map, the capability links and the open items: "Run Retry
+  first"; the reference initiative's loaded data stands in for them); the map has no step that is not
   rejected; there is no confirmed Frame baseline (the reference initiative counts its supplied map,
   and is allowed); or an image-read step is still unchecked (the count is given).
 - Once approved, every edit is refused with one sentence (`frozen_sentence`) until the next version
@@ -30,10 +32,14 @@ Small decisions taken here, each [P] (a proposal, not agreed):
 - [P] Which checks ran: the verifiers the analysis runs' prompts name (a stage that finished ran all
   of them: `RunContext.account` fails closed otherwise). Not recorded for the reference initiative,
   whose checks are not recorded.
+- [P] The version record's `frozen` list is built from the stages that really completed, and
+  anything that was not built is added to `not_built` with the words "not built in this version"
+  (M5 review, finding 1). The gate makes that list empty for a live approval today; it is kept so a
+  record can never claim more than was stored.
 - [P] The version label after the first is the highest minor number plus one (as Frame does).
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -62,6 +68,25 @@ FROZEN: Final = (
 NOT_BUILT: Final = ("Roles and RACI", "Map vs Evidence", "Gaps and Questions", "Solution Options")
 NOT_BUILT_TEXT: Final = "not built in this version"
 
+#: What each stored stage of a live analysis makes, in words for the refusal and the record.
+STAGE_WORDS: Final = {
+    "assembled": "the process map",
+    "linked": "the links to the capability map",
+    "items": "the open items",
+}
+#: The stage a frozen part needs. None: it exists as soon as there is a map to approve.
+_FROZEN_NEEDS: Final = (
+    (FROZEN[0], None),
+    (FROZEN[1], "assembled"),
+    (FROZEN[2], "assembled"),
+    (FROZEN[3], "assembled"),
+    (FROZEN[4], "linked"),
+    (FROZEN[5], "assembled"),
+)
+#: The part the "items" stage makes. It is not in FROZEN (the spec lists only the map's parts), so a
+#: record that lacks it names it under `not_built`.
+OPEN_ITEMS_PART: Final = "Open items (Not Supplied and Differences)"
+
 ALREADY_APPROVED: Final = "The Process Map baseline is already approved. Nothing was changed."
 RUN_ACTIVE: Final = (
     "An analysis is running, so the baseline cannot be approved now. Nothing was changed."
@@ -71,6 +96,15 @@ NO_STEPS: Final = "The process map has no step that is not rejected. Nothing was
 NO_BASELINE: Final = (
     "Confirm the capability map baseline in Frame before approving. Nothing was changed."
 )
+def incomplete_text(missing: Sequence[str]) -> str:
+    """The refusal when an analysis did not finish every stage (M5 review, finding 1)."""
+    words = [STAGE_WORDS.get(stage, stage) for stage in missing]
+    return (
+        f"The analysis did not finish: {' and '.join(words)} "
+        f"{'is' if len(words) == 1 else 'are'} missing. Run Retry first. Nothing was changed."
+    )
+
+
 NOT_APPROVED: Final = (
     "There is no approved Process Map baseline to open a new version from. Nothing was changed."
 )
@@ -168,6 +202,9 @@ class Facts:
     unchecked_image_steps: int
     run_active: bool
     baseline_ok: bool
+    #: The stages of the analysis that did not complete (a live initiative; the reference's loaded
+    #: data stands in for them, so it passes none).
+    missing_stages: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +235,8 @@ def blockers(facts: Facts) -> Blockers:
         other = RUN_ACTIVE
     elif not facts.analysed:
         other = NO_MAP
+    elif facts.missing_stages:
+        other = incomplete_text(facts.missing_stages)
     elif facts.steps == 0:
         other = NO_STEPS
     elif not facts.baseline_ok:
@@ -227,6 +266,18 @@ def check_can_open(file: VersionsFile) -> None:
 # --- the record -----------------------------------------------------------------------------------
 
 
+def frozen_and_not_built(completed: Collection[str] | None) -> tuple[list[str], list[str]]:
+    """What a version really freezes and what it does not build. `completed` is the stages a live
+    analysis finished; None is the reference initiative, whose loaded data stands in for them."""
+    if completed is None:
+        return list(FROZEN), list(NOT_BUILT)
+    frozen = [part for part, needs in _FROZEN_NEEDS if needs is None or needs in completed]
+    absent = [part for part, needs in _FROZEN_NEEDS if needs is not None and needs not in completed]
+    if "items" not in completed:
+        absent.append(OPEN_ITEMS_PART)
+    return frozen, [*NOT_BUILT, *(f"{part}: {NOT_BUILT_TEXT}" for part in absent)]
+
+
 def count_value(value: int | None) -> Count:
     return NOT_RECORDED if value is None else value
 
@@ -240,9 +291,11 @@ def build_record(
     sources_used: Sequence[str],
     counts: VersionCounts,
     checks_run: Sequence[str],
+    completed: Collection[str] | None = None,
 ) -> DiscoverVersionRecord:
     """The version record for the next label. `mode` is `reference` or `live`; a blank is written
-    "Not recorded", never 0 or a guess."""
+    "Not recorded", never 0 or a guess. `frozen` and `not_built` follow `completed`."""
+    frozen, not_built = frozen_and_not_built(completed)
     return DiscoverVersionRecord(
         version=next_label(file),
         date=at[:10],
@@ -252,8 +305,8 @@ def build_record(
         map_version=map_version or NOT_RECORDED,
         sources_used=list(sources_used),
         counts=counts,
-        frozen=list(FROZEN),
-        not_built=list(NOT_BUILT),
+        frozen=frozen,
+        not_built=not_built,
         checks_run=list(checks_run) or [NOT_RECORDED],
     )
 
@@ -278,6 +331,8 @@ __all__ = [
     "ApprovalRefused",
     "Blockers",
     "Facts",
+    "OPEN_ITEMS_PART",
+    "STAGE_WORDS",
     "approved_file",
     "blockers",
     "build_record",
@@ -287,7 +342,9 @@ __all__ = [
     "count_value",
     "current_label",
     "footer_text",
+    "frozen_and_not_built",
     "frozen_sentence",
+    "incomplete_text",
     "image_steps_text",
     "is_approved",
     "is_frozen",

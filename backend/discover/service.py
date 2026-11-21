@@ -29,8 +29,7 @@ Small decisions taken here, each [P] (a proposal, not agreed):
 """
 
 import logging
-import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -58,6 +57,7 @@ from discover.errors import (
 )
 from discover.guard import DEFAULT_ALLOW_LIST_PATH, LiveAiDecision, live_ai_decision
 from discover.ingest import DiscoverIngest
+from discover.locks import initiative_lock
 from discover.map_context import (
     MapContext,
     load_live,
@@ -151,6 +151,9 @@ REFERENCE_REFUSES_ACKNOWLEDGE: Final = (
 RUN_ACTIVE_REFUSES_SOURCES: Final = (
     "An analysis is running, so documents cannot be added or changed now. Nothing was changed."
 )
+RUN_ACTIVE_REFUSES_ACKNOWLEDGE: Final = (
+    "An analysis is running, so unread pages cannot be acknowledged now. Nothing was changed."
+)
 NOTHING_UNREAD: Final = "No page needs to be acknowledged. Nothing was changed."
 RUN_ACTIVE_REFUSES_EDITS: Final = (
     "An analysis is running, so the map cannot be changed now. Nothing was changed."
@@ -167,6 +170,9 @@ class _Snapshot:
     baseline_ok: bool
     source_ids: list[str]
     pages: int | None
+    #: The stages the analysis finished, for a live initiative. None for the reference initiative,
+    #: whose loaded data stands in for them.
+    completed: tuple[str, ...] | None = None
 
 
 class DiscoverRefused(DiscoverError):
@@ -245,7 +251,6 @@ class DiscoverService:
             allow_list_path=allow_list_path,
         )
         self._clock = clock
-        self._lock = threading.RLock()
 
     # --- changing things ----------------------------------------------------------------------
 
@@ -258,7 +263,7 @@ class DiscoverService:
     def add_source(self, initiative_id: str, file_name: str, data: bytes) -> SourceRecord:
         """Add one PDF with the role As-Is (DIS-02). Raises ReferenceProtected, RunInProgress or
         SourceRefused (a file refused whole); nothing is kept then."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             self._live_record(initiative_id, REFERENCE_REFUSES_SOURCES)
             self.ensure_editable(initiative_id)
             if self._runs.has_active_run(initiative_id):
@@ -268,7 +273,7 @@ class DiscoverService:
     def set_role(self, initiative_id: str, source_id: str, role: str) -> SourceRecord:
         """Change a source's role (DIS-03). Raises ReferenceProtected, RunInProgress, NoSuchSource
         or RoleRefused; nothing is changed then."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             self._live_record(initiative_id, REFERENCE_REFUSES_SOURCES)
             self.ensure_editable(initiative_id)
             if self._runs.has_active_run(initiative_id):
@@ -278,9 +283,11 @@ class DiscoverService:
     def acknowledge_unread(self, initiative_id: str) -> None:
         """Record that the pages that cannot be read are acknowledged: who (`local`) and when
         (DIS-06). Raises NothingToAcknowledge when every page can be read."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             self._live_record(initiative_id, REFERENCE_REFUSES_ACKNOWLEDGE)
             self.ensure_editable(initiative_id)
+            if self._runs.has_active_run(initiative_id):
+                raise RunInProgress(RUN_ACTIVE_REFUSES_ACKNOWLEDGE)
             unread = self._unread_pages(initiative_id)
             if not unread:
                 raise NothingToAcknowledge(NOTHING_UNREAD)
@@ -290,18 +297,20 @@ class DiscoverService:
         """Start the analysis run (DIS-08). Raises StartRefused with the pipeline's own reason (the
         text Start shows when it is disabled), or RunRefused or RunConflict from the run service.
         Nothing is started then. A frozen baseline refuses first (EditConflict)."""
-        self.ensure_editable(initiative_id)
-        return self._analysis.start(initiative_id)
+        with initiative_lock(initiative_id):
+            self.ensure_editable(initiative_id)
+            return self._analysis.start(initiative_id)
 
     def retry(self, initiative_id: str) -> RunRecord:
         """Retry after an analysis that failed, was cancelled or ended partial: the pipeline runs
         again only the calls that did not finish (DIS-09, AIS-13). Raises StartRefused with
         NOTHING_TO_RETRY when there is no such run, else as `start_analysis`."""
-        self.ensure_editable(initiative_id)
-        run = self._latest_run(initiative_id)
-        if run is None or run.status not in RETRYABLE_STATUSES:
-            raise StartRefused(NOTHING_TO_RETRY)
-        return self._analysis.start(initiative_id)
+        with initiative_lock(initiative_id):
+            self.ensure_editable(initiative_id)
+            run = self._latest_run(initiative_id)
+            if run is None or run.status not in RETRYABLE_STATUSES:
+                raise StartRefused(NOTHING_TO_RETRY)
+            return self._analysis.start(initiative_id)
 
     def page_image(self, initiative_id: str, source_id: str, page_no: int) -> PageImage:
         """The page drawn from the stored file (AIS-17). Raises NoSuchSource, NoSuchPage or
@@ -468,7 +477,7 @@ class DiscoverService:
     ) -> StepDetails:
         """Accept, Reject, Restore or Reset a step (DIS-16, FND-11) by the review module's rules.
         Reset also withdraws the page checks of the units the step cites that a person made."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             ctx = self._edit_context(initiative_id)
             unit = ctx.step_unit(step_id)
             if unit is None:
@@ -513,7 +522,7 @@ class DiscoverService:
     def edit_step(self, initiative_id: str, step_id: str, body: StepEditBody) -> StepDetails:
         """Edit a step's description, role, stage or control point (DIS-16, V10). The reason is
         required and the original values stay in the history."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             ctx = self._edit_context(initiative_id)
             unit = ctx.step_unit(step_id)
             if unit is None:
@@ -537,7 +546,7 @@ class DiscoverService:
 
     def comment_step(self, initiative_id: str, step_id: str, text: str) -> StepDetails:
         """Add a comment to a step (DIS-18). It is a history entry; nothing else changes."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             ctx = self._edit_context(initiative_id)
             if ctx.step_unit(step_id) is None:
                 raise NoSuchStep(step_id)
@@ -549,7 +558,7 @@ class DiscoverService:
 
     def add_step(self, initiative_id: str, body: AddStepBody) -> StepDetails:
         """Add a step the documents do not show, with its connections or nothing (DIS-13)."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             ctx = self._edit_context(initiative_id)
             planned = edit_steps.plan_add_step(
                 ctx,
@@ -575,7 +584,7 @@ class DiscoverService:
 
     def connect_steps(self, initiative_id: str, from_step: str, to_step: str) -> list[FlowOut]:
         """Connect two steps (DIS-14): a flow the person added, left to right."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             ctx = self._edit_context(initiative_id)
             flows = edit_flows.add_flow(ctx, from_step, to_step, at=self._clock())
             self._commit(initiative_id, [(KIND_FLOW, flows)])
@@ -585,7 +594,7 @@ class DiscoverService:
         self, initiative_id: str, from_step: str, to_step: str, reason: str | None
     ) -> list[FlowOut]:
         """Remove the flow between two steps (DIS-14). A flow the documents show needs a reason."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             ctx = self._edit_context(initiative_id)
             try:
                 flows = edit_flows.remove_flow(ctx, from_step, to_step, reason, at=self._clock())
@@ -601,7 +610,7 @@ class DiscoverService:
         NoSuchSource or NoSuchPage."""
         record = self._repository.get_initiative(initiative_id)
         self._known_page(initiative_id, record, source_id, page)
-        with self._lock:
+        with initiative_lock(initiative_id):
             evidence = self._repository.list_units(initiative_id, KIND_EVIDENCE)
             count = page_check.count_page(evidence, source_id, page)
             waiting = len(count.waiting)
@@ -642,7 +651,7 @@ class DiscoverService:
         (DIS-37, as FRM-18). Raises ApprovalRefused with the plain reason when the gate says no;
         nothing is changed then. The record and the flip of the state are one atomic write, so a
         failed write leaves the file as it was. Approving does not close Discover."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             record = self._repository.get_initiative(initiative_id)
             versions = self._store.read_versions(initiative_id)
             snapshot = self._snapshot(record)
@@ -650,6 +659,7 @@ class DiscoverService:
                 snapshot.findings,
                 run_active=self._runs.has_active_run(initiative_id),
                 baseline_ok=snapshot.baseline_ok,
+                completed=snapshot.completed,
             )
             approve.check_gate(versions, facts)
             findings = snapshot.findings
@@ -663,6 +673,7 @@ class DiscoverService:
                 sources_used=snapshot.source_ids,
                 counts=self._counts(initiative_id, findings, snapshot),
                 checks_run=self._checks_run(initiative_id, record),
+                completed=snapshot.completed,
             )
             self._store.write_versions(initiative_id, approve.approved_file(versions, written))
             return self.state(initiative_id)
@@ -671,7 +682,7 @@ class DiscoverService:
         """Open the next version (0.2 after 0.1) as a draft: edits are allowed again, the earlier
         version record stays, and the next approval writes the new label (FRM-19). Raises
         ApprovalRefused when no baseline is approved or a draft is already open."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             self._repository.get_initiative(initiative_id)
             versions = self._store.read_versions(initiative_id)
             approve.check_can_open(versions)
@@ -682,7 +693,7 @@ class DiscoverService:
         """Change a Not Supplied item's disposition to Needed or Decide, with a reason that stays in
         the history with the original (DIS-07, FND-11). Raises NoSuchItem, EditRefused (no reason),
         EditConflict (frozen, running, not found yet, already that); nothing is changed then."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             record = self._repository.get_initiative(initiative_id)
             self.ensure_editable(initiative_id)
             if self._runs.has_active_run(initiative_id):
@@ -746,20 +757,41 @@ class DiscoverService:
         )
         baseline, _ = self._baseline(initiative_id, reference=False)
         return _Snapshot(
-            findings, baseline.confirmed, [s.id for s in sources], sum(s.pages for s in sources)
+            findings,
+            baseline.confirmed,
+            [s.id for s in sources],
+            sum(s.pages for s in sources),
+            tuple(stored.completed),
         )
 
     @staticmethod
-    def _facts(findings: Findings | None, *, run_active: bool, baseline_ok: bool) -> approve.Facts:
+    def _facts(
+        findings: Findings | None,
+        *,
+        run_active: bool,
+        baseline_ok: bool,
+        completed: Collection[str] | None = None,
+    ) -> approve.Facts:
         """What the gate reads, from the findings the screen shows. Counts steps that are not
-        rejected; the flag of an image-read step that no person checked is spec 05 5.2's."""
+        rejected; the flag of an image-read step that no person checked is spec 05 5.2's.
+        `completed` is the stages a live analysis finished; every one is needed (finding 1 of the M5
+        review), and the link stage must have recorded the map version it linked against. None for
+        the reference initiative, whose loaded data stands in."""
         steps = [] if findings is None else [step for step in findings.steps if not step.rejected]
+        missing: tuple[str, ...] = ()
+        if completed is not None:
+            missing = tuple(stage for stage in approve.STAGE_WORDS if stage not in completed)
+            if "assembled" not in missing and "linked" in completed and (
+                findings is None or findings.map_version is None
+            ):
+                missing = (*missing, "linked")
         return approve.Facts(
             analysed=findings is not None,
             steps=len(steps),
             unchecked_image_steps=sum(1 for step in steps if step.flags.image_read_unchecked),
             run_active=run_active,
             baseline_ok=baseline_ok,
+            missing_stages=missing,
         )
 
     def _counts(self, initiative_id: str, findings: Findings, snapshot: _Snapshot) -> VersionCounts:
@@ -810,8 +842,8 @@ class DiscoverService:
         view = ApprovalView(
             version=label,
             date=shown.date if shown is not None else None,
-            frozen=list(approve.FROZEN),
-            not_built=list(approve.NOT_BUILT),
+            frozen=list(shown.frozen) if shown is not None else list(approve.FROZEN),
+            not_built=list(shown.not_built) if shown is not None else list(approve.NOT_BUILT),
             not_built_text=approve.NOT_BUILT_TEXT,
             approved=frozen,
             draft=versions.draft is not None,
@@ -943,6 +975,7 @@ class DiscoverService:
                 findings,
                 run_active=active or self._runs.has_active_run(initiative_id),
                 baseline_ok=baseline.confirmed,
+                completed=tuple(stored.completed),
             ),
         )
         return DiscoverState(

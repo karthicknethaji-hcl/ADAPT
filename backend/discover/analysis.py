@@ -12,12 +12,12 @@ HTTP routes of the next slice call; it adds no route itself.
 - `not_read_pages(initiative_id)` gives the two maps the derived Not Read items need.
 """
 
-import threading
 from pathlib import Path
 
 from ai.runs import RunRecord, RunService
 from discover.guard import DEFAULT_ALLOW_LIST_PATH
 from discover.ingest import DiscoverIngest
+from discover.locks import initiative_lock
 from discover.pipeline import (
     StartRefused,
     build_environment,
@@ -51,7 +51,6 @@ class DiscoverAnalysis:
         )
         self._store = DiscoverStore(repository, clock=clock)
         self._maps = MapStore(repository)
-        self._lock = threading.RLock()
 
     def refusal(self, initiative_id: str) -> str | None:
         return check_can_start(
@@ -67,7 +66,7 @@ class DiscoverAnalysis:
 
     def start(self, initiative_id: str) -> RunRecord:
         """Start (or Retry) the analysis. Raises StartRefused, RunRefused or RunConflict."""
-        with self._lock:
+        with initiative_lock(initiative_id):
             reason = self.refusal(initiative_id)
             if reason is not None:
                 raise StartRefused(reason)
