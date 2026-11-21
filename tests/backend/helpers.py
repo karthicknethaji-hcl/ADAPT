@@ -67,6 +67,12 @@ ENV_NAMES = (
 )
 
 
+def loose(value: object) -> Any:
+    """JSON read back from a store, for an assertion that indexes several keys deep. The type
+    checker cannot follow a JsonValue that far, and the assertion says what is expected."""
+    return value
+
+
 def make_settings(**overrides: Any) -> Settings:
     """Settings built from explicit values only. The real .env file is never read."""
     return Settings(_env_file=None, **overrides)

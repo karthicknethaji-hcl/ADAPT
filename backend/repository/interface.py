@@ -100,6 +100,12 @@ class Repository(Protocol):
         Touches updated_at."""
         ...
 
+    def list_uploads(self, initiative_id: str, *, subfolder: str | None = None) -> list[str]:
+        """The names of the files in the initiative's uploads folder (or a subfolder of it), sorted.
+        A folder with none, or that does not exist yet, returns an empty list. Raises
+        UnsafeIdentifier or RecordNotFound (no such initiative)."""
+        ...
+
     def delete_initiative(self, initiative_id: str) -> str | None:
         """Remove the initiative and everything under it, uploads included (spec 03 HOM-11).
         The folder is moved aside in one step, so the initiative disappears at once and is never

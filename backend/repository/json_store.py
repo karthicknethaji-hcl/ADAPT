@@ -465,6 +465,18 @@ class JsonFileRepository:
             write_bytes_atomically(path, data, display=self._layout.display(path))
             self._touch(initiative_id)
 
+    def list_uploads(self, initiative_id: str, *, subfolder: str | None = None) -> list[str]:
+        folder = self._layout.uploads_dir(initiative_id, subfolder)
+        self.get_initiative(initiative_id)  # a missing initiative is an error, not "no uploads"
+        try:
+            return sorted(entry.name for entry in folder.iterdir() if entry.is_file())
+        except FileNotFoundError:
+            return []
+        except OSError as error:
+            raise RecordUnreadable(
+                self._layout.display(folder), error.strerror or type(error).__name__
+            ) from None
+
     def delete_initiative(self, initiative_id: str) -> str | None:
         _refuse_write_inside_a_change()
         directory = self._layout.initiative_dir(initiative_id)

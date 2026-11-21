@@ -155,7 +155,12 @@ class Unit(BaseModel):
 
 
 class InitiativeRecord(BaseModel):
-    """An initiative, as little as M1 needs (spec 03 section 6 adds the Home fields in M2)."""
+    """An initiative. M2 adds what Home shows (spec 03 section 6): the industry, whether it is the
+    reference initiative or a synthetic one, and the record of how the reference data was loaded.
+
+    `reference` and `synthetic` are never both true: a synthetic initiative is badged Synthetic and
+    never Reference run (M2 change request, decision D7 and ruling H). Every new field has a
+    default, so an initiative stored by M1 still reads."""
 
     model_config = ConfigDict(frozen=True, extra="allow", strict=True, ser_json_inf_nan="constants")
 
@@ -165,6 +170,16 @@ class InitiativeRecord(BaseModel):
     owner: str
     created_at: str
     updated_at: str
+    industry: str | None = None
+    reference: bool = False
+    synthetic: bool = False
+    load: dict[str, JsonValue] | None = None
+
+    @model_validator(mode="after")
+    def _not_both_reference_and_synthetic(self) -> Self:
+        if self.reference and self.synthetic:
+            raise ValueError("an initiative cannot be both a reference run and synthetic")
+        return self
 
     @field_validator("schema_version")
     @classmethod

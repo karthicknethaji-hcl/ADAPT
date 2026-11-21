@@ -28,3 +28,6 @@ files = ["backend", "tests"]
 testpaths = ["tests"]
 pythonpath = ["backend"]
 addopts = "-ra --strict-markers"
+markers = [
+    "golden: reads the real BASF reference file in engagements/basf-ptw/. Skipped, with the reason shown, when the file is absent; set GOLDEN_REQUIRED=1 and an absent file fails instead.",
+]
