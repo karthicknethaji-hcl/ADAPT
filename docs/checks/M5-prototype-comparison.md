@@ -188,3 +188,60 @@ The product figures are with the panel closed unless said, on the reference init
 ### New or changed library parts for this section
 
 `QuoteBox`, `PageImage`, `CheckList`, `LinkButton` (new); `DataTable` (choosable rows, bare); `ReviewActions` (Restore, lock, flags, no label); `PickOrType` (labelled options); `SwimlaneLegend` (lead sentence); `Swimlane` (fill, read-only); `ScreenFrame` and `TabPanel` (fill); `InitiativeCard` and `StatTile` (the computed line). Each has a catalogue entry in every state. New tokens: `size-fill-min` (560 px), `size-flow-label` (44 px), `size-flow-step` (140 px).
+
+## Refine, Not Supplied editing, Home list (M5b part 2)
+
+**What it covers.** Refine with AI docked under the Process Map (DIS-38, A5, V2; prototype `05-refine-process-panel.png`); the Needed or Decide edit of a Not Supplied item on the Assess screen (DIS-07; `05-evidence-sources.png` draws the row, not the edit); the Process Map keeping its view and selection when the tab is left; the List view's open-items cell on Home (R12). The dock is the M4 `RefineDock`; its own sizes were measured and listed in the M4 comparison, and only what is new is measured here.
+
+**How it was checked.** The running product in the built-in browser at 1440 x 960, on a scratch copy of the reference initiative with its own data folder and ports (backend 8010, Vite 5180, local only, Live AI switched off). The user's data folder, ports 8000 and 5173 and `.env` were not changed. The scratch backend was started from a three-line Python entry that reads the process environment only: the launcher also reads the real `.env`, whose values win over the shell, so it would have used the real data folder and port. One earlier start through the launcher did not take the scratch folder, failed to bind the busy port 8000 and shut down at once; it ran against the real `.env` settings, and nothing it wrote was looked for. The servers, the scratch folder and the scratch Vite config were removed afterwards. Sizes are from `getBoundingClientRect` and computed style; the pane scales its screenshots to about 55 %, so no figure is read by eye. Behaviour is also covered by Vitest with axe (`ProcessRefine.test.tsx`, `NotSuppliedEdit.test.tsx`, `HomeScreen.test.tsx`, `RefineDock.test.tsx`, `Tabs.test.tsx`).
+
+**What was opened, and what was not.**
+
+- Opened against the real backend: the closed bar and the open dock with the backend's own pills and an empty conversation; a step chosen on the map (the scope chip and "Use All Steps"); Send on the reference initiative, answered with the backend's refusal, shown exactly in the dock; the Assess screen with the 22 recorded Not Supplied items, the Edit form and a real Save (the item then showed "Edited by you", "As recorded: Needed." and the reason line, and focus returned to Edit); the Approve call and, after it, a real refused edit (409, the backend's frozen sentence); Home in the List view; leaving the Process Map for Roles and RACI and coming back (the Control Points view and the chosen step kept, the Details panel closed).
+- Opened with a stubbed answer for the Refine conversation only (the page's `fetch` replaced in the browser for `GET .../refine`, in the backend's shape, with synthetic text; nothing stored; the stub is not in the repository): a conversation with a pending, an applied, a discarded and an undone proposal; the thinking bubble with a stage and Cancel; a failed answer with Retry; Apply and Undo switched off with the reason while a request is being answered; the same with the real frozen sentence after Approve. **A model answer was never produced.** Refine needs live AI, which is off for this data (R1), so no real proposal, no real Apply, Discard or Undo and no real run were seen. The exact R1 text ("Live AI is off: data-handling clearance not recorded") was not seen in the browser, because the scratch backend's switch was off and it answered with its own earlier refusal ("Live AI is switched off. Set LIVE_AI_ENABLED=true in the environment file to allow model calls. No run was started."). The R1 text, Apply, Discard and Undo acting once, Cancel and Retry are covered by tests with the API stubbed.
+- Not opened: a live (analysed) initiative; a Not Supplied item whose recorded value is neither Needed nor Decide (the reference holds only Needed); a clarifying question; the "I could not offer that change" line (both are covered by tests); an edit refused for "already that value" (tests only); the dock at 1525 x 792 and 1280 x 720; focus rings at a true 100 % zoom.
+
+### Measured at 1440 x 960
+
+| Thing | Prototype | Product |
+| --- | --- | --- |
+| Closed bar | not drawn (the prototype shows the panel open) | 1208 x 52 at x 232, y 840, white; sparkle 20; "Refine with AI" bold; hint 12 px; chips "Scope: All steps" 107 x 20 and "Open chat" 77 x 20, 12 px |
+| Process Map card with the closed bar | about 473 high (y 162 to 635, panel open) | 1152 x 505 (556 before the bar was there) |
+| Open panel, empty, two pills | about 198 high (y 697 to 895, from the screenshot) | 1208 x 246 at y 646; Minimize chat 44 x 44; pills 187 x 44 and 142 x 44; box 1090 x 45; Send 44 x 44; note 12 px |
+| Scope chip, a step chosen | "Scope: ST-05" | "Scope: CW-02" (the step's id), 108 x 20 |
+| Use All Steps | not drawn | link button 94 x 44 beside the chip |
+| Conversation log | not drawn | 210 high, scrolls, newest at the bottom |
+| Proposal card | not drawn | 628 wide; pending 121 high with Apply 74 x 44 and Discard 87 x 44; applied 121 with the green chip and Undo 43 x 44; discarded and undone 98 with a neutral chip |
+| Thinking bubble | not drawn | "Thinking…" and the stage name, 12 px; Cancel 54 x 44 |
+| Failed answer | not drawn | the sentence and Retry 99 x 44 |
+| Reason Apply and Undo are off | not drawn | one line, 12 px, 18 high, under the log; the buttons are disabled and described by it |
+| Dock open, the map card | not measured | the content is never less than 560 px high, so at 1440 x 960 the body scrolls (499 px visible); the map card is 371 high, and with the approved note above it very little of the map shows until the panel is minimised |
+| Not Supplied row | not drawn | the name wraps in its own column; chip, then Edit 61 x 44; a row 66 high with a one-line name |
+| Not Supplied form | not drawn | select 342 x 44, reason box 342 x 60, Save 66 x 44, Cancel 82 x 44 |
+| Home List, Open Items cell | not drawn | one line of 12 px text, column 280 wide, row 69 high ("49 recorded, computed: Not recorded") |
+
+### Differences, each with its reason
+
+| # | Difference | Reason |
+| --- | --- | --- |
+| 1 | The panel starts closed as a bar and opens on a press; the prototype draws it open | The `RefineDock` as M4 built it and the lead's instruction for M5b; the bar is the prototype's own collapsed look. **[P] for Nethaji to confirm.** |
+| 2 | Pills are only those the backend returns. Under the v1 prompt the backend returned "Merge duplicate steps" and "Check the roles"; "Suggest missing handovers" is hidden | V2 and A5 (an operation that cannot pass is not offered) |
+| 3 | The note reads "Nothing changes until you apply a proposal." and the prototype's "Prototype: replies are recorded examples." is gone | Plan section 4 (Refine row); the product's replies are not recorded examples |
+| 4 | The scope chip names the step id and a "Use All Steps" link widens it; the prototype draws "Scope: All steps" and one example "Scope: ST-05" with no way to widen | AIS-19 and FND-17 (a scope that follows the selection must be possible to widen; the M4 pattern) |
+| 5 | Minimize, pills and Send are 44 px, so the panel is about 48 px taller than drawn | RD-1 |
+| 6 | The messages, the proposal states (Pending, Applied with Undo, Discarded, Undone), the thinking bubble with a stage and Cancel, the failed answer with Retry | AIS-11, AIS-13, AIS-18 (not drawn; M4 library entries) |
+| 7 | Apply and Undo are disabled with the backend's reason, said once; Discard stays on | DIS-38, R6 (a frozen baseline) and the backend's rule that Apply is refused while a request is being answered (not drawn) |
+| 8 | A refused request shows the backend's words in the dock, exactly | AIS-13, R1 (not drawn) |
+| 9 | The dock is shown on the Process Map tab under all three views and is absent on the other tabs | DIS-38 (Refine of the Process Map); the hint names steps, roles and order |
+| 10 | No Live chip on the dock | M4 decision 49 (RD-5) |
+| 11 | A Refine panel that cannot be read is said in a banner at the top and the dock is not drawn | FND-17 (no silent failure); a panel with no state has nothing to draw |
+| 12 | Not Supplied: an Edit button on each item, an inline form (Needed or Decide, a required reason, Save and Cancel), the model's original proposal and the history line, the wording `provenance_text`; the reference's items can be edited too | DIS-07 (not drawn), FND-11 (reason and history), REF-09 (the reference is changed only by a copy-on-write edit) |
+| 13 | After approval Edit is disabled and the backend's frozen sentence is said once above the list | R6, FND-11; the same words the backend answers a refused edit with (seen with a real refused call) |
+| 14 | A recorded value that is neither Needed nor Decide is shown as recorded and the form starts with nothing chosen | DIS-07, non-negotiable 1 |
+| 15 | The row's chip and Edit button sit in their own columns and a long name wraps in its own | the narrow panel (about 342 px of content): a flowing row pushed them onto unequal lines |
+| 16 | Leaving the Process Map tab keeps its view, variant, Needs Review filter and chosen step; the Details panel, the Add Step form and a connect in progress are closed while it is away, and the Details panel does not reopen by itself on return (choosing the step again opens it) | DIS-10 and the lead's instruction. **[P]**: a panel that opens by itself on return would take focus from the tab list the person is using (FND-17) |
+| 17 | Home List: the Open Items cell reads "49 recorded, 3 computed", "49 recorded, computed: None", "49 recorded, computed: Not recorded", "Not recorded, 4 computed" and, with nothing of either, "Not recorded"; it read "49 open items" | R12 and FND-06; the same words as the card. A listed difference from the approved M2 list row |
+
+### New or changed library parts for this section
+
+`RefineDock` gains `clearScopeLabel` and `blockedReason` (Apply and Undo off with one reason, Discard on; `LinkButton` gets a disabled look) and `TabPanel` gains `keepMounted`. Each has a catalogue state and tests. No new tokens.
