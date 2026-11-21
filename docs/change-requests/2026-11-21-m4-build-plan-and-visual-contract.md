@@ -1,0 +1,130 @@
+# M4 Frame: the approved build plan and visual contract (M4a and M4b)
+
+**Date:** 21 Nov 2026 | **Approved by:** Nethaji, 21 Nov (the plan, with the changes in `2026-11-21-m4-plan-review-decisions-and-spec-changes.md`, which this file follows: DR-1 to DR-7). Nethaji then asked Claude Code to build M4 and to act as his digital twin for any later decision (section 9 is the log of those).
+**Branches:** `m4a-frame` (cut from the `m3-ai-service` tip), later the M4b branch. Local only; nothing is pushed.
+
+This file is the working copy of the plan for the build and the reviewers. The spec numbers are IDs; the prototype is the design (`docs/prototype/screens/04-*.png`, CSS and strings in `docs/prototype/Blueprint_Studio_prototype.dc.html`). Everything in "Differs" is a difference listed in `docs/checks/M4a-prototype-comparison.md` (and the M4b one) with its reason.
+
+## 1. Slices
+
+| Milestone | Slice | Content |
+|---|---|---|
+| M4a | 1 | The 6 `p04` verifiers; the map model, store and reference adapter; the progress facts |
+| M4a | 2 | The Button style (DR-7) first; then the form parts, `StepNav` and the rebuilt `PhaseBar`, `Centered` |
+| M4a | 3 | Describe, Import (with the template), Generate, ending at a read-only map with Confirm as Baseline |
+| M4a | 4 | Details panel, direct edit/add/move/remove with a reason, version 0.2 and the stale list, the flat Excel export behind the Download control |
+| M4b | 5 | Refine with AI: 5 more `p12` verifiers, `RefineDock`, Apply and Undo, the conversation store |
+| M4b | 6 | The PDF, after its design brief |
+
+## 2. Stories and tests
+
+F1 to F5, S-F2, S-F3, S-F6, S-F7, S-F8, A1 to A6, H4, R1, R2, R4. Every test names its story ID. No test calls the live API (recorded replies and a fake gateway). One live `p04` check on synthetic input, outside the gate.
+
+## 3. Visual contract
+
+Prototype values are from its CSS. Product values use tokens; nearest-step values are measured and listed in the comparison. "New" is a new library part with a catalogue entry in every state.
+
+### 3.0 Shell and shared parts
+
+| Region | Prototype | Drawn by | Differs and why |
+|---|---|---|---|
+| Left rail | as drawn | existing Rail | Kept as built (Nethaji, 21 Nov) |
+| Top bar, breadcrumb | 48 px navy, "Blueprint Studio / New Initiative" on the form | existing TopBar | Help is a top-bar button, user "LU" (M1 review, FND-01, FND-04). On `/initiatives/new` the breadcrumb adds "New Initiative" (matches the prototype; small TopBar change) |
+| Phase header | one row ~52 px: title "Frame" 22 px navy bold, status chip, three steps (18 px dot: done teal ring + check, current filled purple, upcoming grey ring; 14 px label; current bold with a 3 px purple underline), white with hairline bottom, Download on the right once confirmed | New `StepNav`, `PhaseBar` rebuilt on it (M1's PhaseBar, with a segmented strip under the title, is not this and is used by no screen) | (a) Live or Reference run badge after the chip (FND-07, S-F3); none on an imported map, so the badge prop is optional. (b) chip words as the prototype: In Progress, Map to Confirm, Baseline Version 0.1. (c) Download has no icon |
+| Right panel | 380 px; tinted 56 px header with navy id chip, 15 px bold title, close; body 14/20 px | existing SidePanel + Details mode, New `IdChip`, `DetailList`, `SectionLabel` | No vertical "Details" edge tab; opens on selecting a node; top-bar Help stays (FND-04, M1 review) |
+| Buttons | bold 700, secondary deep purple text | library `Button` restyled (DR-7) | Radius stays 8 (nearest to 6) |
+| Reference initiative | n/a | `Banner` info | REF-10 note on every Frame screen of SWIFT PTW |
+| Help | a tab per screen | existing `help` prop | New Help copy per screen (mine, for review) |
+
+### 3.1 New Initiative, Generate mode
+
+| Region | Drawn by | Differs and why |
+|---|---|---|
+| Title (28 px inline) + 14 px line left, mode switch right bottom-aligned | `PageHeader large` + actions | Title 26 px, nearest on the scale |
+| Switch "Generate It for Me / I Already Have One": joined, 44 px, outer radius 8, selected filled purple bold white | New joined `SegmentedControl` variant | none |
+| Panel white, 1 px edge, radius 16, padding 28/36, two equal columns, 48 px gap | `Panel` roomy + `Columns` | radius 12, edge = panel border token, nearest spacing; stacks at 800 px (FND-17) |
+| Left: Initiative Name; Industry (pick or type); Who It Is For (tags) | `Field`, `TextInput`, New `PickOrType`, New `TagInput` | Who It Is For "(optional)" and a new hint (FRM-03): "Roles or functions, if you know them. They are given to the map generator as context. Press Enter to add each one." |
+| Right: What the Exercise Is About (4 rows), Current KPIs (tags), Anything Else We Should Know? (2 rows) | `Field`, New `TextArea`, `TagInput` | tag remove hit area 44 px (44 px rule) |
+| KPI refusal | `Field` error | Not drawn; FRM-04 + DR-4 |
+| Actions row: hint + primary "Generate Capability Map", disabled until valid | New `ActionRow` | hints: "Add a name and an industry to continue." / "Describe the exercise to continue."; the roles hint is dropped (FRM-03, FRM-05) |
+| Industry list | native datalist | the prototype's 15 entries |
+| Create fails | `Banner` error | Not drawn; FND-13 |
+
+### 3.2 Import mode
+
+| Region | Drawn by | Differs and why |
+|---|---|---|
+| Header, switch; left: Name, Industry | as 3.1 | none |
+| Right, empty: dashed drop zone (2 px `#8C69F0`, tint `#EEEDFE`, radius 8, 28 px padding), bold "Add Your Capability Model", muted sentence, Browse Files + "or drop a file here" | New `FileDrop` | radius nearest step; **a link "Download the import template" is added** (Nethaji's review, comment 8; not drawn) |
+| Right, added: teal block, check icon, "**Model added.** 1 top level, 5 groups, 15 capabilities, 33 sub-capabilities. The counts match the totals declared in the file." | `Banner` success with run-in lead | file name and "Choose a different file" added (FRM-07; not drawn) |
+| Right, refused | `Banner` error | Not drawn; FRM-07, 5.3: names what is missing or differs, lists extra columns/sheets as "not imported", "Nothing was kept." |
+| Hint and button | `ActionRow` | "Add the model to continue." / "Import Model" (prototype says "sample model") |
+| Sample Data tab | not built | known difference 3 |
+
+### 3.3 Generating
+
+| Region | Drawn by | Differs and why |
+|---|---|---|
+| Phase header: Describe done, Generate current, Review upcoming | `StepNav` | none |
+| Centred 720 px card in the middle of the content area | `RunCard` + New `Centered` | M3's row padding, gaps, badge, counts (unapproved, listed) |
+| Title "Generating Your Capability Map"; line "The map is built in stages, then checked." | `RunCard` | "Replaying a recorded run." dropped for a live run (non-negotiable 4) |
+| Five stages: Reading what you wrote, Building the map, Reading the reply, Checking the structure, Saving the map | `StageList` | real names (FRM-09, FRM-23) |
+| Cancel | `Button` | returns to the form with inputs kept and the toast "Cancelled generation." (FRM-10) |
+| Failure, structure failure | `RunCard` M3 states + Retry + "Open reference data" | structure failure names the rule and node references (FRM-11, DR-3) |
+
+### 3.4 Map review
+
+| Region (in order) | Drawn by | Differs and why |
+|---|---|---|
+| Phase header, chip "Map to Confirm" | `StepNav`, `PhaseBar` | see 3.0 |
+| Amber note, run-in bold lead, no icon: "**This map is a hypothesis.** It comes from industry knowledge, not from evidence. Review it, refine it with AI, then confirm it as the baseline. Discover tests it against your documents." | `Banner` warning with run-in lead | second line states the framework (FRM-22): "Structured using <framework>: general knowledge, verify externally" or "No recognised framework used". Imported/reference: "**Supplied model, imported as given.** Review it, then confirm it as the baseline. Discover tests it against your documents." In M4a "refine it with AI" is omitted until Refine ships (M4b), so the sentence never promises what is absent |
+| Counts line bold + small "Counts checked by a script."; Expand All / Collapse All right | `Text`, `Button` | "1 top level," added (FRM-14) |
+| Tree: group row (tint, radius 8, 1 px edge, 44 px +/- button, number, bold name, "3 capabilities", chips); capability row indented 24 px; sub-capability row indented 78 px | New `CapabilityTree` (indented list, disclosure buttons) | +/- from the icon set (`minus` added, FND-25); sub rows 44 px high and 14 px (44 px rule, type scale); numbers are stored ids; selected = tint + purple edge |
+| Chips (DR-6) | `Chip` | blue "Hypothesis" (generated) or "Supplied" (supplied); a second purple "Refined"/"Edited"/"Stale"; a person-added node has no first chip |
+| Refine dock (M4b) | New `RefineDock` | see M4b section 3.6 |
+| Dock foot: 12 px hint + primary "Confirm as Baseline" | New `Dock` | none; confirms at once, with a toast |
+| Details panel: Where It Sits (path), Status and Basis (status chip, basis, why it is here), "Ask AI to Refine This" (M4b) | `SidePanel`, `DetailList`, `Button` | "What Supports It: None yet. Discover links steps to the map." (FRM-15); blank why = "Not recorded" |
+| Direct changes (FRM-17), not drawn | side-panel form modelled on `05-add-step-form.png` | "Change This Item" menu: Rename, Add Below, Move, Remove; each form: intro sentence, fields, required reason, primary + Cancel; Remove through `ConfirmDialog` naming how many nodes go and that history keeps them |
+
+### 3.5 Baseline confirmed
+
+| Region | Drawn by | Differs and why |
+|---|---|---|
+| Phase header: three checks, chip "Baseline Version 0.1", Download right | `PhaseBar` | see 3.0 |
+| Amber note | `Banner` | "**Baseline confirmed.** It comes from industry knowledge, not from evidence. Discover tests it against your documents." (FRM-18 read-only, FRM-12 kept); supplied: "**Baseline confirmed.** Supplied model, imported as given." |
+| Teal note | `Banner` success | "**Baseline confirmed. Version 0.1 is frozen.** A later change creates version 0.2 and marks what depends on it as stale." |
+| Tree | `CapabilityTree` | read-only; no Refine bar |
+| Foot: "Baseline version 0.1 is frozen." + primary "Continue to Discover" | `Dock` | goes to the Discover placeholder until M5 |
+| Download menu | `Menu` with a title line | M4a: one format "Excel Workbook (.xlsx)"; M4b adds "PDF (.pdf)" |
+| Version 0.2 (FRM-19), not drawn | `ConfirmDialog` then `Banner` + `Chip` | first change opens "This creates version 0.2 and marks what depends on this map as stale."; banner "Version 0.2 is a draft"; stale list ("Nothing depends on this map yet." until M5); chip "Version 0.2, Draft"; foot "Confirm Version 0.2" |
+
+### 3.6 M4b: Refine dock and the PDF
+
+Refine dock rows are in the M4 plan message: collapsed bar (sparkle, bold "Refine with AI", hint, "Scope: Whole map" chip, "Open chat" chip); open (scope chip, "Use the Whole Map" link, minimise; messages max 210 px; four suggestion pills; rounded composer with a 44 px send button; note "Nothing changes until you apply a proposal."); the "Thinking…" bubble also shows the stage name and a Cancel link (AIS-11); proposal card Pending (Apply, Discard 44 px), Applied (green chip + Undo), Discarded (neutral chip); undrawn: a clarifying question, "I could not offer that change: <reason>", a failed call with Retry.
+
+## 4. Data
+
+- `InitiativeRecord.frame` (optional): `{mode: "generate"|"import", inputs: {exercise_about, who_for[], kpis[], extra_context}, import: {source_id, file, sha256}|null}`.
+- Records: `capability_map.json` `{schema, version, state, mode, framework, run_id, nodes[]}`; `map_versions.json`; `map_changes.json`; `chat_map.json` (M4b). The reference's `capability_nodes` is never changed; an adapter reads it as a map (`lv`→level, `p`→parent; basis Stated, provenance Manual, status `supplied`, origin `supplied`); the first edit or confirm copies it into `capability_map.json` (copy-on-write).
+- Node (DR-2, DR-6): `{id, level, name, parent_id, why, status, origin, basis, provenance, confidence:"Not recorded", verification, source, version}`. Status: proposed, supplied, refined, edited, confirmed, stale. Origin: generated, supplied, added. New ids `<parent id>.<next free number>`; a moved node keeps its id; ids are never renumbered.
+- Version record (spec 04 5.4): artefact, version, date, status, counts per level, sources used, mode, rules applied, checks run, changes since generation, who confirmed, input-change impact list; blanks "Not recorded".
+
+## 5. API (state-changing routes need the app's own Origin)
+
+`POST /api/initiatives` (create at submit) · `GET /api/initiatives/{id}/frame` · `POST .../frame/generate` · `POST /api/frame/import/check` (stateless) · `POST /api/initiatives/import` (re-parses the bytes) · `GET /api/frame/import-template.xlsx` · node edits under `.../frame/nodes` · `POST .../frame/baseline` · `GET .../frame/export.xlsx` · M4b: `POST .../frame/refine`, `.../refine/apply`, `.../refine/undo`, `GET .../frame/export.pdf`.
+
+## 6. Verifiers to build (exact prompt names)
+
+`p04`: `single_root`, `parent_exists_one_level_up`, `unique_ids`, `no_duplicate_names_under_one_parent`, `why_present`, `framework_null_or_named_with_why` (four are views of `structure_four_levels`, factored so there is one definition). `p12.refine_map` (M4b): `targets_within_scope`, `parents_exist_one_level_up`, `levels_preserved`, `removes_node_count_matches`, `evidence_quotes_verified_if_present`. Each with planted faults. A helper that records which verifiers ran, so a stage cannot declare one it did not run.
+
+## 7. KPI refusal (DR-4), Excel layout, PDF
+
+As in the decisions file (3.3 to 3.6). The Excel is flat: `Model` (ID, Level, Name, Parent ID, then Why, Status, Origin, Basis, Provenance), `Totals`, `About` (initiative, deliverable, version, state, Reference run or Live, counts, date, confidentiality marking). Round trip export then import returns identical ids, levels, names, parents, counts. Formula injection neutralised. PDF per its brief (M4b).
+
+## 8. Not building
+
+A replay entry point (no recording exists), SSE (polling at 1 s), version comparison screens, Discover links, the Overview and Deliverables list (M8), any edit to a prompt or a spec, pixel-diff automation.
+
+## 9. Decisions taken in Nethaji's absence (digital-twin log)
+
+Each is reversible and listed here for Nethaji to confirm. Empty at the start of the build; entries are added as they arise.
