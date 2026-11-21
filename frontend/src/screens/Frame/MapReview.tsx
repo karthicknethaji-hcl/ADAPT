@@ -371,7 +371,7 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
           ) : null}
           <Cluster justify="between" gap="3">
             <Cluster gap="3" align="baseline">
-              <Heading level={2} title>
+              <Heading level={2} navy>
                 Capability Map
               </Heading>
               <Text as="span">{countsLine(map.counts)}</Text>

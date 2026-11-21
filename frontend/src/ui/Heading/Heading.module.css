@@ -36,3 +36,8 @@
 .small {
   font-size: var(--font-size-sm);
 }
+
+/* The colour of the phase title, at the size of the level. */
+.navy {
+  color: var(--color-navy);
+}

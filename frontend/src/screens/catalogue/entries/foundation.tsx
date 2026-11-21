@@ -198,6 +198,14 @@ export const FOUNDATION_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "A navy title for a whole region",
+        render: () => (
+          <Heading level={2} navy>
+            Capability Map
+          </Heading>
+        ),
+      },
+      {
         name: "Text",
         render: () => (
           <Stack gap="1">
