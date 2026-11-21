@@ -151,6 +151,10 @@ REFERENCE_REFUSES_ACKNOWLEDGE: Final = (
 RUN_ACTIVE_REFUSES_SOURCES: Final = (
     "An analysis is running, so documents cannot be added or changed now. Nothing was changed."
 )
+MAP_BUILT_REFUSES_SOURCES: Final = (
+    "Documents and roles cannot be changed after the analysis has built the map. "
+    "Nothing was changed."
+)
 RUN_ACTIVE_REFUSES_ACKNOWLEDGE: Final = (
     "An analysis is running, so unread pages cannot be acknowledged now. Nothing was changed."
 )
@@ -185,6 +189,11 @@ class ReferenceProtected(DiscoverRefused):
 
 class RunInProgress(DiscoverRefused):
     """A run is active, so sources cannot be added or changed."""
+
+
+class MapAlreadyBuilt(DiscoverRefused):
+    """The analysis has built the map, so the documents and their roles can no longer change: a
+    Retry would otherwise refuse to run (M5 review, finding 10c)."""
 
 
 class NothingToAcknowledge(DiscoverRefused):
@@ -260,6 +269,10 @@ class DiscoverService:
             raise ReferenceProtected(reference_message)
         return record
 
+    def _refuse_if_map_built(self, initiative_id: str) -> None:
+        if "assembled" in self._store.read_state(initiative_id).completed:
+            raise MapAlreadyBuilt(MAP_BUILT_REFUSES_SOURCES)
+
     def add_source(
         self, initiative_id: str, file_name: str, data: bytes | bytearray
     ) -> SourceRecord:
@@ -270,6 +283,7 @@ class DiscoverService:
             self.ensure_editable(initiative_id)
             if self._runs.has_active_run(initiative_id):
                 raise RunInProgress(RUN_ACTIVE_REFUSES_SOURCES)
+            self._refuse_if_map_built(initiative_id)
             return self._ingest.add_source(initiative_id, file_name, data)
 
     def set_role(self, initiative_id: str, source_id: str, role: str) -> SourceRecord:
@@ -280,6 +294,7 @@ class DiscoverService:
             self.ensure_editable(initiative_id)
             if self._runs.has_active_run(initiative_id):
                 raise RunInProgress(RUN_ACTIVE_REFUSES_SOURCES)
+            self._refuse_if_map_built(initiative_id)
             return self._ingest.set_role(initiative_id, source_id, role)
 
     def acknowledge_unread(self, initiative_id: str) -> None:

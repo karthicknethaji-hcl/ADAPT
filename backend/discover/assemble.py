@@ -45,6 +45,20 @@ NOT_STATED_LANE: Final = "Not stated in source"
 Confidence = Literal["High", "Medium", "Low"]
 
 
+def rule_confidence(mode: str, verification: str) -> Confidence:
+    """The confidence of an evidence unit, derived by rule (stored as `confidence_source: "rule"`).
+    Low when a verifier rejected it, and Low while it is read from an image that no person has
+    checked ("Low if only unchecked image-read units", spec 05 5.2); otherwise High. It is worked
+    out again when a person's page check changes the unit's verification (M5 review, finding 10b).
+    [P] A person-checked image-read unit takes the value a text unit has: the rule that made it Low
+    no longer applies, and no other value has a rule behind it."""
+    if verification == "rejected":
+        return "Low"
+    if mode == "vision" and verification != "verified_by_human":
+        return "Low"
+    return "High"
+
+
 def creator(prompt_id: str, version: int) -> str:
     """The created_by value of an Automated unit: `prompt:<id>@v<N>` (M1 change request, item 2)."""
     return f"prompt:{prompt_id}@v{version}"
@@ -135,10 +149,9 @@ def build_evidence_unit(
     kind word is kept as `statement_kind` (plan section 5), so the two never collide."""
     if rejected(findings):
         verification = "rejected"
-        confidence = "Low"
     else:
         verification = force_vision_spot_check_pending(mode, "verified")
-        confidence = "Low" if mode == "vision" else "High"
+    confidence = rule_confidence(mode, verification)
     return _unit(
         unit_id=unit_id,
         kind="evidence_unit",
@@ -455,6 +468,7 @@ __all__ = [
     "build_dispute",
     "build_difference_item",
     "build_evidence_unit",
+    "rule_confidence",
     "build_flow_unit",
     "build_lane_record",
     "build_not_supplied_item",

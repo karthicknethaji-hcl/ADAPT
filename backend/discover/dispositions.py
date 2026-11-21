@@ -18,7 +18,8 @@ Rules, each tested:
 Small decisions taken here, each [P] (a proposal, not agreed):
 - [P] `provenance_text` for a live item is "Proposed by the model" and, once a person changed it,
   "Proposed by the model, changed by you". Spec 05 section 5.2 has no wording for either (a spec
-  gap).
+  gap). Once changed, the stored provenance is "Edited" (M5 review, finding 10), so the stored
+  claim stays true; before, it still read "Automated".
   A reference item shows its recorded provenance ("Not recorded") and "Edited by you" once changed.
 - [P] A reference item is `proposed_by_model` false: the file records it and the product did not
   propose it.
@@ -95,7 +96,11 @@ def edit_live(
         reason=why,
     )
     changed = found.model_copy(
-        update={"disposition": entry.to_disposition, "edits": [*found.edits, entry]}
+        update={
+            "disposition": entry.to_disposition,
+            "edits": [*found.edits, entry],
+            "provenance": "Edited",  # no longer only the model's: a person changed it
+        }
     )
     return file.model_copy(
         update={"items": [changed if item.id == item_id else item for item in file.items]}
@@ -110,7 +115,9 @@ def live_item_out(item: OpenItemRecord) -> NotSuppliedItem:
         disposition=item.disposition or item.disposition_proposal,
         disposition_is_proposal=item.disposition is None,
         provenance=item.provenance,
-        provenance_wording=CHECKED_BY_SCRIPT if item.provenance == "Automated" else item.provenance,
+        provenance_wording=(
+            CHECKED_BY_SCRIPT if item.provenance == "Automated" else PROPOSED_AND_CHANGED
+        ),
         source_id=item.cited[0].source_id if item.cited else None,
         location=item.cited[0].location if item.cited else None,
         proposed_by_model=True,

@@ -266,7 +266,8 @@ class OpenItemRecord(_Stored):
     severity_criteria: str | None = None
     interpretation: str | None = None
     basis: Literal["Inferred"] = "Inferred"
-    provenance: Literal["Automated"] = "Automated"
+    #: Automated until a person changes the disposition; then Edited (M5 review, finding 10).
+    provenance: Literal["Automated", "Edited"] = "Automated"
     origin: Literal["live"] = "live"
     created_by: str
     run_id: str
