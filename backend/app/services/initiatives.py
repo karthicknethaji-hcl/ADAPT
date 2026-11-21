@@ -83,12 +83,17 @@ class InitiativeService:
         *,
         is_busy: Callable[[str], bool] | None = None,
         computed_open_items: Callable[[str], int | None] | None = None,
+        stored_open_items: Callable[[str], int | None] | None = None,
     ) -> None:
         self._repository = repository
         # The computed open-item count of an initiative (Not Read plus Outside the Map), or None
         # while it has not been computed (M5 plan R12). Discover answers it; with none given the
         # count stays "Not recorded".
         self._computed_open_items = computed_open_items
+        # The stored open items of an analysed live initiative (Not Supplied and Difference items
+        # in its own file, not units), or None when it has none stored (M5 end-to-end check, O3).
+        # With none given, the recorded count is the open_item units alone.
+        self._stored_open_items = stored_open_items
         # Whether an initiative has a run in progress (M3). Asked before a delete, so a run is not
         # left writing into a folder that was removed under it.
         self._is_busy = is_busy
@@ -233,6 +238,10 @@ class InitiativeService:
         confirmed = capability_map is not None and (
             capability_map.state == "confirmed" or bool(store.read_versions(initiative_id))
         )
+        units = len(self._repository.list_units(initiative_id, "open_item"))
+        stored = (
+            self._stored_open_items(initiative_id) if self._stored_open_items is not None else None
+        )
         return progress.InitiativeFacts(
             has_map=has_map,
             capabilities=len(capability_map.nodes) if capability_map is not None else None,
@@ -245,7 +254,15 @@ class InitiativeService:
             baseline_confirmed=confirmed,  # a version record exists (FRM-18, M4)
             has_documents=bool(self._repository.list_uploads(initiative_id)),
             has_evidence=bool(self._repository.list_units(initiative_id, "evidence_unit")),
-            open_items=len(self._repository.list_units(initiative_id, "open_item")),
+            open_items=units + (stored or 0),
+            # A live initiative the analysis has stored nothing for: its items are not recorded
+            # yet, which is not a count of 0 (FND-06).
+            open_items_unrecorded=(
+                self._stored_open_items is not None
+                and not record.reference
+                and stored is None
+                and units == 0
+            ),
             computed_open_items=(
                 self._computed_open_items(initiative_id)
                 if self._computed_open_items is not None

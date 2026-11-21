@@ -57,6 +57,9 @@ class InitiativeFacts:
     #: the number of open_item units. "Closed" is not defined (change request, D3), so none is
     #: excluded: the count will change in M5 and M6, when code-computed items arrive.
     open_items: int = 0
+    #: A live initiative with no analysis stored and no open_item unit: nothing was recorded, so
+    #: the count reads "Not recorded", not 0 (FND-06; M5 end-to-end check, O3).
+    open_items_unrecorded: bool = False
     #: Not Read plus Outside the Map, derived on read and never stored (M5 plan R12). None until
     #: Discover has computed them; a computed zero is 0. It is separate from `open_items`, which
     #: stays the recorded count.
@@ -119,7 +122,7 @@ def attention(next_step: str | None) -> str | None:
 def open_item_count(facts: InitiativeFacts, discover: PhaseState) -> int | None:
     """The open items to show, or None ("Not recorded") if the initiative has not reached Discover
     (spec 03 line 166). A recorded zero is a value and stays 0."""
-    return None if discover == "todo" else facts.open_items
+    return None if discover == "todo" or facts.open_items_unrecorded else facts.open_items
 
 
 def computed_open_item_count(facts: InitiativeFacts, discover: PhaseState) -> int | None:

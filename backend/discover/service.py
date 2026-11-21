@@ -953,6 +953,16 @@ class DiscoverService:
             return None
         return self._live_findings(initiative_id, stored)[0].open_counts.total
 
+    def stored_open_item_count(self, initiative_id: str) -> int | None:
+        """The stored Not Supplied and Difference items of an analysed live initiative, for the
+        recorded count on Home (M5 end-to-end check, O3); None for the reference initiative (its
+        items are open_item units) and for one the analysis has not stored items for. Reads only."""
+        if self._repository.get_initiative(initiative_id).reference:
+            return None
+        if "items" not in self._store.read_state(initiative_id).completed:
+            return None
+        return len(self._store.read_open_items(initiative_id).items)
+
     # --- an initiative with its own sources ---------------------------------------------------
 
     def _live_state(self, record: InitiativeRecord) -> DiscoverState:

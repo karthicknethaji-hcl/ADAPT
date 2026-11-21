@@ -109,6 +109,7 @@ def create_app(
         repository,
         is_busy=runs.has_active_run,
         computed_open_items=discover.computed_open_item_count,
+        stored_open_items=discover.stored_open_item_count,
     )
     application.state.runs = runs
 
