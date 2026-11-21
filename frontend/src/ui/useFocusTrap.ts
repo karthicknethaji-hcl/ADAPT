@@ -60,9 +60,18 @@ function focusPageContent(): void {
 }
 
 /**
+ * A live region that must keep announcing while a dialog is open carries this attribute on a direct
+ * child of <body>. The toast region does (spec 01 FND-05, FND-17): an inert subtree is hidden from
+ * a screen reader, so a toast raised under an open dialog would otherwise never be read out.
+ */
+export const KEEP_LIVE_ATTRIBUTE = "data-live-region";
+
+/**
  * While `active`, everything on the page outside `container` is inert: not focusable, not clickable
  * and hidden from a screen reader's virtual cursor, which `aria-modal` alone does not guarantee.
- * Declare it before useFocusTrap, so it is lifted first when the dialog closes and focus can return.
+ * A direct child of <body> that carries KEEP_LIVE_ATTRIBUTE is left alone, so its live region still
+ * announces. Declare it before useFocusTrap, so it is lifted first when the dialog closes and focus
+ * can return.
  */
 export function useInertOutside(container: RefObject<HTMLElement | null>, active: boolean): void {
   useEffect(() => {
@@ -71,6 +80,7 @@ export function useInertOutside(container: RefObject<HTMLElement | null>, active
     const made: Element[] = [];
     for (const child of Array.from(document.body.children)) {
       if (child.contains(root) || child.hasAttribute("inert")) continue;
+      if (child.hasAttribute(KEEP_LIVE_ATTRIBUTE)) continue;
       child.setAttribute("inert", "");
       made.push(child);
     }

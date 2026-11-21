@@ -3,7 +3,10 @@
 // without an action goes away by itself after a few seconds; one with Undo stays until it is used
 // or dismissed, because a timed-out chance to undo is no chance (WCAG 2.2.1). A toast that would
 // time out waits while the pointer is over it or focus is inside it, and restarts when it leaves.
+// The region is a portal to <body>, outside the app root: a confirm dialog makes the app root inert,
+// and an inert live region is not announced (a toast raised under an open dialog would be lost).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ToastContext, type ToastApi, type ToastOptions } from "./ToastContext";
 import styles from "./Toast.module.css";
 
@@ -67,52 +70,56 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className={styles.region} role="region" aria-label="Notifications">
-        {/* Not atomic: a toast that arrives is read on its own, not the whole list again. */}
-        <div role="status" aria-live="polite" aria-atomic="false" className={styles.list}>
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className={styles.toast}
-              onMouseEnter={() => pauseTimer(toast.id)}
-              onMouseLeave={(event) => {
-                // Focus inside still holds the toast.
-                if (!toast.undo && !event.currentTarget.contains(document.activeElement)) {
-                  startTimer(toast.id);
-                }
-              }}
-              onFocus={() => pauseTimer(toast.id)}
-              onBlur={(event) => {
-                // The pointer over it still holds the toast.
-                if (
-                  !toast.undo &&
-                  !event.currentTarget.contains(event.relatedTarget) &&
-                  !event.currentTarget.matches(":hover")
-                ) {
-                  startTimer(toast.id);
-                }
-              }}
-            >
-              <span className={styles.message}>{toast.message}</span>
-              {toast.undo ? (
-                <button
-                  type="button"
-                  className={styles.action}
-                  onClick={() => {
-                    toast.undo?.onUndo();
-                    dismiss(toast.id);
-                  }}
-                >
-                  {toast.undo.label}
+      {createPortal(
+        // data-live-region is the attribute useInertOutside leaves alone (KEEP_LIVE_ATTRIBUTE).
+        <div className={styles.region} role="region" aria-label="Notifications" data-live-region="">
+          {/* Not atomic: a toast that arrives is read on its own, not the whole list again. */}
+          <div role="status" aria-live="polite" aria-atomic="false" className={styles.list}>
+            {toasts.map((toast) => (
+              <div
+                key={toast.id}
+                className={styles.toast}
+                onMouseEnter={() => pauseTimer(toast.id)}
+                onMouseLeave={(event) => {
+                  // Focus inside still holds the toast.
+                  if (!toast.undo && !event.currentTarget.contains(document.activeElement)) {
+                    startTimer(toast.id);
+                  }
+                }}
+                onFocus={() => pauseTimer(toast.id)}
+                onBlur={(event) => {
+                  // The pointer over it still holds the toast.
+                  if (
+                    !toast.undo &&
+                    !event.currentTarget.contains(event.relatedTarget) &&
+                    !event.currentTarget.matches(":hover")
+                  ) {
+                    startTimer(toast.id);
+                  }
+                }}
+              >
+                <span className={styles.message}>{toast.message}</span>
+                {toast.undo ? (
+                  <button
+                    type="button"
+                    className={styles.action}
+                    onClick={() => {
+                      toast.undo?.onUndo();
+                      dismiss(toast.id);
+                    }}
+                  >
+                    {toast.undo.label}
+                  </button>
+                ) : null}
+                <button type="button" className={styles.action} onClick={() => dismiss(toast.id)}>
+                  Dismiss
                 </button>
-              ) : null}
-              <button type="button" className={styles.action} onClick={() => dismiss(toast.id)}>
-                Dismiss
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
+              </div>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
     </ToastContext.Provider>
   );
 }

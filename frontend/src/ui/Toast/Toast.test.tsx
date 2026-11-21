@@ -2,9 +2,12 @@
 // readers, and an Undo chance does not time out.
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../../test/axe";
+import { ConfirmDialog } from "../ConfirmDialog/ConfirmDialog";
 import { TOAST_SECONDS, ToastProvider } from "./ToastProvider";
+import type { ToastApi } from "./ToastContext";
 import { useToast } from "./useToast";
 
 function Trigger({ undo }: { undo?: () => void }) {
@@ -84,6 +87,43 @@ describe("Toast", () => {
     expect(screen.getByText("Initiative renamed.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText("Initiative renamed.")).toBeNull();
+  });
+
+  it("FND-05, FND-17: a toast raised under an open confirm dialog is in a region that is not inert, so it is announced", () => {
+    // The dialog makes every direct child of <body> inert except its own. An inert live region is
+    // hidden from a screen reader, so the toast region must sit outside the app root and be spared.
+    const grabbed: { api: ToastApi | null } = { api: null };
+    function Grab() {
+      const toast = useToast();
+      useEffect(() => {
+        grabbed.api = toast;
+      }, [toast]);
+      return null;
+    }
+    const { container } = render(
+      <ToastProvider>
+        <Grab />
+        <p>The page</p>
+        <ConfirmDialog
+          open
+          title="Delete “X”?"
+          removes="its map"
+          canUndo={false}
+          confirmLabel="Delete"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      </ToastProvider>,
+    );
+    // The app root (the render container) is inert while the dialog is open.
+    expect(container).toHaveAttribute("inert");
+    act(() => {
+      grabbed.api?.show({ message: "Initiative renamed." });
+    });
+    const region = screen.getByRole("region", { name: "Notifications" });
+    expect(region.closest("[inert]")).toBeNull();
+    expect(region.parentElement).toBe(document.body);
+    expect(screen.getByRole("status")).toHaveTextContent("Initiative renamed.");
   });
 
   it("useToast without a provider is an error that says what to do", () => {
