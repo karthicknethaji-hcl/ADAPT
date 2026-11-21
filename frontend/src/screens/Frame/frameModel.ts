@@ -133,7 +133,12 @@ export function buildTree(nodes: readonly MapNode[]): TreeItem[] {
   const item = (node: MapNode): TreeItem => {
     const below = (children.get(node.id) ?? []).map(item);
     const level = node.level as 2 | 3 | 4;
-    const summary = level === 2 ? plural(below.length, "capability", "capabilities") : undefined;
+    const summary =
+      level === 2
+        ? plural(below.length, "capability", "capabilities")
+        : level === 3
+          ? plural(below.length, "sub-capability", "sub-capabilities")
+          : undefined;
     return { id: node.id, name: node.name, level, summary, chips: chipsFor(node), children: below };
   };
   const roots = nodes.filter((node) => node.level === 1);

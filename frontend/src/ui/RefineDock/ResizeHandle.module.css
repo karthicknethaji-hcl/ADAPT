@@ -1,21 +1,34 @@
-/* A square like the minimise button beside it: 44 px, the secondary button's edge and colour. It is
-   dragged, so the browser must not take the touch for a scroll. */
+/* The separator row at the top of the open panel: 24 px of layout (the grip and 10 px of air), the
+   grip in the middle, and a hit area of 44 px made by reaching 10 px past the row each way. The row
+   is dragged, so the browser must not take a touch for a scroll. */
 .handle {
-  display: inline-flex;
+  position: relative;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--size-control-min);
-  height: var(--size-control-min);
-  color: var(--color-deep-purple);
-  background: var(--color-white);
-  border: var(--border-width-chip) solid var(--color-purple);
-  border-radius: var(--radius-md);
+  height: var(--space-5);
+  margin-bottom: var(--space-1);
   cursor: ns-resize;
   touch-action: none;
 }
 
-.handle:hover,
-.handle:focus-visible {
-  color: var(--color-deep-purple);
-  background: var(--color-tint);
+.handle::before {
+  position: absolute;
+  inset-block: calc(-1 * var(--space-2));
+  inset-inline: 0;
+  content: "";
+}
+
+/* The grip is drawn as a thick top edge of an empty box, in the control-edge colour (3:1 on the
+   panel), and in the purple of a focused control when the separator is pointed at or focused. */
+.grip {
+  width: var(--size-grip);
+  height: 0;
+  border-top: var(--space-1) solid var(--color-control-border);
+  border-radius: var(--radius-full);
+}
+
+.handle:hover .grip,
+.handle:focus-visible .grip {
+  border-top-color: var(--color-purple-border);
 }

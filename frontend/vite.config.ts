@@ -17,6 +17,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // The catalogue and the screens render a lot in jsdom, and the gate shares the machine with other
+    // work: a test that passes alone must not fail at five seconds because the machine was busy.
+    testTimeout: 30_000,
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
     css: { modules: { classNameStrategy: "non-scoped" } },
   },

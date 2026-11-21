@@ -22,12 +22,19 @@
   margin-left: var(--space-5);
 }
 
-/* A capability's sub-capabilities are indented from its own edge by the width of its toggle, the gap
-   after it and 4 px more, so they sit 80 px from the group's edge (the prototype's 78 px). */
+/* A capability's sub-capabilities are indented from the edge of its row (which starts after its
+   toggle and the gap) by one more step, so they read as nested under the capability and not level
+   with it: 100 px from the group's edge (the prototype's 78 px, which put them level with the row). */
 .subs {
   gap: var(--space-1);
   margin-top: var(--space-1);
-  margin-left: calc(var(--size-control-min) + var(--space-2) + var(--space-1));
+  margin-left: calc(var(--size-control-min) + var(--space-2) + var(--space-5));
+}
+
+/* A sub-capability's row runs to the right edge like the capability's and the group's, whatever its
+   name's length. */
+.leaf {
+  display: flex;
 }
 
 /* A group: a tinted bar with the toggle and the row inside it. */

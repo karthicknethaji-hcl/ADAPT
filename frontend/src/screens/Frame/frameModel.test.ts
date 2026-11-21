@@ -197,6 +197,12 @@ describe("the counts and the tree", () => {
     expect(tree[0]?.children[0]?.children[0]?.level).toBe(4);
     expect(expandableIds(tree)).toEqual(["1.1", "1.1.1"]);
   });
+
+  it("F4 (user request): a capability says how many sub-capabilities are under it, as a group does for its capabilities, and a sub-capability says nothing", () => {
+    const tree = buildTree(NODES);
+    expect(tree[0]?.children[0]?.summary).toBe("1 sub-capability");
+    expect(tree[0]?.children[0]?.children[0]?.summary).toBeUndefined();
+  });
 });
 
 describe("the phase header", () => {

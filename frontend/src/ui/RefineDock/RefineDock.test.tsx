@@ -560,46 +560,51 @@ describe("RefineDock, accessibility", () => {
 describe("RefineDock, the height of the conversation (user request)", () => {
   const handle = () => screen.getByRole("separator", { name: "Resize the chat" });
   const log = () => screen.getByRole("log", { name: "Conversation with the AI" });
+  // jsdom has no stylesheet and a 768 px window: the usual height is 210 and the most 768 - 380.
+  const USUAL = 210;
+  const MOST = 388;
+  const LEAST = 96;
 
-  it("F4, FND-17: a handle in the header sets how tall the conversation may grow; the arrow keys change it, Home and End go to the ends, a double press resets", async () => {
+  it("F4, FND-17: a separator with a grip sits at the top of the panel; the arrow keys move it, Home and End go to the ends, a double press resets", async () => {
     window.localStorage.clear();
     render(<RefineDock {...dockProps({ messages: [ASK, offer()] })} />);
     const user = userEvent.setup();
     expect(handle()).toHaveAttribute("aria-orientation", "horizontal");
-    expect(handle()).toHaveAttribute("aria-valuenow", "1"); // the prototype's height
-    expect(log()).toHaveAttribute("data-size", "1");
+    expect(handle()).toHaveAttribute("aria-valuenow", String(USUAL));
+    expect(log().style.maxHeight).toBe("");
     handle().focus();
-    await user.keyboard("{ArrowUp}{ArrowUp}");
-    expect(handle()).toHaveAttribute("aria-valuenow", "3");
-    expect(handle()).toHaveAttribute("aria-valuetext", "Height 4 of 6");
-    expect(log()).toHaveAttribute("data-size", "3");
+    await user.keyboard("{ArrowUp}");
+    expect(handle()).toHaveAttribute("aria-valuenow", String(USUAL + 40));
+    expect(log().style.maxHeight).toBe(`${USUAL + 40}px`);
     await user.keyboard("{End}");
-    expect(handle()).toHaveAttribute("aria-valuenow", "5");
-    await user.keyboard("{ArrowUp}"); // no taller than the tallest
-    expect(handle()).toHaveAttribute("aria-valuenow", "5");
+    expect(handle()).toHaveAttribute("aria-valuenow", String(MOST));
+    await user.keyboard("{ArrowUp}"); // no taller than the most
+    expect(handle()).toHaveAttribute("aria-valuenow", String(MOST));
     await user.keyboard("{Home}");
-    expect(handle()).toHaveAttribute("aria-valuenow", "0");
-    await user.keyboard("{ArrowDown}"); // no shorter than the shortest
-    expect(handle()).toHaveAttribute("aria-valuenow", "0");
-    await user.dblClick(handle());
-    expect(handle()).toHaveAttribute("aria-valuenow", "1");
+    expect(handle()).toHaveAttribute("aria-valuenow", String(LEAST));
+    await user.keyboard("{ArrowDown}"); // no shorter than the least
+    expect(handle()).toHaveAttribute("aria-valuenow", String(LEAST));
+    fireEvent.doubleClick(handle());
+    expect(handle()).toHaveAttribute("aria-valuenow", String(USUAL));
+    expect(log().style.maxHeight).toBe("");
     window.localStorage.clear();
   });
 
-  it("F4: dragging the handle up makes the conversation taller and down makes it shorter", () => {
+  it("F4: dragging the grip up makes the conversation taller, down shorter, and it follows the pointer smoothly", () => {
     window.localStorage.clear();
     render(<RefineDock {...dockProps({ messages: [ASK, offer()] })} />);
     const grip = handle();
-    // jsdom has no pointer capture; the handle only asks for it
-    grip.setPointerCapture = vi.fn();
     fireEvent.pointerDown(grip, { pointerId: 1, clientY: 400 });
-    fireEvent.pointerMove(grip, { pointerId: 1, clientY: 260 }); // 140 px up: two steps
-    expect(grip).toHaveAttribute("aria-valuenow", "3");
-    fireEvent.pointerMove(grip, { pointerId: 1, clientY: 540 }); // 140 px below the start
-    expect(grip).toHaveAttribute("aria-valuenow", "0"); // one step lower is the shortest
+    fireEvent.pointerMove(grip, { pointerId: 1, clientY: 330 }); // 70 px up
+    expect(grip).toHaveAttribute("aria-valuenow", String(USUAL + 70));
+    expect(log().style.maxHeight).toBe(`${USUAL + 70}px`);
+    fireEvent.pointerMove(grip, { pointerId: 1, clientY: 430 }); // 30 px below the start
+    expect(grip).toHaveAttribute("aria-valuenow", String(USUAL - 30));
+    fireEvent.pointerMove(grip, { pointerId: 1, clientY: 900 }); // far down: no shorter than the least
+    expect(grip).toHaveAttribute("aria-valuenow", String(LEAST));
     fireEvent.pointerUp(grip, { pointerId: 1 });
     fireEvent.pointerMove(grip, { pointerId: 1, clientY: 0 }); // after the drop, nothing follows
-    expect(grip).toHaveAttribute("aria-valuenow", "0");
+    expect(grip).toHaveAttribute("aria-valuenow", String(LEAST));
     window.localStorage.clear();
   });
 
@@ -610,18 +615,18 @@ describe("RefineDock, the height of the conversation (user request)", () => {
     await userEvent.setup().keyboard("{ArrowUp}");
     first.unmount();
     render(<RefineDock {...dockProps()} />);
-    expect(handle()).toHaveAttribute("aria-valuenow", "2");
+    expect(handle()).toHaveAttribute("aria-valuenow", String(USUAL + 40));
     window.localStorage.clear();
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");
     });
     handle().focus();
     await userEvent.setup().keyboard("{ArrowUp}");
-    expect(handle()).toHaveAttribute("aria-valuenow", "3");
+    expect(handle()).toHaveAttribute("aria-valuenow", String(USUAL + 80));
     vi.restoreAllMocks();
   });
 
-  it("FND-17: the handle passes axe, and it is 44 px by the same rule as the minimise button beside it", async () => {
+  it("FND-17: the separator passes axe", async () => {
     const { container } = render(<RefineDock {...dockProps({ messages: [ASK, offer()] })} />);
     await expectNoAxeViolations(container);
   });

@@ -86,13 +86,15 @@ Chip "Baseline Version 0.1", all three steps done, Download at the right, the am
 | The tag remove button has a 44 px hit area, the prototype's 28 | `design-system.md`: minimum control height 44 px | The Designer |
 | The send button, Apply and Discard (M4b) are 44 px, the prototype's 40 | the same rule | The Designer |
 | Sub-capability rows are 44 px high and 14 px text, the prototype's 40 and 13 | the same rule and the type scale | The Designer |
-| Level 4 indent is 80 px, the prototype's 78 | nearest step | The Designer |
+| A sub-capability is indented 100 px from its group's edge, 24 px in from the capability's row, the prototype's 78 px, which put it level with the row | Nethaji's request of 21 Nov: the nesting was not visible; one more step of the space scale | Nethaji |
+| A sub-capability's row runs to the right edge like a capability's and a group's, whatever the length of its name | Nethaji's request of 21 Nov: the rows ended at their words and left the edge ragged | Nethaji |
+| A capability row says how many sub-capabilities it has ("3 sub-capabilities"), as a group row says how many capabilities | Nethaji's request of 21 Nov | Nethaji |
 | The "+" and "-" on the tree buttons are drawn by the icon component | Spec 01 FND-25: one icon set | The Designer |
 | Dock foot is 69 px high, the prototype's 65 | nearest step of the spacing scale (12, not 10) | The Designer |
 | Gap between the blocks of the content area is 12 px, the prototype's 14 | nearest step | The Designer |
 | The Reference run badge after the chip, on the reference initiative only. **The Live chip was removed everywhere (the phase header, the Refine panel, the generation card) on Nethaji's request of 21 Nov**, so live content no longer carries a chip on screen; the downloads still say Live in their About sheet and PDF band | FND-07 for Reference run; the removal is Nethaji's instruction, which overrides non-negotiable 4 for the screen (decision 49) | Nethaji |
 | The framework line in the note | Spec 04 FRM-22 | Nethaji |
-| The counts row is a bold title "Capability Map" then "7 groups, 22 capabilities, 54 sub-capabilities"; the prototype's line has no title, and "1 top level" is not counted in it | Nethaji's request of 21 Nov: no top level is named anywhere on the screen, so counting one confuses; FRM-14 still counts all four levels in the data and the downloads | Nethaji |
+| The counts row is a title, "Capability Map" (a level-2 heading, 22 px bold navy, the size and colour of "Frame"), then "7 groups, 22 capabilities, 54 sub-capabilities"; the prototype's line has no title, and "1 top level" is not counted in it | Nethaji's request of 21 Nov: no top level is named anywhere on the screen, so counting one confuses; FRM-14 still counts all four levels in the data and the downloads | Nethaji |
 | Numbers are the stored ids (1.1 for the first group), the prototype's 1 | Spec 04 5.2 and FRM-08: generated maps are numbered 1, 1.1, 1.1.1, 1.1.1.1; a supplied map keeps its ids | Nethaji |
 | "Hypothesis" is shown for a generated node, "Supplied" for a supplied one, and Refined, Edited or Stale beside it | DR-6; never from the basis | Nethaji |
 | The amber note after the baseline is confirmed no longer says "review, refine, then confirm it" | Spec 04 FRM-18: the map is read-only | Nethaji |

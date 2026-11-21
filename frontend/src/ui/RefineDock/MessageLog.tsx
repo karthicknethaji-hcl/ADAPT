@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
+import { ScrollBox } from "../layout/ScrollBox";
 import { FailedBubble } from "./FailedBubble";
 import { MessageBubble } from "./MessageBubble";
 import { ThinkingBubble } from "./ThinkingBubble";
@@ -14,8 +15,10 @@ interface MessageLogProps {
   onApply: (proposalId: string) => void;
   onDiscard: (proposalId: string) => void;
   onUndo: (proposalId: string) => void;
-  /** How tall the log may grow before it scrolls: a step from useChatSize (the usual is 1). */
-  size?: number;
+  /** How tall the log may grow before it scrolls, as the person dragged it; the usual if absent. */
+  maxHeight?: number;
+  /** The scrolling element, for the handle that sizes it. */
+  listRef?: RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -34,7 +37,8 @@ export function MessageLog({
   onApply,
   onDiscard,
   onUndo,
-  size = 1,
+  maxHeight,
+  listRef,
 }: MessageLogProps) {
   const log = useRef<HTMLDivElement>(null);
   const stage = pending?.stage ?? null;
@@ -51,10 +55,13 @@ export function MessageLog({
 
   const hasContent = messages.length > 0 || running || hasFailed;
   return (
-    <div
-      ref={log}
+    <ScrollBox
+      ref={(element) => {
+        log.current = element;
+        if (listRef) listRef.current = element;
+      }}
       className={styles.log}
-      data-size={size}
+      maxHeight={maxHeight}
       role="log"
       aria-live="polite"
       aria-label="Conversation with the AI"
@@ -71,6 +78,6 @@ export function MessageLog({
       ))}
       {running ? <ThinkingBubble stage={stage} onCancel={onCancel} /> : null}
       {failed ? <FailedBubble failure={failed} onRetry={onRetry} /> : null}
-    </div>
+    </ScrollBox>
   );
 }

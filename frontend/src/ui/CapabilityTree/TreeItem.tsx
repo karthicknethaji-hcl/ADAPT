@@ -122,5 +122,5 @@ export function TreeItem({
       </li>
     );
   }
-  return <li>{pick}</li>;
+  return <li className={styles.leaf}>{pick}</li>;
 }

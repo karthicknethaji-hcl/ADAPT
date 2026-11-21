@@ -7,7 +7,7 @@ import { Composer } from "./Composer";
 import { LinkButton } from "./LinkButton";
 import { MessageLog } from "./MessageLog";
 import { ResizeHandle } from "./ResizeHandle";
-import { useChatSize } from "./useChatSize";
+import { useChatHeight } from "./useChatHeight";
 import type { ChatMessage, RefineFailure, RefinePending } from "./types";
 import styles from "./RefineDock.module.css";
 
@@ -83,7 +83,8 @@ export function RefineDock({
   const noteId = useId();
   const errorId = useId();
   const bar = useRef<HTMLButtonElement>(null);
-  const [chatSize, setChatSize] = useChatSize();
+  const [chatHeight, setChatHeight] = useChatHeight();
+  const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
   // Opening puts the cursor in the box; minimising puts focus back on the bar. Neither happens on
@@ -113,6 +114,7 @@ export function RefineDock({
   const describedBy = error ? `${errorId} ${noteId}` : noteId;
   return (
     <section className={styles.panel} aria-label="Refine with AI">
+      <ResizeHandle height={chatHeight} onHeight={setChatHeight} target={log} />
       <div className={styles.header}>
         <span className={styles.sparkle}>
           <Icon name="refine" />
@@ -121,7 +123,6 @@ export function RefineDock({
         <Chip variant="purple">{`Scope: ${scopeLabel}`}</Chip>
         {canClearScope ? <LinkButton onClick={onClearScope}>Use the Whole Map</LinkButton> : null}
         <span className={styles.tools}>
-          <ResizeHandle size={chatSize} onSize={setChatSize} />
           <Button
             variant="secondary"
             icon="chevron-down"
@@ -134,7 +135,8 @@ export function RefineDock({
         </span>
       </div>
       <MessageLog
-        size={chatSize}
+        listRef={log}
+        maxHeight={chatHeight ?? undefined}
         messages={messages}
         pending={pending}
         failed={failed}

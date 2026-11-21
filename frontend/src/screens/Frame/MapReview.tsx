@@ -28,6 +28,7 @@ import {
   Cluster,
   Dock,
   DownloadMenu,
+  Heading,
   RefineDock,
   ScreenFrame,
   Stack,
@@ -369,9 +370,12 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
             </Banner>
           ) : null}
           <Cluster justify="between" gap="3">
-            <Text as="div">
-              <strong>Capability Map</strong> {countsLine(map.counts)}
-            </Text>
+            <Cluster gap="3" align="baseline">
+              <Heading level={2} title>
+                Capability Map
+              </Heading>
+              <Text as="span">{countsLine(map.counts)}</Text>
+            </Cluster>
             <Cluster gap="2">
               <Button
                 variant="secondary"
