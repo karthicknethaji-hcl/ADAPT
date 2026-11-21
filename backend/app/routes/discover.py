@@ -17,9 +17,17 @@ The Process Map's edit side (M5b; spec 05 DIS-13 to DIS-18), all under the same 
     POST  flows                            {from_step, to_step}: the state's flows
     POST  flows/remove                     {from_step, to_step, reason?}: the state's flows
     POST  pages/{source}/{page}/check      {confirm}: what Mark This Page as Checked counts or did
-A refusal is plain text: 404 for a step that does not exist, 409 when the state does not allow it
-(already accepted, already connected, a verifier rejected the step, an analysis is running), 422
-when what was sent is not acceptable (an empty reason, a connection that runs right to left).
+
+Approving the Process Map baseline (M5b; spec 05 DIS-37, R6) and the Not Supplied dispositions:
+    POST  approve                  freeze the baseline as the next version (no body)
+    POST  versions                 open the next version as a draft (no body)
+    PATCH items/{item}             {disposition: Needed | Decide, reason}: a Not Supplied item
+While the baseline is approved every edit above is refused with one sentence (409).
+
+A refusal is plain text: 404 for a step or an item that does not exist, 409 when the state does
+not allow it (already accepted, already connected, a verifier rejected the step, an analysis is
+running, the baseline is approved), 422 when what was sent is not acceptable (an empty reason, a
+connection that runs right to left).
 
 Uploads are sent as the raw bytes of the file (no multipart), read up to a size limit and treated as
 data: a file is parsed, never run. Every state-changing route needs the app's own Origin
@@ -42,6 +50,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from ai.runs import RunConflict, RunRecord, RunRefused
 from discover.config import MAX_UPLOAD_BYTES
+from discover.dispositions import NoSuchItem
 from discover.edit_errors import EditConflict, EditRefused, NoSuchStep
 from discover.errors import (
     DiscoverError,
@@ -55,8 +64,10 @@ from discover.schemas import (
     AddStepBody,
     CommentBody,
     DiscoverState,
+    DispositionBody,
     FlowBody,
     FlowOut,
+    NotSuppliedItem,
     PageCheckBody,
     PageCheckResult,
     RemoveFlowBody,
@@ -101,7 +112,7 @@ def _fail(error: Exception) -> NoReturn:
         raise HTTPException(422, str(error)) from None
     if isinstance(error, DiscoverRefused | StartRefused | RunRefused | RunConflict):
         raise HTTPException(409, str(error)) from None
-    if isinstance(error, NoSuchSource | NoSuchPage | PageNotRendered | NoSuchStep):
+    if isinstance(error, NoSuchSource | NoSuchPage | PageNotRendered | NoSuchStep | NoSuchItem):
         raise HTTPException(404, str(error)) from None
     if isinstance(error, RecordNotFound | UnsafeIdentifier):
         raise HTTPException(404, NO_SUCH_INITIATIVE) from None
@@ -301,5 +312,36 @@ def check_page(
         return _service(request).check_page(
             initiative_id, source_id, int(page), confirm=body.confirm
         )
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+# --- approving the baseline, the next version, the dispositions (M5b) ----------------------------
+
+
+@router.post("/api/initiatives/{initiative_id}/discover/approve", response_model=DiscoverState)
+def approve_baseline(initiative_id: str, request: Request) -> DiscoverState:
+    try:
+        return _service(request).approve_baseline(initiative_id)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.post("/api/initiatives/{initiative_id}/discover/versions", response_model=DiscoverState)
+def open_next_version(initiative_id: str, request: Request) -> DiscoverState:
+    try:
+        return _service(request).open_next_version(initiative_id)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.patch(
+    "/api/initiatives/{initiative_id}/discover/items/{item_id}", response_model=NotSuppliedItem
+)
+def edit_item(
+    initiative_id: str, item_id: str, body: DispositionBody, request: Request
+) -> NotSuppliedItem:
+    try:
+        return _service(request).edit_item(initiative_id, item_id, body)
     except (RepositoryError, DiscoverError) as error:
         _fail(error)

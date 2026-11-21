@@ -11,6 +11,9 @@ Units, one kind per file, through the repository: `units/evidence_unit.json`,
 - `open_items`      the model-proposed Not Supplied and Difference items that passed their
                     checks. Not Read and Outside the Map are NEVER stored: they are derived on
                     read.
+- `discover_versions` the version records of the approved Process Map baseline, and the label of
+                    the draft that is open after an approval (M5b, R6, DIS-37). One file, so a
+                    record and the state flip it makes are one atomic write.
 - `discover_state`  who acknowledged the unread pages and when, the run ids, the map version the
                     links were made against, the extraction calls and how each ended (what a
                     Retry needs), and which of the later stages are complete.
@@ -47,6 +50,7 @@ STATE_FILE: Final = "discover_state"
 STAGES_FILE: Final = "stages"
 LANES_FILE: Final = "lanes"
 OPEN_ITEMS_FILE: Final = "open_items"
+VERSIONS_FILE: Final = "discover_versions"
 
 KIND_EVIDENCE: Final = "evidence_unit"
 KIND_STEP: Final = "process_step"
@@ -221,6 +225,17 @@ class CitedUnit(_Stored):
     location: str
 
 
+class ItemEdit(_Stored):
+    """A person changed a Not Supplied item's disposition (FND-11, DIS-07): who, when, from what to
+    what, and the reason they gave. The model's own proposal stays on the item as it was."""
+
+    at: str
+    actor: str
+    from_disposition: str | None
+    to_disposition: Literal["Needed", "Decide"]
+    reason: str
+
+
 class OpenItemRecord(_Stored):
     """A model-proposed open item that passed its checks. Only Not Supplied and Difference are
     stored (DIS-42). A Difference is never resolved here, and its precedence is labelled "precedence
@@ -236,6 +251,8 @@ class OpenItemRecord(_Stored):
     #: Not Supplied. The model's proposal, kept as proposed; a reviewer edits it later.
     disposition_proposal: Literal["Needed", "Decide"] | None = None
     disposition: Literal["Needed", "Decide"] | None = None
+    #: A person's changes to the disposition, oldest first, each with its reason (M5b).
+    edits: list[ItemEdit] = Field(default_factory=list)
     unit_a: str | None = None
     unit_b: str | None = None
     what_differs: str | None = None
@@ -258,6 +275,48 @@ class OpenItemsFile(_Stored):
     items: list[OpenItemRecord]
 
 
+# --- the version records of the approved baseline ------------------------------------------------
+
+NOT_RECORDED: Final = "Not recorded"
+#: A count that was not recorded says so; it is never 0 (non-negotiable 1).
+Count = int | Literal["Not recorded"]
+
+
+class VersionCounts(_Stored):
+    sources: Count
+    pages: Count
+    units: Count
+    steps: Count
+    flows: Count
+    stages: Count
+    lanes: Count
+
+
+class DiscoverVersionRecord(_Stored):
+    """The version record of an approved Process Map baseline (DIS-37, as FRM-18 for Frame)."""
+
+    version: str
+    date: str
+    status: Literal["approved"] = "approved"
+    confirmed_by: str
+    confirmed_at: str
+    mode: Literal["reference", "live"]
+    #: The capability map version the links were made against, or "Not recorded".
+    map_version: str
+    sources_used: list[str]
+    counts: VersionCounts
+    frozen: list[str]
+    not_built: list[str]
+    checks_run: list[str]
+
+
+class VersionsFile(_Stored):
+    schema_version: int = SCHEMA_VERSION
+    versions: list[DiscoverVersionRecord] = Field(default_factory=list)
+    #: The label of the draft opened after an approval, until the next approval; else None.
+    draft: str | None = None
+
+
 # --- not read, as the derived items need it -------------------------------------------------------
 
 
@@ -275,6 +334,7 @@ _STATE: Final = TypeAdapter(DiscoverState)
 _STAGES: Final = TypeAdapter(StagesFile)
 _LANES: Final = TypeAdapter(LanesFile)
 _ITEMS: Final = TypeAdapter(OpenItemsFile)
+_VERSIONS: Final = TypeAdapter(VersionsFile)
 
 
 class DiscoverStore:
@@ -419,6 +479,15 @@ class DiscoverStore:
     def write_open_items(self, initiative_id: str, items: OpenItemsFile) -> None:
         self._write(initiative_id, OPEN_ITEMS_FILE, _ITEMS, items)
 
+    # --- version records --------------------------------------------------------------------------
+
+    def read_versions(self, initiative_id: str) -> VersionsFile:
+        return self._read(initiative_id, VERSIONS_FILE, _VERSIONS, VersionsFile())
+
+    def write_versions(self, initiative_id: str, versions: VersionsFile) -> None:
+        """One atomic write: the records and the open draft change together or not at all."""
+        self._write(initiative_id, VERSIONS_FILE, _VERSIONS, versions)
+
     # --- units ------------------------------------------------------------------------------------
 
     def units(self, initiative_id: str, kind: str) -> list[Unit]:
@@ -463,10 +532,13 @@ __all__ = [
     "REASON_UNREADABLE",
     "Acknowledgement",
     "CallRecord",
+    "VERSIONS_FILE",
     "CitedUnit",
     "DiscoverState",
+    "DiscoverVersionRecord",
     "DiscoverStore",
     "DisputeRecord",
+    "ItemEdit",
     "LaneRecord",
     "LanesFile",
     "NotReadPages",
@@ -478,4 +550,6 @@ __all__ = [
     "StoredLine",
     "StoredPage",
     "StoredRegion",
+    "VersionCounts",
+    "VersionsFile",
 ]

@@ -31,13 +31,24 @@ Small decisions taken here, each [P] (a proposal, not agreed):
 import logging
 import threading
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from ai.prompt_loader import PromptError, PromptLibrary
 from ai.runs import RunRecord, RunService
 from ai.runs.models import ACTIVE_STATUSES
 from app.services import review
-from discover import derive, edit_flows, edit_steps, live_views, page_check, step_details
+from discover import (
+    approve,
+    derive,
+    dispositions,
+    edit_flows,
+    edit_steps,
+    live_views,
+    page_check,
+    step_details,
+)
 from discover.analysis import DiscoverAnalysis
 from discover.edit_errors import EditConflict, NoSuchStep
 from discover.errors import (
@@ -60,11 +71,15 @@ from discover.reference_adapter import link_control_path_steps, read_reference_v
 from discover.schemas import (
     PHASE_STEP_NAMES,
     AddStepBody,
+    ApprovalBlockers,
+    ApprovalVersionOut,
+    ApprovalView,
     BackwardFlowOut,
     BaselineView,
     ControlPointOut,
     CoverageView,
     DiscoverState,
+    DispositionBody,
     Findings,
     FlagsOut,
     FlowOut,
@@ -92,10 +107,13 @@ from discover.schemas import (
     UnreadView,
 )
 from discover.stores import (
+    ACTOR,
     KIND_EVIDENCE,
     KIND_FLOW,
     KIND_STEP,
     DiscoverStore,
+    VersionCounts,
+    VersionsFile,
 )
 from discover.stores import (
     DiscoverState as StoredState,
@@ -117,7 +135,6 @@ from repository.models import InitiativeRecord, Unit
 
 logger = logging.getLogger(__name__)
 
-PROCESS_MAP_VERSION: Final = "0.1"
 PAGES_SUBFOLDER: Final = "pages"
 REFERENCE_IMAGE_TYPE: Final = "image/jpeg"
 PNG_TYPE: Final = "image/png"
@@ -135,11 +152,21 @@ RUN_ACTIVE_REFUSES_SOURCES: Final = (
     "An analysis is running, so documents cannot be added or changed now. Nothing was changed."
 )
 NOTHING_UNREAD: Final = "No page needs to be acknowledged. Nothing was changed."
-PROPOSED_WORDING: Final = "Proposed by the model, checked by script"
 RUN_ACTIVE_REFUSES_EDITS: Final = (
     "An analysis is running, so the map cannot be changed now. Nothing was changed."
 )
 NO_MAP_YET: Final = "There is no process map to change yet. Nothing was changed."
+
+
+@dataclass(frozen=True, slots=True)
+class _Snapshot:
+    """What approval reads, in one go: the findings shown (None when there is no map), whether the
+    Frame baseline is there, the source ids and the page count (None: not recorded)."""
+
+    findings: Findings | None
+    baseline_ok: bool
+    source_ids: list[str]
+    pages: int | None
 
 
 class DiscoverRefused(DiscoverError):
@@ -233,6 +260,7 @@ class DiscoverService:
         SourceRefused (a file refused whole); nothing is kept then."""
         with self._lock:
             self._live_record(initiative_id, REFERENCE_REFUSES_SOURCES)
+            self.ensure_editable(initiative_id)
             if self._runs.has_active_run(initiative_id):
                 raise RunInProgress(RUN_ACTIVE_REFUSES_SOURCES)
             return self._ingest.add_source(initiative_id, file_name, data)
@@ -242,6 +270,7 @@ class DiscoverService:
         or RoleRefused; nothing is changed then."""
         with self._lock:
             self._live_record(initiative_id, REFERENCE_REFUSES_SOURCES)
+            self.ensure_editable(initiative_id)
             if self._runs.has_active_run(initiative_id):
                 raise RunInProgress(RUN_ACTIVE_REFUSES_SOURCES)
             return self._ingest.set_role(initiative_id, source_id, role)
@@ -251,6 +280,7 @@ class DiscoverService:
         (DIS-06). Raises NothingToAcknowledge when every page can be read."""
         with self._lock:
             self._live_record(initiative_id, REFERENCE_REFUSES_ACKNOWLEDGE)
+            self.ensure_editable(initiative_id)
             unread = self._unread_pages(initiative_id)
             if not unread:
                 raise NothingToAcknowledge(NOTHING_UNREAD)
@@ -259,13 +289,15 @@ class DiscoverService:
     def start_analysis(self, initiative_id: str) -> RunRecord:
         """Start the analysis run (DIS-08). Raises StartRefused with the pipeline's own reason (the
         text Start shows when it is disabled), or RunRefused or RunConflict from the run service.
-        Nothing is started then."""
+        Nothing is started then. A frozen baseline refuses first (EditConflict)."""
+        self.ensure_editable(initiative_id)
         return self._analysis.start(initiative_id)
 
     def retry(self, initiative_id: str) -> RunRecord:
         """Retry after an analysis that failed, was cancelled or ended partial: the pipeline runs
         again only the calls that did not finish (DIS-09, AIS-13). Raises StartRefused with
         NOTHING_TO_RETRY when there is no such run, else as `start_analysis`."""
+        self.ensure_editable(initiative_id)
         run = self._latest_run(initiative_id)
         if run is None or run.status not in RETRYABLE_STATUSES:
             raise StartRefused(NOTHING_TO_RETRY)
@@ -305,10 +337,14 @@ class DiscoverService:
     # --- editing the Process Map (M5b; spec 05 DIS-13 to DIS-18) ----------------------------------
 
     def ensure_editable(self, initiative_id: str) -> None:
-        """The ONE place a write to the Process Map is allowed or refused. It allows everything now;
-        the approval of the baseline (a later slice) refuses here with a plain reason, and no route
-        or method below needs to change."""
-        return None
+        """The ONE place a write to the Process Map is allowed or refused. While the baseline is
+        approved and no later version is open, it refuses with one sentence (R6): "Process Map
+        baseline approved. Version 0.1 is frozen. Open version 0.2 to change it." Every edit goes
+        through here: steps, flows, page checks, dispositions, and the sources the baseline froze.
+        Raises EditConflict (HTTP 409); nothing was changed."""
+        versions = self._store.read_versions(initiative_id)
+        if approve.is_frozen(versions):
+            raise EditConflict(approve.frozen_sentence(versions))
 
     def _read_context(self, initiative_id: str, record: InitiativeRecord) -> MapContext:
         if record.reference:
@@ -599,6 +635,205 @@ class DiscoverService:
         if page > self._ingest.get_source(initiative_id, source_id).pages:
             raise NoSuchPage
 
+    # --- approving the Process Map baseline (M5b; R6, DIS-37) ---------------------------------
+
+    def approve_baseline(self, initiative_id: str) -> DiscoverState:
+        """Freeze the Process Map baseline as the next version and write its version record
+        (DIS-37, as FRM-18). Raises ApprovalRefused with the plain reason when the gate says no;
+        nothing is changed then. The record and the flip of the state are one atomic write, so a
+        failed write leaves the file as it was. Approving does not close Discover."""
+        with self._lock:
+            record = self._repository.get_initiative(initiative_id)
+            versions = self._store.read_versions(initiative_id)
+            snapshot = self._snapshot(record)
+            facts = self._facts(
+                snapshot.findings,
+                run_active=self._runs.has_active_run(initiative_id),
+                baseline_ok=snapshot.baseline_ok,
+            )
+            approve.check_gate(versions, facts)
+            findings = snapshot.findings
+            if findings is None:  # the gate refused already: kept for the type checker
+                raise approve.ApprovalRefused(approve.NO_MAP)
+            written = approve.build_record(
+                versions,
+                at=self._clock(),
+                mode="reference" if record.reference else "live",
+                map_version=findings.map_version,
+                sources_used=snapshot.source_ids,
+                counts=self._counts(initiative_id, findings, snapshot),
+                checks_run=self._checks_run(initiative_id, record),
+            )
+            self._store.write_versions(initiative_id, approve.approved_file(versions, written))
+            return self.state(initiative_id)
+
+    def open_next_version(self, initiative_id: str) -> DiscoverState:
+        """Open the next version (0.2 after 0.1) as a draft: edits are allowed again, the earlier
+        version record stays, and the next approval writes the new label (FRM-19). Raises
+        ApprovalRefused when no baseline is approved or a draft is already open."""
+        with self._lock:
+            self._repository.get_initiative(initiative_id)
+            versions = self._store.read_versions(initiative_id)
+            approve.check_can_open(versions)
+            self._store.write_versions(initiative_id, approve.opened_file(versions))
+            return self.state(initiative_id)
+
+    def edit_item(self, initiative_id: str, item_id: str, body: DispositionBody) -> NotSuppliedItem:
+        """Change a Not Supplied item's disposition to Needed or Decide, with a reason that stays in
+        the history with the original (DIS-07, FND-11). Raises NoSuchItem, EditRefused (no reason),
+        EditConflict (frozen, running, not found yet, already that); nothing is changed then."""
+        with self._lock:
+            record = self._repository.get_initiative(initiative_id)
+            self.ensure_editable(initiative_id)
+            if self._runs.has_active_run(initiative_id):
+                raise EditConflict(RUN_ACTIVE_REFUSES_EDITS)
+            if record.reference:
+                return self._edit_reference_item(initiative_id, item_id, body)
+            if "items" not in self._store.read_state(initiative_id).completed:
+                raise EditConflict(dispositions.NOT_FOUND_ITEMS + " Nothing was changed.")
+            file = self._store.read_open_items(initiative_id)
+            changed = dispositions.edit_live(
+                file, item_id, body.disposition, body.reason, at=self._clock(), actor=ACTOR
+            )
+            self._store.write_open_items(initiative_id, changed)
+            item = next(item for item in changed.items if item.id == item_id)
+            return dispositions.live_item_out(item)
+
+    def _edit_reference_item(
+        self, initiative_id: str, item_id: str, body: DispositionBody
+    ) -> NotSuppliedItem:
+        found = next(
+            (
+                unit
+                for unit in self._repository.list_units(initiative_id, dispositions.KIND_ITEM)
+                if unit.id == item_id and dispositions.is_reference_not_supplied(unit)
+            ),
+            None,
+        )
+        if found is None:
+            raise dispositions.NoSuchItem(item_id)
+        changed = self._repository.update_unit(
+            initiative_id,
+            dispositions.KIND_ITEM,
+            item_id,
+            lambda current: dispositions.edit_reference(
+                current, body.disposition, body.reason, self._clock
+            ),
+        )
+        return dispositions.reference_item_out(changed)
+
+    def _snapshot(self, record: InitiativeRecord) -> _Snapshot:
+        initiative_id = record.id
+        if record.reference:
+            try:
+                view = read_reference_view(self._repository, initiative_id)
+            except RecordNotFound as error:
+                if error.what == "initiative":
+                    raise
+                return _Snapshot(None, True, [], None)
+            return _Snapshot(
+                self._reference_findings(initiative_id, view),
+                True,  # the reference's supplied map counts as its baseline [P]
+                [source.id for source in view.sources],
+                None,
+            )
+        sources = self._ingest.list_sources(initiative_id)
+        stored = self._store.read_state(initiative_id)
+        findings = (
+            self._live_findings(initiative_id, stored)[0]
+            if "assembled" in stored.completed
+            else None
+        )
+        baseline, _ = self._baseline(initiative_id, reference=False)
+        return _Snapshot(
+            findings, baseline.confirmed, [s.id for s in sources], sum(s.pages for s in sources)
+        )
+
+    @staticmethod
+    def _facts(findings: Findings | None, *, run_active: bool, baseline_ok: bool) -> approve.Facts:
+        """What the gate reads, from the findings the screen shows. Counts steps that are not
+        rejected; the flag of an image-read step that no person checked is spec 05 5.2's."""
+        steps = [] if findings is None else [step for step in findings.steps if not step.rejected]
+        return approve.Facts(
+            analysed=findings is not None,
+            steps=len(steps),
+            unchecked_image_steps=sum(1 for step in steps if step.flags.image_read_unchecked),
+            run_active=run_active,
+            baseline_ok=baseline_ok,
+        )
+
+    def _counts(self, initiative_id: str, findings: Findings, snapshot: _Snapshot) -> VersionCounts:
+        rejected = {step.id for step in findings.steps if step.rejected}
+        evidence = self._repository.list_units(initiative_id, KIND_EVIDENCE)
+        return VersionCounts(
+            sources=len(snapshot.source_ids),
+            pages=approve.count_value(snapshot.pages),
+            units=sum(1 for unit in evidence if review.is_counted(unit)),
+            steps=sum(1 for step in findings.steps if not step.rejected),
+            flows=sum(
+                1
+                for flow in findings.flows
+                if not flow.removed and flow.from_id not in rejected and flow.to_id not in rejected
+            ),
+            stages=len(findings.stages),
+            lanes=len(findings.lanes),
+        )
+
+    def _checks_run(self, initiative_id: str, record: InitiativeRecord) -> list[str]:
+        """The verifiers the analysis ran, as the prompts of its finished runs name them (a stage
+        that finished ran every one of them). Empty (so "Not recorded") for the reference
+        initiative, or when the prompt library or a prompt cannot be read."""
+        library = getattr(self._runs, "_library", None)
+        if record.reference or not isinstance(library, PromptLibrary):
+            return []
+        ran = set(self._store.read_state(initiative_id).run_ids)
+        names: list[str] = []
+        for run in self._runs.list_runs(initiative_id).runs:
+            if run.run_id not in ran or run.status not in ("completed", "partial"):
+                continue
+            for ref in run.prompts:
+                try:
+                    named = library.load(ref.id, ref.version).verifiers
+                except PromptError:
+                    return []
+                names.extend(name for name in named if name not in names)
+        return names
+
+    @staticmethod
+    def _approval_views(
+        versions: VersionsFile, facts: approve.Facts
+    ) -> tuple[ApprovalView, ApprovalBlockers, bool]:
+        found = approve.blockers(facts)
+        frozen = approve.is_frozen(versions)
+        label = approve.current_label(versions)
+        shown = next((r for r in versions.versions if r.version == label), None)
+        view = ApprovalView(
+            version=label,
+            date=shown.date if shown is not None else None,
+            frozen=list(approve.FROZEN),
+            not_built=list(approve.NOT_BUILT),
+            not_built_text=approve.NOT_BUILT_TEXT,
+            approved=frozen,
+            draft=versions.draft is not None,
+            footer=approve.footer_text(versions),
+            versions=[
+                ApprovalVersionOut(
+                    version=r.version,
+                    date=r.date,
+                    confirmed_by=r.confirmed_by,
+                    mode=r.mode,
+                    map_version=r.map_version,
+                )
+                for r in versions.versions
+            ],
+        )
+        blockers = ApprovalBlockers(
+            unchecked_image_steps=found.unchecked_image_steps,
+            other=found.other,
+            footer=found.footer,
+        )
+        return view, blockers, not frozen and found.none
+
     # --- reading the state --------------------------------------------------------------------
 
     def state(self, initiative_id: str) -> DiscoverState:
@@ -682,6 +917,7 @@ class DiscoverService:
             c.source_id: list(c.unreadable_pages) for c in report.per_source if c.unreadable_pages
         }
         baseline, current_version = self._baseline(initiative_id, reference=False)
+        versions = self._store.read_versions(initiative_id)
         live_ai = self._decision(sources)
         active = run is not None and run.status in ACTIVE_STATUSES
         # A run record that still says running (a stopped app left it) is not in the run service's
@@ -701,11 +937,19 @@ class DiscoverService:
             if sources or run is not None
             else "collect"
         )
+        approval, blockers, can_approve = self._approval_views(
+            versions,
+            self._facts(
+                findings,
+                run_active=active or self._runs.has_active_run(initiative_id),
+                baseline_ok=baseline.confirmed,
+            ),
+        )
         return DiscoverState(
             initiative_id=initiative_id,
             name=record.name,
             screen=screen,
-            phase=_phase(screen),
+            phase=_phase(screen, versions),
             badge=None,
             reference=False,
             sources=items,
@@ -724,6 +968,9 @@ class DiscoverService:
             can_retry=refusal is None and run is not None and run.status in RETRYABLE_STATUSES,
             run=run,
             findings=findings,
+            approval=approval,
+            approval_blockers=blockers,
+            can_approve=can_approve,
         )
 
     @staticmethod
@@ -756,22 +1003,7 @@ class DiscoverService:
         if "items" not in stored.completed:
             return None
         found = self._store.read_open_items(initiative_id).items
-        return [
-            NotSuppliedItem(
-                id=item.id,
-                name=item.name,
-                disposition=item.disposition or item.disposition_proposal,
-                disposition_is_proposal=item.disposition is None,
-                provenance=item.provenance,
-                provenance_wording=PROPOSED_WORDING
-                if item.provenance == "Automated"
-                else item.provenance,
-                source_id=item.cited[0].source_id if item.cited else None,
-                location=item.cited[0].location if item.cited else None,
-            )
-            for item in found
-            if item.kind == "Not Supplied"
-        ]
+        return [dispositions.live_item_out(item) for item in found if item.kind == "Not Supplied"]
 
     def _live_findings(
         self, initiative_id: str, stored: StoredState
@@ -847,11 +1079,15 @@ class DiscoverService:
             ]
             findings = self._reference_findings(initiative_id, view)
         screen: Screen = "process_map" if findings is not None else "assess"
+        versions = self._store.read_versions(initiative_id)
+        approval, blockers, can_approve = self._approval_views(
+            versions, self._facts(findings, run_active=False, baseline_ok=True)
+        )
         return DiscoverState(
             initiative_id=initiative_id,
             name=record.name,
             screen=screen,
-            phase=_phase(screen),
+            phase=_phase(screen, versions),
             badge="reference",
             reference=True,
             sources=items,
@@ -880,6 +1116,9 @@ class DiscoverService:
             can_retry=False,
             run=None,
             findings=findings,
+            approval=approval,
+            approval_blockers=blockers,
+            can_approve=can_approve,
         )
 
     def _reference_findings(self, initiative_id: str, view: DiscoverView) -> Findings:
@@ -905,41 +1144,32 @@ class DiscoverService:
         )
 
     def _reference_not_supplied(self, initiative_id: str) -> list[NotSuppliedItem]:
-        found: list[NotSuppliedItem] = []
-        for unit in self._repository.list_units(initiative_id, "open_item"):
-            extra = live_views.extra_of(unit)
-            if extra.get("open_type") != "Not Supplied":
-                continue
-            found.append(
-                NotSuppliedItem(
-                    id=unit.id,
-                    name=unit.label,
-                    disposition=live_views.text(extra, "disposition"),
-                    disposition_is_proposal=False,
-                    provenance=unit.provenance,
-                    provenance_wording=unit.provenance,
-                    source_id=unit.source_id or None,
-                    location=unit.location or None,
-                )
-            )
-        return found
+        return [
+            dispositions.reference_item_out(unit)
+            for unit in self._repository.list_units(initiative_id, dispositions.KIND_ITEM)
+            if dispositions.is_reference_not_supplied(unit)
+        ]
 
 
 # --- assembling the state -------------------------------------------------------------------------
 
 
-def _phase(screen: Screen) -> PhaseHeader:
+def _phase(screen: Screen, versions: VersionsFile) -> PhaseHeader:
+    """The phase header. Approving the baseline marks the four steps done and changes the chip; it
+    does not change the Discover phase the rail and Home show (that is closed by M6)."""
     states: tuple[StepState, StepState, StepState, StepState]
-    if screen == "collect":
+    if approve.is_frozen(versions):
+        states = ("done", "done", "done", "done")
+    elif screen == "collect":
         states = ("current", "todo", "todo", "todo")
     elif screen in ("assess", "running"):
         states = ("done", "current", "todo", "todo")
     else:
         states = ("done", "done", "current", "todo")
     return PhaseHeader(
-        chip="In Progress",
-        version=PROCESS_MAP_VERSION,
-        approved=False,
+        chip=approve.chip_text(versions) or "In Progress",
+        version=approve.current_label(versions),
+        approved=approve.is_frozen(versions),
         steps=[
             PhaseStepView(name=n, state=s) for n, s in zip(PHASE_STEP_NAMES, states, strict=True)
         ],

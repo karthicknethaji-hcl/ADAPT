@@ -102,9 +102,28 @@ class UnreadView(BaseModel):
     acknowledged_at: str | None
 
 
+class ItemEditOut(BaseModel):
+    """A person's change to a Not Supplied item's disposition, kept with its reason (FND-11)."""
+
+    model_config = _OUT
+
+    at: str
+    actor: str
+    from_disposition: str | None
+    to_disposition: str
+    reason: str | None
+
+
 class NotSuppliedItem(BaseModel):
     """A document the sources mention and do not supply (DIS-07). For a live item the disposition
-    is the model's proposal until a person edits it; the provenance wording says so."""
+    is the model's proposal until a person edits it; the provenance text says so.
+
+    `proposed_by_model` is true for an item the analysis found and false for a recorded reference
+    item. `disposition` is as recorded for a reference item, even when it is neither Needed nor
+    Decide. `original` is the disposition before a person's first change, None when unchanged.
+    `provenance_text` is the wording of where the item comes from: "Proposed by the model",
+    "Proposed by the model, changed by you" (spec 05 has no wording for either: a spec gap), the
+    recorded provenance of a reference item, or "Edited by you" once a person changed it."""
 
     model_config = _OUT
 
@@ -116,6 +135,11 @@ class NotSuppliedItem(BaseModel):
     provenance_wording: str
     source_id: str | None
     location: str | None
+    proposed_by_model: bool
+    changed_by_you: bool
+    original: str | None
+    provenance_text: str
+    history: list[ItemEditOut]
 
 
 class BaselineView(BaseModel):
@@ -162,14 +186,61 @@ class PhaseStepView(BaseModel):
 
 class PhaseHeader(BaseModel):
     """The header of the phase (M5 plan section 4, R6). The chip reads "In Progress" until the
-    Process Map baseline is approved (built in M5b), then "Process Map approved"."""
+    Process Map baseline is approved, then "Process Map approved, Version 0.1"; a later version that
+    is open reads "Version 0.2, Draft". `version` is the version being shown. Approving does not
+    close Discover: the rail and Home keep their own state until M6."""
 
     model_config = _OUT
 
-    chip: Literal["In Progress", "Process Map approved"]
+    chip: str
     version: str
     approved: bool
     steps: list[PhaseStepView]
+
+
+class ApprovalVersionOut(BaseModel):
+    """One approved version, from its version record."""
+
+    model_config = _OUT
+
+    version: str
+    date: str
+    confirmed_by: str
+    mode: Literal["reference", "live"]
+    map_version: str
+
+
+class ApprovalView(BaseModel):
+    """The approval of the Process Map baseline (R6, DIS-37). `version` is the version shown: the
+    one approved, or the draft that is open, or 0.1 before the first approval. `date` is the date
+    of the approval of that version, None until it is approved. `frozen` and `not_built` list what
+    the baseline freezes and what is not built in this version (shown as `not_built_text`); they
+    are what a version freezes, so they read the same before and after. `footer` is the line the
+    footer shows once there is an approval, else None."""
+
+    model_config = _OUT
+
+    version: str
+    date: str | None
+    frozen: list[str]
+    not_built: list[str]
+    not_built_text: str
+    approved: bool
+    draft: bool
+    footer: str | None
+    versions: list[ApprovalVersionOut]
+
+
+class ApprovalBlockers(BaseModel):
+    """Why the baseline cannot be approved now. `unchecked_image_steps` is the number of image-read
+    steps no person has checked; `other` is the first other reason, else None. `footer` is the line
+    to show for the one that applies, else None."""
+
+    model_config = _OUT
+
+    unchecked_image_steps: int
+    other: str | None
+    footer: str | None
 
 
 class StageOut(BaseModel):
@@ -376,6 +447,11 @@ class DiscoverState(BaseModel):
     run: RunRecord | None
     #: None until there is something to show: an analysed initiative, or the reference.
     findings: Findings | None
+    #: The approval of the Process Map baseline (R6). Nothing here closes Discover.
+    approval: ApprovalView
+    approval_blockers: ApprovalBlockers
+    #: True when "Approve Process Map Baseline" may be pressed now.
+    can_approve: bool
 
 
 # --- the edit side of the Process Map (M5b; spec 05 DIS-13 to DIS-18) -----------------------------
@@ -441,6 +517,15 @@ class RemoveFlowBody(BaseModel):
     from_step: str
     to_step: str
     reason: str | None = None
+
+
+class DispositionBody(BaseModel):
+    """Change a Not Supplied item's disposition (DIS-07). The reason is required."""
+
+    model_config = _STRICT
+
+    disposition: Literal["Needed", "Decide"]
+    reason: str
 
 
 class PageCheckBody(BaseModel):
