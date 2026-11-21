@@ -272,7 +272,9 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
     # proposal; Apply and Undo change the draft map and log it. The Discover routes (M5) add one
     # PDF as a source (the raw bytes, refused whole when it is not a PDF; kept under the
     # initiative's uploads), change a source's role, and record that the unread pages were
-    # acknowledged (who and when). Each is covered by the same Origin check, and
+    # acknowledged (who and when). The two run POSTs start the one P-03 analysis run (it only
+    # proposes; refused with a reason when the rules say so) and run again what did not finish.
+    # Each is covered by the same Origin check, and
     # test_USR05_every_new_post_and_patch_is_refused_without_the_apps_own_origin proves it.
     routes = _routes_by_method()
     assert routes["patch"] == [
@@ -286,6 +288,8 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/initiatives",
         "/api/initiatives/import",
         "/api/initiatives/{initiative_id}/discover/acknowledge",
+        "/api/initiatives/{initiative_id}/discover/analyse",
+        "/api/initiatives/{initiative_id}/discover/analyse/retry",
         "/api/initiatives/{initiative_id}/discover/sources",
         "/api/initiatives/{initiative_id}/frame/baseline",
         "/api/initiatives/{initiative_id}/frame/generate",

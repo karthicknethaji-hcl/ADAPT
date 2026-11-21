@@ -4,12 +4,18 @@
     POST  /api/initiatives/{id}/discover/sources?name=<file>       add one PDF (the raw bytes)
     PATCH /api/initiatives/{id}/discover/sources/{source}          change the role of a source
     POST  /api/initiatives/{id}/discover/acknowledge               acknowledge the unread pages
+    POST  /api/initiatives/{id}/discover/analyse                   start the analysis run (P-03)
+    POST  /api/initiatives/{id}/discover/analyse/retry             run again what did not finish
     GET   /api/initiatives/{id}/discover/pages/{source}/{page}.png one page, drawn from the file
 
 Uploads are sent as the raw bytes of the file (no multipart), read up to a size limit and treated as
 data: a file is parsed, never run. Every state-changing route needs the app's own Origin
 (loopback_guard.py). The two GETs only read: the state changes nothing, and a page is drawn from the
 stored file on request and not kept.
+
+A run is read by asking the runs API again (GET /api/initiatives/{id}/runs/{run}); Cancel is its
+cancel route. A start that is refused says why in the plain words Start shows when it is disabled,
+and starts nothing. The R1 text is the guard's own.
 
 A personal or document text never appears in a URL: the file name travels in a query value and is
 cleaned before it is kept, and a page is addressed by a source id and a number.
@@ -21,6 +27,7 @@ from typing import Annotated, Final, NoReturn, cast
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
+from ai.runs import RunConflict, RunRecord, RunRefused
 from discover.config import MAX_UPLOAD_BYTES
 from discover.errors import (
     DiscoverError,
@@ -29,6 +36,7 @@ from discover.errors import (
     RoleRefused,
     SourceRefused,
 )
+from discover.pipeline import StartRefused
 from discover.schemas import DiscoverState, RoleBody
 from discover.service import (
     DiscoverRefused,
@@ -62,7 +70,7 @@ def _fail(error: Exception) -> NoReturn:
     never repeats a document's text."""
     if isinstance(error, SourceRefused | RoleRefused):
         raise HTTPException(422, str(error)) from None
-    if isinstance(error, DiscoverRefused):
+    if isinstance(error, DiscoverRefused | StartRefused | RunRefused | RunConflict):
         raise HTTPException(409, str(error)) from None
     if isinstance(error, NoSuchSource | NoSuchPage | PageNotRendered):
         raise HTTPException(404, str(error)) from None
@@ -138,6 +146,22 @@ def acknowledge(initiative_id: str, request: Request) -> DiscoverState:
         service.acknowledge_unread(initiative_id)
         return service.state(initiative_id)
     except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.post("/api/initiatives/{initiative_id}/discover/analyse", response_model=RunRecord)
+def analyse(initiative_id: str, request: Request) -> RunRecord:
+    try:
+        return _service(request).start_analysis(initiative_id)
+    except (RepositoryError, DiscoverError, StartRefused, RunRefused, RunConflict) as error:
+        _fail(error)
+
+
+@router.post("/api/initiatives/{initiative_id}/discover/analyse/retry", response_model=RunRecord)
+def retry(initiative_id: str, request: Request) -> RunRecord:
+    try:
+        return _service(request).retry(initiative_id)
+    except (RepositoryError, DiscoverError, StartRefused, RunRefused, RunConflict) as error:
         _fail(error)
 
 

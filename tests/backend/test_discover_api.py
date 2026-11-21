@@ -3,6 +3,7 @@ The gateway is a fake and the loopback guard is in front of every route, as in t
 Everything is synthetic; no test here reaches the network."""
 
 import json
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -13,12 +14,25 @@ from app.main import create_app
 from app.routes import discover as discover_routes
 from discover import pdf_pages
 from discover.guard import OFF_REASON
+from discover.pipeline import (
+    REFUSED_COMPLETED,
+    REFUSED_NO_AS_IS,
+    REFUSED_NO_BASELINE,
+    REFUSED_REFERENCE,
+)
+from discover.service import NOTHING_TO_RETRY
+from frame.models import CapabilityMap, VersionRecord
+from frame.store import MapStore
 from repository.json_store import JsonFileRepository
+from tests.backend.discover_support import ScriptedGateway, baseline_nodes, steps_reply
 from tests.backend.frame_support import PROMPT_DIR
 from tests.backend.helpers import loopback_client, make_settings
 from tests.backend.runs_support import FakeGateway, result
 from tests.backend.test_discover_guard import FIXTURES
 from tests.backend.test_discover_pages import make_pdf
+from tests.backend.test_discover_pipeline_full import good_items, good_link
+from tests.backend.test_discover_pipeline_steps import S1_UNITS, STAGES, good_steps
+from tests.backend.test_discover_pipeline_units import S2_REPLY, S3_REPLY
 from tests.backend.test_discover_service import make_reference
 
 ORIGIN = {"Origin": "http://localhost:5173"}
@@ -32,7 +46,7 @@ def fixture(name: str) -> bytes:
 
 
 class Api:
-    def __init__(self, tmp_path: Path, *, switch_on: bool = False) -> None:
+    def __init__(self, tmp_path: Path, *, switch_on: bool = False, gateway: Any = None) -> None:
         self.data_dir = tmp_path / "data"
         settings = make_settings(
             data_dir=self.data_dir,
@@ -42,7 +56,9 @@ class Api:
             live_ai_on_reference_data=True,
             live_ai_on_non_synthetic_data=switch_on,
         )
-        self.app = create_app(settings, load_reference=False, gateway=FakeGateway(result("{}")))
+        self.app = create_app(
+            settings, load_reference=False, gateway=gateway or FakeGateway(result("{}"))
+        )
         self.client: TestClient = loopback_client(self.app)
         self.repository = JsonFileRepository(self.data_dir)
 
@@ -360,3 +376,189 @@ def test_AIS17_the_reference_slide_is_served_with_its_own_type(reference: tuple[
     response = api.client.get(api.url(ref, "/pages/1A/1.png"))
     assert response.status_code == 200 and response.headers["content-type"] == "image/jpeg"
     assert api.client.get(api.url(ref, "/pages/1A/2.png")).status_code == 404
+
+
+# --- starting the analysis (D2, R1, R9, AIS-12, AIS-13) -------------------------------------------
+
+
+def confirm_baseline(api: Api, initiative_id: str) -> None:
+    """Frame confirmed a baseline: a version record, as the Frame service writes it."""
+    nodes = baseline_nodes()
+    maps = MapStore(api.repository)
+    maps.write_map(
+        initiative_id,
+        CapabilityMap(version="0.1", state="confirmed", mode="generated", nodes=nodes),
+    )
+    maps.append_version(
+        initiative_id,
+        VersionRecord(
+            version="0.1",
+            date="2026-11-21",
+            counts={"1": 1},
+            sources_used=[],
+            mode="generated",
+            rules_applied=[],
+            checks_run=[],
+            changes_since_generation=0,
+            confirmed_by="local",
+            confirmed_at="2026-11-21T12:00:00.000Z",
+            input_change_impact=[],
+            nodes=nodes,
+        ),
+    )
+
+
+def script(gateway: ScriptedGateway, *, link: list[str] | None = None) -> ScriptedGateway:
+    gateway.script("p03.extract_evidence_units", S1_UNITS, S2_REPLY, S3_REPLY)
+    gateway.script("p03.propose_stages_and_lanes", STAGES)
+    gateway.script("p03.extract_steps", steps_reply(good_steps()))
+    gateway.script("p06.map_units_to_capabilities", *(link or [good_link()]))
+    gateway.script("p07.derive_open_items", good_items())
+    return gateway
+
+
+def scripted_api(
+    tmp_path: Path, *, link: list[str] | None = None
+) -> tuple[Api, ScriptedGateway, str]:
+    """An app on a scripted gateway with three synthetic sources and a confirmed baseline."""
+    gateway = script(ScriptedGateway(strict=False), link=link)
+    api = Api(tmp_path, gateway=gateway)
+    initiative_id = api.create()
+    for name in (S1_PDF, S2_PDF, "synthetic_s3_loan_tool_manual.pdf"):
+        assert api.upload(initiative_id, fixture(name), name=name).status_code == 201
+    patch = api.client.patch(
+        api.url(initiative_id, "/sources/S3"), json={"role": "Target"}, headers=ORIGIN
+    )
+    assert patch.status_code == 200
+    confirm_baseline(api, initiative_id)
+    return api, gateway, initiative_id
+
+
+def finish(api: Api, initiative_id: str, run_id: str) -> dict[str, Any]:
+    assert api.app.state.runs.wait(initiative_id, run_id, 30), "the run did not end"
+    return dict(api.client.get(f"/api/initiatives/{initiative_id}/runs/{run_id}").json())
+
+
+def test_D2_a_start_with_nothing_to_analyse_is_a_409_with_the_reason_and_starts_nothing(
+    api: Api,
+) -> None:
+    initiative_id = api.create()
+    refused = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN)
+    assert refused.status_code == 409 and refused.json()["detail"] == REFUSED_NO_AS_IS
+    api.upload(initiative_id, fixture(S1_PDF))
+    refused = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN)
+    assert refused.status_code == 409 and refused.json()["detail"] == REFUSED_NO_BASELINE
+    assert api.client.get(f"/api/initiatives/{initiative_id}/runs").json()["runs"] == []
+    assert api.state(initiative_id)["cannot_start_reason"] == REFUSED_NO_BASELINE
+
+
+def test_R1_a_real_file_with_the_switch_off_is_refused_with_the_exact_text_and_no_call_is_made(
+    tmp_path: Path,
+) -> None:
+    gateway = ScriptedGateway(strict=False)
+    api = Api(tmp_path, gateway=gateway)
+    initiative_id = api.create()
+    api.upload(initiative_id, make_pdf("Some words that are not on the synthetic list."))
+    confirm_baseline(api, initiative_id)
+    refused = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN)
+    assert refused.status_code == 409 and refused.json()["detail"] == OFF_REASON
+    assert gateway.requests == []
+    assert api.client.get(f"/api/initiatives/{initiative_id}/runs").json()["runs"] == []
+
+
+def test_D3_the_reference_initiative_refuses_the_analysis_with_its_reason(
+    reference: tuple[Api, str],
+) -> None:
+    api, ref = reference
+    refused = api.client.post(api.url(ref, "/analyse"), headers=ORIGIN)
+    assert refused.status_code == 409 and refused.json()["detail"] == REFUSED_REFERENCE
+    assert api.client.post(api.url(ref, "/analyse/retry"), headers=ORIGIN).status_code == 409
+
+
+def test_D2_the_analysis_runs_to_the_end_and_the_state_then_carries_the_process_map(
+    tmp_path: Path,
+) -> None:
+    api, gateway, initiative_id = scripted_api(tmp_path)
+    before = api.state(initiative_id)
+    assert before["can_start"] is True and before["screen"] == "assess"
+    started = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN)
+    assert started.status_code == 200, started.text
+    assert started.json()["pipeline"] == "P-03" and started.json()["mode"] == "live"
+    run = finish(api, initiative_id, started.json()["run_id"])
+    assert run["status"] == "completed", run["error"]
+    state = api.state(initiative_id)
+    assert state["screen"] == "process_map" and state["run"]["status"] == "completed"
+    assert state["badge"] is None  # no Live chip anywhere
+    assert [s["state"] for s in state["phase"]["steps"]] == ["done", "done", "current", "todo"]
+    findings = state["findings"]
+    assert len(findings["steps"]) == 4 and findings["handovers"]
+    assert findings["open_counts"]["total"] is not None
+    assert all(item["id"].startswith(("NR-", "OM-")) for item in findings["open_items"])
+    assert state["mentioned_not_supplied"] is not None
+    assert state["can_start"] is False and state["cannot_start_reason"] == REFUSED_COMPLETED
+    again = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN)
+    assert again.status_code == 409 and again.json()["detail"] == REFUSED_COMPLETED
+    assert len(gateway.calls("p03.extract_steps")) == 1  # nothing was asked a second time
+
+
+def test_D2_a_failed_analysis_offers_retry_and_retry_runs_only_what_did_not_finish(
+    tmp_path: Path,
+) -> None:
+    api, gateway, initiative_id = scripted_api(tmp_path, link=["bad", "bad", "bad", good_link()])
+    first = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN).json()
+    assert finish(api, initiative_id, first["run_id"])["status"] == "failed"
+    failed = api.state(initiative_id)
+    assert failed["screen"] == "process_map"  # the process map built before the failure is kept
+    assert failed["can_retry"] is True and failed["can_start"] is True
+    retried = api.client.post(api.url(initiative_id, "/analyse/retry"), headers=ORIGIN)
+    assert retried.status_code == 200, retried.text
+    assert finish(api, initiative_id, retried.json()["run_id"])["status"] == "completed"
+    assert len(gateway.calls("p03.extract_steps")) == 1  # steps were not asked again
+    assert len(gateway.calls("p06.map_units_to_capabilities")) == 4
+    done = api.state(initiative_id)
+    assert done["can_retry"] is False and done["mentioned_not_supplied"] is not None
+
+
+def test_D2_retry_with_no_run_to_retry_is_a_409_and_starts_nothing(tmp_path: Path) -> None:
+    api, gateway, initiative_id = scripted_api(tmp_path)
+    refused = api.client.post(api.url(initiative_id, "/analyse/retry"), headers=ORIGIN)
+    assert refused.status_code == 409 and refused.json()["detail"] == NOTHING_TO_RETRY
+    assert gateway.requests == []
+
+
+def test_D2_while_a_run_is_going_a_second_start_a_new_source_and_a_role_change_are_refused(
+    tmp_path: Path,
+) -> None:
+    api, gateway, initiative_id = scripted_api(tmp_path)
+    release = threading.Event()
+    reached = threading.Event()
+
+    def hold(request: Any) -> None:
+        reached.set()
+        assert release.wait(10)
+
+    gateway.after_call = hold
+    started = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN).json()
+    assert reached.wait(10)
+    try:
+        assert api.state(initiative_id)["screen"] == "running"
+        second = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN)
+        assert second.status_code == 409
+        late = api.upload(initiative_id, make_pdf("A page that arrives too late."))
+        assert late.status_code == 409 and "analysis is running" in late.json()["detail"]
+        role = api.client.patch(
+            api.url(initiative_id, "/sources/S1"), json={"role": "Target"}, headers=ORIGIN
+        )
+        assert role.status_code == 409
+    finally:
+        release.set()
+    assert finish(api, initiative_id, started["run_id"])["status"] == "completed"
+
+
+def test_USR05_the_two_run_routes_are_refused_without_the_apps_own_origin(tmp_path: Path) -> None:
+    api, gateway, initiative_id = scripted_api(tmp_path)
+    for tail in ("/analyse", "/analyse/retry"):
+        for headers in ({}, FOREIGN):
+            response = api.client.post(api.url(initiative_id, tail), headers=headers)
+            assert response.status_code == 403, (tail, headers)
+    assert gateway.requests == [] and api.state(initiative_id)["run"] is None

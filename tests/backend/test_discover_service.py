@@ -111,7 +111,7 @@ class Rig:
         record = RunRecord(
             run_id=run_id,
             initiative=self.id,
-            pipeline=discover_service.PIPELINE_ID,
+            pipeline=pipeline.PIPELINE_ID,
             mode="live",
             prompts=[],
             models=[],
@@ -178,7 +178,7 @@ def test_D1_the_state_of_an_empty_initiative_says_there_is_nothing_and_invents_n
     )
     assert state.baseline.status == "not_confirmed" and state.baseline.confirmed is False
     assert state.can_start is False and state.can_retry is False
-    assert state.cannot_start_reason == discover_service.REFUSED_NO_AS_IS
+    assert state.cannot_start_reason == pipeline.REFUSED_NO_AS_IS
     assert state.live_ai is not None and state.live_ai.allowed is True
 
 
@@ -322,7 +322,7 @@ def test_D2_an_acknowledgement_records_who_and_when_and_lifts_the_block(
     before = rig.state()
     assert before.unread.has_unreadable and before.unread.pages[0].pages == [2, 4]
     assert before.unread.acknowledged is False
-    assert before.cannot_start_reason == discover_service.REFUSED_UNREAD
+    assert before.cannot_start_reason == pipeline.REFUSED_UNREAD
     rig.service.acknowledge_unread(rig.id)
     after = rig.state()
     assert after.unread.acknowledged is True and after.unread.acknowledged_by == "local"
@@ -351,41 +351,36 @@ def test_D2_an_acknowledgement_does_not_cover_a_page_that_became_unreadable_late
 def test_D2_start_is_refused_with_the_reason_for_each_rule_in_order(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert rig.state().cannot_start_reason == discover_service.REFUSED_NO_AS_IS
+    assert rig.state().cannot_start_reason == pipeline.REFUSED_NO_AS_IS
     rig.add()
-    assert rig.state().cannot_start_reason == discover_service.REFUSED_NO_BASELINE
+    assert rig.state().cannot_start_reason == pipeline.REFUSED_NO_BASELINE
     rig.confirm_baseline()
     assert rig.state().can_start is True
     rig.service.set_role(rig.id, "S1", "Reference")
-    assert rig.state().cannot_start_reason == discover_service.REFUSED_NO_AS_IS
+    assert rig.state().cannot_start_reason == pipeline.REFUSED_NO_AS_IS
     rig.service.set_role(rig.id, "S1", "As-Is")
     rig.put_run("running")
-    assert rig.state().cannot_start_reason == discover_service.REFUSED_ACTIVE
+    assert rig.state().cannot_start_reason == pipeline.REFUSED_ACTIVE
 
 
 def test_D2_start_is_refused_once_the_analysis_completed_or_its_sources_changed(rig: Rig) -> None:
     rig.add()
     rig.confirm_baseline()
     rig.store.mark_complete(rig.id, "assembled", fingerprint="not the fingerprint")
-    assert rig.state().cannot_start_reason == discover_service.REFUSED_CHANGED
+    assert rig.state().cannot_start_reason == pipeline.REFUSED_CHANGED
     for stage in ("linked", "items"):
         rig.store.mark_complete(rig.id, stage)
-    assert rig.state().cannot_start_reason == discover_service.REFUSED_COMPLETED
+    assert rig.state().cannot_start_reason == pipeline.REFUSED_COMPLETED
 
 
-def test_D2_the_start_texts_are_the_pipelines_own() -> None:
-    for name in (
-        "REFUSED_REFERENCE",
-        "REFUSED_ACTIVE",
-        "REFUSED_NO_AS_IS",
-        "REFUSED_NO_BASELINE",
-        "REFUSED_UNREAD",
-        "REFUSED_COMPLETED",
-        "REFUSED_CHANGED",
-        "ALL_STAGES_DONE",
-    ):
-        assert getattr(discover_service, name) == getattr(pipeline, name), name
-    assert discover_service.PIPELINE_ID == pipeline.PIPELINE_ID
+def test_D2_the_reason_in_the_state_is_the_pipelines_own_and_nothing_is_started_by_reading_it(
+    rig: Rig,
+) -> None:
+    rig.add()
+    for _ in range(2):
+        assert rig.state().cannot_start_reason == rig.service._analysis.refusal(rig.id)
+        rig.confirm_baseline()
+    assert rig.state().cannot_start_reason is None and rig.runs.list_runs(rig.id).runs == []
 
 
 def test_A4_a_real_file_with_the_switch_off_gives_the_exact_text_and_claims_no_clearance(
@@ -886,9 +881,7 @@ def test_D3_the_reference_initiative_refuses_uploads_roles_acknowledgement_and_a
     with pytest.raises(ReferenceProtected):
         rig.service.acknowledge_unread(ref)
     state = rig.service.state(ref)
-    assert (
-        state.can_start is False and state.cannot_start_reason == discover_service.REFUSED_REFERENCE
-    )
+    assert state.can_start is False and state.cannot_start_reason == pipeline.REFUSED_REFERENCE
 
 
 def test_D3_reading_the_reference_never_writes_to_it(rig: Rig) -> None:

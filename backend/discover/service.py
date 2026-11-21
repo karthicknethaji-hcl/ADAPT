@@ -28,7 +28,6 @@ Small decisions taken here, each [P] (a proposal, not agreed):
   texts against the pipeline's when both are present.
 """
 
-import hashlib
 import logging
 import threading
 from collections.abc import Mapping, Sequence
@@ -40,6 +39,7 @@ from pydantic import JsonValue
 from ai.runs import RunRecord, RunService
 from ai.runs.models import ACTIVE_STATUSES
 from discover import derive
+from discover.analysis import DiscoverAnalysis
 from discover.errors import (
     AllowListUnreadable,
     DiscoverError,
@@ -49,6 +49,7 @@ from discover.guard import DEFAULT_ALLOW_LIST_PATH, LiveAiDecision, live_ai_deci
 from discover.ingest import DiscoverIngest
 from discover.models import SourceCoverage, SourceRecord
 from discover.pdf_pages import render_page_png
+from discover.pipeline import PIPELINE_ID, REFUSED_ACTIVE, REFUSED_REFERENCE, StartRefused
 from discover.reference_adapter import link_control_path_steps, read_reference_view
 from discover.schemas import (
     PHASE_STEP_NAMES,
@@ -110,40 +111,13 @@ from repository.models import InitiativeRecord, Unit
 
 logger = logging.getLogger(__name__)
 
-#: The pipeline id of the Discover analysis run (spec 02 section 4.1). [P] Written here so the read
-#: side does not import the pipeline; a test pins it against the pipeline's own constant.
-PIPELINE_ID: Final = "P-03"
 PROCESS_MAP_VERSION: Final = "0.1"
 PAGES_SUBFOLDER: Final = "pages"
 REFERENCE_IMAGE_TYPE: Final = "image/jpeg"
 PNG_TYPE: Final = "image/png"
-NOT_STATED_LANE_WORDS: Final = "not stated"
-
-# The reasons Start is disabled, in the pipeline's order and with its words (pipeline.py). Each
-# says what is wrong and that nothing was started.
-REFUSED_REFERENCE: Final = (
-    "The loaded reference data is not analysed again; it is shown as it was recorded. "
-    "Nothing was started."
-)
-REFUSED_ACTIVE: Final = "An analysis is already running on this initiative. Nothing was started."
-REFUSED_NO_AS_IS: Final = (
-    "Add at least one source with the role As-Is before starting. Nothing was started."
-)
-REFUSED_NO_BASELINE: Final = (
-    "Confirm the capability map baseline in Frame before starting. Nothing was started."
-)
-REFUSED_UNREAD: Final = (
-    "Acknowledge the pages that cannot be read before starting. Nothing was started."
-)
-REFUSED_COMPLETED: Final = (
-    "The analysis of this initiative has already completed, and a second full run is not "
-    "available in this version. Nothing was started."
-)
-REFUSED_CHANGED: Final = (
-    "Sources were added or their roles changed after the process map was built, and a second full "
-    "run is not available in this version. Nothing was started."
-)
-ALL_STAGES_DONE: Final = ("assembled", "linked", "items")
+#: The statuses of an analysis run that ended without finishing: the next start is its Retry.
+RETRYABLE_STATUSES: Final = frozenset({"failed", "cancelled", "partial"})
+NOTHING_TO_RETRY: Final = "There is no analysis to retry. Nothing was started."
 
 REFERENCE_REFUSES_SOURCES: Final = (
     "The loaded reference data does not take new documents. Nothing was changed."
@@ -325,37 +299,6 @@ def _unread_unacknowledged(
     return missing
 
 
-def start_refusal(
-    *,
-    reference: bool,
-    active: bool,
-    sources: Sequence[SourceRecord],
-    live_ai: LiveAiView,
-    baseline_confirmed: bool,
-    unacknowledged: bool,
-    stored: StoredState,
-    fingerprint: str,
-) -> str | None:
-    """Why an analysis must not start now, or None. The order and the texts are the pipeline's."""
-    if reference:
-        return REFUSED_REFERENCE
-    if active:
-        return REFUSED_ACTIVE
-    if not any(source.role == "As-Is" for source in sources):
-        return REFUSED_NO_AS_IS
-    if not live_ai.allowed:
-        return live_ai.reason
-    if not baseline_confirmed:
-        return REFUSED_NO_BASELINE
-    if unacknowledged:
-        return REFUSED_UNREAD
-    if all(stage in stored.completed for stage in ALL_STAGES_DONE):
-        return REFUSED_COMPLETED
-    if "assembled" in stored.completed and stored.inputs_fingerprint != fingerprint:
-        return REFUSED_CHANGED
-    return None
-
-
 # --- the service ----------------------------------------------------------------------------------
 
 
@@ -376,6 +319,14 @@ class DiscoverService:
         self._ingest = DiscoverIngest(repository, clock=clock, allow_list_path=allow_list_path)
         self._store = DiscoverStore(repository, clock=clock)
         self._maps = MapStore(repository)
+        self._analysis = DiscoverAnalysis(
+            repository,
+            runs,
+            live_ai_on_non_synthetic_data=switch_on,
+            ingest=self._ingest,
+            clock=clock,
+            allow_list_path=allow_list_path,
+        )
         self._lock = threading.RLock()
 
     # --- changing things ----------------------------------------------------------------------
@@ -413,6 +364,21 @@ class DiscoverService:
             if not unread:
                 raise NothingToAcknowledge(NOTHING_UNREAD)
             self._store.acknowledge_unread(initiative_id, unread)
+
+    def start_analysis(self, initiative_id: str) -> RunRecord:
+        """Start the analysis run (DIS-08). Raises StartRefused with the pipeline's own reason (the
+        text Start shows when it is disabled), or RunRefused or RunConflict from the run service.
+        Nothing is started then."""
+        return self._analysis.start(initiative_id)
+
+    def retry(self, initiative_id: str) -> RunRecord:
+        """Retry after an analysis that failed, was cancelled or ended partial: the pipeline runs
+        again only the calls that did not finish (DIS-09, AIS-13). Raises StartRefused with
+        NOTHING_TO_RETRY when there is no such run, else as `start_analysis`."""
+        run = self._latest_run(initiative_id)
+        if run is None or run.status not in RETRYABLE_STATUSES:
+            raise StartRefused(NOTHING_TO_RETRY)
+        return self._analysis.start(initiative_id)
 
     def page_image(self, initiative_id: str, source_id: str, page_no: int) -> PageImage:
         """The page drawn from the stored file (AIS-17). Raises NoSuchSource, NoSuchPage or
@@ -515,20 +481,12 @@ class DiscoverService:
         unread = {
             c.source_id: list(c.unreadable_pages) for c in report.per_source if c.unreadable_pages
         }
-        missing = _unread_unacknowledged(unread, stored)
         baseline, current_version = self._baseline(initiative_id, reference=False)
         live_ai = self._decision(sources)
         active = run is not None and run.status in ACTIVE_STATUSES
-        refusal = start_refusal(
-            reference=False,
-            active=active,
-            sources=sources,
-            live_ai=live_ai,
-            baseline_confirmed=baseline.confirmed,
-            unacknowledged=bool(missing),
-            stored=stored,
-            fingerprint=_fingerprint(sources),
-        )
+        # A run record that still says running (a stopped app left it) is not in the run service's
+        # memory, so it is checked here as well; every other rule is the pipeline's own.
+        refusal = REFUSED_ACTIVE if active else self._analysis.refusal(initiative_id)
         analysed = "assembled" in stored.completed
         findings: Findings | None = None
         placed_against: list[str | None] = []
@@ -563,7 +521,7 @@ class DiscoverService:
             live_ai=live_ai,
             can_start=refusal is None,
             cannot_start_reason=refusal,
-            can_retry=refusal is None and run is not None and run.status in ("failed", "cancelled"),
+            can_retry=refusal is None and run is not None and run.status in RETRYABLE_STATUSES,
             run=run,
             findings=findings,
         )
@@ -779,12 +737,6 @@ class DiscoverService:
 
 
 # --- assembling the state -------------------------------------------------------------------------
-
-
-def _fingerprint(sources: Sequence[SourceRecord]) -> str:
-    """What the analysis was made from: each source's id, hash and role (the pipeline's rule)."""
-    lines = sorted(f"{source.id}:{source.sha256}:{source.role}" for source in sources)
-    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
 
 
 def _phase(screen: Screen) -> PhaseHeader:
