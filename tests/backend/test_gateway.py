@@ -288,7 +288,7 @@ def test_A1_sdk_debug_logging_cannot_print_the_prompt(
     assert logging.getLogger("anthropic").level == logging.WARNING
 
 
-def test_scaffold_without_the_logger_pin_the_sdk_would_print_the_prompt(
+def test_A1_scaffold_without_the_logger_pin_the_sdk_would_print_the_prompt(
     tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A control for the test above: it proves that test can fail, by switching the pin off.

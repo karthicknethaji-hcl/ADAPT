@@ -34,10 +34,15 @@ BUILT: Final = frozenset(
 
 
 def named_by_prompts(prompt_dir: Path) -> dict[str, list[str]]:
-    """Every verifier a prompt's meta.json names, with the prompts that name it (sorted)."""
+    """Every verifier a prompt's meta.json names, with the prompts that name it (sorted). A
+    meta.json that is not valid JSON, or not an object, is left out of this list: it is a report,
+    and the prompt loader's `check_all` is what names a broken prompt."""
     named: dict[str, list[str]] = {}
     for meta_path in sorted(prompt_dir.glob("p*/v*/meta.json")):
-        meta: JsonValue = json.loads(meta_path.read_text(encoding="utf-8"))
+        try:
+            meta: JsonValue = json.loads(meta_path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
         if not isinstance(meta, dict):
             continue
         prompt_id = str(meta.get("id", meta_path.parent.parent.name))
@@ -54,3 +59,17 @@ def not_built(prompt_dir: Path) -> dict[str, list[str]]:
     """The verifiers the prompts name that this build does not have, with the prompts that need
     each. A prompt that runs before its verifiers exist is a gap, not a pass."""
     return {name: ids for name, ids in named_by_prompts(prompt_dir).items() if name not in BUILT}
+
+
+def main() -> int:
+    """Print the verifiers the prompts name that are not built, with the prompts that need each.
+    Run from backend/ with the project's Python: `python -m ai.verifier_registry`."""
+    gaps = not_built(Path(__file__).resolve().parents[2] / "prompts")
+    for name, prompt_ids in gaps.items():
+        print(f"{name}: {', '.join(prompt_ids)}")
+    print(f"{len(gaps)} verifier(s) named by the prompts are not built.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

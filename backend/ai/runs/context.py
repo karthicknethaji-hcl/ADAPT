@@ -18,6 +18,7 @@ configures a pipeline and writes no call code (spec 02 section 1).
 """
 
 import hashlib
+import re
 import threading
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -98,6 +99,9 @@ class ParsedReply:
     value: JsonValue | None
     #: Why it does not, in rules and positions. Empty when the reply is usable.
     findings: list[Finding]
+    #: The reply as JSON when it parsed at all, even if it does not fit its schema. Only
+    #: `require_units` reads it, to take out the units that do not fit.
+    raw: JsonValue | None = None
 
     @property
     def usable(self) -> bool:
@@ -199,6 +203,16 @@ class RunContext:
             rendered = self._library.render(prompt, inputs, self._profile)
         except PromptError as error:
             raise RunFailed("prompt", f"{error} Nothing was sent.") from None
+        unbuilt = [name for name in rendered.verifiers if name not in BUILT]
+        if unbuilt:
+            # Found here, not after the call: a prompt that cannot be verified must not spend a
+            # live call first (AIS-08, non-negotiable 3). It is a gap, not a pass.
+            raise RunFailed(
+                "verifier_missing",
+                f"The prompt {rendered.prompt_id} needs verifiers that are not built "
+                f"(not built: {', '.join(unbuilt)}), so it cannot run to a verified result. "
+                "Nothing was sent.",
+            )
         ref = PromptRef(
             id=rendered.prompt_id,
             version=rendered.version,
@@ -251,6 +265,65 @@ class RunContext:
                 retryable=True,
             )
         return reply.value
+
+    def require_units(self, rendered: RenderedPrompt, reply: ParsedReply, *, key: str) -> JsonValue:
+        """Like `require`, for a reply whose units are the items of the list under `key`. A unit
+        that does not fit its schema is rejected with the rule and its position, and the others
+        carry on (spec 02 section 4.6: "mark those units failed with the reason"; AIS-07). It is
+        not repaired: the unit is taken out whole.
+
+        The run still fails, as `require` does, when the reply is not JSON, when a problem is not
+        inside one unit (a missing field of the reply itself, say), or when the reply still does
+        not fit once the units that did not fit are out."""
+        if reply.value is not None and not reply.findings:
+            return reply.value
+        misfits = self._misfits(reply, key)
+        raw = reply.raw
+        if misfits is None or not isinstance(raw, dict) or not isinstance(raw.get(key), list):
+            return self.require(reply)
+        items = raw[key]
+        assert isinstance(items, list)
+        fitted: JsonValue = {
+            **raw,
+            key: [item for index, item in enumerate(items) if index not in misfits],
+        }
+        if schema_valid(fitted, rendered.schema):
+            return self.require(reply)
+        rejections = [
+            Rejection(
+                unit=f"{key}[{index}]",
+                verifier="schema_valid",
+                reason="; ".join(reasons)[:MAX_REASON],
+            )
+            for index, reasons in sorted(misfits.items())
+        ]
+        with self._lock:
+            before = self._record.counts
+            self._update(
+                counts=Counts(
+                    proposed=(before.proposed or 0) + len(rejections),
+                    verified=before.verified or 0,
+                    rejected=(before.rejected or 0) + len(rejections),
+                ),
+                rejections=[*self._record.rejections, *rejections],
+            )
+        return fitted
+
+    @staticmethod
+    def _misfits(reply: ParsedReply, key: str) -> dict[int, list[str]] | None:
+        """The reasons each unit under `key` does not fit, by position; None if some problem is
+        not inside one unit (or there is nothing to say), so the reply cannot be sorted."""
+        if not reply.findings:
+            return None
+        inside = re.compile(rf"^\$\.{re.escape(key)}\[(\d+)\]")
+        found: dict[int, list[str]] = {}
+        for finding in reply.findings:
+            match = inside.match(finding.unit_ref or "")
+            if match is None:
+                return None
+            where = (finding.unit_ref or "")[match.end() :].lstrip(".") or "the unit"
+            found.setdefault(int(match.group(1)), []).append(f"{where} {finding.reason}")
+        return found
 
     def _request_item(
         self,
@@ -326,6 +399,7 @@ class RunContext:
             )
         except GatewayError as error:
             self._count_attempts(error.attempts)
+            self._note_log_status(error.log_status, number)
             self._store.add_response(
                 {
                     "call": number,
@@ -342,6 +416,7 @@ class RunContext:
                 raise RunCancelled from None
             raise RunFailed.from_gateway(error) from None
         self._count_attempts(result.attempts)
+        self._note_log_status(result.log_status, number)
         self._note_model(result.model_served)
         self._store.add_response(
             {
@@ -388,6 +463,15 @@ class RunContext:
         with self._lock:
             self._update(attempts=self._record.attempts + attempts)
 
+    def _note_log_status(self, log_status: str, number: int) -> None:
+        """The gateway sends the reply on when it cannot write the call log, so the caller can act
+        (AIS-20). The run says so: a call with no log line is a hole in the audit trail."""
+        if log_status == "failed":
+            self.warn(
+                f"The call log could not be written for call {number} of this run, so the audit "
+                "trail for that call is missing."
+            )
+
     def _note_model(self, model: str) -> None:
         with self._lock:
             known = self._record.models
@@ -412,9 +496,9 @@ class RunContext:
             # An instruction the model reported is still reported when the rest of the reply
             # did not fit: a document that also upsets the schema must not hide its own flag.
             self._note_flags(value)
-            return ParsedReply(call=number, text=text, value=None, findings=findings)
+            return ParsedReply(call=number, text=text, value=None, findings=findings, raw=value)
         self._note_flags(value)
-        return ParsedReply(call=number, text=text, value=value, findings=[])
+        return ParsedReply(call=number, text=text, value=value, findings=[], raw=value)
 
     def _note_flags(self, value: JsonValue) -> None:
         """Instructions the model found inside the documents and ignored (AIS-06). The prompts ask
@@ -514,7 +598,18 @@ class RunContext:
 
         `units` is how many verified units the file now holds. The run says "kept" from this
         number, not from the counts: a unit that was counted verified and never stored is not
-        kept. Each call replaces the file, so pass the total it holds."""
+        kept. Each call replaces the file, so pass the total it holds.
+
+        A stage cannot keep more units than the verifiers passed (non-negotiable 3, AIS-08): a
+        number above the verified count is refused, and nothing is stored."""
+        with self._lock:
+            verified = self._record.counts.verified or 0
+        if units < 0 or units > verified:
+            raise RunFailed(
+                "kept_exceeds_verified",
+                f"A stage tried to keep {units} unit(s), but {verified} were verified. "
+                "Nothing was stored.",
+            )
         self._store.save_result(data)
         with self._lock:
             self._update(result_ref=file_ref(self.run_id, "result"), kept=units)
@@ -541,9 +636,16 @@ class RunContext:
             ]
             warnings = list(record.warnings)
             if record.flags:
+                # Only the model's own report: its flag text is not checked against the documents.
                 warnings.append(
-                    f"{len(record.flags)} instruction(s) found inside the documents were ignored "
-                    "and flagged."
+                    f"The model reported {len(record.flags)} instruction(s) inside the documents. "
+                    "This is the model's own report and was not checked, so look at what was "
+                    "flagged."
+                )
+            if record.reviews:
+                warnings.append(
+                    f"{len(record.reviews)} point(s) passed their checks but were flagged for a "
+                    "person to review."
                 )
             counts = record.counts
             if failure is None and not cancelled and counts.proposed and not verified:

@@ -27,6 +27,15 @@ def file_ref(run_id: str, name: str) -> str:
     return f"{RUNS_FOLDER}/{run_id}/{name}.json"
 
 
+def _call_number(item: JsonValue) -> int:
+    """The number of the call an entry belongs to (every entry carries one); 0 if it has none."""
+    if isinstance(item, dict):
+        number = item.get("call")
+        if isinstance(number, int) and not isinstance(number, bool):
+            return number
+    return 0
+
+
 class RunStore:
     def __init__(self, repository: Repository, initiative_id: str, run_id: str) -> None:
         self._repository = repository
@@ -43,16 +52,21 @@ class RunStore:
         self._repository.write_run_file(self._initiative_id, self._run_id, "run", data, touch=final)
 
     def add_request(self, item: JsonValue) -> None:
-        with self._lock:
-            self._requests.append(item)
-            snapshot = list(self._requests)
-        self._repository.write_run_file(self._initiative_id, self._run_id, "request", snapshot)
+        self._add("request", self._requests, item)
 
     def add_response(self, item: JsonValue) -> None:
+        self._add("response", self._responses, item)
+
+    def _add(self, name: str, items: list[JsonValue], item: JsonValue) -> None:
+        """Add one entry and write the whole file, both inside the lock. A snapshot taken inside
+        the lock but written outside it can reach the disk after a newer one and drop its entry,
+        so two calls running together would lose a line of the audit trail (AIS-21) and a replay
+        would play the wrong reply. The entries are kept in call order whatever order they arrive
+        in, because a replay pairs them by position (AIS-14)."""
         with self._lock:
-            self._responses.append(item)
-            snapshot = list(self._responses)
-        self._repository.write_run_file(self._initiative_id, self._run_id, "response", snapshot)
+            items.append(item)
+            items.sort(key=_call_number)  # stable: entries of one call keep their order
+            self._repository.write_run_file(self._initiative_id, self._run_id, name, list(items))
 
     def save_result(self, data: JsonValue) -> None:
         self._repository.write_run_file(self._initiative_id, self._run_id, "result", data)

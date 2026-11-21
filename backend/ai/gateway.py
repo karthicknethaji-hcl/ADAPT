@@ -61,7 +61,7 @@ from urllib.parse import unquote, urlsplit
 import anthropic
 import httpx2
 from anthropic.types import ImageBlockParam, OutputConfigParam, TextBlockParam
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
 
 from ai.call_log import (
     NOT_RECORDED,
@@ -86,6 +86,10 @@ WAIT_SLICE_SECONDS: Final = 0.25  # a wait is made in slices this long, so Cance
 # The API takes an image of up to 10 MB as base64, which is about 7.5 MB of file. Refused earlier.
 MAX_IMAGE_BYTES: Final = 7_000_000
 MAX_IMAGES: Final = 20
+# The Messages API refuses a request over 32 MB, and images travel as base64, a third larger than
+# the files. 20 MB of files is about 26.7 MB sent, which leaves room for the prompt text. Without a
+# total, 20 images of 7 MB each would be refused by the API after the call was already counted.
+MAX_TOTAL_IMAGE_BYTES: Final = 20_000_000
 # A model name or request id is kept only if it looks like one. Anything else is "Not recorded".
 _PLAIN_IDENTIFIER: Final = re.compile(r"[A-Za-z0-9._:/@-]{1,200}")
 
@@ -200,6 +204,12 @@ class GatewayRequest(BaseModel):
             except UnicodeEncodeError:
                 raise ValueError("must be text that can be written as UTF-8") from None
         return value
+
+    @model_validator(mode="after")
+    def _images_fit_in_one_request(self) -> GatewayRequest:
+        if sum(len(image.data) for image in self.images) > MAX_TOTAL_IMAGE_BYTES:
+            raise ValueError("the images together are too large for one request")
+        return self
 
 
 class GatewayResult(BaseModel):

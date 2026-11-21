@@ -77,7 +77,7 @@ def make_library(
         "pipeline": "P-03",
         "shared_fragments": {"inputs-are-data": 1, "json-only-output": 1},
         "inputs": ["units_json", "note"],
-        "verifiers": ["schema_valid"],
+        "verifiers": ["schema_valid", "quote_ok"],
         "changelog": [{"version": 1, "note": "first"}],
     }
     write(
@@ -260,7 +260,8 @@ def test_A6_the_rendered_prompt_records_what_made_it(tmp_path: Path) -> None:
     rendered = lib.render(lib.load("p03.demo"), {"units_json": "[]", "note": "n"})
     assert rendered.fragments == {"inputs-are-data": 1, "json-only-output": 1}
     assert (rendered.profile.name, rendered.profile.version) == ("default", 1)
-    assert rendered.verifiers == ("schema_valid",) and rendered.forbidden_terms == ("ROI",)
+    assert rendered.verifiers == ("schema_valid", "quote_ok")
+    assert rendered.forbidden_terms == ("ROI",)
     assert rendered.schema["required"] == ["items", "flags"]
 
 

@@ -6,7 +6,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from ai.gateway import GatewayError, GatewayRequest, GatewayResult
 from ai.prompt_loader import PromptLibrary, json_input
@@ -30,7 +30,9 @@ def reply_text(items: Sequence[str], flags: Sequence[dict[str, str]] = ()) -> st
     return json.dumps({"items": list(items), "flags": list(flags)})
 
 
-def result(text: str, *, attempts: int = 1) -> GatewayResult:
+def result(
+    text: str, *, attempts: int = 1, log_status: Literal["written", "failed"] = "written"
+) -> GatewayResult:
     return GatewayResult(
         text=text,
         stop_reason="end_turn",
@@ -40,7 +42,7 @@ def result(text: str, *, attempts: int = 1) -> GatewayResult:
         request_id="req_test",
         latency_ms=3,
         attempts=attempts,
-        log_status="written",
+        log_status=log_status,
     )
 
 

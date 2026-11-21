@@ -151,6 +151,15 @@ class PromptLibrary:
         texts = {name: self._fragment(prompt_id, name, v) for name, v in fragments.items()}
         inputs = _string_list(prompt_id, number, meta, "inputs")
         used = _check_placeholders(prompt_id, number, template, fragments, inputs)
+        verifiers = _string_list(prompt_id, number, meta, "verifiers", required=False)
+        if not [name for name in verifiers if name != "schema_valid"]:
+            # Every unit passes the verifier library before it counts as verified (AIS-08). A
+            # prompt that names none besides the schema check would have its units counted
+            # verified with nothing behind it, so it is refused when it is loaded.
+            raise PromptError(
+                f"{prompt_id} v{number}: meta.json names no verifier besides schema_valid, so "
+                "its units could not be verified."
+            )
         empty_text = meta.get("optional_inputs_render_as")
         return Prompt(
             id=prompt_id,
@@ -163,7 +172,7 @@ class PromptLibrary:
             fragments=fragments,
             fragment_texts=texts,
             inputs=tuple(inputs),
-            verifiers=tuple(_string_list(prompt_id, number, meta, "verifiers", required=False)),
+            verifiers=tuple(verifiers),
             forbidden_terms=tuple(
                 _string_list(prompt_id, number, meta, "forbidden_terms", required=False)
             ),

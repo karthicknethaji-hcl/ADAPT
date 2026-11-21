@@ -8,6 +8,8 @@
 #   pydantic-settings  typed loading of .env with SecretStr for the key (AIS-02, AIS-04)
 #   jsonschema         MIT. Checks every model reply against its prompt's own schema (AIS-07). The
 #                      schema sent to the API is a reduced copy, so the full one is checked here
+#                      It brings attrs, jsonschema-specifications, referencing and rpds-py, all MIT
+#                      (checked from their installed metadata, 21 Nov 2026); pip resolves them
 # Not added yet: pymupdf, python-multipart, openpyxl, python-docx. Each arrives with the milestone that uses it.
 # pymupdf is dual-licensed AGPL-3.0 or commercial: it is not added without Nethaji's explicit approval.
 anthropic==2.12.0

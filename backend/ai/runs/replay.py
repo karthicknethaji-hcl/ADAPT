@@ -42,6 +42,8 @@ def recording_from_run(repository: Repository, initiative_id: str, run_id: str) 
     for request, response in zip(requests, responses, strict=True):
         if not (isinstance(request, dict) and isinstance(response, dict)):
             raise RecordingUnusable(f"Run {run_id} holds a call that cannot be read.")
+        if request.get("call") != response.get("call"):
+            raise RecordingUnusable(f"Run {run_id} holds a request and a reply that do not match.")
         prompt = request.get("prompt")
         text = response.get("text")
         if not isinstance(prompt, dict) or not isinstance(text, str):

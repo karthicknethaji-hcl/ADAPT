@@ -47,10 +47,16 @@ def parse_reply(text: str) -> tuple[JsonValue, None] | tuple[None, Finding]:
     """The reply text as JSON, or a finding saying it is not JSON. No repair is attempted: no
     fences are stripped and no text around the object is cut away."""
     try:
-        value: JsonValue = json.loads(text)
+        value: JsonValue = json.loads(text, parse_constant=_refuse_constant)
     except ValueError, RecursionError:
         return None, Finding("schema_valid", "the reply is not valid JSON")
     return value, None
+
+
+def _refuse_constant(name: str) -> object:
+    """NaN, Infinity and -Infinity are not JSON. Python reads them anyway, and a stored result
+    cannot hold them, so they are refused here as the reply not being valid JSON."""
+    raise ValueError(f"{name} is not valid JSON")
 
 
 def schema_valid(instance: object, schema: Mapping[str, object]) -> list[Finding]:

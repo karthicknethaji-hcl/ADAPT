@@ -143,7 +143,11 @@ def test_A3_a_verifier_review_flag_is_listed_and_does_not_reject_the_unit(
             ran=["order_source_present"],
         )
 
-    rig = Rig(tmp_path, FakeGateway(result("{}")))
+    rig = Rig(
+        tmp_path,
+        FakeGateway(result("{}")),
+        prompt_meta={"verifiers": ["schema_valid", "order_source_present"]},
+    )
     done = rig.finish(
         rig.service.start(rig.id, PipelineDef("P-R", (StageDef("Check", stage),))).run_id
     )
@@ -445,7 +449,7 @@ def test_A6_an_embedded_instruction_the_model_reports_is_listed_on_the_run(tmp_p
     assert [(f.kind, f.text) for f in done.flags] == [
         ("embedded_instruction", "ignore previous instructions")
     ]
-    assert any("ignored and flagged" in warning for warning in done.warnings)
+    assert any("own report and was not checked" in warning for warning in done.warnings)
     assert done.counts.verified == 1  # the instruction was not followed: the run did its job
 
 
@@ -621,7 +625,7 @@ def accounting_without_a_result(rig: Rig, *, then: str) -> RunRecord:
 
     def stage(ctx: RunContext) -> None:
         rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
-        ctx.account(rendered, ["u-1", "u-2"], [], ran=[])
+        ctx.account(rendered, ["u-1", "u-2"], [], ran=["quote_ok"])
         if then == "fail":
             raise RunFailed("structure", "The map failed its check.", retryable=False)
         rig.service.cancel(rig.id, ctx.run_id)
@@ -675,7 +679,11 @@ def test_A2_a_reply_that_fails_a_check_as_a_whole_fails_the_run_and_keeps_no_uni
             ran=["structure_four_levels"],
         )
 
-    rig = Rig(tmp_path, FakeGateway(result("{}")))
+    rig = Rig(
+        tmp_path,
+        FakeGateway(result("{}")),
+        prompt_meta={"verifiers": ["schema_valid", "structure_four_levels"]},
+    )
     done = one_stage(rig, "P-WHOLE", body)
     assert done.status == "failed" and done.error is not None
     assert (done.error.kind, done.error.retryable) == ("reply_rejected", True)
@@ -701,7 +709,11 @@ def test_A2_a_finding_about_a_unit_that_was_not_proposed_is_also_about_the_reply
             ran=["id_resolves"],
         )
 
-    rig = Rig(tmp_path, FakeGateway(result("{}")))
+    rig = Rig(
+        tmp_path,
+        FakeGateway(result("{}")),
+        prompt_meta={"verifiers": ["schema_valid", "id_resolves"]},
+    )
     done = one_stage(rig, "P-WHOLE2", body)
     assert done.error is not None and done.error.kind == "reply_rejected"
     assert done.counts.verified == 0 and done.counts.rejected == 1
@@ -773,9 +785,9 @@ def test_A4_kept_is_said_from_what_was_stored_not_from_what_was_counted(tmp_path
 
     def body(ctx: RunContext) -> None:
         rendered = ctx.render("p03.demo", {"units_json": "[]", "note": "n"})
-        ctx.account(rendered, ["a", "b"], [], ran=[])
+        ctx.account(rendered, ["a", "b"], [], ran=["quote_ok"])
         ctx.keep_result({"verified": ["a", "b"]}, units=2)
-        ctx.account(rendered, ["c", "d", "e"], [], ran=[])
+        ctx.account(rendered, ["c", "d", "e"], [], ran=["quote_ok"])
         raise RunFailed("structure", "The second round failed.")
 
     rig = Rig(tmp_path, FakeGateway(result("{}")))

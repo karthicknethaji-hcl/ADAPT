@@ -4,6 +4,8 @@ import ast
 import json
 from pathlib import Path
 
+import pytest
+
 from ai import verifier_registry
 from ai.verifier_registry import BUILT, named_by_prompts, not_built
 from tests.backend.test_structure import BACKEND, NETWORK_MODULES, _imported_modules
@@ -60,22 +62,35 @@ def test_A2_the_real_prompts_name_verifiers_that_are_not_built_and_the_list_is_r
     assert list(gaps) == sorted(gaps)
 
 
-def test_A2_a_malformed_meta_is_skipped_not_fatal(tmp_path: Path) -> None:
-    folder = tmp_path / "p01.x" / "v1"
-    folder.mkdir(parents=True)
-    (folder / "meta.json").write_text("[1, 2]", encoding="utf-8")
-    other = tmp_path / "p01.y" / "v1"
-    other.mkdir(parents=True)
-    (other / "meta.json").write_text(
-        json.dumps({"id": "p01.y", "verifiers": "quote_ok"}), encoding="utf-8"
+def test_A2_a_malformed_meta_is_left_out_of_the_report_not_fatal(tmp_path: Path) -> None:
+    """Three kinds of broken meta.json (not JSON, not an object, a verifiers field that is not a
+    list) are left out; a good one beside them is still listed."""
+    bad = {
+        "p01.x": "[1, 2]",
+        "p01.y": json.dumps({"id": "p01.y", "verifiers": "quote_ok"}),
+        "p01.z": "{ this is not json",
+    }
+    for prompt_id, text in bad.items():
+        folder = tmp_path / prompt_id / "v1"
+        folder.mkdir(parents=True)
+        (folder / "meta.json").write_text(text, encoding="utf-8")
+    good = tmp_path / "p01.ok" / "v1"
+    good.mkdir(parents=True)
+    (good / "meta.json").write_text(
+        json.dumps({"id": "p01.ok", "verifiers": ["quote_ok"]}), encoding="utf-8"
     )
-    assert named_by_prompts(tmp_path) == {}
-    assert verifier_registry.BUILT
+    assert named_by_prompts(tmp_path) == {"quote_ok": ["p01.ok"]}
+
+
+def test_A2_the_report_prints_the_gap_and_its_count(capsys: pytest.CaptureFixture[str]) -> None:
+    assert verifier_registry.main() == 0
+    printed = capsys.readouterr().out
+    gaps = not_built(PROMPTS)
+    assert f"{len(gaps)} verifier(s) named by the prompts are not built." in printed
+    assert all(f"{name}: " in printed for name in gaps)
 
 
 # --- AIS-09: the verifiers share no code with the model call -------------------------------------
-
-ALLOWED_OUTSIDE = {"jsonschema", "pydantic", "ai.verifiers"}
 
 
 def _verifier_files() -> list[Path]:

@@ -341,3 +341,23 @@ def test_scaffold_tests_never_point_at_the_real_env_file() -> None:
 
 def test_scaffold_the_test_environment_list_covers_every_setting() -> None:
     assert {name.upper() for name in Settings.model_fields} <= set(ENV_NAMES)
+
+
+def test_A4_the_longest_retry_wait_defaults_to_thirty_seconds_and_can_be_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AIS-02, AIS-03: the cap on how long the gateway waits between tries comes from the
+    environment, with a default."""
+    assert load_settings(env_file=None).anthropic_retry_wait_max_seconds == 30
+    monkeypatch.setenv("ANTHROPIC_RETRY_WAIT_MAX_SECONDS", "12.5")
+    assert load_settings(env_file=None).anthropic_retry_wait_max_seconds == 12.5
+
+
+@pytest.mark.parametrize("value", ["0", "-3", "301", "soon"])
+def test_A4_a_retry_wait_that_is_not_a_number_of_seconds_up_to_300_is_refused(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_RETRY_WAIT_MAX_SECONDS", value)
+    with pytest.raises(ConfigError) as caught:
+        load_settings(env_file=None)
+    assert "ANTHROPIC_RETRY_WAIT_MAX_SECONDS" in str(caught.value)
