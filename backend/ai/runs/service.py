@@ -102,6 +102,13 @@ class RunService:
         # A run whose last record could not be written still ended; this is what it ended as.
         self._unsaved: dict[tuple[str, str], RunRecord] = {}
 
+    @property
+    def library(self) -> PromptLibrary:
+        """The prompt library the runs render from. Read only: a service that reports what a run's
+        prompts named (the Discover approval) asks for it here instead of reaching into a private
+        attribute."""
+        return self._library
+
     # --- starting -----------------------------------------------------------------------------
 
     def start(

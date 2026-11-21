@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from ai.prompt_loader import PromptError, PromptLibrary
+from ai.prompt_loader import PromptError
 from ai.runs import RunRecord, RunService
 from ai.runs.models import ACTIVE_STATUSES
 from app.services import review
@@ -294,6 +294,7 @@ class DiscoverService:
             self.ensure_editable(initiative_id)
             if self._runs.has_active_run(initiative_id):
                 raise RunInProgress(RUN_ACTIVE_REFUSES_SOURCES)
+            self._ingest.get_source(initiative_id, source_id)  # a source that is not there is a 404
             self._refuse_if_map_built(initiative_id)
             return self._ingest.set_role(initiative_id, source_id, role)
 
@@ -834,8 +835,8 @@ class DiscoverService:
         """The verifiers the analysis ran, as the prompts of its finished runs name them (a stage
         that finished ran every one of them). Empty (so "Not recorded") for the reference
         initiative, or when the prompt library or a prompt cannot be read."""
-        library = getattr(self._runs, "_library", None)
-        if record.reference or not isinstance(library, PromptLibrary):
+        library = self._runs.library
+        if record.reference:
             return []
         ran = set(self._store.read_state(initiative_id).run_ids)
         names: list[str] = []

@@ -103,6 +103,26 @@ def _service(request: Request) -> DiscoverService:
     return cast(DiscoverService, request.app.state.discover)
 
 
+#: What was missing, by the repository's own word for it (M5 review, finding 12): the message says
+#: which thing it was, never "initiative" for a step or a file. No id or document text is echoed.
+_MISSING_TEXT: Final = {
+    "initiative": NO_SUCH_INITIATIVE,
+    "unit": "No step, flow or evidence unit with that id exists. Nothing was changed.",
+    "upload": "No such uploaded file exists. Nothing was changed.",
+    "run": "No such run exists. Nothing was changed.",
+}
+
+
+def _not_found_text(error: RecordNotFound | UnsafeIdentifier) -> str:
+    if isinstance(error, RecordNotFound):
+        return _MISSING_TEXT.get(
+            error.what, f"No {error.what} with that id exists. Nothing was changed."
+        )
+    if error.what == "initiative id":  # an id that cannot name an initiative names none
+        return NO_SUCH_INITIATIVE
+    return f"The {error.what} is not valid. Nothing was changed."
+
+
 def _fail(error: Exception) -> NoReturn:
     """A typed error as an HTTP error. The message already says what failed and what was kept, and
     never repeats a document's text."""
@@ -115,7 +135,7 @@ def _fail(error: Exception) -> NoReturn:
     if isinstance(error, NoSuchSource | NoSuchPage | PageNotRendered | NoSuchStep | NoSuchItem):
         raise HTTPException(404, str(error)) from None
     if isinstance(error, RecordNotFound | UnsafeIdentifier):
-        raise HTTPException(404, NO_SUCH_INITIATIVE) from None
+        raise HTTPException(404, _not_found_text(error)) from None
     if isinstance(error, WriteFailed):
         raise HTTPException(503 if error.retryable else 500, str(error)) from None
     if isinstance(error, RecordUnreadable | RepositoryError | DiscoverError):
