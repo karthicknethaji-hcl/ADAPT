@@ -282,7 +282,7 @@ describe("H3 Find an initiative", () => {
     ).toEqual(["Name", "Industry", "Progress", "Updated", "Open Items", "Actions"]);
     expect(within(table).getByRole("rowheader", { name: /SWIFT PTW/ })).toBeInTheDocument();
     expect(within(table).getByText("Manufacturing")).toBeInTheDocument();
-    expect(within(table).getByText("49 open items")).toBeInTheDocument();
+    expect(within(table).getByText("49 recorded, computed: Not recorded")).toBeInTheDocument();
     expect(within(table).getByText("Phase 2 of 5, Discover")).toBeInTheDocument();
     expect(within(table).getAllByText("Not recorded").length).toBeGreaterThan(0); // Alpha's open items
     expect(within(table).getByRole("button", { name: "Actions for Alpha" })).toBeInTheDocument();
@@ -738,5 +738,48 @@ describe("R12: the recorded and the computed open items", () => {
     renderApp();
     await screen.findByRole("list", { name: "Initiatives" });
     expect(openTile()?.textContent).toBe("49computed: Not recorded");
+  });
+});
+
+describe("H6, R12: the List view words the open items as the card does", () => {
+  const listCell = (name: string) =>
+    within(screen.getByRole("table", { name: "Initiatives" }))
+      .getByRole("rowheader", { name: new RegExp(name) })
+      .closest("tr")
+      ?.querySelectorAll("td")[3]?.textContent;
+
+  async function openList(entries: ReturnType<typeof homeEntry>[]) {
+    stubBackend(response(entries));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "List" }));
+  }
+
+  it("H6, R12: the recorded count is labelled as recorded and the computed count is beside it", async () => {
+    await openList([referenceEntry({ computed_open_items: 3 })]);
+    expect(listCell("SWIFT PTW")).toBe("49 recorded, 3 computed");
+  });
+
+  it("H6, R12, FND-06: a computed zero reads None, an unknown computed count reads Not recorded, never 0", async () => {
+    await openList([
+      referenceEntry({ computed_open_items: 0 }),
+      homeEntry({ id: "ini-00000009", name: "Delta", open_items: 2, computed_open_items: null }),
+    ]);
+    expect(listCell("SWIFT PTW")).toBe("49 recorded, computed: None");
+    expect(listCell("Delta")).toBe("2 recorded, computed: Not recorded");
+  });
+
+  it("H6, FND-06: nothing recorded and nothing computed reads Not recorded", async () => {
+    await openList([
+      homeEntry({ id: "ini-00000009", name: "Delta", open_items: null, computed_open_items: null }),
+    ]);
+    expect(listCell("Delta")).toBe("Not recorded");
+  });
+
+  it("H6, R12: a computed count with no recorded one is still shown beside Not recorded", async () => {
+    await openList([
+      homeEntry({ id: "ini-00000009", name: "Delta", open_items: null, computed_open_items: 4 }),
+    ]);
+    expect(listCell("Delta")).toBe("Not recorded, 4 computed");
   });
 });

@@ -5,6 +5,7 @@ import {
   attentionItems,
   computedNote,
   computedText,
+  openItemsText,
   currentPhaseName,
   openPath,
   tileLabel,
@@ -268,6 +269,17 @@ describe("opening an initiative (HOM-09, H4)", () => {
 
   it("H4: one with a stored map opens Overview", () => {
     expect(openPath(referenceEntry())).toBe("/initiatives/ini-00000001/overview");
+  });
+});
+
+describe("H6, R12: the open items cell of the List view", () => {
+  it("words the recorded and the computed counts side by side, and never adds them", () => {
+    expect(openItemsText(49, 3)).toBe("49 recorded, 3 computed");
+    expect(openItemsText(49, 0)).toBe("49 recorded, computed: None");
+    expect(openItemsText(2, null)).toBe("2 recorded, computed: Not recorded");
+    expect(openItemsText(0, 0)).toBe("0 recorded, computed: None");
+    expect(openItemsText(null, 4)).toBe("Not recorded, 4 computed");
+    expect(openItemsText(null, null)).toBe("Not recorded");
   });
 });
 

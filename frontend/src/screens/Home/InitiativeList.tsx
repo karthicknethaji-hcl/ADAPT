@@ -18,7 +18,7 @@ import {
   type Column,
 } from "../../ui";
 import { EntryNotice } from "./EntryNotice";
-import { phaseStates, updatedText } from "./homeModel";
+import { openItemsText, phaseStates, updatedText } from "./homeModel";
 import { initiativeMenuItems } from "./initiativeMenu";
 import { RenameForm } from "./RenameForm";
 
@@ -104,9 +104,7 @@ export function InitiativeList(props: InitiativeListProps) {
       key: "open",
       header: "Open Items",
       render: (entry) => (
-        <Text small>
-          {entry.open_items === null ? <Value value={null} /> : `${entry.open_items} open items`}
-        </Text>
+        <Text small>{openItemsText(entry.open_items, entry.computed_open_items)}</Text>
       ),
     },
     {

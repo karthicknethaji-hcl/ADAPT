@@ -155,6 +155,18 @@ export function computedText(count: number | null): string {
   return count === 0 ? "computed: None" : `${count} computed`;
 }
 
+/**
+ * The Open Items cell of the List view, worded as the card words it (M5 R12): the recorded count
+ * labelled as recorded and the computed one beside it, "49 recorded, 3 computed", "2 recorded,
+ * computed: None", "2 recorded, computed: Not recorded". With neither recorded nor computed it says
+ * only "Not recorded". The computed count is never added into the recorded one.
+ */
+export function openItemsText(recorded: number | null, computed: number | null): string {
+  if (recorded === null && computed === null) return "Not recorded";
+  const first = recorded === null ? "Not recorded" : `${recorded} recorded`;
+  return `${first}, ${computedText(computed)}`;
+}
+
 /** Under the Open Items tile: the sum of the computed counts, "plus 3 computed", and what it is made
  * from when some initiative has none yet. */
 export function computedNote(sum: Total): string {
