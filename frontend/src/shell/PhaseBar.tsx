@@ -44,7 +44,7 @@ export function PhaseBar({
           {title}
         </Heading>
         <Chip variant={statusVariant}>{status}</Chip>
-        {badge ? <Badge kind={badge} /> : null}
+        {badge === "reference" ? <Badge kind="reference" /> : null}
       </div>
       <StepNav label={stepsLabel} steps={steps} />
       {actions ? <div className={styles.actions}>{actions}</div> : null}

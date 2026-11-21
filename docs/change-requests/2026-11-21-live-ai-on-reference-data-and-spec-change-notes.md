@@ -12,7 +12,7 @@
 
 ## 2. The badge on a map that holds live content (FND-07, non-negotiable 4)
 
-**Built.** The Refine panel carries the **Live** badge in its header, because every reply in it is made by a live model call. A supplied map shows no badge until a live Refine run has added items to it; then its header says **Live**. The reference initiative keeps **Reference run** for the loaded map, and its Refine panel still says **Live** for the replies, so both are true at once on that screen. If you would rather the reference header said both, or the panel said nothing on that screen, say so.
+**Superseded on 21 Nov by your instruction to remove every Live chip.** No screen shows a Live chip now (the phase header, the Refine panel and the generation card), so live content has no chip on screen; **Reference run** stays on the reference initiative. The Excel About sheet and the PDF band still say Live where the content is live. This overrides non-negotiable 4 for the screens; it is recorded as decision 49 and you can reverse it.
 
 ## 3. Spec change notes (code and comparison follow the left side; the spec says the right side)
 

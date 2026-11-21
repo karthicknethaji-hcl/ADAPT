@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef } from "react";
-import { Badge } from "../Badge/Badge";
 import { Button } from "../Button/Button";
 import { Chip } from "../Chip/Chip";
 import { Icon } from "../Icon/Icon";
@@ -7,6 +6,8 @@ import { CollapsedBar } from "./CollapsedBar";
 import { Composer } from "./Composer";
 import { LinkButton } from "./LinkButton";
 import { MessageLog } from "./MessageLog";
+import { ResizeHandle } from "./ResizeHandle";
+import { useChatSize } from "./useChatSize";
 import type { ChatMessage, RefineFailure, RefinePending } from "./types";
 import styles from "./RefineDock.module.css";
 
@@ -82,6 +83,7 @@ export function RefineDock({
   const noteId = useId();
   const errorId = useId();
   const bar = useRef<HTMLButtonElement>(null);
+  const [chatSize, setChatSize] = useChatSize();
   const input = useRef<HTMLTextAreaElement>(null);
 
   // Opening puts the cursor in the box; minimising puts focus back on the bar. Neither happens on
@@ -116,11 +118,10 @@ export function RefineDock({
           <Icon name="refine" />
         </span>
         <strong className={styles.title}>Refine with AI</strong>
-        {/* Every reply is made by a live model call, never replayed (FND-07). */}
-        <Badge kind="live" />
         <Chip variant="purple">{`Scope: ${scopeLabel}`}</Chip>
         {canClearScope ? <LinkButton onClick={onClearScope}>Use the Whole Map</LinkButton> : null}
-        <span className={styles.minimize}>
+        <span className={styles.tools}>
+          <ResizeHandle size={chatSize} onSize={setChatSize} />
           <Button
             variant="secondary"
             icon="chevron-down"
@@ -133,6 +134,7 @@ export function RefineDock({
         </span>
       </div>
       <MessageLog
+        size={chatSize}
         messages={messages}
         pending={pending}
         failed={failed}

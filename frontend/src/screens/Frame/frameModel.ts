@@ -81,11 +81,12 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** "1 top level, 5 groups, 15 capabilities, 33 sub-capabilities" (FRM-14, counts per level). */
+/** "5 groups, 15 capabilities, 33 sub-capabilities" (FRM-14, counts per level). The single top level
+ * has no row and no name of its own on the screen, so it is not counted in the line; the screen's
+ * title for the whole is "Capability Map". */
 export function countsLine(counts: Record<string, number>): string {
   const at = (level: string) => counts[level] ?? 0;
   return [
-    plural(at("1"), "top level", "top levels"),
     plural(at("2"), "group", "groups"),
     plural(at("3"), "capability", "capabilities"),
     plural(at("4"), "sub-capability", "sub-capabilities"),

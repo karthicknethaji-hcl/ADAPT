@@ -14,6 +14,8 @@ interface MessageLogProps {
   onApply: (proposalId: string) => void;
   onDiscard: (proposalId: string) => void;
   onUndo: (proposalId: string) => void;
+  /** How tall the log may grow before it scrolls: a step from useChatSize (the usual is 1). */
+  size?: number;
 }
 
 /**
@@ -32,6 +34,7 @@ export function MessageLog({
   onApply,
   onDiscard,
   onUndo,
+  size = 1,
 }: MessageLogProps) {
   const log = useRef<HTMLDivElement>(null);
   const stage = pending?.stage ?? null;
@@ -51,6 +54,7 @@ export function MessageLog({
     <div
       ref={log}
       className={styles.log}
+      data-size={size}
       role="log"
       aria-live="polite"
       aria-label="Conversation with the AI"

@@ -84,7 +84,7 @@ export function RunCard({
       <Panel
         title={title}
         size="roomy"
-        aside={<Badge kind={mode === "live" ? "live" : "reference"} />}
+        aside={mode === "reference" ? <Badge kind="reference" /> : undefined}
       >
         <Text>{note}</Text>
         <StageList label="Progress of this run" stages={stages} />

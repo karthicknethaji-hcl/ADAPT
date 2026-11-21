@@ -2,7 +2,7 @@
 // counts per level with Expand All and Collapse All, the tree, the Details panel for the selected
 // item, and the foot with Confirm as Baseline (or Continue to Discover once it is frozen). The layout
 // is the prototype's: phase header, note, counts row, tree, then the dock.
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   applyProposal,
@@ -95,17 +95,6 @@ function toChatMessage(message: ChatMessageView): ChatMessage {
       canUndo: proposal.can_undo,
     })),
   };
-}
-
-/** What stands behind the counts. A claim about the file or the loaded data holds only while the
- * map is as it was; after a change the counts are read from the map as it now is. */
-function countsNote(map: MapView, reference: boolean): string {
-  if (map.changes > 0 && (map.mode === "imported" || reference)) {
-    return "Counts read from the map as changed.";
-  }
-  if (map.mode === "imported") return "Counts match the file’s declared totals.";
-  if (reference) return "Counts checked when the reference data was loaded.";
-  return "Counts checked by a script.";
 }
 
 export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProps) {
@@ -370,19 +359,6 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
               ) : null}
             </Banner>
           )}
-          {map.notes.length > 0 ? (
-            <Banner
-              variant="info"
-              lead={map.mode === "generated" ? "Notes from the generator." : "Notes on the model."}
-            >
-              {map.notes.map((note, index) => (
-                <Fragment key={`${index}-${note}`}>
-                  {index > 0 ? <br /> : null}
-                  {note}
-                </Fragment>
-              ))}
-            </Banner>
-          ) : null}
           {map.from_baseline ? (
             <Banner variant="info" lead={`Version ${map.version ?? ""} is a draft.`}>
               Version {frame.versions[frame.versions.length - 1]?.version ?? ""} stays frozen as it
@@ -394,10 +370,7 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
           ) : null}
           <Cluster justify="between" gap="3">
             <Text as="div">
-              <strong>{countsLine(map.counts)}</strong>{" "}
-              <Text as="span" small>
-                {countsNote(map, frame.reference)}
-              </Text>
+              <strong>Capability Map</strong> {countsLine(map.counts)}
             </Text>
             <Cluster gap="2">
               <Button

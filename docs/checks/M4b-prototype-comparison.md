@@ -48,13 +48,14 @@
 | No Refine bar on a confirmed baseline | Spec 04 FRM-18: a frozen map is read-only; the prototype draws none | Nethaji |
 | Refine on the reference map says the live-AI switch is off, when it is | M4 plan review: no live run on BASF data until D1; the code default and `.env.example` are false; the `.env` on this machine is true (see the change request) | Nethaji |
 | The Download menu has "PDF (.pdf)" after "Excel Workbook (.xlsx)" | Spec 04 FRM-21, DR-1; spec 07 DLV-05 still says Option A (change note 5) | Nethaji |
-| The panel header carries the **Live** badge | Spec 01 FND-07, non-negotiable 4: every reply is made by a live model call. On the reference screen both "Reference run" (the loaded map) and "Live" (the replies) show; see the change request | Nethaji |
-| Apply, Discard and Undo each show a toast ("Applied. The change is logged.", "Discarded. The map was not changed.", "Undone. The map is as it was before.") | Spec 01 FND-05: an action is announced; the prototype draws none | Nethaji |
+| The panel header has no Live chip (it carried one for one round; removed on Nethaji's request of 21 Nov, with every other Live chip) | Nethaji's request; see decision 49 | Nethaji |
+| Apply, Discard and Undo each show a message at the top of the screen, as a dismissible banner like every other message ("Applied. The change is logged.", "Discarded. The map was not changed.", "Undone. The map is as it was before.") | Spec 01 FND-05: an action is announced; the prototype draws none | Nethaji |
 | Focus moves to Undo (or the card) after Apply or Discard | FND-17: focus is never left on a control that is gone | The Designer |
 | A split or merge card says "The n existing items below it will be removed." and a waiting card is described from the map as it is now | A person must be told what goes before agreeing (FRM-16); the number is counted by code, never by the model, and follows items added by hand since the reply | Nethaji |
 | The disabled Send arrow is dark on the grey fill, the prototype's white | `design-system.md`: text contrast 4.5:1, applied to the arrow as the button's only visible content (white on `#D0D5E8` is about 1.5:1); the Designer may rule that a disabled control is exempt and restore the white arrow | The Designer |
 | "Ask AI to Refine This" is not shown on a confirmed map | Spec 04 FRM-18: a frozen map is read-only | Nethaji |
 | Refine is in the dock, not in the right-hand panel | The prototype draws the dock; spec 01 FND-04 and spec 04 5.1 say the panel (change note 2) | Nethaji |
+| A resize handle in the panel header, left of Minimise (a 44 px square with up and down chevrons): drag it up for a taller conversation, down for a shorter one, or use the up and down arrow keys; Home and End go to the ends and a double press resets. Six steps, from half of the prototype's 210 px to three times it, none leaving the screen less than 380 px; the step is kept in this browser | Nethaji's request of 21 Nov: the conversation is hard to read in a small window. Steps, not pixels, because the style check allows no height to be set from code; new token `chat-keep` | Nethaji |
 | "Open reference data" instead of "Use Reference run" after a failure | No replay exists (change note 3) | Nethaji |
 
 ## 4. States the prototype does not draw (composed, for Nethaji's screenshot review)
@@ -77,7 +78,7 @@ Opened at 1440 x 960 on a synthetic initiative, by answering the Frame state and
 
 ## 6. New or changed library parts that need the Designer
 
-New: `RefineDock` (with `CollapsedBar`, `Composer`, `MessageLog`, `MessageBubble`, `ProposalCard`, `ThinkingBubble`, `FailedBubble`, `Bubble`, `LinkButton`), in the catalogue in every state. New tokens: `chat-log` (210 px, the tallest the message list grows before it scrolls) and `composer-max` (96 px, the tallest the message box grows), both the prototype's values and both marked proposed. `Icon` and `DownloadMenu` are unchanged (the icons and the second format needed no change).
+New: `RefineDock` (with `CollapsedBar`, `Composer`, `MessageLog`, `MessageBubble`, `ProposalCard`, `ThinkingBubble`, `FailedBubble`, `Bubble`, `LinkButton`), in the catalogue in every state. New tokens: `chat-log` (210 px, the tallest the message list grows before it scrolls), `composer-max` (96 px, the tallest the message box grows), both the prototype's values, and `chat-keep` (380 px, what the screen keeps when the panel is at its tallest); all marked proposed. New part: `ResizeHandle` (the chat's height handle) and a new icon, `resize`. `Icon` and `DownloadMenu` are unchanged (the icons and the second format needed no change).
 
 ## 7. How it is kept honest
 

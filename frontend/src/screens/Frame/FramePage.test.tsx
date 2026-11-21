@@ -142,7 +142,7 @@ async function choose(user: User, aside: HTMLElement, item: string) {
   await user.click(within(menu).getByRole("menuitem", { name: item }));
 }
 
-const COUNTS = "1 top level, 2 groups, 3 capabilities, 3 sub-capabilities";
+const COUNTS = "2 groups, 3 capabilities, 3 sub-capabilities";
 
 describe("H4, F1 The Frame page of an initiative with no map", () => {
   it("H4: it opens the form with what was already entered", async () => {
@@ -314,10 +314,10 @@ describe("F2, A3 Generating", () => {
     expect(screen.queryByText("This map is a hypothesis.")).toBeNull();
   });
 
-  it("S-F3, A3: a live run shows the Live badge and never says it is replaying a recorded run", async () => {
+  it("S-F3, A3: a live run shows no Live chip (removed on request) and never says it is replaying a recorded run", async () => {
     open(generatingState());
     await screen.findByText("Generating Your Capability Map");
-    expect(within(main()).getAllByText("Live").length).toBeGreaterThan(0);
+    expect(within(main()).queryByText("Live")).toBeNull();
     expect(within(main()).queryByText("Reference run")).toBeNull();
     expect(screen.queryByText(/Replaying a recorded run/)).toBeNull();
   });
@@ -546,8 +546,9 @@ describe("F4 Review the map", () => {
         /It comes from industry knowledge, not from evidence\. Review it, refine it with AI, then confirm it as the baseline\. Discover tests it against your documents\./,
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(COUNTS)).toBeInTheDocument();
-    expect(screen.getByText("Counts checked by a script.")).toBeInTheDocument();
+    expect(screen.getByText("Capability Map")).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(COUNTS))).toBeInTheDocument();
+    expect(screen.queryByText(/Counts checked/)).toBeNull(); // removed on request
     expect(screen.getByRole("button", { name: /Refine with AI/ })).toBeInTheDocument();
   });
 
@@ -753,10 +754,9 @@ describe("F4 Review the map", () => {
     const tree = screen.getByRole("list", { name: "Capability map" });
     expect(within(tree).getAllByText("Supplied").length).toBeGreaterThan(0);
     expect(within(tree).queryByText("Hypothesis")).toBeNull();
-    // the counts say they come from the file's declared totals
-    expect(screen.getByText(COUNTS)).toBeInTheDocument();
-    expect(screen.getByText("Counts match the file’s declared totals.")).toBeInTheDocument();
-    expect(screen.queryByText("Counts checked by a script.")).toBeNull();
+    // the counts line has no note under it (removed on request)
+    expect(screen.getByText(new RegExp(COUNTS))).toBeInTheDocument();
+    expect(screen.queryByText(/Counts (match|checked)/)).toBeNull();
     // and the panel shows the status as Supplied
     const aside = await select(user, "1.1");
     expect(
@@ -782,9 +782,7 @@ describe("F4 Review the map", () => {
     expect(within(main()).getByText("Reference run")).toBeInTheDocument();
     expect(within(main()).queryByText("Live")).toBeNull();
     expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull(); // removed on request
-    expect(
-      screen.getByText("Counts checked when the reference data was loaded."),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/Counts checked/)).toBeNull(); // removed on request
   });
 
   it("S-F3, M4 plan 3.2: the reference Frame screen never carries the generated-map wording", async () => {
@@ -801,10 +799,10 @@ describe("F4 Review the map", () => {
     expect(within(aside).getByText("Stated in the supplied model.")).toBeInTheDocument();
   });
 
-  it("S-F3: a generated map shows the Live badge, not Reference run", async () => {
+  it("S-F3: a generated map shows no Live chip (removed on request) and not Reference run", async () => {
     open(reviewState({ badge: "live" }));
     await screen.findByText("This map is a hypothesis.");
-    expect(within(main()).getByText("Live")).toBeInTheDocument();
+    expect(within(main()).queryByText("Live")).toBeNull();
     expect(within(main()).queryByText("Reference run")).toBeNull();
     expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull();
   });
@@ -1382,9 +1380,7 @@ describe("F4 Change an item in a draft map (FRM-17)", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: (name) => name.startsWith("1.2 ") })).toBeNull(),
     );
-    expect(
-      screen.getByText("1 top level, 1 group, 2 capabilities, 2 sub-capabilities"),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/1 group, 2 capabilities, 2 sub-capabilities/)).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "Where It Sits" })).toBeNull(),
     );
@@ -1719,7 +1715,7 @@ describe("Review fixes: Help, run counts, polling, forms, focus and toasts", () 
     );
   });
 
-  it("FND-13: after a change the counts note stops claiming the file's totals", async () => {
+  it("FND-13: the counts line has no note under it, before or after a change (removed on request)", async () => {
     open(
       importedState({
         map: mapView({
@@ -1731,8 +1727,8 @@ describe("Review fixes: Help, run counts, polling, forms, focus and toasts", () 
         }),
       }),
     );
-    expect(await screen.findByText("Counts read from the map as changed.")).toBeInTheDocument();
-    expect(screen.queryByText("Counts match the file’s declared totals.")).toBeNull();
+    expect(await screen.findByText("Capability Map")).toBeInTheDocument();
+    expect(screen.queryByText(/Counts (read|match|checked)/)).toBeNull();
   });
 });
 
@@ -1945,30 +1941,13 @@ describe("Conformance fixes on Refine: Live badge, toasts, focus, Retry scope, n
     return reviewState({ chat: { ...base, ...chat } });
   };
 
-  it("FND-07, A5: the open Refine panel says Live: its replies are made by a model now, never replayed", async () => {
+  it("A5: the open Refine panel carries no Live chip (removed on request)", async () => {
     const { user } = open(reviewState());
     await user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
     const dock = await screen.findByRole("region", { name: "Refine with AI" });
-    expect(within(dock).getByText("Live")).toBeInTheDocument();
+    expect(within(dock).queryByText("Live")).toBeNull();
     expect(within(dock).queryByText("Reference run")).toBeNull();
   });
-
-  it.each([
-    ["Apply", "pending", "applyProposal", "Applied. The change is logged."],
-    ["Discard", "pending", "discardProposal", "Discarded. The map was not changed."],
-    ["Undo", "applied", "undoProposal", "Undone. The map is as it was before."],
-  ] as const)(
-    "FND-05, A5: %s says what happened in a toast",
-    async (button, status, call, message) => {
-      const stubs = open(chatWith({ messages: [userMessage, assistant(status)] }));
-      stubs[call].mockResolvedValue(reviewState());
-      await stubs.user.click(await screen.findByRole("button", { name: /Refine with AI/ }));
-      const dock = await screen.findByRole("region", { name: "Refine with AI" });
-      await stubs.user.click(within(dock).getByRole("button", { name: button }));
-      expect(await within(toasts()).findByText(message)).toBeVisible();
-    },
-  );
-
   it("FND-17, A5: after Apply focus moves to Undo, so it is not left on a button that is gone", async () => {
     const { box, read } = stateful(chatWith({ messages: [userMessage, assistant("pending")] }));
     const { user, applyProposal } = open(read);
@@ -2039,16 +2018,13 @@ describe("Conformance fixes on Refine: Live badge, toasts, focus, Retry scope, n
     });
   });
 
-  it("FRM-22, AIS-06: the generator's notes, its assumptions and what it left out, are shown on the review", async () => {
+  it("FND-13: the generator's notes are not shown on the review (removed on request)", async () => {
     open(reviewState({ map: mapView({ notes: ["Assumed one site.", "Left out facilities."] }) }));
-    const banner = (await screen.findByText("Notes from the generator.")).closest(
-      '[role="status"]',
-    );
-    expect(banner).toHaveTextContent("Assumed one site.");
-    expect(banner).toHaveTextContent("Left out facilities.");
+    await screen.findByText("This map is a hypothesis.");
+    expect(screen.queryByText(/Notes from the generator/)).toBeNull();
+    expect(screen.queryByText(/Assumed one site/)).toBeNull();
   });
-
-  it("FRM-08: the warnings of an import are shown as notes on the model", async () => {
+  it("FND-13: the warnings of an import are not shown as a box either (removed on request)", async () => {
     open(
       importedState({
         map: mapView({
@@ -2060,10 +2036,9 @@ describe("Conformance fixes on Refine: Live badge, toasts, focus, Retry scope, n
         }),
       }),
     );
-    expect(await screen.findByText("Notes on the model.")).toBeInTheDocument();
-    expect(screen.getByText(/Two items in level 3 under 1\.1 share a name/)).toBeInTheDocument();
+    await screen.findByText("Supplied model, imported as given.");
+    expect(screen.queryByText("Notes on the model.")).toBeNull();
   });
-
   it("FND-04, A4: Help on a failed generation explains Cancel, Retry and Open reference data", async () => {
     const { user } = open(failedState());
     await screen.findByText("This run failed");

@@ -185,6 +185,23 @@ function ToastDemo() {
       </Button>
       <Button
         variant="secondary"
+        onClick={() => toast.show({ message: "Cancelled generation.", kind: "warning" })}
+      >
+        Show a warning
+      </Button>
+      <Button
+        variant="secondary"
+        onClick={() =>
+          toast.show({
+            message: "The change could not be kept. Nothing was changed.",
+            kind: "error",
+          })
+        }
+      >
+        Show an error
+      </Button>
+      <Button
+        variant="secondary"
         onClick={() =>
           toast.show({ message: "Initiative removed.", undo: { label: "Undo", onUndo: () => {} } })
         }
@@ -706,7 +723,7 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
     title: "Toast",
     covers: ["ToastProvider", "useToast"],
     description:
-      "Confirms an action, announced politely. With Undo it stays until used; without, it leaves after a few seconds.",
+      "A message about an action, drawn as a banner at the top of the screen, always in the same place: teal confirms, amber warns, red says it did not work. One at a time: a new message replaces the one before. Announced politely. With Undo it stays until used; without, it leaves after ten seconds.",
     states: [{ name: "Plain and with Undo", render: () => <ToastDemo /> }],
   },
 ];

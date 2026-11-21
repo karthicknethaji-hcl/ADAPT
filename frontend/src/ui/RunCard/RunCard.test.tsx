@@ -49,9 +49,9 @@ describe("RunCard", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it("FND-07: a live run carries the Live badge and never the Reference run badge", () => {
+  it("FND-07 (changed on request): a live run carries no chip, and never the Reference run badge", () => {
     render(card({ mode: "live" }));
-    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.queryByText("Live")).toBeNull();
     expect(screen.queryByText("Reference run")).toBeNull();
   });
 

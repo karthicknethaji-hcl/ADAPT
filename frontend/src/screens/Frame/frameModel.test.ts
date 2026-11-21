@@ -180,12 +180,12 @@ describe("the Details panel's words", () => {
 });
 
 describe("the counts and the tree", () => {
-  it("FRM-14: the counts are per level, with the top level", () => {
+  it("FRM-14: the counts are per level, and the single top level is not counted in the line", () => {
     expect(countsLine({ "1": 1, "2": 5, "3": 15, "4": 33 })).toBe(
-      "1 top level, 5 groups, 15 capabilities, 33 sub-capabilities",
+      "5 groups, 15 capabilities, 33 sub-capabilities",
     );
     expect(countsLine({ "1": 1, "2": 1, "3": 1, "4": 1 })).toBe(
-      "1 top level, 1 group, 1 capability, 1 sub-capability",
+      "1 group, 1 capability, 1 sub-capability",
     );
   });
 

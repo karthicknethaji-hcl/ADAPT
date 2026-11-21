@@ -68,7 +68,7 @@
   --size-dialog-max: 520px;
   --size-card-min: 300px;
   --size-field-max: 560px;
-  --size-toast-max: 440px;
+  --size-toast-max: 720px;
   --size-bar: 8px;
   --size-strip: 6px;
   --size-preview-tall: 220px;
@@ -97,6 +97,7 @@
   --size-focus-offset: 2px;
   --size-chat-log: 210px;
   --size-composer-max: 96px;
+  --size-chat-keep: 380px;
   /* border-width */
   --border-width-hairline: 1px;
   --border-width-underline: 3px;

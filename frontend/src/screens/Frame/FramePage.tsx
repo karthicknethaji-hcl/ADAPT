@@ -80,7 +80,7 @@ function FrameBody({ entry }: { entry: HomeEntry }) {
   const lastStage = useRef<string | null>(null);
   useEffect(() => {
     if (lastStage.current === "generating" && stage === "describe") {
-      toast.show({ message: "Cancelled generation." });
+      toast.show({ message: "Cancelled generation.", kind: "warning" });
     }
     lastStage.current = stage;
   }, [stage, toast]);

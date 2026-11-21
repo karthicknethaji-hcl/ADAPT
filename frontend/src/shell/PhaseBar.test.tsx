@@ -83,9 +83,9 @@ describe("PhaseBar", () => {
     expect(screen.queryByText("Live")).toBeNull();
   });
 
-  it("S-F3, FND-07: content made now carries Live and never Reference run", () => {
+  it("S-F3, FND-07 (changed on request): content made now carries no chip at all, and never Reference run", () => {
     render(bar({ badge: "live" }));
-    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.queryByText("Live")).toBeNull();
     expect(screen.queryByText("Reference run")).toBeNull();
   });
 

@@ -1,0 +1,21 @@
+/* A square like the minimise button beside it: 44 px, the secondary button's edge and colour. It is
+   dragged, so the browser must not take the touch for a scroll. */
+.handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control-min);
+  height: var(--size-control-min);
+  color: var(--color-deep-purple);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-purple);
+  border-radius: var(--radius-md);
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.handle:hover,
+.handle:focus-visible {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+}

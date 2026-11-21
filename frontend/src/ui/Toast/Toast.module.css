@@ -1,42 +1,16 @@
+/* One place for every message: the top of the screen, centred, under the top bar. The region
+   itself takes no clicks, so what is under the gaps beside the message stays usable. */
 .region {
   position: fixed;
-  right: var(--space-5);
-  bottom: var(--space-4);
+  top: calc(var(--size-topbar) + var(--space-3));
+  left: 50%;
   z-index: var(--z-toast);
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  width: min(var(--size-toast-max), calc(100% - var(--space-5) * 2));
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .toast {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  max-width: var(--size-toast-max);
-  padding: var(--space-3) var(--space-4);
-  color: var(--color-white);
-  background: var(--color-navy);
-  border-radius: var(--radius-md);
-}
-
-.message {
-  flex: 1;
-}
-
-.action {
-  min-height: var(--size-control-min);
-  padding: var(--space-1) var(--space-3);
-  color: var(--color-white);
-  background: transparent;
-  border: var(--border-width-hairline) solid var(--color-white);
-  border-radius: var(--radius-md);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-}
-
-.action:focus-visible {
-  outline: var(--border-width-focus) solid var(--color-white);
+  pointer-events: auto;
+  box-shadow: var(--shadow-raised);
 }

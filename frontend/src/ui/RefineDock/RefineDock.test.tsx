@@ -4,7 +4,7 @@
 // FND-17: every control is a real, labelled control, and every state passes axe. AIS-11: a running
 // request shows "Thinking…", the stage and Cancel. AIS-13: a failed answer names what failed and
 // what was kept, and offers Retry.
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -553,6 +553,76 @@ describe("RefineDock, accessibility", () => {
 
   it.each(states)("FND-17, S-F8: %s passes axe", async (_name, overrides) => {
     const { container } = render(<RefineDock {...dockProps(overrides)} />);
+    await expectNoAxeViolations(container);
+  });
+});
+
+describe("RefineDock, the height of the conversation (user request)", () => {
+  const handle = () => screen.getByRole("separator", { name: "Resize the chat" });
+  const log = () => screen.getByRole("log", { name: "Conversation with the AI" });
+
+  it("F4, FND-17: a handle in the header sets how tall the conversation may grow; the arrow keys change it, Home and End go to the ends, a double press resets", async () => {
+    window.localStorage.clear();
+    render(<RefineDock {...dockProps({ messages: [ASK, offer()] })} />);
+    const user = userEvent.setup();
+    expect(handle()).toHaveAttribute("aria-orientation", "horizontal");
+    expect(handle()).toHaveAttribute("aria-valuenow", "1"); // the prototype's height
+    expect(log()).toHaveAttribute("data-size", "1");
+    handle().focus();
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+    expect(handle()).toHaveAttribute("aria-valuenow", "3");
+    expect(handle()).toHaveAttribute("aria-valuetext", "Height 4 of 6");
+    expect(log()).toHaveAttribute("data-size", "3");
+    await user.keyboard("{End}");
+    expect(handle()).toHaveAttribute("aria-valuenow", "5");
+    await user.keyboard("{ArrowUp}"); // no taller than the tallest
+    expect(handle()).toHaveAttribute("aria-valuenow", "5");
+    await user.keyboard("{Home}");
+    expect(handle()).toHaveAttribute("aria-valuenow", "0");
+    await user.keyboard("{ArrowDown}"); // no shorter than the shortest
+    expect(handle()).toHaveAttribute("aria-valuenow", "0");
+    await user.dblClick(handle());
+    expect(handle()).toHaveAttribute("aria-valuenow", "1");
+    window.localStorage.clear();
+  });
+
+  it("F4: dragging the handle up makes the conversation taller and down makes it shorter", () => {
+    window.localStorage.clear();
+    render(<RefineDock {...dockProps({ messages: [ASK, offer()] })} />);
+    const grip = handle();
+    // jsdom has no pointer capture; the handle only asks for it
+    grip.setPointerCapture = vi.fn();
+    fireEvent.pointerDown(grip, { pointerId: 1, clientY: 400 });
+    fireEvent.pointerMove(grip, { pointerId: 1, clientY: 260 }); // 140 px up: two steps
+    expect(grip).toHaveAttribute("aria-valuenow", "3");
+    fireEvent.pointerMove(grip, { pointerId: 1, clientY: 540 }); // 140 px below the start
+    expect(grip).toHaveAttribute("aria-valuenow", "0"); // one step lower is the shortest
+    fireEvent.pointerUp(grip, { pointerId: 1 });
+    fireEvent.pointerMove(grip, { pointerId: 1, clientY: 0 }); // after the drop, nothing follows
+    expect(grip).toHaveAttribute("aria-valuenow", "0");
+    window.localStorage.clear();
+  });
+
+  it("F4: the chosen height is kept for the next visit, and a browser that refuses storage still works", async () => {
+    window.localStorage.clear();
+    const first = render(<RefineDock {...dockProps()} />);
+    handle().focus();
+    await userEvent.setup().keyboard("{ArrowUp}");
+    first.unmount();
+    render(<RefineDock {...dockProps()} />);
+    expect(handle()).toHaveAttribute("aria-valuenow", "2");
+    window.localStorage.clear();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    handle().focus();
+    await userEvent.setup().keyboard("{ArrowUp}");
+    expect(handle()).toHaveAttribute("aria-valuenow", "3");
+    vi.restoreAllMocks();
+  });
+
+  it("FND-17: the handle passes axe, and it is 44 px by the same rule as the minimise button beside it", async () => {
+    const { container } = render(<RefineDock {...dockProps({ messages: [ASK, offer()] })} />);
     await expectNoAxeViolations(container);
   });
 });
