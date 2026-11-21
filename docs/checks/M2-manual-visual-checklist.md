@@ -54,6 +54,7 @@ These exist in the catalogue and are used by Home. Approve each, or say what to 
 | 3.3 | **InitiativeCard, the notice slot** | Carries the handling line and, if a load did not match, "Could not be fully loaded" and the differences. | |
 | 3.4 | **Not built, a stand-in used until approved** (gap 11): a skeleton card (a "Loading initiatives" banner after 400 ms), an unreadable-initiative card (a warning banner with the folder and reason), and the stacked "Where They Are" bar (five counts as text). | The prototype draws them; the inventory has no such components. | |
 | 3.5 | **TextInput takes a ref** | So the rename form can put the cursor in the box. No visual change. | |
+| 3.6 | **EvidenceBlock, the stored word "Not recorded"** (a neutral chip in Basis, Confidence and Provenance; a blank Source and Location read Not recorded) | An imported unit holds the word where the file states nothing (change request gap 18). New catalogue state: "Imported, the file states nothing". | |
 
 ## 4. Differences from the prototype that the specs or the rules ask for
 
@@ -67,13 +68,15 @@ These exist in the catalogue and are used by Home. Approve each, or say what to 
 | 4.6 | A total made from fewer initiatives than there are says so in its label. | Change request gap 15 | |
 | 4.7 | "Sample" is **Reference run**; there is no "Restart Prototype". | Spec 01 FND-07 | |
 | 4.8 | The page title is navy 22 px, as the Designer set on 21 Nov. | M1 review | |
+| 4.9 | The buttons in Needs Your Attention are **named with what is needed** ("Open SWIFT PTW: Confirm the baseline") for a screen reader; the words on screen are unchanged. | Review finding: two buttons were both called "SWIFT PTW" | |
 
 ## 5. Keyboard, zoom and motion
 
 | # | Check | Result |
 |---|---|---|
 | 5.1 | Everything on Home can be done without a mouse: search, the selects, the view switch (it announces pressed or not pressed), open a card, the menu with arrow keys, rename, delete. | |
-| 5.2 | After a **rename** and after a **delete** focus is somewhere sensible (the renamed card; the page), never lost to the top. | |
+| 5.2 | After a **rename** focus is on the renamed card. After a **delete**, **Dismiss** (the "That did not work" banner), **Retry** and **Clear Search and Filter**, focus is somewhere sensible (the page title; the search box for Clear), never lost to the top of the page. | |
+| 5.5 | Open `/initiatives/ini-00000001/overview` while the reference data is still loading (first start): the page says "Opening the initiative" and opens by itself, never "Page not found". | |
 | 5.3 | Navigating from Home to an initiative moves focus to the new page's title. | |
 | 5.4 | Zoom 200 and 400 percent: no page-wide sideways scroll; the List scrolls inside its own box. | |
 
