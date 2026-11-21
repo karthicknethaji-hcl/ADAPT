@@ -8,9 +8,11 @@ export { Banner, type BannerVariant } from "./Banner/Banner";
 export { Button, type ButtonVariant } from "./Button/Button";
 export { CapabilityTree, type TreeNode } from "./CapabilityTree/CapabilityTree";
 export { Card } from "./Card/Card";
+export { Checkbox } from "./Checkbox/Checkbox";
 export { Chip, type ChipVariant } from "./Chip/Chip";
 export { ConfirmDialog } from "./ConfirmDialog/ConfirmDialog";
 export { ConnectBar } from "./ConnectBar/ConnectBar";
+export { CoverageBar, coverageSentence, type CoverageNumbers } from "./CoverageBar/CoverageBar";
 export { DataTable, type Column } from "./DataTable/DataTable";
 export { DetailList, type DetailItem } from "./DetailList/DetailList";
 export { Dock } from "./Dock/Dock";
@@ -99,7 +101,7 @@ export {
   type SwimlaneStep,
 } from "./Swimlane/layoutSwimlane";
 export { measureLayout, type LayoutMeasure } from "./Swimlane/measureLayout";
-export { Tabs, type TabItem } from "./Tabs/Tabs";
+export { TabList, TabPanel, Tabs, type TabItem } from "./Tabs/Tabs";
 export { TagInput } from "./TagInput/TagInput";
 export { Text } from "./Text/Text";
 export { TextArea } from "./TextArea/TextArea";

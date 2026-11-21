@@ -44,3 +44,20 @@
 .status:empty {
   margin-inline-end: calc(var(--space-2) * -1);
 }
+
+/* Several paragraphs of description: the prototype sets each on its own line, 12 px apart. */
+.paragraphs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The evidence screen's zone: the title is the 16 px heading size and each paragraph of the
+   description keeps to a reading width (the prototype's 52 characters), so a long sentence wraps. */
+.roomy .words strong {
+  font-size: var(--font-size-md);
+}
+
+.roomy .words p {
+  max-width: var(--size-measure);
+}

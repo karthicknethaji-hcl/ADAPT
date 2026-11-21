@@ -7,7 +7,8 @@ import styles from "./FileDrop.module.css";
 interface FileDropProps {
   /** The bold line, which also names the zone for a screen reader. */
   title: string;
-  description: string;
+  /** One paragraph, or several that are drawn one under another (the prototype's evidence screen). */
+  description: string | readonly string[];
   /** The kinds of file the picker offers, for example ".xlsx". A dropped file is not filtered. */
   accept: string;
   /**
@@ -17,6 +18,11 @@ interface FileDropProps {
   onFiles: (files: File[]) => void;
   multiple?: boolean;
   disabled?: boolean;
+  /**
+   * roomy: the title at 16 px and the description at a reading width, as the prototype draws the
+   * evidence screen's zone. The default is the compact zone of the import form.
+   */
+  size?: "default" | "roomy";
   /** A file is being checked: the Browse button gives way to a message and input is ignored. */
   busy?: boolean;
   browseLabel?: string;
@@ -45,6 +51,7 @@ export function FileDrop({
   onFiles,
   multiple = false,
   disabled = false,
+  size = "default",
   busy = false,
   browseLabel = "Browse Files",
   dropHint = "or drop a file here",
@@ -92,7 +99,12 @@ export function FileDrop({
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       aria-busy={busy || undefined}
-      className={cx(styles.zone, over && idle && styles.over, disabled && styles.disabled)}
+      className={cx(
+        styles.zone,
+        over && idle && styles.over,
+        disabled && styles.disabled,
+        size === "roomy" && styles.roomy,
+      )}
       onDragEnter={handleDragOver}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -100,7 +112,15 @@ export function FileDrop({
     >
       <div className={styles.words}>
         <strong id={titleId}>{title}</strong>
-        <Text id={descriptionId}>{description}</Text>
+        {typeof description === "string" ? (
+          <Text id={descriptionId}>{description}</Text>
+        ) : (
+          <div id={descriptionId} className={styles.paragraphs}>
+            {description.map((paragraph) => (
+              <Text key={paragraph}>{paragraph}</Text>
+            ))}
+          </div>
+        )}
       </div>
       <div className={styles.row}>
         {/* Always here, so a screen reader hears the words arrive; it takes no room while empty. */}

@@ -88,8 +88,20 @@
   flex: 1 1 auto;
 }
 
+/* The prototype's Assess screen: 2 to 1, and each panel as tall as its own content. */
+.wideColumns {
+  grid-template-columns: minmax(0, 2fr) minmax(var(--size-aside-min), 1fr);
+  align-items: start;
+}
+
+.wideColumns > .main > :last-child,
+.wideColumns > .side > * {
+  flex: 0 1 auto;
+}
+
 @media (max-width: 800px) {
-  .columns {
+  .columns,
+  .wideColumns {
     grid-template-columns: minmax(0, 1fr);
   }
 }

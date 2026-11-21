@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import {
   ActionRow,
   Button,
+  Checkbox,
   ConfirmDialog,
   Field,
   FileDrop,
@@ -134,6 +135,17 @@ function FileDropDemo() {
 }
 
 const noFiles = () => undefined;
+
+function CheckboxDemo({ start }: { start: boolean }) {
+  const [checked, setChecked] = useState(start);
+  return (
+    <Checkbox
+      label={`Synthetic acknowledgement, starting ${start ? "ticked" : "not ticked"}`}
+      checked={checked}
+      onChange={setChecked}
+    />
+  );
+}
 
 function DialogDemo({ canUndo }: { canUndo: boolean }) {
   const [open, setOpen] = useState(false);
@@ -502,6 +514,26 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
     states: [
       { name: "Empty", render: () => <FileDropDemo /> },
       {
+        name: "Roomy, with several paragraphs, as the evidence screen draws it",
+        render: () => (
+          <FileDrop
+            size="roomy"
+            multiple
+            title="Add Your As-Is Evidence"
+            description={[
+              "Upload the training material, forms and procedures that show how the work is done today.",
+              "Every step, role and control we find is traced back to its source page.",
+            ]}
+            accept=".pdf"
+            browseLabel="Browse Files"
+            dropHint="or drop files here"
+            onFiles={noFiles}
+          >
+            <Text small>Each source is logged with an ID and a role you can change.</Text>
+          </FileDrop>
+        ),
+      },
+      {
         name: "A file held over the zone",
         render: () => (
           <FileDrop
@@ -590,8 +622,9 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
   {
     id: "tabs",
     title: "Tabs",
-    covers: ["Tabs"],
-    description: "The WAI-ARIA tab pattern: one tab stop, arrow keys move, Home and End jump.",
+    covers: ["Tabs", "TabList", "TabPanel"],
+    description:
+      "The WAI-ARIA tab pattern: one tab stop, arrow keys move, Home and End jump. The underline look is the prototype's strip on the Discover findings screen, whose list stays fixed under the header while the panel scrolls.",
     states: [
       {
         name: "Three tabs",
@@ -607,6 +640,20 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "Underline look, as the Discover findings strip",
+        render: () => (
+          <Tabs
+            look="underline"
+            label="Discover findings"
+            tabs={[
+              { id: "process", label: "Process Map", panel: <Text>The process map panel.</Text> },
+              { id: "roles", label: "Roles and RACI", panel: <Text>The roles panel.</Text> },
+              { id: "cov", label: "Map vs Evidence", panel: <Text>The coverage panel.</Text> },
+            ]}
+          />
+        ),
+      },
+      {
         name: "The second tab selected",
         render: () => (
           <Tabs
@@ -616,6 +663,29 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
               { id: "fit", label: "Fit-Gap", panel: <Text>The fit-gap panel.</Text> },
               { id: "req", label: "Requirements", panel: <Text>The requirements panel.</Text> },
             ]}
+          />
+        ),
+      },
+    ],
+  },
+  {
+    id: "checkbox",
+    title: "Checkbox",
+    covers: ["Checkbox"],
+    description:
+      "A tick box with its words beside it, the prototype's tick row. The whole line is one 44 px target and the words are the label. It is controlled: the screen decides what ticking does.",
+    states: [
+      { name: "Not ticked", render: () => <CheckboxDemo start={false} /> },
+      { name: "Ticked", render: () => <CheckboxDemo start /> },
+      {
+        name: "Disabled, with the reason",
+        render: () => (
+          <Checkbox
+            label="I understand that 2 pages can't be read and will be listed as open items."
+            checked={false}
+            onChange={noFiles}
+            disabled
+            hint="Nothing to acknowledge yet."
           />
         ),
       },

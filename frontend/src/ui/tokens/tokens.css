@@ -70,6 +70,12 @@
   --size-field-max: 560px;
   --size-toast-max: 720px;
   --size-bar: 8px;
+  --size-detail-label-wide: 150px;
+  --size-measure: 52ch;
+  --size-coverage-bar-min: 130px;
+  --size-select-min: 130px;
+  --size-coverage-bar: 10px;
+  --size-coverage-bar-lg: 18px;
   --size-strip: 6px;
   --size-preview-tall: 220px;
   --size-segment-gap: 4px;

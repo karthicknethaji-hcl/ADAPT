@@ -7,7 +7,9 @@ import {
   DataTable,
   EmptyState,
   Columns,
+  CoverageBar,
   EvidenceBlock,
+  Field,
   InitiativeCard,
   KebabMenu,
   NameButton,
@@ -21,6 +23,7 @@ import {
   ReviewActions,
   RunCard,
   RowButton,
+  Select,
   StageList,
   StatTile,
   Text,
@@ -576,6 +579,55 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "Compact, with a control and a bar in a row, the narrow columns fitted to their content",
+        render: () => (
+          <DataTable
+            caption="Synthetic sources, compact"
+            compact
+            columns={[
+              { key: "id", header: "Source", rowHeader: true, fit: true, render: (row) => row.id },
+              { key: "name", header: "File", render: (row) => row.name },
+              {
+                key: "role",
+                header: "Role",
+                fit: true,
+                render: (row) => (
+                  <Field label={`Role of ${row.id}`} labelHidden>
+                    {(control) => (
+                      <Select
+                        {...control}
+                        defaultValue="As-Is"
+                        options={[
+                          { value: "As-Is", label: "As-Is" },
+                          { value: "Reference", label: "Reference" },
+                        ]}
+                      />
+                    )}
+                  </Field>
+                ),
+              },
+              {
+                key: "coverage",
+                header: "Coverage",
+                fit: true,
+                render: (row) => (
+                  <CoverageBar
+                    label={`Coverage of ${row.id}`}
+                    coverage={
+                      row.pages === null
+                        ? null
+                        : { read_as_text: row.pages, read_from_images: 0, cannot_be_read: 0 }
+                    }
+                  />
+                ),
+              },
+            ]}
+            rows={SOURCES}
+            rowKey={(row) => row.id}
+          />
+        ),
+      },
+      {
         name: "Empty",
         render: () => (
           <DataTable
@@ -856,6 +908,77 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
             warnings={["Every unit was rejected, so none was kept."]}
           />
         ),
+      },
+    ],
+  },
+  {
+    id: "coveragebar",
+    title: "CoverageBar",
+    covers: ["CoverageBar"],
+    description:
+      "How the pages of a source will be read (DIS-04): teal for text, amber for pages read from images, red and hatched for pages that cannot be read. The hatch is the cue that is not colour; the legend and the accessible name carry the numbers. A source with no recorded coverage says Not recorded and draws no bar.",
+    states: [
+      {
+        name: "All read as text",
+        render: () => (
+          <CoverageBar
+            label="Coverage of S1"
+            coverage={{ read_as_text: 40, read_from_images: 0, cannot_be_read: 0 }}
+          />
+        ),
+      },
+      {
+        name: "Mixed, as a table row",
+        render: () => (
+          <CoverageBar
+            label="Coverage of S1"
+            coverage={{ read_as_text: 35, read_from_images: 5, cannot_be_read: 0 }}
+          />
+        ),
+      },
+      {
+        name: "With pages that cannot be read",
+        render: () => (
+          <CoverageBar
+            label="Coverage of S2"
+            coverage={{ read_as_text: 30, read_from_images: 4, cannot_be_read: 6 }}
+          />
+        ),
+      },
+      {
+        name: "Total, with the legend",
+        render: () => (
+          <CoverageBar
+            size="total"
+            legend
+            label="Reading coverage across all sources"
+            coverage={{ read_as_text: 72, read_from_images: 5, cannot_be_read: 1 }}
+          />
+        ),
+      },
+      {
+        name: "Total, with the legend, nothing from images",
+        render: () => (
+          <CoverageBar
+            size="total"
+            legend
+            label="Reading coverage across all sources"
+            coverage={{ read_as_text: 10, read_from_images: 0, cannot_be_read: 0 }}
+          />
+        ),
+      },
+      {
+        name: "Zero pages",
+        render: () => (
+          <CoverageBar
+            label="Coverage of S3"
+            coverage={{ read_as_text: 0, read_from_images: 0, cannot_be_read: 0 }}
+          />
+        ),
+      },
+      {
+        name: "Not recorded",
+        render: () => <CoverageBar label="Coverage of S4" coverage={null} />,
       },
     ],
   },

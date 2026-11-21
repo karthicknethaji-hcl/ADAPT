@@ -27,3 +27,35 @@
 .panel {
   padding: var(--space-4) 0;
 }
+
+/* The prototype's `utab` strip (the Discover findings screen): a white band the width of the screen
+   with a hairline under it and 24 px at the sides, plain words, and a 3 px bar under the chosen tab
+   that is purple, with the words bold and deep purple. The tabs are 44 px high. */
+.underlineList {
+  gap: var(--space-1);
+  padding: 0 var(--space-5);
+  color: var(--color-text);
+  background: var(--color-white);
+}
+
+.underlineTab {
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--border-width-underline) solid transparent;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.underlineTab:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-surface);
+}
+
+.underlineActive {
+  color: var(--color-deep-purple);
+  border-bottom-color: var(--color-purple);
+  font-weight: var(--font-weight-bold);
+}

@@ -17,3 +17,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.wide {
+  grid-template-columns: var(--size-detail-label-wide) minmax(0, 1fr);
+}

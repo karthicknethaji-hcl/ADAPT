@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../../test/axe";
-import { Tabs } from "./Tabs";
+import { TabList, TabPanel, Tabs } from "./Tabs";
 
 const TABS = [
   { id: "a", label: "Fit-Gap", panel: <p>Fit-gap panel</p> },
@@ -66,5 +66,42 @@ describe("Tabs", () => {
     expect(screen.getByRole("tab", { name: "Fit-Gap" })).toHaveAttribute("tabindex", "0");
     expect(screen.getByRole("tab", { name: "Fit-Gap" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Fit-gap panel")).toBeInTheDocument();
+  });
+});
+
+describe("TabList and TabPanel", () => {
+  it("FND-17: a list kept apart from its panel keeps the pattern: linked, one tab stop, arrows", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(
+      <>
+        <TabList
+          look="underline"
+          label="Findings"
+          idBase="x"
+          value="a"
+          onChange={onChange}
+          tabs={[
+            { id: "a", label: "Process Map" },
+            { id: "b", label: "Roles and RACI" },
+          ]}
+        />
+        <TabPanel idBase="x" id="a" selected>
+          <p>Map panel</p>
+        </TabPanel>
+        <TabPanel idBase="x" id="b" selected={false}>
+          <p>Roles panel</p>
+        </TabPanel>
+      </>,
+    );
+    expect(screen.getByRole("tab", { name: "Process Map" })).toHaveAttribute(
+      "aria-controls",
+      screen.getByRole("tabpanel", { name: "Process Map" }).id,
+    );
+    expect(screen.queryByText("Roles panel")).toBeNull();
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    expect(onChange).toHaveBeenCalledWith("b");
+    await expectNoAxeViolations(container);
   });
 });

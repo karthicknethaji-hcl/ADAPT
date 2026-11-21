@@ -53,3 +53,29 @@
 .end {
   text-align: right;
 }
+
+/* Compact: the prototype's source rows have 8 px above and below their 44 px controls, and the box
+   has 8 px corners (the prototype's `scroll`). */
+.compact .cell {
+  padding: var(--space-2) var(--space-3);
+}
+
+.scroll.compact,
+.compact .table {
+  border-radius: var(--radius-md);
+}
+
+.compact .table thead tr:first-child .header:first-child {
+  border-top-left-radius: var(--radius-md);
+}
+
+.compact .table thead tr:first-child .header:last-child {
+  border-top-right-radius: var(--radius-md);
+}
+
+/* A column that takes only what its content needs: a width of 1 % with no wrapping lets the table
+   give every other column the rest. */
+.fit {
+  width: 1%;
+  white-space: nowrap;
+}
