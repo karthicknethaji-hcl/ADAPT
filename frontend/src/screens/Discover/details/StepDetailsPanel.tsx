@@ -46,7 +46,7 @@ import {
   CLOSING_NOTE,
   confidenceText,
   controlPointText,
-  NOT_EDITABLE_WHEN_FROZEN,
+  notEditableWhenFrozen,
   pageCheckWords,
   REJECTED_NOTE,
 } from "./detailsModel";
@@ -68,6 +68,8 @@ interface StepDetailsPanelProps {
   version: unknown;
   /** The baseline is approved: nothing here changes a step. */
   locked: boolean;
+  /** The label of the version a change would open (0.2 after 0.1), for the frozen note. */
+  nextVersionLabel: string;
   /** A removal of a flow the sources state, asked for from the map: the reason is asked here. */
   removeRequest: FlowPair | null;
   onRequestDone: () => void;
@@ -111,6 +113,7 @@ function Loaded({
   initiativeId,
   findings,
   locked,
+  nextVersionLabel,
   removeRequest,
   onRequestDone,
   onSelect,
@@ -227,7 +230,8 @@ function Loaded({
 
   const first = details.evidence[0];
   const openItems = openItemsOf(findings, details.id);
-  const lockedReason = locked ? NOT_EDITABLE_WHEN_FROZEN : undefined;
+  const frozenNote = notEditableWhenFrozen(nextVersionLabel);
+  const lockedReason = locked ? frozenNote : undefined;
   const words =
     asking === null
       ? null
@@ -483,7 +487,7 @@ function Loaded({
       </div>
       {locked ? (
         <Text small tone="muted">
-          {NOT_EDITABLE_WHEN_FROZEN}
+          {frozenNote}
         </Text>
       ) : null}
 

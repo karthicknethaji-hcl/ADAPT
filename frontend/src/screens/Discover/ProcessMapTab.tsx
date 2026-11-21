@@ -481,6 +481,7 @@ function MapBody({
               findings={findings}
               version={state}
               locked={frozen}
+              nextVersionLabel={nextLabel}
               removeRequest={removeRequest}
               onRequestDone={() => setRemoveRequest(null)}
               onSelect={(stepId) => select(stepId, true)}

@@ -61,8 +61,11 @@ export function pageCheckWords(
   };
 }
 
-export const NOT_EDITABLE_WHEN_FROZEN =
-  "The Process Map baseline is approved. Open version 0.2 to change it.";
+/** The note beside a disabled edit once the baseline is approved; the next version follows the
+ * current one, so it is a function of it, never a fixed "0.2". */
+export function notEditableWhenFrozen(nextVersionLabel: string): string {
+  return `The Process Map baseline is approved. Open version ${nextVersionLabel} to change it.`;
+}
 
 export const CLOSING_NOTE =
   "Step IDs, stage numbers and summaries are the product\u2019s. The source text and evidence are quoted from the document.";

@@ -245,3 +245,19 @@ The product figures are with the panel closed unless said, on the reference init
 ### New or changed library parts for this section
 
 `RefineDock` gains `clearScopeLabel` and `blockedReason` (Apply and Undo off with one reason, Discard on; `LinkButton` gets a disabled look) and `TabPanel` gains `keepMounted`. Each has a catalogue state and tests. No new tokens.
+
+## Added after the conformance check (22 Nov)
+
+### Differences the check found unlisted, each with its reason
+
+| # | Difference | Reason |
+| --- | --- | --- |
+| 1 | Details has an "Open Items" section (the open items that touch the step: Outside the Map and the Not Supplied or Difference items that cite its units); the prototype's step panel draws no such section | DIS-12 (an amber badge marks an open item on a step) needs the reader to be able to see which item it is; DIS-42 (the items are computed). Shown only when the step has one. |
+| 2 | A step with no incoming flow and at least one outgoing flow is drawn as the start pill | The prototype draws the start step as a pill and the state does not say which step starts a flow; the product derives it from the flows (a [P] decision of the Process Map slice) |
+| 3 | The card's source line for a step a person added reads "Added by you, not in source"; DIS-13 says the card is labelled "Not Stated in Source" | FND-12 and spec 05 5.2 give the wording "Added by you, not stated in source" for provenance; the card keeps the shorter form so it fits the 178 px card and Details says "Not Stated in Source" in full |
+| 4 | The frozen note beside a disabled edit names the next version from the current one ("version 0.2", later "0.3") | R6, FRM-19 |
+
+### Milestone seams recorded by the check (not built in M5, and not stand-ins)
+
+- **DIS-17, "Steps Outside the Map"** (the list and the sentence "None. Every step lines up with a capability."): the prototype draws it on the Map vs Evidence tab, which is M6. M5 shows "Outside the Map" per step in Details and counts it in the computed open items. The list is built with Map vs Evidence.
+- **DIS-05 and story D1 scenario 3, the Not Read open items**: they are computed and counted (Home's computed count) and the pages are counted on the Assess screen. The list of open items is the Gaps and Questions tab, which is M6.
