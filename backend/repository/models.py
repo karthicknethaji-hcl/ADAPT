@@ -14,19 +14,28 @@ Who is recorded where (change request item 2):
 - created_by holds the prompt reference and version for an Automated unit, and "local" for a
   Manual one. The creators of units, from M5, set it.
 - reviewed_by, every history entry's actor, and an initiative's owner are "local" (USR-03, USR-04).
+
+"Not recorded" (M2 change request, decision D1; spec 10 REF-04): basis, confidence and provenance
+may each hold the value "Not recorded", but ONLY on a unit whose origin is reference_import, that
+is, a unit loaded from the reference data, where the file does not state the value. A unit from the
+live pipeline or made by a person must carry a real value: one that arrives with "Not recorded" is
+refused, never repaired (non-negotiable 3). `origin` is protected from review edits (it is a shared
+field), so an edit cannot launder a live unit into an imported one.
 """
 
 import re
 from datetime import datetime
 from typing import Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, JsonValue, field_validator
+from pydantic import BaseModel, ConfigDict, JsonValue, field_validator, model_validator
 
 from repository.paths import initiative_id_problem, kind_problem, unit_id_problem
 
-Basis = Literal["Stated", "Inferred"]
-Confidence = Literal["High", "Medium", "Low"]
-Provenance = Literal["Automated", "Edited", "Manual"]
+NOT_RECORDED: Final = "Not recorded"
+Basis = Literal["Stated", "Inferred", "Not recorded"]
+Confidence = Literal["High", "Medium", "Low", "Not recorded"]
+Provenance = Literal["Automated", "Edited", "Manual", "Not recorded"]
+Origin = Literal["reference_import", "live", "manual"]
 Verification = Literal[
     "proposed", "verified", "vision_spot_check_pending", "verified_by_human", "rejected"
 ]
@@ -94,6 +103,7 @@ class Unit(BaseModel):
     links: list[JsonValue]
     flags: list[JsonValue]
     created_by: str
+    origin: Origin
     reviewed_by: str | None
     reviewed_at: str | None
     history: list[HistoryEntry]
@@ -118,6 +128,22 @@ class Unit(BaseModel):
     @classmethod
     def _reviewed_at_is_a_utc_time(cls, value: str | None) -> str | None:
         return None if value is None else _timestamp(value)
+
+    @model_validator(mode="after")
+    def _not_recorded_only_on_a_reference_import(self) -> Self:
+        if self.origin == "reference_import":
+            return self
+        unrecorded = [
+            name
+            for name in ("basis", "confidence", "provenance")
+            if getattr(self, name) == NOT_RECORDED
+        ]
+        if unrecorded:
+            raise ValueError(
+                f"{', '.join(unrecorded)}: 'Not recorded' is allowed only on a unit whose origin "
+                "is reference_import; a unit from the live pipeline or a person needs a real value"
+            )
+        return self
 
     def to_json(self) -> dict[str, JsonValue]:
         """The record as JSON values, including any pass-through fields."""

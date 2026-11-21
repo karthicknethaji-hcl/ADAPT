@@ -108,6 +108,7 @@ def make_unit(**overrides: Any) -> Unit:
         "links": [],
         "flags": [],
         "created_by": "prompt:p03.extract_steps@v1",
+        "origin": "live",
         "reviewed_by": None,
         "reviewed_at": None,
         "history": [],
