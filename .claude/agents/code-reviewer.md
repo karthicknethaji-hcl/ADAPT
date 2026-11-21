@@ -12,7 +12,7 @@ Check, in this order:
 2. **Correctness:** logic errors, edge cases, off-by-one, unhandled failures, race conditions, wrong state handling (empty, loading, partial, error, stale, approved).
 3. **Honesty rules:** any invented number or placeholder value; "Not recorded" rendering; Reference run and Live badges; units missing source, location, basis, confidence, provenance or verification status; a failed unit being repaired.
 4. **AI rules:** SDK used outside the gateway; prompts combined or edited in place; document text treated as instructions; unverified model output reaching the screen.
-5. **Design system:** raw hex, sizes, radii or inline styles; restyled library components; new components without catalogue entry.
+5. **Design system:** raw hex, sizes, radii or inline styles; restyled library components; new components without catalogue entry. **Prototype fidelity:** for each screen the diff touches, open its screenshot in `docs/prototype/screens/` and compare the composition in the code; report a stand-in for something the prototype draws, a different column structure or order, and any visible difference that has no reason in the milestone's `docs/checks/<milestone>-prototype-comparison.md`. Say what you could not judge without a rendered page.
 6. **Accessibility:** non-semantic controls, missing labels, colour-only meaning, focus problems, contrast.
 7. **Security and data:** secrets, BASF content in code or tests, network calls outside the gateway, non-local binding.
 8. **Tests:** every changed behaviour has a meaningful test naming its story ID; tests are deterministic; no live API calls.
