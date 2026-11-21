@@ -62,7 +62,7 @@ The prototype shows one state, running. The others are **proposed, not approved*
 
 | State | What it shows | Rule behind it |
 |---|---|---|
-| Cancelling | the Cancel button disabled and reading "Cancelling…", with a line that it stops at the next safe point | AIS-12: a call already sent cannot be recalled |
+| Cancelling | the same Cancel button, marked aria-disabled so keyboard focus stays on it, reading "Cancelling…", with a line in a persistent status region that it stops at the next safe point | AIS-12: a call already sent cannot be recalled |
 | Failed, with Retry | the failed stage with a red cross, later stages "Not run", an error banner naming what failed and what was kept, Retry, and Open reference data | AIS-13, spec 04's error row, FND-13 |
 | Failed, Retry cannot help | the same without Retry | AIS-13: a rejected key does not get a Retry |
 | Partial after Cancel | a warning that the result is partial and what was kept | AIS-12 |
