@@ -285,7 +285,7 @@ def build_step_unit(
     step_id: str,
     temp_id: str,
     label: str,
-    first_unit: Unit,
+    first_unit: Unit | None,
     unit_ids: Sequence[str],
     basis: Literal["Stated", "Inferred"],
     confidence: Confidence,
@@ -306,14 +306,17 @@ def build_step_unit(
 ) -> Unit:
     """A process step. Its source, location and excerpt are those of the first unit it cites (the
     units behind it are in `unit_ids`). `lane` is the lane's name or "Not stated in source", and
-    `lane_id` is None for a step with no named lane, so it is never counted as a handover end."""
+    `lane_id` is None for a step with no named lane, so it is never counted as a handover end.
+    A step that cites no unit that exists (`first_unit` None) has source, location and excerpt "Not
+    stated in source" (the words FND-12 uses for what a person added) and is always rejected: it is
+    stored so it is listed with its reason, never dropped (M5 review, finding 7)."""
     return _unit(
         unit_id=step_id,
         kind="process_step",
         label=label,
-        source_id=first_unit.source_id,
-        location=first_unit.location,
-        excerpt=first_unit.excerpt,
+        source_id=first_unit.source_id if first_unit else NOT_STATED_LANE,
+        location=first_unit.location if first_unit else NOT_STATED_LANE,
+        excerpt=first_unit.excerpt if first_unit else NOT_STATED_LANE,
         basis=basis,
         confidence=confidence,
         verification=verification,

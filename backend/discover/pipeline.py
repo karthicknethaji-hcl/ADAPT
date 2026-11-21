@@ -227,11 +227,17 @@ def building_stage(ctx: RunContext, env: Environment, work: Work) -> None:
         store.mark_complete(
             initiative_id, "assembled", fingerprint=sources_fingerprint(env.sources)
         )
+    rejected_steps = {s.id for s in work.steps if s.verification == "rejected"}
     work.kept_assembled = (
         sum(1 for s in work.stage_records if s.verification == "verified")
         + sum(1 for lane in work.lane_records if lane.verification == "verified")
         + sum(1 for s in work.steps if s.verification != "rejected")
-        + len(work.flows)
+        + sum(
+            1
+            for flow in work.flows
+            if (flow.model_extra or {}).get("from_id") not in rejected_steps
+            and (flow.model_extra or {}).get("to_id") not in rejected_steps
+        )
     )
     work.keep(ctx)
 

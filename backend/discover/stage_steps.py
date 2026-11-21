@@ -38,7 +38,7 @@ from ai.verifiers.discover_steps import (
     stage_in_list,
 )
 from ai.verifiers.discover_units import UnitStatus, temp_ids_unique
-from ai.verifiers.findings import REVIEW, Finding
+from ai.verifiers.findings import REJECT, REVIEW, Finding
 from ai.verifiers.ran import VerifierRun
 from discover.asks import (
     AskFailed,
@@ -249,9 +249,9 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
     steps: list[Unit] = []
     for sid, item in zip(ids, page.steps, strict=True):
         cited_units = [by_id[uid] for uid in item.unit_ids if uid in by_id]
-        if not cited_units:
-            continue  # nothing it could cite: it is rejected and listed on the run, not stored
         mine = [f for f in findings if f.unit_ref == sid]
+        if not cited_units and not any(f.action == REJECT for f in mine):
+            mine.append(Finding("id_resolves", "the step cites no evidence unit that exists", sid))
         lane = _by_name(lanes, item.lane)
         stage = _by_name(stages, item.stage)
         steps.append(
@@ -259,8 +259,8 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
                 step_id=sid,
                 temp_id=item.temp_id,
                 label=item.label,
-                first_unit=cited_units[0],
-                unit_ids=item.unit_ids,
+                first_unit=cited_units[0] if cited_units else None,
+                unit_ids=[uid for uid in item.unit_ids if uid in by_id],
                 basis=item.basis,
                 confidence=item.confidence,
                 lane_name=item.lane if lane is None else lane.name,
@@ -279,6 +279,8 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
                 created_by=made,
             )
         )
+    stored_steps = {step.id for step in steps}
+    dropped = [edge.ref for edge in edges if {edge.follows, edge.step} - stored_steps]
     flows = [
         build_flow_unit(
             from_step=edge.follows,
@@ -291,6 +293,7 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
             created_by=made,
         )
         for edge in edges
+        if edge.ref not in dropped
     ]
     work.steps, work.flows = steps, flows
     work.sections["steps"] = {
@@ -300,6 +303,8 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
         "stored_steps": len(steps),
         "stored_flows": len(flows),
         "flows_rejected": len(refused),
+        # A flow whose end is not a stored step is not stored; it is listed here (finding 7).
+        "flows_dropped": list(dropped),
     }
 
 
