@@ -34,3 +34,25 @@ def test_a_present_file_does_neither(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     monkeypatch.setattr(golden, "REAL_FILE", present)
     monkeypatch.setenv("GOLDEN_REQUIRED", "1")
     golden._require_the_real_file()  # no skip, no failure
+
+
+# --- the quote-verifier golden suite (M3) uses the same rule ------------------------------------
+
+from tests.backend import test_verifiers_golden as quote_golden  # noqa: E402
+
+
+def test_an_absent_input_of_the_quote_golden_skips_with_the_reason_shown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GOLDEN_REQUIRED", raising=False)
+    with pytest.raises(pytest.skip.Exception) as caught:
+        quote_golden._missing("engagements/basf-ptw/inputs/x.pdf is absent")
+    assert "x.pdf is absent" in str(caught.value) and "not checked" in str(caught.value)
+
+
+def test_an_absent_input_of_the_quote_golden_fails_when_golden_required_is_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GOLDEN_REQUIRED", "1")
+    with pytest.raises(pytest.fail.Exception, match="GOLDEN_REQUIRED"):
+        quote_golden._missing("engagements/basf-ptw/inputs/x.pdf is absent")
