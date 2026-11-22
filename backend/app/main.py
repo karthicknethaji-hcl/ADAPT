@@ -43,6 +43,7 @@ from app.routes.initiatives import router as initiatives_router
 from app.routes.runs import router as runs_router
 from app.services.initiatives import InitiativeService
 from app.synced_folder import warn_if_synced
+from deliverables.downloads import DownloadService
 from deliverables.service import DeliverableService
 from design import refine as design_refine
 from design.refine import DesignRefine
@@ -179,6 +180,14 @@ def create_app(
         repository,
         application.state.initiatives,
         runs,
+        discover,
+        application.state.findings,
+        design_service,
+    )
+    application.state.downloads = DownloadService(
+        repository,
+        application.state.deliverables,
+        application.state.frame,
         discover,
         application.state.findings,
         design_service,

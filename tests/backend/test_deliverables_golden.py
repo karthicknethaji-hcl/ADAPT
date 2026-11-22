@@ -66,3 +66,58 @@ def test_L1_the_overview_counts_equal_the_list_and_home(client: TestClient) -> N
     ready = sum(1 for row in _rows(client).values() if row["ready"])
     assert home["deliverables"] == ready
     assert home["next"] == overview["next_action"]["title"]
+
+
+# --- the files (L2): counts in a file equal the register counts of the real file -----------------
+
+
+def _cover_and_sheets(client: TestClient, key: str) -> tuple[dict[str, Any], dict[str, list[Any]]]:
+    import io
+
+    from openpyxl import load_workbook  # type: ignore[import-untyped]
+
+    response = client.get(
+        f"/api/initiatives/{INITIATIVE_ID}/deliverables/{key}/download", params={"format": "xlsx"}
+    )
+    assert response.status_code == 200, response.text
+    workbook = load_workbook(io.BytesIO(response.content))
+    sheets = {
+        sheet.title: [list(row) for row in sheet.iter_rows(values_only=True)]
+        for sheet in workbook.worksheets
+    }
+    cover = {row[0]: row[1] for row in sheets["Cover"] if row[0] is not None}
+    return cover, sheets
+
+
+def test_L2_the_roles_workbook_holds_the_register_counts(client: TestClient) -> None:
+    expected = Manifest().expected
+    cover, sheets = _cover_and_sheets(client, "roles")
+    assert cover["RACI rows"] == expected["raci_rows"]
+    assert cover["Roles"] == expected["roles"] and cover["Rules"] == expected["rules"]
+    assert cover["Reference run or Live"] == "Reference run"
+    assert len(sheets["Roles"]) - 1 == expected["roles"]
+    assert len(sheets["Rules"]) - 1 == expected["rules"]
+    assert len({row[0] for row in sheets["RACI"][1:]}) == expected["raci_rows"]
+    assert "Permit type" in sheets["RACI"][0]
+
+
+def test_L2_the_steps_and_questions_workbooks_hold_the_register_counts(client: TestClient) -> None:
+    expected = Manifest().expected
+    steps_cover, steps = _cover_and_sheets(client, "steps")
+    assert steps_cover["Steps"] == expected["process_steps"]
+    assert len(steps["Steps"]) - 1 == expected["process_steps"]
+    questions_cover, questions = _cover_and_sheets(client, "questions")
+    assert questions_cover["Questions"] == expected["clarifications"]
+    assert len(questions["Workshop Questions"]) - 1 == expected["clarifications"]
+    for header in ("Source ID", "Location", "Basis", "Confidence", "Provenance", "Verification"):
+        assert header in steps["Steps"][0] and header in questions["Workshop Questions"][0]
+
+
+def test_L2_a_real_file_has_no_empty_cell_and_the_unit_columns_are_filled_from_the_store(
+    client: TestClient,
+) -> None:
+    _, sheets = _cover_and_sheets(client, "steps")
+    header, *rows = sheets["Steps"]
+    assert all(cell not in (None, "") for row in rows for cell in row)
+    source = header.index("Source ID")
+    assert all(row[source] != "Not recorded" for row in rows)

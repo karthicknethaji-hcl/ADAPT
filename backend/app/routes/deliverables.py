@@ -4,16 +4,26 @@
     GET   /api/initiatives/{id}/deliverables   the 14 rows with status, contents and formats
     GET   /api/initiatives/{id}/decide         the business case preview (Upcoming)
     GET   /api/initiatives/{id}/deliver        the roadmap preview (Upcoming)
+    GET   /api/initiatives/{id}/deliverables/{key}/download?format=   one file (DLV-05)
+    GET   /api/initiatives/{id}/deliverables/download-all             one zip (DLV-07)
 
-Every route reads and stores nothing. A refusal is plain text: 404 for an initiative that is not
-there, 500 for a file that cannot be read.
+Every route reads and stores nothing; a download is built from what is stored and kept nowhere. A
+refusal is plain text: 404 for an initiative or deliverable that is not there, 409 for a deliverable
+that cannot be downloaded (it says why and that nothing was made), 500 for a file that cannot be
+read.
 """
 
-from typing import cast
+from typing import Annotated, cast
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.routes.discover import _fail
+from deliverables.downloads import (
+    Download,
+    DownloadService,
+    NotDownloadable,
+    UnknownDeliverable,
+)
 from deliverables.schemas import DecideState, DeliverablesState, DeliverState, OverviewState
 from deliverables.service import DeliverableService
 from discover.errors import DiscoverError
@@ -55,5 +65,46 @@ def get_decide(initiative_id: str, request: Request) -> DecideState:
 def get_deliver(initiative_id: str, request: Request) -> DeliverState:
     try:
         return _service(request).deliver(initiative_id)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+_Format = Annotated[str, Query(max_length=10, pattern="^[a-z]{2,6}$")]
+
+
+def _downloads(request: Request) -> DownloadService:
+    return cast(DownloadService, request.app.state.downloads)
+
+
+def _file(made: Download) -> Response:
+    return Response(
+        made.content,
+        media_type=made.media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{made.file_name}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get(f"{BASE}/deliverables/download-all")
+def download_all(initiative_id: str, request: Request) -> Response:
+    try:
+        return _file(_downloads(request).download_all(initiative_id))
+    except NotDownloadable as error:
+        raise HTTPException(409, str(error)) from None
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.get(f"{BASE}/deliverables/{{key}}/download")
+def download(initiative_id: str, key: str, request: Request, format: _Format) -> Response:
+    try:
+        return _file(_downloads(request).download(initiative_id, key, format))
+    except UnknownDeliverable as error:
+        raise HTTPException(404, str(error)) from None
+    except NotDownloadable as error:
+        raise HTTPException(409, str(error)) from None
     except (RepositoryError, DiscoverError) as error:
         _fail(error)

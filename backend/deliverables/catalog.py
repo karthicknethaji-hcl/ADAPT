@@ -22,7 +22,7 @@ Kind = Literal["Document", "Dataset", "Record"]
 
 FORMAT_LABELS: Final = {
     "xlsx": "Excel Workbook (.xlsx)",
-    "csv": "CSV (.csv)",
+    "csv": "CSV (.zip of .csv files)",
     "pdf": "PDF (.pdf)",
     "docx": "Word Document (.docx)",
 }
