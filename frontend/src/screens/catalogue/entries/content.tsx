@@ -149,6 +149,47 @@ function ChoosableRows() {
   );
 }
 
+/** Rows with a tick box in front, for sending many at once: one sent row that cannot be ticked, a
+ * header box that shows "some" when only part of the rest is ticked. */
+function TickableRows({ initial }: { initial: string[] }) {
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set(initial));
+  const rows = [
+    { id: "SY-01", label: "Check the papers", sent: null },
+    { id: "SY-02", label: "Approve the file", sent: null },
+    { id: "SY-03", label: "File the record", sent: "REQ-001" },
+  ];
+  const open = rows.filter((row) => row.sent === null);
+  const count = open.filter((row) => ticked.has(row.id)).length;
+  return (
+    <DataTable
+      caption="Synthetic rules, tickable"
+      selection={{
+        isChecked: (row) => ticked.has(row.id),
+        isDisabled: (row) => row.sent !== null,
+        onToggle: (row, checked) =>
+          setTicked((current) => {
+            const next = new Set(current);
+            if (checked) next.add(row.id);
+            else next.delete(row.id);
+            return next;
+          }),
+        state: count === 0 ? "none" : count === open.length ? "all" : "some",
+        onToggleAll: (checked) =>
+          setTicked(checked ? new Set(open.map((row) => row.id)) : new Set()),
+        rowLabel: (row) => (row.sent ? `${row.id} was sent as ${row.sent}` : `Select ${row.id}`),
+        allLabel: `Select all ${open.length} rows not yet sent`,
+      }}
+      columns={[
+        { key: "id", header: "Rule", rowHeader: true, render: (row) => row.id },
+        { key: "label", header: "Statement", render: (row) => row.label },
+        { key: "sent", header: "Requirement", fit: true, render: (row) => row.sent ?? "Not sent" },
+      ]}
+      rows={rows}
+      rowKey={(row) => row.id}
+    />
+  );
+}
+
 export const CONTENT_ENTRIES: CatalogueEntry[] = [
   {
     id: "wherebar",
@@ -672,6 +713,18 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
       {
         name: "Choosable rows, the second chosen (the Process Map's Control Points and Handovers)",
         render: () => <ChoosableRows />,
+      },
+      {
+        name: "Tick boxes, none ticked (a row already sent cannot be ticked)",
+        render: () => <TickableRows initial={[]} />,
+      },
+      {
+        name: "Tick boxes, one of two ticked (the header box shows a dash)",
+        render: () => <TickableRows initial={["SY-01"]} />,
+      },
+      {
+        name: "Tick boxes, every row that can be ticked is ticked",
+        render: () => <TickableRows initial={["SY-01", "SY-02"]} />,
       },
       {
         name: "Empty",

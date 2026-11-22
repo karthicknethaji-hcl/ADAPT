@@ -40,6 +40,7 @@ import {
   useToast,
 } from "../../../ui";
 import { frozenReason } from "../processMapModel";
+import { markAnnounced, unannounced } from "./announcedNotes";
 import styles from "./Findings.module.css";
 import { reasonOf, useLoaded } from "./useLoaded";
 
@@ -137,6 +138,26 @@ function GapsBody({
     }
   }, [active, panel]);
 
+  // The notes that say why a kind of item is missing are a toast, said once (FND-05): it hides by
+  // itself after ten seconds, can be dismissed, and is not brought back once it has been shown.
+  const notes = gaps.notes;
+  useEffect(() => {
+    if (!active) return;
+    const fresh = unannounced(initiativeId, notes);
+    if (fresh.length === 0) return;
+    for (const note of fresh) markAnnounced(initiativeId, note);
+    toast.show({
+      kind: "warning",
+      message: (
+        <Stack gap="2">
+          {fresh.map((note) => (
+            <Text key={note}>{note}</Text>
+          ))}
+        </Stack>
+      ),
+    });
+  }, [active, initiativeId, notes, toast]);
+
   /** Do a change and say so. Resolves true when it was kept, false when it was refused. */
   const run = async <T,>(work: () => Promise<T>, done: (value: T) => string | null) => {
     setProblem(null);
@@ -198,11 +219,6 @@ function GapsBody({
           {problem}
         </Banner>
       ) : null}
-      {gaps.notes.map((note) => (
-        <Banner key={note} variant="info">
-          {note}
-        </Banner>
-      ))}
       <div className={styles.columns}>
         <section className={`${styles.frame} ${styles.paneA}`} aria-labelledby="gaps-items">
           <div className={styles.paneHead}>

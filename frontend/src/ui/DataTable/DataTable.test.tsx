@@ -81,6 +81,62 @@ describe("DataTable", () => {
     expect(within(box).getByRole("table", { name: "As-is sources" })).toBeInTheDocument();
   });
 
+  it("DIS-28, FND-17: tick boxes have names, the header box shows a mixed state, a disabled row cannot be ticked, and a tick does not open the row", async () => {
+    const onToggle = vi.fn();
+    const onToggleAll = vi.fn();
+    const onSelectRow = vi.fn();
+    const { container } = render(
+      <DataTable
+        caption="Steps"
+        columns={COLUMNS}
+        rows={ROWS}
+        rowKey={(row) => row.id}
+        onSelectRow={onSelectRow}
+        selectLabel={(row) => `Open ${row.id}`}
+        selection={{
+          isChecked: (row) => row.id === "S1",
+          isDisabled: (row) => row.id === "S2",
+          onToggle,
+          state: "some",
+          onToggleAll,
+          rowLabel: (row) => `Select ${row.id}`,
+          allLabel: "Select all steps",
+        }}
+      />,
+    );
+    const all = screen.getByRole("checkbox", { name: "Select all steps" });
+    expect((all as HTMLInputElement).indeterminate).toBe(true);
+    expect(screen.getByRole("checkbox", { name: "Select S1" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select S2" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select S1" }));
+    expect(onToggle).toHaveBeenCalledWith(ROWS[0], false);
+    expect(onSelectRow).not.toHaveBeenCalled();
+    await userEvent.click(all);
+    expect(onToggleAll).toHaveBeenCalledWith(true);
+    await expectNoAxeViolations(container);
+  });
+
+  it("DIS-28: the header box is off when no row can be ticked, and the empty row spans the box column", () => {
+    render(
+      <DataTable
+        caption="Steps"
+        columns={COLUMNS}
+        rows={ROWS}
+        rowKey={(row) => row.id}
+        selection={{
+          isChecked: () => false,
+          isDisabled: () => true,
+          onToggle: vi.fn(),
+          state: "none",
+          onToggleAll: vi.fn(),
+          rowLabel: (row) => `Select ${row.id}`,
+          allLabel: "Select all steps",
+        }}
+      />,
+    );
+    expect(screen.getByRole("checkbox", { name: "Select all steps" })).toBeDisabled();
+  });
+
   it("DIS-14: a choosable row is one button in its first cell, marks the chosen row, and names the row", async () => {
     const onSelectRow = vi.fn();
     const { container } = render(

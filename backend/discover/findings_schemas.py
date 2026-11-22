@@ -434,6 +434,19 @@ class HighPriorityResult(BaseModel):
     already: int
 
 
+#: The most rules one bulk send may name. The register holds hundreds; the cap only stops a runaway
+#: request, it is not a limit a person meets.
+MAX_BULK_RULES = 5000
+
+
+class BulkSendBody(BaseModel):
+    """The rules to send to Requirements in one go (DIS-28)."""
+
+    model_config = _STRICT
+
+    rule_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_RULES)
+
+
 class RequirementOut(BaseModel):
     """The stub a rule becomes (DIS-28; the Requirements screen is M7). The id format is provisional
     until spec 06 is read in full."""
@@ -447,6 +460,17 @@ class RequirementOut(BaseModel):
     location: str
     must_have: str
     disposition: str
+
+
+class BulkSendResult(BaseModel):
+    """What a bulk send did. `sent` holds the requirement each rule made, in the order the rules
+    were named; `already` lists the rules sent before, which are left as they were. An id that
+    names no rule refuses the whole request (404) and sends nothing."""
+
+    model_config = _OUT
+
+    sent: list[RequirementOut]
+    already: list[str]
 
 
 RoleDetails.model_rebuild()

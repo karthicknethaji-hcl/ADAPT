@@ -25,6 +25,7 @@ from discover.edit_errors import EditConflict
 from discover.errors import DiscoverError
 from discover.findings_refine_ops import QuestionsSnapshot, RolesSnapshot
 from discover.findings_schemas import (
+    BulkSendResult,
     CellOut,
     CoverageDetails,
     CoverageState,
@@ -396,6 +397,36 @@ class FindingsService:
                 initiative_id, findings_edits.KIND_REQUIREMENT, [*existing, unit]
             )
             return _requirement_out(unit)
+
+    def send_many_to_requirements(
+        self, initiative_id: str, rule_ids: Sequence[str]
+    ) -> BulkSendResult:
+        """Send many rules at once (DIS-28). Every rule that has not been sent makes its requirement
+        stub, in the order named, and all are saved together; a rule sent before is listed and left
+        alone. An id that names no rule refuses the whole request so that nothing is half done."""
+        with initiative_lock(initiative_id):
+            self._ensure_editable(initiative_id)
+            by_id = {r.id: r for r in self._units(initiative_id, roles_read.KIND_RULE)}
+            missing = [rule_id for rule_id in dict.fromkeys(rule_ids) if rule_id not in by_id]
+            if missing:
+                raise NoSuchFinding("rule")
+            sent_before = self._requirements(initiative_id)
+            stored = self._units(initiative_id, findings_edits.KIND_REQUIREMENT)
+            units = list(stored)
+            made: list[Unit] = []
+            already: list[str] = []
+            for rule_id in dict.fromkeys(rule_ids):  # once each, in the order named
+                if rule_id in sent_before:
+                    already.append(rule_id)
+                    continue
+                unit = findings_edits.requirement_stub(units, by_id[rule_id], self._clock())
+                units.append(unit)
+                made.append(unit)
+            if made:
+                self._repository.replace_units(
+                    initiative_id, findings_edits.KIND_REQUIREMENT, units
+                )
+            return BulkSendResult(sent=[_requirement_out(unit) for unit in made], already=already)
 
     # --- Map vs Evidence ------------------------------------------------------------------------
 

@@ -21,7 +21,7 @@ export {
   type CoverageStatusWord,
 } from "./CoverageList/CoverageList";
 export { CoverageBar, coverageSentence, type CoverageNumbers } from "./CoverageBar/CoverageBar";
-export { DataTable, type Column } from "./DataTable/DataTable";
+export { DataTable, type Column, type RowSelection } from "./DataTable/DataTable";
 export { DetailList, type DetailItem } from "./DetailList/DetailList";
 export { Dock } from "./Dock/Dock";
 export { DownloadMenu, type DownloadFormat } from "./DownloadMenu/DownloadMenu";

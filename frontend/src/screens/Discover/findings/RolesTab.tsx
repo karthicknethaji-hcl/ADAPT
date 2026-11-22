@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   getRoles,
+  sendRulesToRequirements,
   setItemQuestion,
   type RoleOut,
   type RolesState,
@@ -18,6 +19,7 @@ import {
   Banner,
   Button,
   Chip,
+  ConfirmDialog,
   DataTable,
   Field,
   FilterBar,
@@ -172,6 +174,11 @@ function RolesBody({
   const [ruleType, setRuleType] = useState(ALL_TYPES);
   const [mustHave, setMustHave] = useState(ALL_MUST_HAVE);
   const [problem, setProblem] = useState<string | null>(null);
+  // Rules ticked to send to Requirements together. Ticks survive a change of filter; a rule that has
+  // been sent is never ticked.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const roleName = (id: string): string => roles.roles.find((role) => role.id === id)?.name ?? id;
   const order = useMemo(() => reviewOrder(roles.rows), [roles.rows]);
@@ -363,6 +370,59 @@ function RolesBody({
 
   const filteredRules = rulesShown(roles.rules, query, { type: ruleType, mustHave });
   const ruleFiltersOn = ruleType !== ALL_TYPES || mustHave !== ALL_MUST_HAVE;
+  /** The shown rules that can still be sent. */
+  const sendable = filteredRules.filter((rule) => rule.requirement_id === null);
+  // What would be sent: every ticked rule that has not been sent, in table order, whether or not the
+  // filters show it now. A rule sent meanwhile (from its Details) drops out here, so the count, the
+  // confirm and the request always agree.
+  const chosen = roles.rules.filter((rule) => picked.has(rule.id) && rule.requirement_id === null);
+  const shownIds = new Set(filteredRules.map((rule) => rule.id));
+  const hiddenChosen = chosen.filter((rule) => !shownIds.has(rule.id)).length;
+
+  const tickRule = (ruleId: string, checked: boolean) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (checked) next.add(ruleId);
+      else next.delete(ruleId);
+      return next;
+    });
+  // The header box ticks every shown rule not yet sent, or unticks them; ticks on rules the filters
+  // hide are left as they are.
+  const tickAllShown = (checked: boolean) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      for (const rule of sendable) {
+        if (checked) next.add(rule.id);
+        else next.delete(rule.id);
+      }
+      return next;
+    });
+  const sendPicked = async () => {
+    setConfirming(false);
+    setSending(true);
+    setProblem(null);
+    try {
+      const result = await sendRulesToRequirements(
+        initiativeId,
+        chosen.map((rule) => rule.id),
+      );
+      await reload();
+      setPicked(new Set());
+      const made = result.sent.length;
+      const skipped = result.already.length;
+      toast.show({
+        message:
+          `${made} ${made === 1 ? "rule" : "rules"} sent to Requirements.` +
+          (skipped > 0
+            ? ` ${skipped} had been sent before and ${skipped === 1 ? "was" : "were"} left as it was.`
+            : ""),
+      });
+    } catch (failure: unknown) {
+      setProblem(reasonOf(failure, "The rules were not sent. Nothing was changed."));
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
     <div className={styles.area}>
@@ -371,6 +431,23 @@ function RolesBody({
           {problem}
         </Banner>
       ) : null}
+      <ConfirmDialog
+        open={confirming}
+        title={`Send ${chosen.length} ${chosen.length === 1 ? "rule" : "rules"} to Requirements?`}
+        effect="Each rule makes one requirement for Design and the Fit-Gap. A rule that was sent before is left as it is."
+        confirmVariant="primary"
+        canUndo={false}
+        confirmLabel="Send to Requirements"
+        onConfirm={() => void sendPicked()}
+        onCancel={() => setConfirming(false)}
+      >
+        {hiddenChosen > 0 ? (
+          <Text>
+            {hiddenChosen} of them {hiddenChosen === 1 ? "is" : "are"} not shown now because of the
+            filters.
+          </Text>
+        ) : null}
+      </ConfirmDialog>
       <section className={styles.frame} aria-label="Roles and RACI">
         <div className={styles.head}>
           <SegmentedControl
@@ -380,7 +457,7 @@ function RolesBody({
             value={view}
             onChange={changeView}
           />
-          <div className={styles.search}>
+          <div className={view === "rules" ? styles.searchFlex : styles.search}>
             <Field label="Search" labelHidden>
               {(control) => (
                 <TextInput
@@ -392,6 +469,33 @@ function RolesBody({
               )}
             </Field>
           </div>
+          {view === "rules" ? (
+            <FilterBar
+              embedded
+              selects={[
+                {
+                  label: "Rule type",
+                  value: ruleType,
+                  options: [
+                    { value: ALL_TYPES, label: "All Types" },
+                    ...roles.rule_types.map((type) => ({ value: type, label: type })),
+                  ],
+                  onChange: setRuleType,
+                },
+                {
+                  label: "Must-Have",
+                  value: mustHave,
+                  options: mustHaveOptions(roles),
+                  onChange: setMustHave,
+                },
+              ]}
+              canClear={ruleFiltersOn}
+              onClear={() => {
+                setRuleType(ALL_TYPES);
+                setMustHave(ALL_MUST_HAVE);
+              }}
+            />
+          ) : null}
           <span className={styles.spacer} />
           {view === "matrix" ? (
             <>
@@ -501,43 +605,77 @@ function RolesBody({
 
         {view === "rules" ? (
           <div className={styles.body}>
-            <FilterBar
-              selects={[
-                {
-                  label: "Rule type",
-                  value: ruleType,
-                  options: [
-                    { value: ALL_TYPES, label: "All Types" },
-                    ...roles.rule_types.map((type) => ({ value: type, label: type })),
-                  ],
-                  onChange: setRuleType,
-                },
-                {
-                  label: "Must-Have",
-                  value: mustHave,
-                  options: mustHaveOptions(roles),
-                  onChange: setMustHave,
-                },
-              ]}
-              summary={`${filteredRules.length} of ${roles.rules.length} rules`}
-              canClear={ruleFiltersOn}
-              onClear={() => {
-                setRuleType(ALL_TYPES);
-                setMustHave(ALL_MUST_HAVE);
-              }}
-            />
             <div className={styles.padded}>
-              <div className={styles.firstSection}>
-                <Heading level={2}>Rules</Heading>
+              <div className={styles.ruleHead}>
+                <div className={styles.inline}>
+                  <Heading level={2}>Rules</Heading>
+                  <span className={styles.count} role="status">
+                    {filteredRules.length} of {roles.rules.length} rules
+                  </span>
+                </div>
+                <div className={styles.inline}>
+                  {chosen.length > 0 ? (
+                    <>
+                      <span role="status">
+                        {chosen.length} selected
+                        {hiddenChosen > 0 ? `, ${hiddenChosen} hidden by the filters` : ""}
+                      </span>
+                      <LinkButton onClick={() => setPicked(new Set())}>Clear Selection</LinkButton>
+                    </>
+                  ) : sendable.length > 0 ? (
+                    <LinkButton
+                      disabled={locked !== undefined}
+                      title={locked}
+                      onClick={() => tickAllShown(true)}
+                    >
+                      Select All Shown ({sendable.length} not sent)
+                    </LinkButton>
+                  ) : null}
+                  <Button
+                    disabled={chosen.length === 0 || locked !== undefined || sending}
+                    title={locked}
+                    onClick={() => setConfirming(true)}
+                  >
+                    Send Selected to Requirements
+                  </Button>
+                </div>
               </div>
               <DataTable
                 caption="Rules"
+                selection={{
+                  isChecked: (rule) => picked.has(rule.id),
+                  isDisabled: (rule) => rule.requirement_id !== null || locked !== undefined,
+                  onToggle: (rule, checked) => tickRule(rule.id, checked),
+                  state:
+                    sendable.length > 0 && sendable.every((rule) => picked.has(rule.id))
+                      ? "all"
+                      : sendable.some((rule) => picked.has(rule.id))
+                        ? "some"
+                        : "none",
+                  onToggleAll: tickAllShown,
+                  rowLabel: (rule) =>
+                    rule.requirement_id
+                      ? `${rule.id} was sent as ${rule.requirement_id}`
+                      : `Select ${rule.id} to send`,
+                  allLabel: `Select all ${sendable.length} shown rules not yet sent`,
+                }}
                 columns={[
                   {
                     key: "id",
                     header: "Rule",
                     rowHeader: true,
                     render: (rule) => <strong className={styles.nowrap}>{rule.id}</strong>,
+                  },
+                  {
+                    key: "requirement",
+                    header: "Requirement",
+                    fit: true,
+                    render: (rule) =>
+                      rule.requirement_id ? (
+                        <Chip variant="blue">Sent: {rule.requirement_id}</Chip>
+                      ) : (
+                        <Chip variant="neutral">Not sent</Chip>
+                      ),
                   },
                   {
                     key: "type",

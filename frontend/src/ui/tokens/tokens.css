@@ -137,6 +137,7 @@
   --shadow-pressed: inset 0 -3px 0 #5F1EBE;
   /* z */
   --z-sticky: 2;
+  --z-sticky-corner: 3;
   --z-menu: 20;
   --z-toast: 30;
   --z-scrim: 40;

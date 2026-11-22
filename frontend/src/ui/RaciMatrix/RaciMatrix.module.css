@@ -45,9 +45,12 @@
   text-align: center;
 }
 
+/* The corner cell is fixed on both axes, so it sits one layer above the fixed Step cells below it.
+   Both were on the same layer and the Step cells come later in the page, so they painted over the
+   "Step" header when the rows scrolled up. */
 .stepHead {
   left: 0;
-  z-index: var(--z-sticky);
+  z-index: var(--z-sticky-corner);
   padding: 0 var(--space-3);
   border-left: 0;
   border-right: var(--border-width-hairline) solid var(--color-border-panel);

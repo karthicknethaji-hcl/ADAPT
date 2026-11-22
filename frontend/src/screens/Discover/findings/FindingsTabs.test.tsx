@@ -5,6 +5,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api/discover";
+import type { RuleOut } from "../../../api/discoverFindings";
+import { forgetAnnouncedInMemory } from "./announcedNotes";
 import {
   cell,
   coverageState,
@@ -300,6 +302,155 @@ describe("D4, DIS-26, DIS-27, DIS-28, DIS-29, DIS-43: roles, rules and conflicts
     expect(within(panel()).queryByRole("button", { name: "Send to Requirements" })).toBeNull();
   });
 
+  it("DIS-44: the filters share the header line with the view switch and the search box, and the count sits beside the Rules heading", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    const table = await screen.findByRole("table", { name: "Rules" });
+    const search = screen.getByRole("textbox", { name: "Search" });
+    const type = screen.getByRole("combobox", { name: "Rule type" });
+    const must = screen.getByRole("combobox", { name: "Must-Have" });
+    // All in the card's one header row, not in a second bar under it.
+    const head = screen.getByRole("region", { name: "Roles and RACI" }).firstElementChild;
+    expect(head).toContainElement(search);
+    expect(head).toContainElement(type);
+    expect(head).toContainElement(must);
+    const heading = screen.getByRole("heading", { level: 2, name: "Rules" });
+    expect(heading.parentElement).toContainElement(screen.getByText("2 of 2 rules"));
+    expect(table).toBeInTheDocument();
+  });
+
+  it("DIS-28: every rule says whether it was sent, in words, without opening it", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    const table = await screen.findByRole("table", { name: "Rules" });
+    expect(within(table).getByRole("columnheader", { name: "Requirement" })).toBeInTheDocument();
+    expect(within(table).getByText("Not sent")).toBeInTheDocument();
+    expect(within(table).getByText("Sent: REQ-001")).toBeInTheDocument();
+  });
+
+  it("DIS-28: ticked rules are sent together after a confirm, and a sent rule cannot be ticked", async () => {
+    const stubs = await open("Roles and RACI");
+    await matrix();
+    await stubs.user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    const table = await screen.findByRole("table", { name: "Rules" });
+    expect(screen.getByRole("button", { name: "Send Selected to Requirements" })).toBeDisabled();
+    expect(
+      within(table).getByRole("checkbox", { name: "LG-01 was sent as REQ-001" }),
+    ).toBeDisabled();
+    stubs.sendRulesToRequirements.mockResolvedValue({
+      sent: [
+        {
+          id: "REQ-002",
+          rule_id: "SD-01",
+          statement: "s",
+          source_id: "S1",
+          location: "p. 12",
+          must_have: "Yes (proposed)",
+          disposition: "Not recorded",
+        },
+      ],
+      already: [],
+    });
+    await stubs.user.click(
+      within(table).getByRole("checkbox", { name: "Select all 1 shown rules not yet sent" }),
+    );
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    await stubs.user.click(screen.getByRole("button", { name: "Send Selected to Requirements" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Send 1 rule to Requirements?" });
+    expect(stubs.sendRulesToRequirements).not.toHaveBeenCalled();
+    await stubs.user.click(within(dialog).getByRole("button", { name: "Send to Requirements" }));
+    await waitFor(() =>
+      expect(stubs.sendRulesToRequirements).toHaveBeenCalledWith(REF_ID, ["SD-01"]),
+    );
+  });
+
+  it("DIS-28: a tick on a rule the filter hides is still sent, in table order, and the confirm says so", async () => {
+    const base = rolesState().rules[0] as RuleOut;
+    const more = (id: string, type: string): RuleOut => ({
+      ...base,
+      id,
+      rule_type: type,
+      requirement_id: null,
+    });
+    const stubs = await open("Roles and RACI", {
+      roles: rolesState({
+        rules: [
+          more("SD-01", "Segregation of duty"),
+          more("SD-02", "Segregation of duty"),
+          more("LG-03", "Legal / audit reference"),
+        ],
+      }),
+    });
+    await matrix();
+    await stubs.user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    const table = await screen.findByRole("table", { name: "Rules" });
+    stubs.sendRulesToRequirements.mockResolvedValue({ sent: [], already: ["LG-03"] });
+    await stubs.user.click(within(table).getByRole("checkbox", { name: "Select LG-03 to send" }));
+    await stubs.user.selectOptions(
+      screen.getByRole("combobox", { name: "Rule type" }),
+      "Segregation of duty",
+    );
+    const header = within(table).getByRole("checkbox", {
+      name: "Select all 2 shown rules not yet sent",
+    });
+    expect((header as HTMLInputElement).indeterminate).toBe(false);
+    await stubs.user.click(header);
+    expect(screen.getByText("3 selected, 1 hidden by the filters")).toBeInTheDocument();
+    await stubs.user.click(screen.getByRole("button", { name: "Send Selected to Requirements" }));
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Send 3 rules to Requirements?",
+    });
+    expect(within(dialog).getByText(/1 of them is not shown now/)).toBeInTheDocument();
+    await stubs.user.click(within(dialog).getByRole("button", { name: "Send to Requirements" }));
+    await waitFor(() =>
+      expect(stubs.sendRulesToRequirements).toHaveBeenCalledWith(REF_ID, [
+        "SD-01",
+        "SD-02",
+        "LG-03",
+      ]),
+    );
+    // The answer says what was skipped.
+    const region = screen.getByRole("region", { name: "Notifications" });
+    expect(
+      await within(region).findByText(/0 rules sent to Requirements\. 1 had been sent before/),
+    ).toBeInTheDocument();
+  });
+
+  it("DIS-28: the header box shows a dash when only some are ticked, Clear Selection empties it, and a refused send says nothing was changed", async () => {
+    const base = rolesState().rules[0] as RuleOut;
+    const stubs = await open("Roles and RACI", {
+      roles: rolesState({
+        rules: [
+          { ...base, id: "SD-01", requirement_id: null },
+          { ...base, id: "SD-02", requirement_id: null },
+        ],
+      }),
+    });
+    await matrix();
+    await stubs.user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    const table = await screen.findByRole("table", { name: "Rules" });
+    await stubs.user.click(within(table).getByRole("checkbox", { name: "Select SD-01 to send" }));
+    const header = within(table).getByRole("checkbox", {
+      name: "Select all 2 shown rules not yet sent",
+    }) as HTMLInputElement;
+    expect(header.indeterminate).toBe(true);
+    await stubs.user.click(screen.getByRole("button", { name: "Clear Selection" }));
+    expect(header.indeterminate).toBe(false);
+    expect(screen.getByRole("button", { name: "Send Selected to Requirements" })).toBeDisabled();
+    await stubs.user.click(within(table).getByRole("checkbox", { name: "Select SD-02 to send" }));
+    stubs.sendRulesToRequirements.mockRejectedValue(new ApiError("The baseline is approved.", 409));
+    await stubs.user.click(screen.getByRole("button", { name: "Send Selected to Requirements" }));
+    await stubs.user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Send to Requirements",
+      }),
+    );
+    expect(await screen.findByText("Nothing was changed")).toBeInTheDocument();
+    expect(screen.getByText("1 selected")).toBeInTheDocument(); // the tick is kept for a retry
+  });
+
   it("DIS-29: a recorded conflict is listed with its proposed interpretation, and is never resolved", async () => {
     const { user } = await open("Roles and RACI");
     await matrix();
@@ -485,6 +636,28 @@ describe("D6, DIS-17, DIS-31, DIS-32: Map vs Evidence", () => {
     expect(
       await screen.findByText(/Which steps lie outside the map is worked out once/),
     ).toBeInTheDocument();
+  });
+});
+
+describe("DIS-34, FND-05: the note that says why roles are missing is a toast, said once", () => {
+  const NOTE =
+    "Roles, rules and RACI were not extracted, so no Role Gap item is listed (toast test).";
+
+  it("is not a banner in the page: it is a toast that can be dismissed, and it is not brought back", async () => {
+    window.localStorage.clear();
+    forgetAnnouncedInMemory();
+    const stubs = await open("Gaps and Questions", { gaps: gapsState({ notes: [NOTE] }) });
+    const region = screen.getByRole("region", { name: "Notifications" });
+    expect(await within(region).findByText(NOTE)).toBeInTheDocument();
+    // Not drawn in the page itself, where it used to push the two cards down.
+    expect(within(screen.getByRole("main")).queryByText(NOTE)).toBeNull();
+    await stubs.user.click(within(region).getByRole("button", { name: /Dismiss/ }));
+    expect(within(region).queryByText(NOTE)).toBeNull();
+    // Leaving the tab and coming back does not bring it back.
+    await stubs.user.click(screen.getByRole("tab", { name: "Process Map" }));
+    await stubs.user.click(screen.getByRole("tab", { name: "Gaps and Questions" }));
+    await screen.findByRole("heading", { name: /Open Items/ });
+    expect(within(region).queryByText(NOTE)).toBeNull();
   });
 });
 

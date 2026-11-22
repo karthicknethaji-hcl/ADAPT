@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import {
   AccountableBar,
   Chip,
+  Cluster,
   CoverageList,
   FilterBar,
   FilterChips,
@@ -438,6 +439,32 @@ export const FINDINGS_ENTRIES: CatalogueEntry[] = [
             canClear={false}
             onClear={noop}
           />
+        ),
+      },
+      {
+        name: "Embedded in a card header, on one line with the view switch and the search box (Rules and Conflicts)",
+        render: () => (
+          <Cluster gap="3">
+            <FilterBar
+              embedded
+              selects={[
+                {
+                  label: "Rule type",
+                  value: "all",
+                  options: [{ value: "all", label: "All Types" }],
+                  onChange: noop,
+                },
+                {
+                  label: "Must-Have",
+                  value: "all",
+                  options: [{ value: "all", label: "All Must-Have values" }],
+                  onChange: noop,
+                },
+              ]}
+              canClear
+              onClear={noop}
+            />
+          </Cluster>
         ),
       },
       {
