@@ -37,3 +37,19 @@ Each entry: decision, rationale, rejected, what reverses it, affected files.
 - **M8-V4** pipeline cards stay enabled; each phase page says what it needs. Accepted.
 - **M8-V5** the fifth pipeline card full width: reproduced only if free; equal cards are acceptable.
 - **M8-V6** Recent Activity shows the latest five with a time. Accepted.
+
+## Added during M8a
+| # | Decision | Rationale | Rejected | Reversed by | Files |
+|---|---|---|---|---|---|
+| D-11 [F] | **The M5 hold on Home is reversed.** M5 plan R6 kept Discover `current` on Home "until M6". M6 is built, so Home now reads the frozen Process Map baseline as Discover done. The test that held the old behaviour (`test_H2_...` in `test_discover_approve_api.py`) is rewritten to the new rule, not deleted: done and Design current after approval, next action "Choose a target solution", current again once the next version is opened. **For Nethaji to confirm.** | Without it the next action for a live initiative stops at "Review the findings" for ever, and the Overview chain (O1) cannot reach the target step. | Leaving Home as it was | Reverting `findings_approved` in `_facts` | `tests/backend/test_discover_approve_api.py` |
+| D-12 [F] | Home `deliverables` is a real count (ready rows); zero is 0, shown "None" by the card. `INDEX_VERSION` is 7. Three tests that expected `None` now expect the count or 0. | Brief section 2 | Keeping None | n/a | `initiatives.py`, three tests |
+| D-13 [P] | The Frame workbook helpers move to `export_core/xlsx.py` after a byte-identity test (`test_frame_workbook_bytes.py`), committed first. | Brief section 2 | Importing private names across packages | If the hashes change | `frame/workbook.py` |
+| D-14 [P] | CSV is a small zip: a cover.csv and one .csv per dataset, labelled "CSV (.zip of .csv files)". | A data CSV must keep its header row first (spec 07 5.4) and every file must state its cover (DLV-06); one file cannot do both | One CSV with cover lines on top | A decision to drop DLV-06 for CSV | `files.py`, `catalog.py` |
+| D-15 [P] | A file whose artefact has no recorded version is named `..._vnot-recorded.<ext>` and its cover says "Not recorded". Download All is named `<initiative>_All-deliverables_vnot-recorded.zip`. | No invented version | A made-up version | A recorded version | `names.py` |
+| D-16 [F] | Output type for the supplied or reference Capability Map is Deterministic (loaded by code); a generated map is Gen AI (spec 00 section 3 table). | Pipeline contract | "Not recorded" | Nethaji's label table | `rows.py` |
+| D-17 [F] | Deliver column for a requirement with a recorded disposition other than the five known ones is "No disposition recorded"; the page says the mapping is proposed. | RDM-02 is [P] in spec 07 | Defaulting to Later | A rule decision | `previews.py` |
+| D-18 [P] | The tab deep link is `?tab=<id>` read once as the first state by `useInitialTab` on the Discover findings and the Design fit-gap screens. | Smallest change; DLV-08 | A route per tab | A router change | `shell/useInitialTab.ts` |
+| D-19 [P] | `python-docx` 1.2.0 (MIT, 16 Jun 2025) brings `lxml` 6.1.3 (BSD-3-Clause, 2 Sep 2026) and `typing_extensions` 4.16.0 (PSF-2.0, already installed). `pip-audit` in a scratch venv found no vulnerability in them; its only hits were in `pip` 25.3, the installer, never imported. Clean, so Word ships. Installed into the shared `.venv`, which only adds packages. | Brief section 2 | "No download format" | An audit hit | `backend/requirements.txt` (M8c) |
+
+## M8a gate record
+Full `scripts/check.ps1` with `GOLDEN_REQUIRED=1`: ruff, format, mypy, golden (36 ran, 0 skipped), eslint, tsc, prettier, style, licences, vitest and build passed. pytest had two failures: the old M5 Home hold (D-11) and the GET-route list of the loopback test, which now names the four M8 routes. Both fixed and rerun green (112 passed in those two files). A full rerun comes with M8b.
