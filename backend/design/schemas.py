@@ -252,7 +252,7 @@ class DesignStateOut(BaseModel):
     timings: list[StageTiming]
     sample: SampleOut | None
     search_partial: bool
-    #: Why Run the Fit-Gap cannot start, or None when it can.
+    #: Why Run Fit-Gap cannot start, or None when it can.
     cannot_run_reason: str | None
     can_retry: bool
     #: Why Suggest Options cannot start, or None.

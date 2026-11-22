@@ -412,7 +412,7 @@ describe("V1, DSV-01 to DSV-04: Which Target Solution?", () => {
 // --- V2: target documents ---------------------------------------------------------------------
 
 describe("V2, DSV-05 to DSV-07: Add Documents for the target", () => {
-  it("is titled with the target, says what no documents mean, and keeps Run the Fit-Gap on", async () => {
+  it("is titled with the target, says what no documents mean, and keeps Run Fit-Gap on", async () => {
     open(documentsStepState());
     await ready();
     expect(
@@ -432,7 +432,7 @@ describe("V2, DSV-05 to DSV-07: Add Documents for the target", () => {
     expect(
       screen.getByText("No target documents added. Every line will read “Not Evidenced”."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Run the Fit-Gap" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Run Fit-Gap" })).toBeEnabled();
   });
 
   it("DSV-06: the target sources are a real table, with Not recorded for what is not known", async () => {
@@ -514,13 +514,13 @@ describe("V2, DSV-05 to DSV-07: Add Documents for the target", () => {
     expect(screen.getByText("T1: pages 3, 4.")).toBeInTheDocument();
   });
 
-  it("Run the Fit-Gap starts it and opens the fit-gap", async () => {
+  it("Run Fit-Gap starts it and opens the fit-gap", async () => {
     const { user, runFitgap } = open(documentsStepState());
     runFitgap.mockResolvedValue(
       designState({ lines: [], generated: null, run_kind: "fitgap", run: designRun() }),
     );
     await ready();
-    await user.click(screen.getByRole("button", { name: "Run the Fit-Gap" }));
+    await user.click(screen.getByRole("button", { name: "Run Fit-Gap" }));
     expect(runFitgap).toHaveBeenCalledWith(ID);
     expect(await screen.findByRole("heading", { name: "Running the Fit-Gap" })).toBeInTheDocument();
   });
@@ -529,16 +529,16 @@ describe("V2, DSV-05 to DSV-07: Add Documents for the target", () => {
     open(documentsStepState({ cannot_run_reason: "Live AI is off: nothing was sent." }));
     await ready();
     expect(screen.getByText("Live AI is off: nothing was sent.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Run the Fit-Gap" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Run Fit-Gap" })).toBeDisabled();
   });
 
   it("a refusal to start is shown and the step stays", async () => {
     const { user, runFitgap } = open(documentsStepState());
     runFitgap.mockRejectedValue(refusal("A run is already going."));
     await ready();
-    await user.click(screen.getByRole("button", { name: "Run the Fit-Gap" }));
+    await user.click(screen.getByRole("button", { name: "Run Fit-Gap" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("A run is already going.");
-    expect(screen.getByRole("button", { name: "Run the Fit-Gap" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run Fit-Gap" })).toBeInTheDocument();
   });
 
   it("FND-17: the documents step passes axe, empty and with a table", async () => {

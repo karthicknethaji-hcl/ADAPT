@@ -1,4 +1,4 @@
-"""The P-10 pipeline: Run the Fit-Gap (spec 06 DSV-08 to DSV-10, DSV-20 to DSV-22; spec 02 AIS-11 to
+"""The P-10 pipeline: Run Fit-Gap (spec 06 DSV-08 to DSV-10, DSV-20 to DSV-22; spec 02 AIS-11 to
 AIS-13; the M7 amendments of 22 Nov 2026).
 
 Three stages, named as the screen shows them, each a real step the product takes:

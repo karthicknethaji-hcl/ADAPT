@@ -64,7 +64,7 @@ NO_REQUIREMENTS: Final = (
     "There is no requirement yet. Send rules to requirements first. Nothing was changed."
 )
 NO_TARGET: Final = "No target solution was chosen. Nothing was changed."
-NOT_MADE: Final = "The fit-gap has not been made yet. Run the Fit-Gap first. Nothing was changed."
+NOT_MADE: Final = "The fit-gap has not been made yet. Run Fit-Gap first. Nothing was changed."
 NOT_CONFIRMED: Final = (
     "There is no confirmed fit-gap to open a new version from. Nothing was changed."
 )

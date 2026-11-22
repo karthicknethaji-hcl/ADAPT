@@ -639,7 +639,7 @@ class DesignService:
     # --- running ------------------------------------------------------------------------------
 
     def run_fitgap(self, initiative_id: str, from_stage: str | None) -> DesignStateOut:
-        """Run the Fit-Gap. With no target document it is the deterministic path (no model call)."""
+        """Run Fit-Gap. With no target document it is the deterministic path (no model call)."""
         record = self._record(initiative_id)
         target_file = self._store.read_target(initiative_id)
         requirements = lines.live(self._store.requirements(initiative_id))

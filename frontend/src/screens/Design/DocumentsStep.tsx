@@ -1,6 +1,6 @@
 // Step 2 of Design and Validate, "Add Documents for <target>" (spec 06 DSV-05 to DSV-07; the
 // prototype's `06-target-docs` and `06-target-docs-added`): one centred panel with the dashed drop zone,
-// then a real table of the target sources, and the foot with "Run the Fit-Gap". The person can go on
+// then a real table of the target sources, and the foot with "Run Fit-Gap". The person can go on
 // with no target document: every line then reads "Not Evidenced" and the foot says so. Target
 // documents never count as as-is evidence.
 import { useRef, useState, type ReactNode } from "react";
@@ -123,7 +123,7 @@ export function DocumentsStep({ state, header, apply, onStarted }: DocumentsStep
               disabled={state.cannot_run_reason !== null || frozen || starting || adding}
               onClick={() => void run()}
             >
-              Run the Fit-Gap
+              Run Fit-Gap
             </Button>
           }
         />

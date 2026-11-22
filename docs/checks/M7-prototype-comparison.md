@@ -17,7 +17,7 @@ The prototype's screenshots `06-*.png` at 1440 x 960 and its markup and CSS (rea
 | --- | --- | --- |
 | Header | "Design and Validate", chip, three steps, Download (step 3) | `PhaseBar` with `StepNav` (the shell's), the Reference run badge, no Download (V1) |
 | Step 1 | Title, two cards, "Describe the Product" panel or the product list | `RadioCardGroup` (new library part), `Panel`, `Field`; the list under "Suggested solutions" |
-| Step 2 | A centred panel, a dashed drop zone, a table, "Run the Fit-Gap" | `Panel`, `FileDrop`, `DataTable`, `Dock` |
+| Step 2 | A centred panel, a dashed drop zone, a table, "Run Fit-Gap" | `Panel`, `FileDrop`, `DataTable`, `Dock` |
 | Step 3 | Tab strip, amber banner, one card (filters, chips, table), Refine dock, foot | `TabList`, `Banner`, `FilterBar` with `FilterChips` (new), `DataTable`, `RefineDock` (M4), `Dock` |
 | Details | Fields, Evidence, Save Changes, Delete | the shell's side panel with the same order plus the sections the spec adds |
 
@@ -33,7 +33,7 @@ The prototype's screenshots `06-*.png` at 1440 x 960 and its markup and CSS (rea
 | Inputs and selects | 44 px high (read from the screenshot) | 44 px |
 | Step 2 panel | 760 px, x 457 | 686 px of content in a 720 px panel, x 493 |
 | Documents table | header 36, rows about 39 | header 45, rows 46 |
-| Add More Files, Run the Fit-Gap | not drawn / 152 x 44 | 133 x 44, 137 x 44 |
+| Add More Files, Run Fit-Gap | not drawn / 152 x 44 | 133 x 44, 137 x 44 |
 | Tab strip | 44 px | 45 px |
 | Fit-Gap table | x 257, 1158 wide | x 261, 1150 wide |
 | Search box | 240 x 36 | 260 x 44 |
@@ -54,7 +54,7 @@ The prototype's screenshots `06-*.png` at 1440 x 960 and its markup and CSS (rea
 | 3 | The Reference run badge after the status chip; no Live chip | RD-5; M4 decision 49. |
 | 4 | The two choices are cards (`RadioCardGroup`), not the `SegmentedControl` spec 06 5.1 lists | The prototype draws cards; a spec's silence on layout does not permit a different one. The spec change list says so. |
 | 5 | The suggestion panel is "Suggested solutions" with a button "Suggest Options", category headings, two badges on every card, the kind of solution, "Commonly considered for", and category-only entries that cannot be chosen | DSV-03 and DIS-36 (no recommendation, badges, categories); AIS-11 (a model run is started by a person, with stages and Cancel); DSV-02 (a target needs a vendor and a product). |
-| 6 | "Run the Fit-Gap" is enabled with no target document, and the foot says every line will read Not Evidenced | DSV-07. |
+| 6 | "Run Fit-Gap" is enabled with no target document, and the foot says every line will read Not Evidenced | DSV-07. |
 | 7 | An "Add More Files" button and the reading note under the table; pages that could not be read in a banner | DSV-05 and AIS-15 (every page processed or listed); the same as Discover's "Upload More Files". |
 | 8 | The documents table has a Units column; Source shows the stored id (T1, 1C), not T1 and T2 | DSV-06 asks for the id; "Not recorded" for a blank (RD-6). |
 | 9 | Table rows are 46 px and filter controls 44 px; the search box is 260 px | RD-1; RD-4 (260 is the library filter bar's width). |
