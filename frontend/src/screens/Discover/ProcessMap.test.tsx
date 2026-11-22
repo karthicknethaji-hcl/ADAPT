@@ -752,7 +752,8 @@ describe("DIS-37, R6: the approved baseline", () => {
     const main = screen.getByRole("main");
     expect(within(main).getByText("Process Map approved, Version 0.1")).toBeInTheDocument();
     const steps = within(screen.getByRole("navigation", { name: "Steps in Discover" }));
-    for (const name of ["Collect Evidence", "Assess", "Validate Findings", "Approve Baseline"]) {
+    expect(steps.queryByText("Collect Evidence")).toBeNull();
+    for (const name of ["Assess", "Validate Findings", "Approve Baseline"]) {
       expect(steps.getByText(name).closest("li")).not.toHaveAttribute("aria-current");
     }
     const note = screen.getByText(/^Baseline approved\./).closest("div") as HTMLElement;

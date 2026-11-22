@@ -16,7 +16,7 @@ import type {
 export type DiscoverView = "collect" | "assess" | "run" | "findings";
 
 /** A view the person chose with a finished step of the header. A running analysis ignores it. */
-export type ChosenView = "collect" | "assess" | "findings" | null;
+export type ChosenView = "assess" | "findings" | null;
 
 const ENDED_WITHOUT_RESULT: readonly string[] = ["failed", "partial", "cancelled"];
 
@@ -51,7 +51,9 @@ export function chooseView(
   }
 }
 
-const VIEW_OF_STEP: readonly ChosenView[] = ["collect", "assess", "findings", null];
+// The first step, Collect Evidence, is not shown in the header and opens nothing: files are added on
+// the Assess screen, so there is no second place to go back to (Nethaji, 22 Nov 2026).
+const VIEW_OF_STEP: readonly ChosenView[] = [null, "assess", "findings", null];
 
 /** The view a finished step of the header goes back to, or null when it goes nowhere. */
 export function viewOfStep(index: number): ChosenView {
@@ -63,13 +65,25 @@ export interface PhaseStepModel extends Pick<StepNavStep, "label" | "state"> {
   opens: ChosenView;
 }
 
-/** The four steps of the phase header, from the state (the prototype's `mkStrip`). */
+/**
+ * The steps of the phase header, from the state. The state holds four (the prototype's `mkStrip`);
+ * the header shows three, without Collect Evidence. Adding the first file is the first thing done on
+ * Assess, so while nothing is added the Assess step is the current one.
+ */
 export function phaseSteps(state: DiscoverState): PhaseStepModel[] {
-  return state.phase.steps.map((step, index) => ({
-    label: step.name,
-    state: step.state === "todo" ? "upcoming" : step.state,
-    opens: step.state === "done" ? viewOfStep(index) : null,
-  }));
+  const collecting = state.phase.steps[0]?.state === "current";
+  return state.phase.steps
+    .map((step, index) => ({
+      label: step.name,
+      state: (step.state === "todo" ? "upcoming" : step.state) as PhaseStepModel["state"],
+      opens: step.state === "done" ? viewOfStep(index) : null,
+      index,
+    }))
+    .filter((step) => step.index > 0)
+    .map(({ index, ...step }) => ({
+      ...step,
+      state: index === 1 && collecting ? "current" : step.state,
+    }));
 }
 
 export const plural = (count: number, one: string, many: string): string =>

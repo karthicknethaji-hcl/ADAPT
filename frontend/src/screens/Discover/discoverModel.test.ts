@@ -158,11 +158,20 @@ describe("FND-03: the header steps and the screen", () => {
   it("a finished step opens its screen, the current and later ones open nothing", () => {
     const steps = phaseSteps(assessState());
     expect(steps.map((step) => [step.label, step.state, step.opens])).toEqual([
-      ["Collect Evidence", "done", "collect"],
       ["Assess", "current", null],
       ["Validate Findings", "upcoming", null],
       ["Approve Baseline", "upcoming", null],
     ]);
+  });
+
+  it("there is no Collect Evidence step; while nothing is added, Assess is the current one", () => {
+    const steps = phaseSteps(discoverState());
+    expect(steps.map((step) => [step.label, step.state, step.opens])).toEqual([
+      ["Assess", "current", null],
+      ["Validate Findings", "upcoming", null],
+      ["Approve Baseline", "upcoming", null],
+    ]);
+    expect(phaseSteps(findingsState()).map((step) => step.label)).not.toContain("Collect Evidence");
   });
 
   it("the screen follows the state; a chosen step overrides it; a running analysis does not yield", () => {
@@ -170,13 +179,13 @@ describe("FND-03: the header steps and the screen", () => {
     expect(chooseView(assessState(), null, null)).toBe("assess");
     expect(chooseView(findingsState(), null, null)).toBe("findings");
     expect(chooseView(findingsState(), "assess", null)).toBe("assess");
-    expect(chooseView(runningState(), "collect", null)).toBe("run");
+    expect(chooseView(runningState(), "assess", null)).toBe("run");
   });
 
   it("a run that ended without a result keeps its card until the person leaves it", () => {
     const failed = assessState({ run: discoverRun({ status: "failed" }) });
     expect(chooseView(failed, null, null)).toBe("run");
     expect(chooseView(failed, null, "run-0002")).toBe("assess");
-    expect(chooseView(failed, "collect", null)).toBe("collect");
+    expect(chooseView(failed, "assess", null)).toBe("assess");
   });
 });

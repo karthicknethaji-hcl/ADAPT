@@ -85,15 +85,13 @@ describe("D1, DIS-01: Collect Evidence, nothing added yet", () => {
     expect(start()).toBeDisabled();
   });
 
-  it("FND-03: the header is Discover, In Progress, four steps with Collect Evidence current", async () => {
+  it("FND-03: the header is Discover, In Progress, three steps with Assess current and no Collect Evidence step", async () => {
     open(discoverState());
     await ready();
     const steps = within(screen.getByRole("navigation", { name: "Steps in Discover" }));
-    expect(steps.getByText("Collect Evidence").closest("li")).toHaveAttribute(
-      "aria-current",
-      "step",
-    );
-    for (const name of ["Assess", "Validate Findings", "Approve Baseline"]) {
+    expect(steps.queryByText("Collect Evidence")).toBeNull();
+    expect(steps.getByText("Assess").closest("li")).toHaveAttribute("aria-current", "step");
+    for (const name of ["Validate Findings", "Approve Baseline"]) {
       expect(steps.getByText(name)).toBeInTheDocument();
     }
     expect(within(main()).getByText("In Progress")).toBeInTheDocument();
@@ -317,23 +315,52 @@ describe("D1, DIS-03 to DIS-05: Assess, the sources and the reading coverage", (
     expect(within(panel).getByText("Pages in Total")).toBeInTheDocument();
   });
 
-  it("S-F3: the header has Collect Evidence done as a button, Assess current, and the sources screen passes axe", async () => {
+  it("S-F3: the header has Assess current and no Collect Evidence step, and the sources screen passes axe", async () => {
     const { container } = open(assessState());
     await ready();
     const steps = within(screen.getByRole("navigation", { name: "Steps in Discover" }));
-    expect(steps.getByRole("button", { name: /Collect Evidence/ })).toBeInTheDocument();
+    expect(steps.queryByText("Collect Evidence")).toBeNull();
     expect(steps.getByText("Assess").closest("li")).toHaveAttribute("aria-current", "step");
     await expectNoAxeViolations(container, { wholePage: true });
   });
 
-  it("DIS-02: the Collect Evidence step goes back to the drop zone, with the sources already added kept", async () => {
-    const { user } = open(assessState());
+  it("DIS-02: with files added the drop zone is not a screen of its own, so a refused file leaves the sources in view", async () => {
+    const { user, addSource, container } = open(assessState());
     await ready();
-    await user.click(screen.getByRole("button", { name: /Collect Evidence/ }));
-    expect(
-      await screen.findByRole("group", { name: "Add Your As-Is Evidence" }),
-    ).toBeInTheDocument();
-    expect(start()).toBeDisabled();
+    addSource.mockRejectedValue(
+      new ApiError("refused", 422, null, "This file is already added as S3."),
+    );
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    if (input === null) throw new Error("the file input is missing");
+    await user.upload(input, pdf("again.pdf"));
+    expect(await screen.findByText("again.pdf was not added")).toBeInTheDocument();
+    expect(screen.getByText("This file is already added as S3.")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "As-Is Sources" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Add Your As-Is Evidence" })).toBeNull();
+  });
+
+  it("DIS-02, FND-17: a refusal can be closed, and only the one that was closed goes", async () => {
+    const { user, addSource, container } = open(assessState());
+    await ready();
+    addSource.mockImplementation((_id, file) =>
+      Promise.reject(new ApiError("refused", 422, null, `${file.name} is already added as S3.`)),
+    );
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    if (input === null) throw new Error("the file input is missing");
+    await user.upload(input, [pdf("one.pdf"), pdf("two.pdf")]);
+    expect(await screen.findByText("one.pdf was not added")).toBeInTheDocument();
+    expect(screen.getByText("two.pdf was not added")).toBeInTheDocument();
+    const first = screen.getByText("one.pdf was not added").closest("[role=alert]") as HTMLElement;
+    await user.click(within(first).getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("one.pdf was not added")).toBeNull();
+    expect(screen.getByText("two.pdf was not added")).toBeInTheDocument();
+    await user.click(
+      within(
+        screen.getByText("two.pdf was not added").closest("[role=alert]") as HTMLElement,
+      ).getByRole("button", { name: "Dismiss" }),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("table", { name: "As-Is Sources" })).toBeInTheDocument();
   });
 });
 
@@ -542,11 +569,9 @@ describe("D2, DIS-08, AIS-11 to AIS-13: the analysis running", () => {
   it("the finished steps of the header cannot be opened while it runs", async () => {
     open(runningState());
     await ready();
-    expect(
-      within(screen.getByRole("navigation", { name: "Steps in Discover" })).getByRole("button", {
-        name: /Collect Evidence/,
-      }),
-    ).toBeDisabled();
+    const steps = within(screen.getByRole("navigation", { name: "Steps in Discover" }));
+    for (const step of steps.queryAllByRole("button")) expect(step).toBeDisabled();
+    expect(steps.getByText("Assess").closest("li")).toHaveAttribute("aria-current", "step");
   });
 
   it("Cancel asks the run to stop, by its id, and the state is read again", async () => {
@@ -724,7 +749,7 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
     );
   });
 
-  it("its Collect Evidence and Assess steps are read-only: no role to change, no Start, no upload", async () => {
+  it("its Assess step is read-only: no role to change, no Start, no upload", async () => {
     const { user, container } = open(referenceDiscoverState(), REF_ID);
     await ready();
     await user.click(screen.getByRole("button", { name: /Assess/ }));
@@ -745,18 +770,17 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
     await expectNoAxeViolations(container, { wholePage: true });
   });
 
-  it("the Collect Evidence step of the reference initiative shows the same read-only sources", async () => {
+  it("the Assess step of the reference initiative shows read-only sources, with the way back to the findings", async () => {
     const { user, container } = open(referenceDiscoverState(), REF_ID);
     await ready();
-    await user.click(screen.getByRole("button", { name: /Collect Evidence/ }));
+    await user.click(screen.getByRole("button", { name: /Assess/ }));
     expect(await screen.findByRole("table", { name: "As-Is Sources" })).toBeInTheDocument();
     expect(container.querySelector('input[type="file"]')).toBeNull();
-    // and the way back to the findings
     await user.click(screen.getByRole("button", { name: "Back to the Findings" }));
     expect(await screen.findByRole("tab", { name: "Process Map" })).toBeInTheDocument();
   });
 
-  it("DIS-02, DIS-03, FND-17: once the analysis has built the map the role selects and the file zone are off and say why, because the backend refuses both (M5 end-to-end check)", async () => {
+  it("DIS-02, DIS-03, FND-17: once the analysis has built the map the role selects and the upload button are off and say why, because the backend refuses both (M5 end-to-end check)", async () => {
     const { user, container } = open(findingsState());
     await ready();
     const NOTE = "Documents and roles are fixed once the analysis has built the map.";
@@ -766,9 +790,6 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
     for (const role of roles) expect(role).toBeDisabled();
     expect(screen.getByText(NOTE)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upload More Files" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: /^Collect Evidence/ }));
-    expect(await screen.findByRole("button", { name: "Upload" })).toBeDisabled();
-    expect(screen.getByText(NOTE)).toBeInTheDocument();
     await expectNoAxeViolations(container, { wholePage: true });
   });
 

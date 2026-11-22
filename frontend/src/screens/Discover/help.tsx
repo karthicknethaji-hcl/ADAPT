@@ -91,7 +91,7 @@ const FINDINGS_HELP = (
     <SectionLabel>The loaded reference data</SectionLabel>
     <Text>
       On the reference initiative the findings are shown as they were recorded. They are not
-      analysed again, and Collect Evidence and Assess are read-only.
+      analysed again, and Assess is read-only.
     </Text>
   </Stack>
 );

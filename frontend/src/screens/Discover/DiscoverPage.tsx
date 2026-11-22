@@ -232,12 +232,17 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
     <>
       <GateNotes state={state} />
       {refused.map((item, index) => (
-        <Banner key={`${index}-${item.name}`} variant="error" title={`${item.name} was not added`}>
+        <Banner
+          key={`${index}-${item.name}`}
+          variant="error"
+          title={`${item.name} was not added`}
+          onDismiss={() => setRefused((current) => current.filter((_, at) => at !== index))}
+        >
           {item.reason}
         </Banner>
       ))}
       {problem ? (
-        <Banner variant="error" title={problem.title}>
+        <Banner variant="error" title={problem.title} onDismiss={() => setProblem(null)}>
           {problem.text}
         </Banner>
       ) : null}
@@ -324,12 +329,7 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
   if (view === "collect" && !state.reference) {
     return (
       <ScreenFrame centerBody header={header} dock={foot}>
-        <CollectEvidence
-          onFiles={(files) => void addFiles(files)}
-          busy={adding}
-          notes={notes}
-          locked={state.findings !== null}
-        />
+        <CollectEvidence onFiles={(files) => void addFiles(files)} busy={adding} notes={notes} />
       </ScreenFrame>
     );
   }
