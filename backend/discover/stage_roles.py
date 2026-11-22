@@ -263,8 +263,13 @@ def _signature_unit(
 
 
 def _duplicates_of(page: RolesReply) -> dict[str, list[tuple[str, str]]]:
+    """The possible duplicates whose two roles are both in the reply's list. A note that names a
+    role that is not there is listed on the run (a review) and not stored."""
     found: dict[str, list[tuple[str, str]]] = {}
+    listed = {norm(role.name) for role in page.roles}
     for item in page.possible_duplicates:
+        if norm(item.role_a) not in listed or norm(item.role_b) not in listed:
+            continue
         found.setdefault(norm(item.role_a), []).append((item.role_b, item.reason))
         found.setdefault(norm(item.role_b), []).append((item.role_a, item.reason))
     return found

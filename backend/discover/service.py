@@ -55,6 +55,7 @@ from discover.errors import (
     DiscoverError,
     NoSuchSource,
 )
+from discover.extract_pipeline import REFUSED_ACTIVE as EXTRACT_REFUSED_ACTIVE
 from discover.extract_pipeline import STAGE_KEYS as EXTRACT_STAGE_KEYS
 from discover.extract_service import DiscoverExtract
 from discover.extract_work import PIPELINE_ID as EXTRACT_PIPELINE_ID
@@ -393,7 +394,11 @@ class DiscoverService:
             reference=record.reference,
             can_extract=refusal is None,
             cannot_extract_reason=refusal,
-            can_retry=refusal is None and run is not None and run.status in RETRYABLE_STATUSES,
+            # A run that has just ended may still be counted as active for a moment; that is not a
+            # reason to hide Retry, and the panel stops asking once the run has ended.
+            can_retry=refusal in (None, EXTRACT_REFUSED_ACTIVE)
+            and run is not None
+            and run.status in RETRYABLE_STATUSES,
             extracted=len(done) == len(EXTRACT_STAGE_KEYS),
             completed=done,
             run=run,

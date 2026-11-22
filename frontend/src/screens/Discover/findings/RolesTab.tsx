@@ -77,6 +77,8 @@ interface RolesTabProps {
   onScopeChange?: (scope: RefineScopeChoice | null) => void;
   /** Changes when something outside the tab changed what it shows (a Refine proposal applied). */
   refreshKey?: number;
+  /** Whether there are roles, rules and RACI to refine: the Refine bar is offered only then. */
+  onExtractedChange?: (extracted: boolean) => void;
 }
 
 export function RolesTab({
@@ -86,6 +88,7 @@ export function RolesTab({
   onOpenItem,
   onScopeChange,
   refreshKey = 0,
+  onExtractedChange,
 }: RolesTabProps) {
   const { load, reload, retry } = useLoaded(
     (signal) => getRoles(state.initiative_id, signal),
@@ -93,6 +96,11 @@ export function RolesTab({
     "The roles could not be loaded.",
   );
   const onExtracted = useCallback(() => void reload(), [reload]);
+  const extracted = load.status === "ready" && load.value.extracted;
+  useEffect(() => {
+    onExtractedChange?.(extracted);
+    return () => onExtractedChange?.(false);
+  }, [extracted, onExtractedChange]);
   const seen = useRef(refreshKey);
   useEffect(() => {
     if (seen.current === refreshKey) return;

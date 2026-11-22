@@ -68,6 +68,7 @@ export function FindingsScreen({
   // its data again after a proposal is applied or undone.
   const [rolesScope, setRolesScope] = useState<RefineScopeChoice | null>(null);
   const [rolesWidened, setRolesWidened] = useState(false);
+  const [rolesExtracted, setRolesExtracted] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const chooseRolesScope = useCallback((choice: RefineScopeChoice | null) => {
     setRolesScope(choice);
@@ -137,7 +138,7 @@ export function FindingsScreen({
                 onMapChanged={onChanged}
                 onProblem={setRefineProblem}
               />
-            ) : tab === "roles" || tab === "gaps" ? (
+            ) : (tab === "roles" && rolesExtracted) || tab === "gaps" ? (
               <FindingsRefineDock
                 key={`${state.initiative_id}-${tab}`}
                 initiativeId={state.initiative_id}
@@ -242,6 +243,7 @@ export function FindingsScreen({
                 onShowStep={showStep}
                 onOpenItem={openItem}
                 onScopeChange={chooseRolesScope}
+                onExtractedChange={setRolesExtracted}
                 refreshKey={refreshKey}
               />
             ) : entry.id === "coverage" ? (

@@ -6,7 +6,7 @@ Three stages, named as the screen shows them, each a real step the product takes
                               statements, and the signature lines.
 2. "Extracting the rules"     p08.extract_rules: the rules the sources state, each with a proposed
                               Must-Have.
-3. "Assigning RACI letters"   p08.assign_raci: one row for every step of the process map and the
+3. "Assigning RACI"           p08.assign_raci: one row for every step of the process map and the
                               letters that are earned by a unit.
 
 It runs on its own, after the analysis, once the analysis has built the process map. It reads

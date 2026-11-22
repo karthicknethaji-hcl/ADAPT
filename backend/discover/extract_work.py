@@ -39,7 +39,7 @@ PROMPT_RACI: Final = "p08.assign_raci"
 
 STAGE_ROLES: Final = "Finding the roles"
 STAGE_RULES: Final = "Extracting the rules"
-STAGE_RACI: Final = "Assigning RACI letters"
+STAGE_RACI: Final = "Assigning RACI"
 STAGE_NAMES: Final = (STAGE_ROLES, STAGE_RULES, STAGE_RACI)
 
 MAX_TOKENS_ROLES: Final = 16000

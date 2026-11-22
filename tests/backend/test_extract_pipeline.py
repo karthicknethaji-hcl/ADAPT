@@ -493,3 +493,43 @@ def test_A2_a_long_role_name_in_a_letter_rejects_that_letter_not_the_whole_reply
     not_stored = result_of(rig, run.run_id)["raci"]["not_stored"]
     assert not_stored[0]["ref"] == f"ST-01.{long_name}.A"
     assert any(r.verifier == "role_in_list" for r in run.rejections)
+
+
+def test_A2_a_possible_duplicate_naming_a_role_that_is_not_listed_does_not_fail_the_roles(
+    tmp_path: Path,
+) -> None:
+    reply = roles_reply(
+        [
+            role_item("r-1", BORROWER, [U_REQUEST]),
+            role_item("r-2", HEAD, [U_APPROVAL]),
+            role_item("r-3", KEEPER, [U_ISSUE]),
+        ],
+        duplicates=[(BORROWER, "The Requester Of Loans", "They may be the same.")],
+    )
+    rig = ExtractRig(tmp_path, roles=[reply])
+    run = rig.go()
+    assert run.status == "completed", run.error
+    assert [u.label for u in rig.units("role")] == [BORROWER, HEAD, KEEPER]
+    assert all((u.model_extra or {})["possible_duplicates"] == [] for u in rig.units("role"))
+    assert any(r.verifier == "no_silent_merge" for r in run.reviews)
+    assert run.counts.rejected == 0
+
+
+def test_A4_retry_is_offered_while_the_run_that_just_failed_is_still_counted_as_active(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from discover.extract_pipeline import REFUSED_ACTIVE
+    from discover.service import DiscoverService
+
+    short = raci_reply([raci_row(ST_REQUEST, [cell(BORROWER, "R", "lane", U_REQUEST)])])
+    rig = ExtractRig(tmp_path, raci=[short, short, short])
+    run = rig.go()
+    assert run.status == "failed"
+    service = DiscoverService(rig.rig.repository, rig.rig.runs, switch_on=False)
+    monkeypatch.setattr(type(service._extract), "refusal", lambda _self, _id: REFUSED_ACTIVE)
+    state = service.extract_state(rig.id)
+    assert state.can_retry is True and state.can_extract is False
+
+
+def test_D4_the_third_stage_is_called_assigning_raci() -> None:
+    assert STAGE_NAMES == ("Finding the roles", "Extracting the rules", "Assigning RACI")

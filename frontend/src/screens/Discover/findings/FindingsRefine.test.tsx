@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api/discover";
 import type { FindingsProposal } from "../../../api/discoverFindingsRefine";
 import { referenceDiscoverState, stubDiscover, discoverRun } from "../../../test/discoverFixtures";
-import { refineState, stubFindings } from "../../../test/findingsFixtures";
+import { refineState, rolesState, stubFindings } from "../../../test/findingsFixtures";
 import { expectNoAxeViolations } from "../../../test/axe";
 import { referenceEntry, response } from "../../../test/fixtures";
 import { renderApp, stubBackend } from "../../../test/renderApp";
@@ -268,5 +268,36 @@ describe("D8, DIS-45: the Refine bar on Gaps and Questions", () => {
     expect(getGaps.mock.calls.length).toBe(before);
     await user.click(within(dock()).getAllByRole("button", { name: "Apply" })[0] as HTMLElement);
     await waitFor(() => expect(getGaps.mock.calls.length).toBeGreaterThan(before));
+  });
+});
+
+describe("the Refine bar stays quiet when there is nothing to refine or it cannot be read", () => {
+  it("is not offered on the Roles tab until roles exist", async () => {
+    stubBackend(response([referenceEntry()]));
+    stubDiscover(referenceDiscoverState());
+    stubFindings({
+      roles: rolesState({
+        extracted: false,
+        roles: [],
+        rows: [],
+        rules: [],
+        conflicts: [],
+        coverage: null,
+        needs_review: null,
+      }),
+    });
+    renderApp(`/initiatives/${REF_ID}/discover`);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { level: 1, name: "Discover" });
+    await user.click(screen.getByRole("tab", { name: "Roles and RACI" }));
+    await screen.findByRole("button", { name: "Extract Roles, Rules and RACI" });
+    expect(screen.queryByRole("button", { name: /^Refine with AI/ })).toBeNull();
+  });
+
+  it("says nothing of its own when the conversation cannot be read, so the tab's message is the only one", async () => {
+    const { getFindingsRefine } = await open("Roles and RACI");
+    getFindingsRefine.mockRejectedValue(new ApiError("x", 404, null, "Not Found"));
+    await screen.findByRole("tab", { name: "Roles and RACI" });
+    expect(screen.queryByText("Refine with AI could not be loaded")).toBeNull();
   });
 });

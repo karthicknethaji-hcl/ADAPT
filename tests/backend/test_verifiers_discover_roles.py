@@ -119,10 +119,12 @@ def test_A2_planted_fault_an_alias_that_is_another_roles_name_is_a_silent_merge(
     assert _names(no_silent_merge(roles, [])) == [("no_silent_merge", "reject", "r-1")]
 
 
-def test_A2_a_possible_duplicate_naming_an_unknown_role_is_rejected() -> None:
+def test_A2_a_possible_duplicate_naming_an_unknown_role_is_listed_and_does_not_fail_the_roles() -> (
+    None
+):
     roles = [RoleClaim("r-1", "Issuer", [], [])]
     found = no_silent_merge(roles, [("Issuer", "Nobody")])
-    assert [f.unit_ref for f in found] == ["possible duplicate 1"]
+    assert _names(found) == [("no_silent_merge", "review", "possible duplicate 1")]
 
 
 # --- RACI -----------------------------------------------------------------------------------------

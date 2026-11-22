@@ -136,8 +136,10 @@ def signature_unit_is_field(
 def no_silent_merge(
     roles: Sequence[RoleClaim], possible_duplicates: Sequence[tuple[str, str]]
 ) -> list[Finding]:
-    """Two roles are not merged unless a unit says so: no alias of one role is the name of another,
-    and every possible duplicate names two roles that are in the list."""
+    """Two roles are not merged unless a unit says so: no alias of one role is the name of another.
+    A possible duplicate is a note, not a role: one that names a role that is not in the list is
+    listed for a person and not stored, and never fails the roles that were found (a finding that
+    names no proposed role would fail the whole reply)."""
     found: list[Finding] = []
     names = {norm(role.name): role.ref for role in roles}
     for role in roles:
@@ -158,6 +160,7 @@ def no_silent_merge(
                     "no_silent_merge",
                     "a possible duplicate names a role that is not in the list",
                     f"possible duplicate {number}",
+                    REVIEW,
                 )
             )
     return found

@@ -8,7 +8,7 @@
 //
 // One request, Apply, Discard or Undo acts at a time, and the guard is held until the tab has read
 // its data again, so a second press cannot reach a proposal that is already settled.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ApiError } from "../../../api/client";
 import {
   askFindingsRefine,
@@ -99,10 +99,9 @@ export function FindingsRefineDock({
     0,
   );
 
-  if (state === null) {
-    if (loadError !== null) return <Unavailable reason={loadError} onProblem={onProblem} />;
-    return null;
-  }
+  // The dock draws nothing until it has a conversation. When it cannot be read the tab says so in
+  // its own banner, so a second message here would only say it twice.
+  if (state === null || loadError !== null) return null;
 
   const ids: string[] | "all" = scope === null ? "all" : [scope.id];
 
@@ -191,18 +190,4 @@ export function FindingsRefineDock({
       blockedReason={state.can_apply ? null : state.cannot_apply_reason}
     />
   );
-}
-
-/** Reports that the panel could not be read, to the screen's banner. It draws nothing. */
-function Unavailable({
-  reason,
-  onProblem,
-}: {
-  reason: string;
-  onProblem: FindingsRefineDockProps["onProblem"];
-}) {
-  useEffect(() => {
-    onProblem({ title: "Refine with AI could not be loaded", text: reason });
-  }, [reason, onProblem]);
-  return null;
 }

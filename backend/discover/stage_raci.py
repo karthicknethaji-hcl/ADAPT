@@ -1,4 +1,4 @@
-"""Stage 3 of the extraction run, "Assigning RACI letters" (M6b; spec 05 DIS-21 to DIS-23; prompt
+"""Stage 3 of the extraction run, "Assigning RACI" (M6b; spec 05 DIS-21 to DIS-23; prompt
 p08.assign_raci).
 
 One call carries every As-Is evidence unit, the steps of the process map that were not rejected,
