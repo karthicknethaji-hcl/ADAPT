@@ -54,9 +54,9 @@ STAGE_FINDING: Final = "Finding gaps and unknowns"
 MAX_TOKENS_PAGE: Final = 8000
 MAX_TOKENS_UNITS: Final = 16000
 MAX_TOKENS_STAGES: Final = 8000
-MAX_TOKENS_STEPS: Final = 16000
-MAX_TOKENS_LINK: Final = 16000
-MAX_TOKENS_ITEMS: Final = 8000
+MAX_TOKENS_STEPS: Final = 32000
+MAX_TOKENS_LINK: Final = 32000
+MAX_TOKENS_ITEMS: Final = 16000
 
 # The later stages send ALL the units in one call and are not split in this version (plan 3b). A set
 # whose text is longer than this fails the run with a named reason. An operational value, not
