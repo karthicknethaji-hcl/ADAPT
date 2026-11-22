@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { cx } from "../cx";
 import { Placed } from "../layout/Placed";
+import { SWIMLANE_GEOMETRY as G } from "./layoutSwimlane";
 import { ScrollBox } from "../layout/ScrollBox";
 import { SwimlaneBand } from "./SwimlaneBand";
 import type { SwimlaneProps } from "./swimlaneTypes";
@@ -9,8 +10,8 @@ import styles from "./Swimlane.module.css";
 export type { SwimlaneProps, SwimlaneStepInfo } from "./swimlaneTypes";
 
 /**
- * The swimlane (the prototype's process map): a sticky stage header with a Role cell and a navy cell
- * per stage, lanes striped white and surface tint with the role's name in bold navy, column lines,
+ * The swimlane (the prototype's process map): one sticky stage header, once at the top of the map
+ * (it grows to three lines for a long stage name), with a Role cell and a navy cell per stage, lanes striped white and surface tint with the role's name in bold navy, column lines,
  * an SVG layer for the arrows, and the step cards. It scrolls inside its card. Where everything goes
  * comes from layoutSwimlane; this draws it.
  *
@@ -72,6 +73,28 @@ export function Swimlane(props: SwimlaneProps) {
       onKeyDown={onKeyDown}
     >
       <Placed place="relative" width={layout.width} height={layout.height}>
+        <Placed
+          place="sticky"
+          width={layout.width}
+          height={layout.headerHeight}
+          className={styles.header}
+        >
+          <Placed width={G.labelColumn} height={layout.headerHeight} className={styles.roleCell}>
+            Role
+          </Placed>
+          {layout.stageColumns.map((column) => (
+            <Placed
+              key={column.id}
+              left={column.left}
+              width={column.width}
+              height={layout.headerHeight}
+              className={styles.stageCell}
+              title={column.name}
+            >
+              <span className={styles.stageName}>{column.name}</span>
+            </Placed>
+          ))}
+        </Placed>
         {layout.bands.map((band) => (
           <SwimlaneBand key={band.id} band={band} layout={layout} props={props} boxRef={boxRef} />
         ))}

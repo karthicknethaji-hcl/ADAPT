@@ -10,6 +10,7 @@ import {
   layoutSwimlane,
   type SwimlaneInput,
   type SwimlaneStep,
+  stageHeaderHeight,
 } from "./layoutSwimlane";
 
 const STAGES = [
@@ -337,16 +338,27 @@ describe("DIS-10: bands mode, one band per variant (R10)", () => {
     }),
   );
 
-  it("DIS-10: each variant has its own band, with the variant as its label and its own stage header", () => {
+  it("DIS-10: each variant has its own band under the one stage header, which is not repeated", () => {
     expect(layout.bands.map((b) => b.label)).toEqual(["CW", "HW", VARIANT_NOT_NAMED]);
+    expect(layout.headerHeight).toBeGreaterThanOrEqual(G.headerHeight);
     for (const band of layout.bands) {
       expect(band.labelHeight).toBe(G.bandLabelHeight);
-      expect(band.headerHeight).toBe(G.headerHeight);
-      expect(band.bodyTop).toBe(band.top + band.labelHeight + band.headerHeight);
+      expect(band.headerHeight).toBe(0);
+      expect(band.bodyTop).toBe(band.top + band.labelHeight);
     }
-    // bands follow each other with no gap
-    expect(layout.bands[1]?.top).toBe(layout.bands[0]?.height);
-    expect(layout.height).toBe(layout.bands.reduce((sum, band) => sum + band.height, 0));
+    // the first band starts under the header, and the bands follow each other with no gap
+    expect(layout.bands[0]?.top).toBe(layout.headerHeight);
+    expect(layout.bands[1]?.top).toBe(layout.headerHeight + (layout.bands[0]?.height ?? 0));
+    expect(layout.height).toBe(
+      layout.headerHeight + layout.bands.reduce((sum, band) => sum + band.height, 0),
+    );
+  });
+
+  it("the stage header takes one line for short names and grows to three for long ones", () => {
+    expect(stageHeaderHeight(["Start"])).toBe(G.headerHeight);
+    expect(stageHeaderHeight(["x".repeat(30)])).toBe(G.headerHeight + G.headerLineHeight);
+    expect(stageHeaderHeight(["x".repeat(500)])).toBe(G.headerHeight + 2 * G.headerLineHeight);
+    expect(stageHeaderHeight([])).toBe(G.headerHeight);
   });
 
   it("DIS-10: each band has its own lanes: a lane of the same name in two variants is two rows", () => {

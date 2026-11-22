@@ -35,9 +35,20 @@
 .stageCell {
   display: flex;
   align-items: center;
-  padding: 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+/* A stage name takes up to three lines and the header grows to fit it; a longer one ends in an
+   ellipsis and the full name is the cell's title. */
+.stageName {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .roleCell {

@@ -127,7 +127,7 @@ describe("D3, DIS-10: the swimlane is drawn from the layout", () => {
     expect(back?.head).toContain("hollow");
   });
 
-  it("DIS-10: in bands mode each band has its variant as a label and its own stage header", () => {
+  it("DIS-10: in bands mode each band has its variant as a label, under one stage header that is not repeated", () => {
     const layout = layoutSwimlane({
       stages: STAGES,
       lanes: [
@@ -145,7 +145,7 @@ describe("D3, DIS-10: the swimlane is drawn from the layout", () => {
     render(<Swimlane label="Process map" layout={layout} steps={{}} onSelect={() => {}} />);
     expect(screen.getByRole("group", { name: "Variant: CW" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Variant: HW" })).toBeInTheDocument();
-    expect(screen.getAllByText("Stage 1: Request")).toHaveLength(2);
+    expect(screen.getAllByText("Stage 1: Request")).toHaveLength(1);
   });
 
   it("DIS-10: one band has no group and no variant line", () => {

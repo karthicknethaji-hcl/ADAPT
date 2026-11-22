@@ -25,8 +25,15 @@ export const SWIMLANE_GEOMETRY = {
   gap: 8,
   /** Space above the first and below the last card of a lane. */
   lanePadding: 10,
-  /** Height of the stage header (the repeated one in each band). */
+  /** Height of the stage header for a name of one line. The header is one row at the top of the
+   * whole map, not one in each band, and it grows to up to `headerMaxLines` lines. */
   headerHeight: 36,
+  /** Height of one more line of a stage name, and how many lines the header may grow to. */
+  headerLineHeight: 19,
+  headerMaxLines: 3,
+  /** About how many characters of a stage name fit on a line of a column (counted low on purpose,
+   * so a name is given the room it needs rather than cut short). */
+  headerCharsPerLine: 20,
   /** Height of the line that names a band's variant, when there is more than one band. */
   bandLabelHeight: 36,
   /** How far right of a card the same-stage elbow runs. */
@@ -81,7 +88,7 @@ export interface SwimlaneInput {
   flows: readonly SwimlaneFlow[];
   /**
    * union (A): every lane of every variant on one band, lanes of the same name merged.
-   * bands (B): one band per variant, each with its own lanes and a repeated stage header.
+   * bands (B): one band per variant, each with its own lanes under the one stage header.
    * single (C): one variant, one band (see `variant`). Without a variant it is the same as union.
    */
   mode: SwimlaneMode;
@@ -216,6 +223,8 @@ export interface SwimlaneLayout {
   drawBackward: boolean;
   width: number;
   height: number;
+  /** The one stage header at the top of the map, in pixels. */
+  headerHeight: number;
   stageColumns: StageColumn[];
   bands: LayoutBand[];
   /** Reading order: band, lane, stage, stack position. */
@@ -229,6 +238,14 @@ export interface SwimlaneLayout {
 }
 
 const G = SWIMLANE_GEOMETRY;
+
+/** The height of the stage header: one line for short names, up to three for long ones. A name
+ * longer than three lines is cut with an ellipsis, and the full name is the cell's title. */
+export function stageHeaderHeight(names: readonly string[]): number {
+  const longest = names.reduce((most, name) => Math.max(most, name.length), 0);
+  const lines = Math.min(G.headerMaxLines, Math.max(1, Math.ceil(longest / G.headerCharsPerLine)));
+  return G.headerHeight + (lines - 1) * G.headerLineHeight;
+}
 
 const normalise = (name: string): string => name.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -443,13 +460,14 @@ export function layoutSwimlane(input: SwimlaneInput): SwimlaneLayout {
 
   const bands: LayoutBand[] = [];
   const cards: LayoutCard[] = [];
-  let top = 0;
+  const headerHeight = stageHeaderHeight(stageColumns.map((column) => column.name));
+  let top = headerHeight;
 
   plans.forEach((plan, bandIndex) => {
     const bandId = `band-${bandIndex + 1}`;
     const labelHeight = manyBands ? G.bandLabelHeight : 0;
     const headerTop = top + labelHeight;
-    const bodyTop = headerTop + G.headerHeight;
+    const bodyTop = headerTop; // the stage header is above the first band, once
 
     // Lane rows: the lanes this band always lists, then any lane its steps use that is not listed.
     const rowKeyOfLane = (lane: SwimlaneLane): string =>
@@ -555,7 +573,7 @@ export function layoutSwimlane(input: SwimlaneInput): SwimlaneLayout {
       });
     });
 
-    const height = labelHeight + G.headerHeight + bodyHeight;
+    const height = labelHeight + bodyHeight;
     bands.push({
       id: bandId,
       variant: plan.variant,
@@ -564,7 +582,7 @@ export function layoutSwimlane(input: SwimlaneInput): SwimlaneLayout {
       height,
       labelHeight,
       headerTop,
-      headerHeight: G.headerHeight,
+      headerHeight: 0,
       bodyTop,
       bodyHeight,
       lanes,
@@ -643,6 +661,7 @@ export function layoutSwimlane(input: SwimlaneInput): SwimlaneLayout {
     drawBackward: input.drawBackward,
     width,
     height: top,
+    headerHeight,
     stageColumns,
     bands,
     cards,

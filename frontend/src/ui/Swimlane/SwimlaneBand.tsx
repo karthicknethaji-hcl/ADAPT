@@ -48,28 +48,6 @@ export function SwimlaneBand({
           Variant: {band.label}
         </Placed>
       )}
-      <Placed
-        place="sticky"
-        top={band.labelHeight}
-        width={layout.width}
-        height={band.headerHeight}
-        className={styles.header}
-      >
-        <Placed width={G.labelColumn} height={band.headerHeight} className={styles.roleCell}>
-          Role
-        </Placed>
-        {columns.map((column) => (
-          <Placed
-            key={column.id}
-            left={column.left}
-            width={column.width}
-            height={band.headerHeight}
-            className={styles.stageCell}
-          >
-            {column.name}
-          </Placed>
-        ))}
-      </Placed>
       {band.lanes.map((lane, index) => (
         <Placed
           key={lane.id}
