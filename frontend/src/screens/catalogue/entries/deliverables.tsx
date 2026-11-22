@@ -3,6 +3,7 @@
 // content only: no BASF text and no recorded value; a blank is "Not recorded".
 import {
   ActivityList,
+  BulletList,
   Button,
   Chip,
   DecisionList,
@@ -74,6 +75,28 @@ const COLUMNS: Column<SampleRow>[] = [
 ];
 
 export const DELIVERABLES_ENTRIES: CatalogueEntry[] = [
+  {
+    id: "bullet-list",
+    title: "BulletList",
+    covers: ["BulletList"],
+    description:
+      "A plain bulleted list of short sentences: what Decide says a person will be able to do later. Text only.",
+    states: [
+      {
+        name: "Three lines",
+        render: () => (
+          <BulletList
+            label="What you will be able to do"
+            items={[
+              "Compare options on cost, risk and fit.",
+              "Record assumptions next to every number.",
+              "Export the business case for approval.",
+            ]}
+          />
+        ),
+      },
+    ],
+  },
   {
     id: "next-action-card",
     title: "NextActionCard",

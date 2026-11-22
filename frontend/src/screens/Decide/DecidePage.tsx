@@ -13,6 +13,7 @@ import { useLoaded } from "../Initiative/useLoaded";
 import {
   Badge,
   Banner,
+  BulletList,
   Button,
   Chip,
   Columns,
@@ -25,7 +26,6 @@ import {
   ScreenFrame,
   Stack,
   TemplateList,
-  Text,
 } from "../../ui";
 import { DECIDE_HELP } from "./help";
 
@@ -114,13 +114,7 @@ function DecideScreen({ decide }: { decide: DecideState }) {
                   }))}
                 />
                 <Heading level={3}>What You Will Be Able to Do</Heading>
-                <Stack as="ul" gap="1">
-                  {decide.can_do_later.map((item) => (
-                    <li key={item}>
-                      <Text>{item}</Text>
-                    </li>
-                  ))}
-                </Stack>
+                <BulletList label="What you will be able to do" items={decide.can_do_later} />
               </Panel>
             }
           />

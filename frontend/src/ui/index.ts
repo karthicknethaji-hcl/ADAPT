@@ -7,6 +7,7 @@ export { ActionRow } from "./ActionRow/ActionRow";
 export { ActivityList, type ActivityItem } from "./ActivityList/ActivityList";
 export { Badge, type BadgeKind } from "./Badge/Badge";
 export { Banner, type BannerVariant } from "./Banner/Banner";
+export { BulletList } from "./BulletList/BulletList";
 export { Button, type ButtonVariant } from "./Button/Button";
 export { CapabilityTree, type TreeNode } from "./CapabilityTree/CapabilityTree";
 export { Card } from "./Card/Card";
