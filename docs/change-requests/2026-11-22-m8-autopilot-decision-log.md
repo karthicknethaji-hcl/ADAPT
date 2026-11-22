@@ -72,3 +72,7 @@ While removing a scratch worktree (`git worktree remove --force`) Claude Code de
 ## Landing record (23 Nov 2026)
 - Master before: `a3552e0`. M8 merged with `--no-ff` as `98fcae0` (tag `m8-merged`). Parts tagged `m8a-done` (`b51dcd6`), `m8b-done` (`3ced82f`), `m8c-done` (`2c61bd1`). Full gate on master after the merge: all twelve steps passed, pytest 2,7xx tests, golden 40 ran and 0 skipped, with `GOLDEN_REQUIRED=1`.
 - `m6-discover-fixes` (tip `ec808bb`, three commits ahead of master) was **not merged**. Criterion 1 passed (clean worktree, last commit 00:49 IST, checked at 01:58). Criterion 2 (full gate at its tip in a scratch worktree) was **not run**. Criterion 3 is **unverified**: its record `2026-11-23-m6-discover-fixes-record.md` lists open items for Nethaji and does not say the work is finished. Criterion 4 passed: a trial merge (`git merge-tree`) with master and with the M8 branch is clean. A later merge touches `ui/DataTable/*`, `ui/FilterBar/*`, `ui/index.ts`, `ui/tokens/*`, `catalogue/entries/content.tsx`, `tests/backend/test_loopback_guard.py` and the Discover findings tabs; the text merges without conflict.
+
+## Confirmed by Nethaji (23 Nov 2026, in chat)
+- **D-11 confirmed:** Home shows Discover done once the Process Map baseline is frozen (the M5 hold ended with M6).
+- **The later merge of `m6-discover-fixes` is agreed:** to be done after its gate has been run at its tip and its record states the work is finished. Not done in the M8 run.
