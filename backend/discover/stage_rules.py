@@ -14,6 +14,8 @@ engagement (DIS-43).
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Final
 
 from pydantic import JsonValue
 
@@ -56,9 +58,14 @@ from discover.extract_work import (
 from discover.prompt_inputs import check_size, sources_table, unit_payload
 from discover.roles_replies import RulesReply
 from discover.work import MAX_TOKENS_CEILING, Environment
+from repository.errors import RecordNotFound
 from repository.models import Unit
 
 RULE_TYPES_LINE = "Rule types"
+#: How many evidence units go to the model in one call of the rules stage. An operational value,
+#: not measured [U]: one reply for a whole long document cannot fit the output limit.
+RULES_BATCH_UNITS: Final = 60
+PROGRESS_RECORD: Final = "extract_progress"
 VERIFY_EXTERNALLY = "verify_externally"
 
 
@@ -150,13 +157,60 @@ def _rule_unit(
     )
 
 
-def extract_rules(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
-    """Stores the rules that passed their checks."""
-    units = work.units
+@dataclass
+class _Batch:
+    """What one call of the rules stage made."""
+
+    rules: list[Unit] = field(default_factory=list)
+    proposed: int = 0
+    verified: int = 0
+    rejected_rules: list[JsonValue] = field(default_factory=list)
+    not_a_rule: int = 0
+    not_accounted: list[JsonValue] = field(default_factory=list)
+
+
+def _read_progress(env: Environment, total: int) -> tuple[int, int]:
+    """How many parts an earlier run finished and the next rule number, or (0, 1) when there is
+    nothing to resume (no record, or one made with another part size)."""
+    try:
+        raw = env.repository.read_records(env.initiative_id, PROGRESS_RECORD)
+    except RecordNotFound as error:
+        if error.what == "initiative":
+            raise
+        return 0, 1
+    if not isinstance(raw, dict) or raw.get("rules_batch_units") != RULES_BATCH_UNITS:
+        return 0, 1
+    done, number = raw.get("rules_batches_done"), raw.get("rules_next_number")
+    if not isinstance(done, int) or not isinstance(number, int) or not 0 < done <= total:
+        return 0, 1
+    return done, number
+
+
+def _write_progress(env: Environment, done: int, number: int) -> None:
+    env.repository.write_records(
+        env.initiative_id,
+        PROGRESS_RECORD,
+        {
+            "rules_batch_units": RULES_BATCH_UNITS,
+            "rules_batches_done": done,
+            "rules_next_number": number,
+        },
+    )
+
+
+def _extract_batch(
+    ctx: RunContext,
+    env: Environment,
+    work: ExtractWork,
+    units: Sequence[Unit],
+    *,
+    label: str,
+    first_number: int,
+) -> _Batch:
+    """One call: the units of one part of the document, checked and turned into rules."""
     by_id: dict[str, Unit] = {unit.id: unit for unit in units}
-    role_units = work.roles
-    role_ids = {norm(role.label): role.id for role in role_units}
-    role_names = [role.label for role in role_units]
+    role_ids = {norm(role.label): role.id for role in work.roles}
+    role_names = [role.label for role in work.roles]
     payload = _payload(units)
     table = sources_table(env.sources, as_is_only=True)
     roles_json = json_input([{"name": name} for name in role_names])
@@ -173,7 +227,7 @@ def extract_rules(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
             rendered,
             max_tokens=MAX_TOKENS_RULES,
             max_tokens_ceiling=MAX_TOKENS_CEILING,
-            unit="rules",
+            unit=label,
             items_key="rules",
             check=lambda reply: _reply_checks(reply, rendered),
             failed=failed,
@@ -225,13 +279,12 @@ def extract_rules(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
     verified = set(ctx.account(rendered, refs, run.findings, ran=run.names))
 
     made = created_by(PROMPT_RULES, rendered.version)
-    rules: list[Unit] = []
-    rejected_rules: list[JsonValue] = []
-    for number, (ref, rule) in enumerate(zip(refs, page.rules, strict=True), start=1):
+    batch = _Batch(proposed=len(refs), verified=len(verified), not_a_rule=len(page.not_a_rule))
+    for number, (ref, rule) in enumerate(zip(refs, page.rules, strict=True), start=first_number):
         rule_id = f"BR-{number:02d}"
         found = [f for f in run.findings if f.unit_ref == ref]
         if ref not in verified:
-            rejected_rules.append(
+            batch.rejected_rules.append(
                 {
                     "temp_id": ref,
                     "id": rule_id,
@@ -241,7 +294,7 @@ def extract_rules(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
             continue
         cited_units = [by_id[unit] for unit in rule.unit_ids if unit in by_id]
         actor_ids = [role_ids[norm(a)] for a in rule.actors if norm(a) in role_ids]
-        rules.append(
+        batch.rules.append(
             _rule_unit(
                 rule_id,
                 ref,
@@ -272,30 +325,71 @@ def extract_rules(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
                 },
             )
         )
-    with env.writing():
-        env.store.replace_units(env.initiative_id, KIND_RULE, rules)
-        env.store.mark_complete(env.initiative_id, "rules")
-    work.kept_rules = len(rules)
+    batch.not_accounted = sorted(
+        (f.unit_ref or "" for f in run.findings if f.verifier == "units_accounted"), key=str
+    )
     work.notes.extend(page.notes)
     if page.flags:
         work.notes.append(
             f"{len(page.flags)} instruction(s) found inside the documents were ignored "
             "while extracting the rules."
         )
-    not_accounted: list[JsonValue] = [
-        f.unit_ref or "" for f in run.findings if f.verifier == "units_accounted"
-    ]
-    not_accounted.sort(key=str)
-    work.sections["rules"] = {
-        "proposed": len(refs),
-        "verified": len(verified),
-        "rejected": len(refs) - len(verified),
-        "stored": len(rules),
-        "rejected_rules": rejected_rules,
-        "not_a_rule": len(page.not_a_rule),
-        "units_not_accounted": not_accounted,
-    }
-    work.keep(ctx)
+    return batch
+
+
+def extract_rules(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
+    """Stores the rules that passed their checks, one part of the document at a time.
+
+    The units go to the model in parts of `RULES_BATCH_UNITS`, in the order they were read, because
+    one reply for a long document cannot fit the output limit. Each part is checked and stored as
+    soon as it is back, and the stage records how many parts are done, so a Retry after a failure
+    carries on from the next part instead of asking again for what was kept. Real ids run on from
+    part to part (BR-01 ...) and a rejected rule keeps the id it was given."""
+    units = list(work.units)
+    parts = [units[i : i + RULES_BATCH_UNITS] for i in range(0, len(units), RULES_BATCH_UNITS)]
+    done, number = _read_progress(env, len(parts))
+    stored: list[Unit] = (
+        sorted(env.store.units(env.initiative_id, KIND_RULE), key=lambda unit: unit.id)
+        if done
+        else []
+    )
+    totals = _Batch()
+    for index in range(done, len(parts)):
+        ctx.checkpoint()
+        batch = _extract_batch(
+            ctx,
+            env,
+            work,
+            parts[index],
+            label=f"rules, part {index + 1} of {len(parts)}",
+            first_number=number,
+        )
+        number += batch.proposed
+        stored = [*stored, *batch.rules]
+        with env.writing():  # the shared lock; refuses if the baseline was frozen meanwhile
+            env.store.replace_units(env.initiative_id, KIND_RULE, stored)
+            _write_progress(env, index + 1, number)
+        totals.proposed += batch.proposed
+        totals.verified += batch.verified
+        totals.not_a_rule += batch.not_a_rule
+        totals.rejected_rules.extend(batch.rejected_rules)
+        totals.not_accounted.extend(batch.not_accounted)
+        # Only what this run verified counts as kept by it; earlier parts are on file already.
+        work.kept_rules += len(batch.rules)
+        work.sections["rules"] = {
+            "parts": len(parts),
+            "parts_done": index + 1,
+            "proposed": totals.proposed,
+            "verified": totals.verified,
+            "rejected": totals.proposed - totals.verified,
+            "stored": len(stored),
+            "rejected_rules": totals.rejected_rules,
+            "not_a_rule": totals.not_a_rule,
+            "units_not_accounted": totals.not_accounted,
+        }
+        work.keep(ctx)
+    with env.writing():
+        env.store.mark_complete(env.initiative_id, "rules")
 
 
 __all__ = ["extract_rules", "profile_rule_types"]

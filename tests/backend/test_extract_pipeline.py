@@ -533,3 +533,64 @@ def test_A4_retry_is_offered_while_the_run_that_just_failed_is_still_counted_as_
 
 def test_D4_the_third_stage_is_called_assigning_raci() -> None:
     assert STAGE_NAMES == ("Finding the roles", "Extracting the rules", "Assigning RACI")
+
+
+def _part_replies() -> tuple[str, str, str]:
+    """The rules for the six As-Is units of the synthetic documents, asked for two at a time."""
+    first = rules_reply(
+        [rule_item("br-1", "The department head approves the request.", [U_APPROVAL])],
+        not_a_rule=[(U_REQUEST, "A description of the step.")],
+    )
+    second = rules_reply(
+        [
+            rule_item(
+                "br-1",
+                "The store keeper checks the item",
+                [U_ISSUE],
+                rule_type="control or check",
+                actors=[KEEPER],
+                must="No",
+                criteria=[],
+                words=[],
+                reason="The sentence describes the step.",
+            )
+        ],
+        not_a_rule=[("EU-S1-002-02", "Covered by the control on the issue step.")],
+    )
+    third = rules_reply(
+        [],
+        not_a_rule=[(U_RETURN, "A description of the step."), ("EU-S2-001-01", "A description.")],
+    )
+    return first, second, third
+
+
+def test_D4_the_rules_are_asked_for_in_parts_and_the_ids_run_on_from_part_to_part(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("discover.stage_rules.RULES_BATCH_UNITS", 2)
+    rig = ExtractRig(tmp_path, rules=list(_part_replies()))
+    run = rig.go()
+    assert run.status == "completed", run.error
+    calls = rig.gateway.calls("p08.extract_rules")
+    assert len(calls) == 3
+    assert "EU-S1-002-01" not in calls[0].user_text and "EU-S1-001-01" not in calls[1].user_text
+    assert [u.id for u in rig.units("rule")] == ["BR-01", "BR-02"]
+    section = result_of(rig, run.run_id)["rules"]
+    assert section["parts"] == 3 and section["parts_done"] == 3 and section["stored"] == 2
+    assert section["units_not_accounted"] == []
+
+
+def test_A4_a_failed_part_keeps_the_parts_before_it_and_retry_carries_on_from_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("discover.stage_rules.RULES_BATCH_UNITS", 2)
+    first, second, third = _part_replies()
+    rig = ExtractRig(tmp_path, rules=[first, "not json", "not json", "not json", second, third])
+    run = rig.go()
+    assert run.status == "failed" and run.error is not None and run.error.retryable
+    assert [u.id for u in rig.units("rule")] == ["BR-01"] and "rules" not in rig.completed()
+    retried = rig.run_extract()
+    assert retried.status == "completed", retried.error
+    assert len(rig.gateway.calls("p08.extract_rules")) == 6  # part 1 was not asked again
+    assert [u.id for u in rig.units("rule")] == ["BR-01", "BR-02"]
+    assert {"rules", "raci"} <= set(rig.completed())
