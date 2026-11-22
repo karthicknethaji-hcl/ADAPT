@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
 from app.schemas import HomeEntry, LoadSummary, UnreadableEntry
 from app.services import progress
+from design.store import DesignStore
 from frame.store import MapStore
 from repository.errors import RecordNotFound, RecordUnreadable, RepositoryError, WriteFailed
 from repository.interface import Repository, UnreadableInitiative
@@ -238,6 +239,7 @@ class InitiativeService:
         confirmed = capability_map is not None and (
             capability_map.state == "confirmed" or bool(store.read_versions(initiative_id))
         )
+        designed = DesignStore(self._repository)
         units = len(self._repository.list_units(initiative_id, "open_item"))
         stored = (
             self._stored_open_items(initiative_id) if self._stored_open_items is not None else None
@@ -252,6 +254,9 @@ class InitiativeService:
                 and not confirmed
             ),
             baseline_confirmed=confirmed,  # a version record exists (FRM-18, M4)
+            # A target solution was chosen (M7, DSV-04) and the fit-gap was confirmed (DSV-19).
+            target_chosen=designed.read_target(initiative_id).profile is not None,
+            fit_gap_reviewed=bool(designed.read_versions(initiative_id).versions),
             has_documents=bool(self._repository.list_uploads(initiative_id)),
             has_evidence=bool(self._repository.list_units(initiative_id, "evidence_unit")),
             open_items=units + (stored or 0),

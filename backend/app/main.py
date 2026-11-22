@@ -31,6 +31,7 @@ from app import config
 from app.actor import Actor, local_actor
 from app.config import Settings, load_settings
 from app.loopback_guard import LoopbackGuard
+from app.routes.design import router as design_router
 from app.routes.discover import router as discover_router
 from app.routes.discover_findings import router as discover_findings_router
 from app.routes.discover_findings_refine import router as discover_findings_refine_router
@@ -40,6 +41,7 @@ from app.routes.initiatives import router as initiatives_router
 from app.routes.runs import router as runs_router
 from app.services.initiatives import InitiativeService
 from app.synced_folder import warn_if_synced
+from design.service import DesignService
 from discover.findings_refine_service import FindingsRefineService
 from discover.findings_service import FindingsService
 from discover.refine_service import DiscoverRefineService
@@ -146,6 +148,7 @@ def create_app(
         library=library,
         switch_on=cfg.live_ai_on_non_synthetic_data,
     )
+    application.state.design = DesignService(repository, runs)
     application.state.reference_status = status
     application.include_router(initiatives_router)
     application.include_router(runs_router)
@@ -154,6 +157,7 @@ def create_app(
     application.include_router(discover_refine_router)
     application.include_router(discover_findings_router)
     application.include_router(discover_findings_refine_router)
+    application.include_router(design_router)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[cfg.frontend_origin],

@@ -257,6 +257,8 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
         "/api/frame/import-template.xlsx",
         "/api/health",
         "/api/initiatives",
+        "/api/initiatives/{initiative_id}/design",
+        "/api/initiatives/{initiative_id}/design/lines/{req_id}",
         "/api/initiatives/{initiative_id}/discover",
         "/api/initiatives/{initiative_id}/discover/coverage",
         "/api/initiatives/{initiative_id}/discover/coverage/{node_id}",
@@ -312,10 +314,14 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
     # requirements as a stub, tick an open item into a workshop question, add all High items, add,
     # edit, move and remove a question. The same Origin check covers them, and
     # test_USR05_every_write_is_refused_without_the_apps_own_origin in test_findings_api.py
-    # proves it.
+    # proves it. The Design routes (M7) are listed by the same rule: the GETs read the screen and
+    # one line, and every POST and PATCH changes stored data, needs the app's own Origin and is
+    # proved by test_USR05_every_design_write_is_refused_without_the_apps_own_origin in
+    # test_design_a.py. The target is saved by POST, not PUT, so no new method is added.
     routes = _routes_by_method()
     assert routes["patch"] == [
         "/api/initiatives/{initiative_id}",
+        "/api/initiatives/{initiative_id}/design/lines/{req_id}",
         "/api/initiatives/{initiative_id}/discover/gaps/questions/{question_id}",
         "/api/initiatives/{initiative_id}/discover/items/{item_id}",
         "/api/initiatives/{initiative_id}/discover/raci/{row_id}/{role_id}",
@@ -331,6 +337,14 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/frame/import/check",
         "/api/initiatives",
         "/api/initiatives/import",
+        "/api/initiatives/{initiative_id}/design/confirm",
+        "/api/initiatives/{initiative_id}/design/documents",
+        "/api/initiatives/{initiative_id}/design/fitgap/run",
+        "/api/initiatives/{initiative_id}/design/open-next-version",
+        "/api/initiatives/{initiative_id}/design/requirements/{req_id}/delete",
+        "/api/initiatives/{initiative_id}/design/suggest",
+        "/api/initiatives/{initiative_id}/design/target",
+        "/api/initiatives/{initiative_id}/design/target/pick",
         "/api/initiatives/{initiative_id}/discover/acknowledge",
         "/api/initiatives/{initiative_id}/discover/analyse",
         "/api/initiatives/{initiative_id}/discover/analyse/retry",
