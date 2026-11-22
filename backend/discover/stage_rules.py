@@ -29,6 +29,7 @@ from ai.verifiers.discover_roles import (
     actor_in_list,
     condition_in_unit,
     must_have_has_criteria,
+    statement_is_complete_rule,
     statement_is_substring_of_cited_unit,
     trigger_words_in_unit,
     type_in_profile_list,
@@ -140,7 +141,10 @@ def _rule_unit(
         label=item_statement,
         source_id=first.source_id if first else NOT_STATED,
         location=first.location if first else NOT_STATED,
-        excerpt=first.excerpt if first else NOT_STATED,
+        # A rule joined from neighbouring units shows the quotes of all of them as its evidence, in
+        # the order cited, so no part of its statement is left without its source words. Source and
+        # location are the first unit's: the units are neighbours in one source.
+        excerpt=" ".join(unit.excerpt for unit in cited) if cited else NOT_STATED,
         basis="Stated",
         confidence=rule_confidence_of(cited),
         verification=step_verification(findings, cited),
@@ -237,6 +241,9 @@ def _extract_batch(
         for ref, rule in zip(refs, page.rules, strict=True)
     ]
     quotes = {unit.id: unit.excerpt for unit in units}
+    # Where each unit stands in this call: units are joined into one statement only when they are
+    # neighbours in the document and in one source.
+    positions = {unit.id: (unit.source_id, index) for index, unit in enumerate(units)}
     legal = {unit.id: _legal(unit) for unit in units}
     cited = [
         (ref, unit) for ref, rule in zip(refs, page.rules, strict=True) for unit in rule.unit_ids
@@ -244,7 +251,8 @@ def _extract_batch(
     run = VerifierRun()
     run.run(id_resolves, cited, set(by_id), what="unit")
     run.run(units_are_as_is_sources_only, cited, {u.id: u.source_id for u in units}, env.roles)
-    run.run(statement_is_substring_of_cited_unit, claims, quotes)
+    run.run(statement_is_substring_of_cited_unit, claims, quotes, positions)
+    run.run(statement_is_complete_rule, claims)
     run.run(
         units_accounted,
         list(by_id),
@@ -254,7 +262,7 @@ def _extract_batch(
     run.run(type_in_profile_list, claims, types)
     run.run(must_have_has_criteria, claims)
     run.run(trigger_words_in_unit, claims, quotes)
-    run.run(condition_in_unit, claims, quotes)
+    run.run(condition_in_unit, claims, quotes, positions)
     run.run(actor_in_list, claims, role_names)
     run.run(verify_externally_follows_unit, claims, legal)
     verified = set(ctx.account(rendered, refs, run.findings, ran=run.names))

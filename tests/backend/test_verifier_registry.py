@@ -93,6 +93,7 @@ ROLES_CHECKS = {
     "verb_is_substring_of_cited_unit",
     "every_step_has_a_row",
     "statement_is_substring_of_cited_unit",
+    "statement_is_complete_rule",
     "must_have_has_criteria",
     "trigger_words_in_unit",
     "condition_in_unit",

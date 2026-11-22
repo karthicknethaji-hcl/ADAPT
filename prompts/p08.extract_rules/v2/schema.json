@@ -1,0 +1,192 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p08.extract_rules output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rules",
+    "not_a_rule",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "temp_id",
+          "statement",
+          "unit_ids",
+          "type",
+          "other_reason",
+          "actors",
+          "condition",
+          "variant",
+          "split_group",
+          "legal_reference",
+          "verify_externally",
+          "must_have",
+          "question_hint"
+        ],
+        "properties": {
+          "temp_id": {
+            "type": "string",
+            "pattern": "^br-[0-9]+$"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "type": {
+            "type": "string"
+          },
+          "other_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "split_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "legal_reference": {
+            "type": "boolean"
+          },
+          "verify_externally": {
+            "type": "boolean"
+          },
+          "must_have": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "criteria",
+              "trigger_words",
+              "reason"
+            ],
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "Yes",
+                  "Unsure",
+                  "No"
+                ]
+              },
+              "criteria": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "safety_critical",
+                    "check_or_approval",
+                    "legal_regulatory_compliance",
+                    "financial_regulation",
+                    "explicitly_mandated",
+                    "blocks_other_work"
+                  ]
+                }
+              },
+              "trigger_words": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "question_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "not_a_rule": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit_id",
+          "reason"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

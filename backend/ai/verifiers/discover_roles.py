@@ -315,20 +315,209 @@ class RuleClaim:
     reason: str | None
 
 
+#: Where each unit stands in the batch the model was given: its source and its index in the order of
+#: the document. Units may only be joined when they are neighbours in one source.
+Positions = Mapping[str, tuple[str, int]]
+#: The most units a statement may be joined from. The prompt asks for at most three.
+MAX_JOINED_UNITS: Final = 4
+
+
+def _neighbours(unit_ids: Sequence[str], positions: Positions | None) -> bool:
+    """The units follow one another in one source, with none between. With no positions given the
+    check is not made (a caller that has no document order)."""
+    if positions is None:
+        return True
+    places = [positions.get(unit) for unit in unit_ids]
+    if any(place is None for place in places):
+        return False
+    found = [place for place in places if place is not None]
+    return all(
+        later[0] == earlier[0] and later[1] == earlier[1] + 1
+        for earlier, later in zip(found, found[1:], strict=False)
+    )
+
+
+def _whole_units_in_order(
+    part: str, cited: Sequence[tuple[str, str]], positions: Positions | None
+) -> bool:
+    """`part` is the whole text of two or more of the cited units, in the order they were cited, and
+    those units are neighbours in the document.
+
+    A sentence is often spread over consecutive units (a condition in one, the obligation in the
+    next). A statement that joins their whole quotes is still the source's own words, with nothing
+    added or left out; it is accepted without an ellipsis between them. Units that are far apart,
+    or from two sources, are never joined: the source did not write that sentence."""
+    if len(cited) > MAX_JOINED_UNITS:
+        return False
+
+    def walk(rest: str, start: int, chosen: Sequence[str]) -> bool:
+        if not rest:
+            return len(chosen) >= 2 and _neighbours(chosen, positions)
+        return any(
+            cited[i][1] != ""
+            and rest.startswith(cited[i][1])
+            and walk(rest[len(cited[i][1]) :], i + 1, [*chosen, cited[i][0]])
+            for i in range(start, len(cited))
+        )
+
+    return walk(part, 0, [])
+
+
 def statement_is_substring_of_cited_unit(
-    rules: Sequence[RuleClaim], quotes: Mapping[str, str]
+    rules: Sequence[RuleClaim],
+    quotes: Mapping[str, str],
+    positions: Positions | None = None,
 ) -> list[Finding]:
-    """Every part of the statement (cut only with an ellipsis) is words of a cited unit."""
+    """Every part of the statement (cut only with an ellipsis) is words of a cited unit, or is the
+    whole quotes of several neighbouring cited units joined in the order cited."""
     found: list[Finding] = []
     for rule in rules:
-        haystacks = [norm(text) for text in _texts(rule.unit_ids, quotes)]
+        cited = [(unit, norm(quotes[unit])) for unit in rule.unit_ids if unit in quotes]
+        haystacks = [text for _, text in cited]
         parts = quote_parts(rule.statement)
-        if not parts or any(not any(part in text for text in haystacks) for part in parts):
+        if not parts or any(
+            not (
+                any(part in text for text in haystacks)
+                or _whole_units_in_order(part, cited, positions)
+            )
+            for part in parts
+        ):
             found.append(
                 Finding(
                     "statement_is_substring_of_cited_unit",
                     "the statement is not the words of a unit the rule cites",
                     _ref(rule.ref),
+                )
+            )
+    return found
+
+
+#: The fewest words a rule's statement may have. Two words are a topic, not a rule.
+MIN_RULE_WORDS: Final = 3
+_ELLIPSES: Final = ("…", "...")
+#: A statement that ends on one of these has stopped before its clause is finished: it is the
+#: lead-in of a list ("... whenever"), not the rule. Trailing dashes and the replacement character
+#: a bad PDF read leaves behind are looked past.
+_DANGLING: Final = frozenset(
+    {
+        "whenever",
+        "when",
+        "if",
+        "unless",
+        "until",
+        "and",
+        "or",
+        "but",
+        "that",
+        "which",
+        "where",
+        "while",
+        "before",
+        "after",
+        "because",
+        "the",
+        "a",
+        "an",
+        "of",
+        "to",
+        "by",
+        "for",
+        "with",
+        "as",
+        "than",
+        "per",
+    }
+)
+_TRAILING_MARKS: Final = "-–—­� "
+
+
+def _last_word(text: str) -> str:
+    """The last word as written: "Annex A" ends in a letter, not in the word "a"."""
+    words = text.rstrip(_TRAILING_MARKS).split()
+    return words[-1] if words else ""
+
+
+def _word_count(text: str) -> int:
+    return sum(1 for word in text.split() if any(character.isalnum() for character in word))
+
+
+def statement_is_complete_rule(rules: Sequence[RuleClaim]) -> list[Finding]:
+    """The statement is built like a rule and not like a piece of one (p08.extract_rules v2).
+
+    Rejected, because no reading of the words can repair them: a statement that begins or ends with
+    an ellipsis (it starts or stops in the middle of the source's sentence), one that ends with a
+    colon (it introduces a list and says nothing itself), one that ends on a connecting word such as
+    "whenever" or "if" (the lead-in of a list, without its items), and one of fewer than three
+    words (a topic or a label). A statement whose first letter is lower case is asked about in
+    review: it may be the second half of a sentence, but a source also has bullets that begin in
+    lower case.
+
+    It checks the shape of the words, never their meaning: a rule that passes is not thereby a good
+    rule, and a person still reads a sample."""
+    found: list[Finding] = []
+    for rule in rules:
+        text = rule.statement.strip()
+        ref = _ref(rule.ref)
+        # An ellipsis in brackets, "[…]" or "(...)", is still an ellipsis at the edge.
+        if text.lstrip("[( ").startswith(_ELLIPSES):
+            found.append(
+                Finding(
+                    "statement_is_complete_rule",
+                    "the statement begins with an ellipsis, so it starts mid-sentence",
+                    ref,
+                )
+            )
+        if text.rstrip(")] ").endswith(_ELLIPSES):
+            found.append(
+                Finding(
+                    "statement_is_complete_rule",
+                    "the statement ends with an ellipsis, so it stops before the sentence does",
+                    ref,
+                )
+            )
+        if text.endswith(":"):
+            found.append(
+                Finding(
+                    "statement_is_complete_rule",
+                    "the statement ends with a colon: it introduces something, it states nothing",
+                    ref,
+                )
+            )
+        if text.rstrip(_TRAILING_MARKS).endswith(","):
+            found.append(
+                Finding(
+                    "statement_is_complete_rule",
+                    "the statement ends with a comma, so its sentence goes on",
+                    ref,
+                )
+            )
+        if _last_word(text) in _DANGLING:
+            found.append(
+                Finding(
+                    "statement_is_complete_rule",
+                    "the statement ends on a connecting word, so its clause is unfinished",
+                    ref,
+                )
+            )
+        if _word_count(text) < MIN_RULE_WORDS:
+            found.append(
+                Finding(
+                    "statement_is_complete_rule",
+                    f"the statement has fewer than {MIN_RULE_WORDS} words: it names a topic or a "
+                    "label and states no rule",
+                    ref,
+                )
+            )
+        # The first character as written: a line that opens with a number or a bracket is not a
+        # sentence that lost its start.
+        if text[:1].isalpha() and text[:1].islower():
+            found.append(
+                Finding(
+                    "statement_is_complete_rule",
+                    "the statement begins with a lower case letter and may be the middle of a "
+                    "sentence",
+                    ref,
+                    REVIEW,
                 )
             )
     return found
@@ -396,14 +585,26 @@ def trigger_words_in_unit(rules: Sequence[RuleClaim], quotes: Mapping[str, str])
     return found
 
 
-def condition_in_unit(rules: Sequence[RuleClaim], quotes: Mapping[str, str]) -> list[Finding]:
+def condition_in_unit(
+    rules: Sequence[RuleClaim],
+    quotes: Mapping[str, str],
+    positions: Positions | None = None,
+) -> list[Finding]:
     """A condition is the exact words of a cited unit, or null. No value is supplied that the unit
-    does not hold."""
+    does not hold. Where the cited units are neighbours in one source (a lead-in and its list
+    item), a condition may run from one into the next."""
     found: list[Finding] = []
     for rule in rules:
         if rule.condition is None or not rule.condition.strip():
             continue
-        if not any(norm(rule.condition) in norm(text) for text in _texts(rule.unit_ids, quotes)):
+        texts = [norm(text) for text in _texts(rule.unit_ids, quotes)]
+        joined = (
+            ["".join(texts)]
+            if 2 <= len(texts) <= MAX_JOINED_UNITS and _neighbours(rule.unit_ids, positions)
+            else []
+        )
+        wanted = norm(rule.condition)
+        if not any(wanted in text for text in [*texts, *joined]):
             found.append(
                 Finding(
                     "condition_in_unit",

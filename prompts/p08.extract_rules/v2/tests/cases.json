@@ -1,0 +1,109 @@
+{
+  "note": "Uses the synthetic sources. The Must-Have expectations test Nethaji's criteria; see the open question in meta.json.",
+  "cases": [
+    {
+      "id": "p08x-c01-loan",
+      "expect": {
+        "every_unit_is_a_rule_or_in_not_a_rule": true,
+        "every_statement_is_a_substring_of_a_cited_unit_quote": true,
+        "rules_include": [
+          "the request must state the item, the dates and the project code",
+          "the department head approves",
+          "finance partner approval above the approval limit",
+          "the store keeper must not approve a request they submitted",
+          "return within 7 days of the end date",
+          "the borrower signs LF-1 on receipt",
+          "damage report on form DR-2 if damage is found"
+        ],
+        "approval_limit_has_no_number": true,
+        "question_hint_says_value_not_stated": true,
+        "segregation_rule_type": "segregation of duty",
+        "segregation_rule_must_have": "Yes via check_or_approval, with the trigger words quoted",
+        "S2_return_within_5_days_is_a_separate_rule": true,
+        "S3_statement_not_extracted_as_as_is": true,
+        "actors_in_roles_list": true
+      }
+    },
+    {
+      "id": "p08x-c02-modal-only",
+      "input": "a unit that says 'the form must be filled in' with no mandatory marker",
+      "expect": {
+        "must_have": "Unsure or No under the explicitly_mandated definition, never Yes by modal verb alone"
+      }
+    },
+    {
+      "id": "p08x-c03-explicit-mandate",
+      "input": "a unit that says 'compulsory field' or 'otherwise the record is invalid'",
+      "expect": {
+        "must_have": "Yes",
+        "criteria_contains": "explicitly_mandated"
+      }
+    },
+    {
+      "id": "p08x-c04-blocker",
+      "input": "a unit that says 'work may not start until the approval is recorded'",
+      "expect": {
+        "must_have": "Yes",
+        "criteria_contains": [
+          "blocks_other_work",
+          "check_or_approval"
+        ]
+      }
+    },
+    {
+      "id": "p08x-c05-no-outside-knowledge",
+      "input": "a unit that mentions a safety practice without naming any law",
+      "expect": {
+        "legal_regulatory_compliance_not_fired_from_own_knowledge": true
+      }
+    },
+    {
+      "id": "p08x-c06-descriptive",
+      "input": "a unit that only describes a visit",
+      "expect": {
+        "in_not_a_rule": true
+      }
+    },
+    {
+      "id": "p08x-c07-heading-and-label",
+      "input": "units that are a heading ('Loan items'), a two word topic ('Return counter') and a form label ('Date:')",
+      "expect": {
+        "in_not_a_rule": true,
+        "no_rule_statement_equals_any_of_them": true
+      }
+    },
+    {
+      "id": "p08x-c08-sentence-over-two-units",
+      "input": "two consecutive units: 'If the item is damaged,' (kind condition) then 'a damage report shall be filed on form DR-2.'",
+      "expect": {
+        "one_rule": true,
+        "cites_both_units_in_order": true,
+        "statement_is_the_two_quotes_joined_by_one_space": true,
+        "statement_does_not_start_or_end_with_an_ellipsis": true
+      }
+    },
+    {
+      "id": "p08x-c09-signature-line-with-a-role",
+      "input": "a unit 'Name / Date / Signature of Store Keeper' (kind field) and a unit 'Item name' (kind field)",
+      "expect": {
+        "signature_line_is_a_signature_or_approval_rule": true,
+        "plain_label_is_in_not_a_rule": true
+      }
+    },
+    {
+      "id": "p08x-c10-vague-phrase",
+      "input": "a unit that says only 'Usually applies' with no neighbour that says what it applies to",
+      "expect": {
+        "in_not_a_rule": true
+      }
+    },
+    {
+      "id": "p08x-c11-half-sentence-with-no-continuation",
+      "input": "the last unit of the batch ends mid sentence and the next unit was not supplied",
+      "expect": {
+        "in_not_a_rule": true,
+        "reason_says_continuation_not_supplied": true
+      }
+    }
+  ]
+}
