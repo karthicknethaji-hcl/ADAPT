@@ -2,9 +2,9 @@
 // prototype's `pcard`): a card with three views (Matrix, Roles, Rules and Conflicts), a search box,
 // and in the Matrix Stated Only, Needs Review and Review Next. Everything shown is read from the
 // backend; a change is sent through it and the tab reads again. A selected cell, step, role, rule or
-// conflict opens its Details in the right-hand panel. Not built here: extracting roles for a live
-// initiative (its one empty state says so) and Refine on this tab.
-import { useEffect, useMemo, useRef, useState } from "react";
+// conflict opens its Details in the right-hand panel. Until roles exist the tab shows the extraction
+// panel (M6b). Refine on this tab is M6c.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   getRoles,
   setItemQuestion,
@@ -19,7 +19,6 @@ import {
   Button,
   Chip,
   DataTable,
-  EmptyState,
   Field,
   FilterBar,
   Heading,
@@ -39,6 +38,8 @@ import {
   type StepBadgeSpec,
 } from "../../../ui";
 import { frozenReason } from "../processMapModel";
+import { ExtractPanel } from "./ExtractPanel";
+import type { RefineScopeChoice } from "./FindingsRefineDock";
 import styles from "./Findings.module.css";
 import {
   ConflictPanel,
@@ -72,14 +73,32 @@ interface RolesTabProps {
   active: boolean;
   onShowStep: (stepId: string) => void;
   onOpenItem: (itemId: string) => void;
+  /** What is selected, as Refine's scope (a row, a role or a rule), or null for nothing. */
+  onScopeChange?: (scope: RefineScopeChoice | null) => void;
+  /** Changes when something outside the tab changed what it shows (a Refine proposal applied). */
+  refreshKey?: number;
 }
 
-export function RolesTab({ state, active, onShowStep, onOpenItem }: RolesTabProps) {
+export function RolesTab({
+  state,
+  active,
+  onShowStep,
+  onOpenItem,
+  onScopeChange,
+  refreshKey = 0,
+}: RolesTabProps) {
   const { load, reload, retry } = useLoaded(
     (signal) => getRoles(state.initiative_id, signal),
     state.initiative_id,
     "The roles could not be loaded.",
   );
+  const onExtracted = useCallback(() => void reload(), [reload]);
+  const seen = useRef(refreshKey);
+  useEffect(() => {
+    if (seen.current === refreshKey) return;
+    seen.current = refreshKey;
+    void reload();
+  }, [refreshKey, reload]);
   if (load.status === "loading") return <Text>Loading roles and RACI.</Text>;
   if (load.status === "error") {
     return (
@@ -92,7 +111,9 @@ export function RolesTab({ state, active, onShowStep, onOpenItem }: RolesTabProp
       </Banner>
     );
   }
-  if (!load.value.extracted) return <NotExtracted roles={load.value} />;
+  if (!load.value.extracted) {
+    return <ExtractPanel initiativeId={state.initiative_id} onExtracted={onExtracted} />;
+  }
   return (
     <RolesBody
       state={state}
@@ -101,25 +122,7 @@ export function RolesTab({ state, active, onShowStep, onOpenItem }: RolesTabProp
       reload={reload}
       onShowStep={onShowStep}
       onOpenItem={onOpenItem}
-    />
-  );
-}
-
-/** The one empty state of the tab: nothing was extracted, and the action that would do it. */
-function NotExtracted({ roles }: { roles: RolesState }) {
-  return (
-    <EmptyState
-      icon="discover"
-      title="Roles, rules and RACI have not been extracted"
-      description={
-        roles.cannot_extract_reason ??
-        "There are no roles, rules or RACI assignments to show for this initiative."
-      }
-      action={
-        <Button disabled title={roles.cannot_extract_reason ?? undefined}>
-          Extract Roles, Rules and RACI
-        </Button>
-      }
+      onScopeChange={onScopeChange}
     />
   );
 }
@@ -138,7 +141,15 @@ const mustHaveOptions = (roles: RolesState) => [
   })),
 ];
 
-function RolesBody({ state, roles, active, reload, onShowStep, onOpenItem }: BodyProps) {
+function RolesBody({
+  state,
+  roles,
+  active,
+  reload,
+  onShowStep,
+  onOpenItem,
+  onScopeChange,
+}: BodyProps) {
   const initiativeId = state.initiative_id;
   const toast = useToast();
   const side = useSidePanel();
@@ -156,6 +167,25 @@ function RolesBody({ state, roles, active, reload, onShowStep, onOpenItem }: Bod
 
   const roleName = (id: string): string => roles.roles.find((role) => role.id === id)?.name ?? id;
   const order = useMemo(() => reviewOrder(roles.rows), [roles.rows]);
+  // Refine's scope follows the selection: a row (or a cell of it), a role, a rule; else everything.
+  const scopeChoice = useMemo((): RefineScopeChoice | null => {
+    if (!active || selection === null) return null;
+    if (selection.kind === "row" || selection.kind === "cell") {
+      return { id: selection.rowId, label: selection.rowId };
+    }
+    if (selection.kind === "role") {
+      const role = roles.roles.find((r) => r.id === selection.id);
+      return { id: selection.id, label: role?.name ?? selection.id };
+    }
+    if (selection.kind === "rule") return { id: selection.id, label: selection.id };
+    return null;
+  }, [active, selection, roles.roles]);
+  const scopeId = scopeChoice?.id ?? null;
+  const scopeLabel = scopeChoice?.label ?? null;
+  useEffect(() => {
+    onScopeChange?.(scopeId === null ? null : { id: scopeId, label: scopeLabel ?? scopeId });
+    return () => onScopeChange?.(null);
+  }, [scopeId, scopeLabel, onScopeChange]);
   const chosenRow =
     selection?.kind === "row" || selection?.kind === "cell" ? selection.rowId : null;
 

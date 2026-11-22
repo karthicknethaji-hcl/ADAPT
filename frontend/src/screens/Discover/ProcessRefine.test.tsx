@@ -21,6 +21,7 @@ import {
 } from "../../test/discoverFixtures";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
 import { stepDetails, stubMapApi, syntheticFindings } from "../../test/mapFixtures";
+import { stubFindings } from "../../test/findingsFixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
 
 afterEach(() => {
@@ -96,7 +97,8 @@ describe("A5, DIS-38: the Refine bar under the Process Map, as the prototype dra
     ).toBeTruthy();
   });
 
-  it("is docked under all three views and absent on the other tabs", async () => {
+  it("is docked under all three views, and the Roles tab has its own dock, not this one", async () => {
+    stubFindings();
     const { user } = open(findingsState());
     await ready();
     for (const view of ["Control Points", "Handovers", "Swimlane"]) {
@@ -104,7 +106,11 @@ describe("A5, DIS-38: the Refine bar under the Process Map, as the prototype dra
       expect(bar()).toBeInTheDocument();
     }
     await user.click(screen.getByRole("tab", { name: "Roles and RACI" }));
-    expect(screen.queryByRole("button", { name: /^Refine with AI/ })).toBeNull();
+    const roles = await screen.findByRole("button", { name: /^Refine with AI/ });
+    expect(within(roles).getByText("Scope: All rows, roles and rules")).toBeInTheDocument();
+    expect(
+      within(roles).getByText("Ask for changes to letters, rule types, Must-Have values or roles."),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Process Map" }));
     expect(bar()).toBeInTheDocument();
   });

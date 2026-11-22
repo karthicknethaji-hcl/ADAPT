@@ -104,3 +104,27 @@ The prototype's screenshots at 1440 x 960 (`05-roles-*.png`, `05-map-vs-evidence
 ## Components added with catalogue entries
 
 `RaciLetter`, `RaciMatrix`, `AccountableBar`, `OpenItemRow`, `QuestionCard`, `CoverageList`, `FilterBar`; `StepBadge` gains the kinds No A, Joint A and No Role; `RowButton` gains a lead and a chosen look; `Icon` gains arrow-up and arrow-down. New size tokens (all proposed, for the Designer): `matrix-step`, `matrix-role`, `matrix-permit`, `matrix-row`, `matrix-head`, `letter`, `accountable-bar`, `item-min`, `pane-a`.
+
+## M6b and M6c: the extraction panel and the Refine docks (not measured in the browser)
+
+**Not done: the screens below were not opened in the built-in browser at 1440 x 960, and no value was measured from the page.** A backend that started before M6b was already serving port 8000 and was not stopped, so the new routes were not there (see the M6b and M6c build record, section 4). Under the definition of done this part of the milestone is **not complete**. What was done instead: the states are drawn by Vitest and read by role, name and text (`FindingsTabs.test.tsx`, `FindingsRefine.test.tsx`), with an axe check on the Roles tab with the dock open.
+
+What is drawn, and from which library parts (nothing here is a new component, so there is no new catalogue entry):
+
+| Region | Built from | Reason it looks as it does |
+| --- | --- | --- |
+| The Roles tab before roles exist | `EmptyState` with one `Button`, "Extract Roles, Rules and RACI", off with the backend's reason when it cannot run | The one empty state of M6a (decision 15); the prototype has no empty state for this tab. |
+| The extraction running, failed or stopped | `RunCard` (the card the analysis uses), three stages named by the backend, the counts the verifiers made, Cancel, and Retry | DIS-08's card, AIS-11 to AIS-13. The title and one line are new words: "Extracting Roles, Rules and RACI", "Each role, rule and letter is checked against its source unit." |
+| The Refine bar on Roles and on Gaps and Questions | `RefineDock`, the dock the Process Map and the capability map use | FND-04 and DIS-45: one Refine pattern. The hint and the scope chip are worded for the tab. The prototype draws no dock on these tabs (its screenshots show the capability map's and the Process Map's). |
+
+Differences from the prototype, each with its reason:
+
+| # | Difference | Reason |
+| --- | --- | --- |
+| 41 | The Roles tab and Gaps and Questions have a Refine bar under the card; the prototype draws it only on the Process Map | DIS-45, approved in the M6 amendments (Refine for roles and questions). The look is the Process Map's dock, not a new one. |
+| 42 | The Roles dock's scope follows a selected row, role or rule ("Scope: RC-ST-01") and widens to "All rows, roles and rules"; the Gaps dock's scope is always "All questions" | The Process Map's dock narrows to the selected step the same way. Gaps has no selected question to follow in this version [P]. |
+| 43 | Nothing about Refine is drawn for the reference initiative differently, and a request on it is only possible while live AI is enabled | `LIVE_AI_ENABLED`; the run service refuses otherwise and the dock shows the backend's words. |
+
+## Questions for the Designer (M6b and M6c)
+
+3. Measure and approve the extraction panel and both docks in the browser (they could not be opened here). Should the Gaps dock narrow to a selected question as the Roles dock does?

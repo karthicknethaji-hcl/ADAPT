@@ -50,14 +50,22 @@ interface GapsTabProps {
   active: boolean;
   /** An item the Role Questions list asked to open. */
   focusItemId: string | null;
+  /** Changes when something outside the tab changed the questions (a Refine proposal applied). */
+  refreshKey?: number;
 }
 
-export function GapsTab({ state, active, focusItemId }: GapsTabProps) {
-  const { load, apply, retry } = useLoaded(
+export function GapsTab({ state, active, focusItemId, refreshKey = 0 }: GapsTabProps) {
+  const { load, apply, reload, retry } = useLoaded(
     (signal) => getGaps(state.initiative_id, signal),
     state.initiative_id,
     "Gaps and Questions could not be loaded.",
   );
+  const seen = useRef(refreshKey);
+  useEffect(() => {
+    if (seen.current === refreshKey) return;
+    seen.current = refreshKey;
+    void reload();
+  }, [refreshKey, reload]);
   if (load.status === "loading") return <Text>Loading gaps and questions.</Text>;
   if (load.status === "error") {
     return (

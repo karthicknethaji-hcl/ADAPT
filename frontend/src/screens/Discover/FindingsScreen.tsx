@@ -19,6 +19,7 @@ import {
 import { nextVersion } from "../Frame/frameModel";
 import { FINDINGS_TABS } from "./discoverModel";
 import { CoverageTab } from "./findings/CoverageTab";
+import { FindingsRefineDock, type RefineScopeChoice } from "./findings/FindingsRefineDock";
 import { GapsTab } from "./findings/GapsTab";
 import { RolesTab } from "./findings/RolesTab";
 import { GateNotes } from "./GateNotes";
@@ -63,6 +64,19 @@ export function FindingsScreen({
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
   const [openProblem, setOpenProblem] = useState<{ title: string; text: string } | null>(null);
   const [refineProblem, setRefineProblem] = useState<{ title: string; text: string } | null>(null);
+  // Refine on the Roles tab follows what is selected there; both Refine docks make their tab read
+  // its data again after a proposal is applied or undone.
+  const [rolesScope, setRolesScope] = useState<RefineScopeChoice | null>(null);
+  const [rolesWidened, setRolesWidened] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const chooseRolesScope = useCallback((choice: RefineScopeChoice | null) => {
+    setRolesScope(choice);
+    setRolesWidened(false);
+  }, []);
+  const refineChanged = useCallback(async () => {
+    setRefreshKey((count) => count + 1);
+    await onChanged();
+  }, [onChanged]);
   const choose = useCallback((stepId: string | null) => {
     setSelectedId(stepId);
     setWidened(false);
@@ -121,6 +135,16 @@ export function FindingsScreen({
                 scopeStepId={scopeStepId}
                 onWiden={() => setWidened(true)}
                 onMapChanged={onChanged}
+                onProblem={setRefineProblem}
+              />
+            ) : tab === "roles" || tab === "gaps" ? (
+              <FindingsRefineDock
+                key={`${state.initiative_id}-${tab}`}
+                initiativeId={state.initiative_id}
+                kind={tab === "roles" ? "roles" : "questions"}
+                scope={tab === "roles" && !rolesWidened ? rolesScope : null}
+                onWiden={() => setRolesWidened(true)}
+                onChanged={refineChanged}
                 onProblem={setRefineProblem}
               />
             ) : undefined
@@ -217,11 +241,18 @@ export function FindingsScreen({
                 active={entry.id === tab}
                 onShowStep={showStep}
                 onOpenItem={openItem}
+                onScopeChange={chooseRolesScope}
+                refreshKey={refreshKey}
               />
             ) : entry.id === "coverage" ? (
               <CoverageTab state={state} active={entry.id === tab} onShowStep={showStep} />
             ) : (
-              <GapsTab state={state} active={entry.id === tab} focusItemId={focusItemId} />
+              <GapsTab
+                state={state}
+                active={entry.id === tab}
+                focusItemId={focusItemId}
+                refreshKey={refreshKey}
+              />
             )}
           </TabPanel>
         ))}

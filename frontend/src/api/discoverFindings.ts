@@ -3,6 +3,7 @@
 // backend did not record is null and nothing here turns it into 0 or an example. Everything these
 // calls return is computed or stored by the backend; the screens work out nothing of their own.
 import { ApiError, isRecord, request, understood } from "./client";
+import { isRun, type RunView } from "./frame";
 
 export type ReviewState = "not_reviewed" | "accepted" | "edited" | "rejected";
 export type LetterKind = "stated" | "inferred" | "added";
@@ -144,6 +145,19 @@ export interface RolesState {
   conflicts_note: string | null;
   role_questions: RoleQuestionOut[];
   rule_types: string[];
+}
+
+/** Whether roles, rules and RACI can be extracted now, and the latest extraction run (M6b). */
+export interface ExtractState {
+  reference: boolean;
+  can_extract: boolean;
+  /** The exact reason Extract is not offered, in the backend's words. */
+  cannot_extract_reason: string | null;
+  can_retry: boolean;
+  extracted: boolean;
+  /** Which stages finished: "roles", "rules", "raci". */
+  completed: string[];
+  run: RunView | null;
 }
 
 export interface EvidenceLine {
@@ -417,6 +431,15 @@ const isRolesState = shape<RolesState>({
   role_questions: listOf(isRoleQuestion),
   rule_types: listOf(str),
 });
+const isExtractState = shape<ExtractState>({
+  reference: bool,
+  can_extract: bool,
+  cannot_extract_reason: orNull(str),
+  can_retry: bool,
+  extracted: bool,
+  completed: listOf(str),
+  run: orNull(isRun),
+});
 const evidenceLine = shape<EvidenceLine>({ text: str, foot: orNull(str) });
 const isRoleDetails = shape<RoleDetails>({
   id: str,
@@ -540,6 +563,20 @@ const isHigh = shape<{ added: number; already: number }>({ added: num, already: 
 
 const base = (id: string): string => `/initiatives/${encodeURIComponent(id)}/discover`;
 const part = encodeURIComponent;
+
+export async function getExtract(id: string, signal?: AbortSignal): Promise<ExtractState> {
+  return understood(await request("GET", `${base(id)}/extract`, { signal }), isExtractState);
+}
+
+/** Start the extraction of roles, rules and RACI (M6b). The panel reads the state again. */
+export async function startExtract(id: string): Promise<void> {
+  await request("POST", `${base(id)}/extract`);
+}
+
+/** Run again only the stages that did not finish. The panel reads the state again. */
+export async function retryExtract(id: string): Promise<void> {
+  await request("POST", `${base(id)}/extract/retry`);
+}
 
 export async function getRoles(id: string, signal?: AbortSignal): Promise<RolesState> {
   return understood(await request("GET", `${base(id)}/roles`, { signal }), isRolesState);

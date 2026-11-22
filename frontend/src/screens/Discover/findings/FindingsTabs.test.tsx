@@ -8,6 +8,8 @@ import { ApiError } from "../../../api/discover";
 import {
   cell,
   coverageState,
+  EXTRACT_STAGE_NAMES,
+  extractState,
   gapsState,
   letter,
   rolesState,
@@ -16,6 +18,7 @@ import {
 } from "../../../test/findingsFixtures";
 import {
   approvalParts,
+  discoverRun,
   findingsState,
   referenceDiscoverState,
   stubDiscover,
@@ -340,16 +343,10 @@ describe("D4, DIS-26, DIS-27, DIS-28, DIS-29, DIS-43: roles, rules and conflicts
 
   it("the one empty state: nothing extracted says why Extract is not offered", async () => {
     await open("Roles and RACI", {
-      roles: rolesState({
-        extracted: false,
-        reference: false,
+      roles: notExtracted(),
+      extract: extractState({
+        can_extract: false,
         cannot_extract_reason: "The analysis has not built the process map yet.",
-        roles: [],
-        rows: [],
-        rules: [],
-        conflicts: [],
-        coverage: null,
-        needs_review: null,
       }),
     });
     expect(
@@ -358,7 +355,96 @@ describe("D4, DIS-26, DIS-27, DIS-28, DIS-29, DIS-43: roles, rules and conflicts
     expect(screen.getByRole("button", { name: "Extract Roles, Rules and RACI" })).toBeDisabled();
     expect(screen.getByText("The analysis has not built the process map yet.")).toBeInTheDocument();
   });
+
+  it("D4, DIS-20: Extract starts the run, and the tab shows the three stages the backend names", async () => {
+    const running = extractState({
+      can_extract: false,
+      run: discoverRun({
+        run_id: "run-0007",
+        stages: EXTRACT_STAGE_NAMES.map((name, index) => ({
+          name,
+          status: index === 0 ? "in_progress" : "waiting",
+        })),
+      }),
+    });
+    const { startExtract, getExtract, user } = await open("Roles and RACI", {
+      roles: notExtracted(),
+    });
+    const button = await screen.findByRole("button", { name: "Extract Roles, Rules and RACI" });
+    getExtract.mockResolvedValue(running);
+    await user.click(button);
+    await waitFor(() => expect(startExtract).toHaveBeenCalledWith(REF_ID));
+    expect(await screen.findByText("Extracting Roles, Rules and RACI")).toBeInTheDocument();
+    for (const name of EXTRACT_STAGE_NAMES) expect(screen.getByText(name)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+  });
+
+  it("A4, AIS-13: a failed extraction says what failed and what was kept, and Retry runs it again", async () => {
+    const failed = extractState({
+      can_extract: false,
+      can_retry: true,
+      completed: ["roles", "rules"],
+      run: discoverRun({
+        status: "failed",
+        stages: EXTRACT_STAGE_NAMES.map((name, index) => ({
+          name,
+          status: index < 2 ? "done" : "failed",
+        })),
+        error: {
+          kind: "reply_rejected",
+          message: "The model's reply for p08.assign_raci did not pass its checks.",
+          kept: "2 verified units were kept.",
+          retryable: true,
+        },
+        kept: 8,
+      }),
+    });
+    const { retryExtract, user } = await open("Roles and RACI", {
+      roles: notExtracted(),
+      extract: failed,
+    });
+    expect(await screen.findByText(/did not pass its checks/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Retry" })[0] as HTMLElement);
+    await waitFor(() => expect(retryExtract).toHaveBeenCalledWith(REF_ID));
+  });
+
+  it("A4: a refusal of Start is shown in the backend's own words and nothing starts", async () => {
+    const { startExtract, user } = await open("Roles and RACI", { roles: notExtracted() });
+    startExtract.mockRejectedValue(
+      new ApiError("x", 409, null, "A run is already going on this initiative."),
+    );
+    await user.click(await screen.findByRole("button", { name: "Extract Roles, Rules and RACI" }));
+    expect(
+      await screen.findByText("A run is already going on this initiative."),
+    ).toBeInTheDocument();
+  });
+
+  it("D4: when the extraction has finished the tab reads the roles again and shows the matrix", async () => {
+    const { getRoles } = await open("Roles and RACI", {
+      roles: notExtracted(),
+      extract: extractState({
+        extracted: true,
+        can_extract: false,
+        completed: ["roles", "rules", "raci"],
+      }),
+    });
+    await waitFor(() => expect(getRoles.mock.calls.length).toBeGreaterThan(1));
+  });
 });
+
+function notExtracted() {
+  return rolesState({
+    extracted: false,
+    reference: false,
+    cannot_extract_reason: null,
+    roles: [],
+    rows: [],
+    rules: [],
+    conflicts: [],
+    coverage: null,
+    needs_review: null,
+  });
+}
 
 describe("D6, DIS-17, DIS-31, DIS-32: Map vs Evidence", () => {
   it("lists each group and capability with a status chip made of words and the counts behind it", async () => {

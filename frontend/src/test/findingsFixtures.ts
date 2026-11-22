@@ -2,9 +2,12 @@
 // name, quote and id is made up; nothing here is BASF content.
 import { vi } from "vitest";
 import * as findings from "../api/discoverFindings";
+import * as findingsRefine from "../api/discoverFindingsRefine";
+import type { FindingsRefineState } from "../api/discoverFindingsRefine";
 import type {
   CellOut,
   CoverageState,
+  ExtractState,
   GapsState,
   LetterOut,
   RolesState,
@@ -313,17 +316,62 @@ export function gapsState(overrides: Partial<GapsState> = {}): GapsState {
   };
 }
 
+export const EXTRACT_STAGE_NAMES = [
+  "Finding the roles",
+  "Extracting the rules",
+  "Assigning RACI letters",
+];
+
+export function extractState(overrides: Partial<ExtractState> = {}): ExtractState {
+  return {
+    reference: false,
+    can_extract: true,
+    cannot_extract_reason: null,
+    can_retry: false,
+    extracted: false,
+    completed: [],
+    run: null,
+    ...overrides,
+  };
+}
+
+export function refineState(overrides: Partial<FindingsRefineState> = {}): FindingsRefineState {
+  return {
+    kind: "roles",
+    messages: [],
+    pills: ["Find rows with no Accountable role", "Check the Must-Have values"],
+    pending: null,
+    failed: null,
+    can_apply: true,
+    cannot_apply_reason: null,
+    prompt_version: 1,
+    ...overrides,
+  };
+}
+
 /** Stub every call of the findings tabs. A call the test does not set is given a synthetic answer. */
 export function stubFindings(
   states: {
     roles?: RolesState;
     coverage?: CoverageState;
     gaps?: GapsState;
+    extract?: ExtractState;
+    refine?: FindingsRefineState;
   } = {},
 ) {
   const roles = states.roles ?? rolesState();
   return {
     getRoles: vi.spyOn(findings, "getRoles").mockResolvedValue(roles),
+    getExtract: vi
+      .spyOn(findings, "getExtract")
+      .mockResolvedValue(states.extract ?? extractState()),
+    getFindingsRefine: vi
+      .spyOn(findingsRefine, "getFindingsRefine")
+      .mockImplementation((_id, kind) => Promise.resolve(states.refine ?? refineState({ kind }))),
+    askFindingsRefine: vi.spyOn(findingsRefine, "askFindingsRefine"),
+    settleFindingsRefine: vi.spyOn(findingsRefine, "settleFindingsRefine"),
+    startExtract: vi.spyOn(findings, "startExtract").mockResolvedValue(undefined),
+    retryExtract: vi.spyOn(findings, "retryExtract").mockResolvedValue(undefined),
     getRoleDetails: vi.spyOn(findings, "getRoleDetails").mockImplementation((_id, roleId) =>
       Promise.resolve({
         id: roleId,
