@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from ai.gateway import GatewayError
 from discover import pdf_pages
 from discover.pipeline import STAGE_NAMES
 from discover.stores import REASON_FAILED, REASON_UNREADABLE
@@ -186,6 +187,28 @@ def test_S_F7_three_failed_asks_list_the_page_not_read_and_the_run_goes_on(
     inventory = {"S1": tuple(rig.ingest.list_pages(rig.id, "S1"))}
     assert rig.store.not_read_pages(rig.id, inventory).failed == {"S1": [2]}
     assert any("could not be transcribed" in warning for warning in run.warnings)
+
+
+def test_S_F7_a_page_whose_reply_is_cut_off_is_listed_not_read_and_the_run_goes_on(
+    tmp_path: Path,
+) -> None:
+    def cut_off(_: object) -> str:
+        raise GatewayError(
+            "truncated", "The reply was cut off at max_tokens (8000). It is not complete."
+        )
+
+    gateway = ScriptedGateway().script("p02.transcribe_page", cut_off, cut_off, cut_off)
+    rig = DiscoverRig(tmp_path, gateway)
+    rig.confirm_baseline()
+    rig.add(MIXED_PDF)
+    run, _ = rig.go(stages=1)
+    assert run.status == "completed", run.error
+    page = rig.store.read_page_text(rig.id).page("S1", 2)
+    assert page is not None and page.status == "not_read" and page.reason == REASON_FAILED
+    assert any("could not be transcribed (truncated)" in warning for warning in run.warnings)
+    # It was asked again with twice the room, twice, and then given up for this page.
+    limits = [r.max_tokens for r in gateway.calls("p02.transcribe_page")]
+    assert limits == [8000, 16000, 32000]
 
 
 def test_S_F7_a_retry_transcribes_only_the_page_that_failed_and_keeps_the_ones_that_read(

@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from ai.gateway import GatewayError
 from discover import prompt_inputs
 from discover.work import Work
 from repository.models import Unit
@@ -403,6 +404,23 @@ def test_D2_a_floated_step_with_an_order_is_rejected(tmp_path: Path) -> None:
     )
     _, run, _ = build(tmp_path, steps)
     assert ("ST-04", "floated_has_no_order") in rejected_by(run)
+
+
+def test_D2_a_stages_reply_cut_off_at_its_limit_is_asked_again_with_twice_the_room(
+    tmp_path: Path,
+) -> None:
+    def cut_off(_: object) -> str:
+        raise GatewayError(
+            "truncated", "The reply was cut off at max_tokens (16000). It is not complete."
+        )
+
+    gateway = ScriptedGateway().script("p03.propose_stages_and_lanes", cut_off)
+    _, run, work = build(tmp_path, gateway=gateway)
+    assert run.status == "completed", run.error
+    limits = [r.max_tokens for r in gateway.calls("p03.propose_stages_and_lanes")]
+    assert limits == [16000, 32000]
+    assert work.failed_asks == []  # too long is not a failed ask
+    assert any("cut off at 16000 tokens" in w and "room for 32000" in w for w in run.warnings)
 
 
 def test_D2_a_lane_not_named_in_its_units_is_asked_again_and_a_good_second_reply_is_used(

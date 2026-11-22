@@ -53,10 +53,15 @@ STAGE_FINDING: Final = "Finding gaps and unknowns"
 # the limit does not parse and is asked again like any other failed reply.
 MAX_TOKENS_PAGE: Final = 8000
 MAX_TOKENS_UNITS: Final = 16000
-MAX_TOKENS_STAGES: Final = 8000
+MAX_TOKENS_STAGES: Final = 16000
 MAX_TOKENS_STEPS: Final = 32000
 MAX_TOKENS_LINK: Final = 32000
 MAX_TOKENS_ITEMS: Final = 16000
+# A reply cut off at its limit is asked again with twice the room, up to this many tokens (22 Nov
+# 2026): the stages, steps, links, open items and page transcriptions grow with the document, so no
+# one value is right for every file. Below the 64,000 output limit that current models allow, and
+# about two minutes at the speed seen, inside the timeouts in .env.
+MAX_TOKENS_CEILING: Final = 32000
 
 # The later stages send ALL the units in one call and are not split in this version (plan 3b). A set
 # whose text is longer than this fails the run with a named reason. An operational value, not
@@ -193,6 +198,7 @@ def created_by(prompt_id: str, version: int) -> str:
 
 __all__ = [
     "ALL_UNITS_MAX_INPUT_CHARS",
+    "MAX_TOKENS_CEILING",
     "MAX_TOKENS_ITEMS",
     "MAX_TOKENS_LINK",
     "MAX_TOKENS_PAGE",

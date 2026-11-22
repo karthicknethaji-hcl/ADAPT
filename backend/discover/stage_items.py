@@ -55,7 +55,7 @@ from discover.prompt_inputs import check_size, sources_table, units_json, usable
 from discover.replies import ItemsReply
 from discover.stage_read import record_failures
 from discover.stores import OpenItemRecord, OpenItemsFile
-from discover.work import MAX_TOKENS_ITEMS, PROMPT_ITEMS, Environment, Work
+from discover.work import MAX_TOKENS_CEILING, MAX_TOKENS_ITEMS, PROMPT_ITEMS, Environment, Work
 from repository.models import Unit
 
 _NUMBER = re.compile(r"OI-(?:NS|DF)-([0-9]+)")
@@ -132,6 +132,7 @@ def find_open_items(ctx: RunContext, env: Environment, work: Work) -> None:
             ctx,
             rendered,
             max_tokens=MAX_TOKENS_ITEMS,
+            max_tokens_ceiling=MAX_TOKENS_CEILING,
             unit="open-items",
             check=lambda reply: _reply_checks(reply, rendered, known_existing),
             failed=failed,

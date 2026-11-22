@@ -126,13 +126,34 @@ def ask[T](
     items_key: str | None = None,
     images: Sequence[ImageInput] = (),
     failed: list[FailedAsk] | None = None,
+    max_tokens_ceiling: int | None = None,
 ) -> tuple[ParsedReply, T]:
     """Ask, check, and ask again up to three times in all. Returns the reply and what `check` made
     of it. Raises AskFailed after three failed asks, RunCancelled on Cancel, and RunFailed when the
-    run cannot go on (a gateway failure that is not retryable)."""
+    run cannot go on (a gateway failure that is not retryable).
+
+    A reply that is cut off at `max_tokens` cannot be used and would be cut off again. With a
+    `max_tokens_ceiling` it is thrown away and the same prompt is asked again with room for twice as
+    many tokens, up to the ceiling, before the cut-off ends the call. That is not a failed ask: the
+    reply was not wrong, only too long, and the asks are not counted."""
     last = ReplyProblem("schema_valid", "no reply")
-    for attempt in range(1, MAX_ASKS + 1):
-        reply = ctx.call(rendered, max_tokens=max_tokens, unit=unit, images=images)
+    limit = max_tokens
+    attempt = 0
+    while attempt < MAX_ASKS:
+        attempt += 1
+        try:
+            reply = ctx.call(rendered, max_tokens=limit, unit=unit, images=images)
+        except RunFailed as error:
+            if error.kind == "truncated" and max_tokens_ceiling and limit < max_tokens_ceiling:
+                larger = min(limit * 2, max_tokens_ceiling)
+                ctx.warn(
+                    f"The reply for {unit} was cut off at {limit} tokens. The model is asked again "
+                    f"with room for {larger}."
+                )
+                limit = larger
+                attempt -= 1  # too long is not a failed ask
+                continue
+            raise
         try:
             return reply, check(reply)
         except ReplyProblem as problem:

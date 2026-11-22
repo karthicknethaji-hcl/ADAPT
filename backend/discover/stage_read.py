@@ -49,7 +49,7 @@ from discover.stores import (
     StoredPage,
     StoredRegion,
 )
-from discover.work import MAX_TOKENS_PAGE, PROMPT_PAGE, Environment, Work
+from discover.work import MAX_TOKENS_CEILING, MAX_TOKENS_PAGE, PROMPT_PAGE, Environment, Work
 from repository.errors import RecordNotFound, RepositoryError
 
 PNG: Final = "image/png"
@@ -234,6 +234,7 @@ def _transcribe(
             ctx,
             rendered,
             max_tokens=MAX_TOKENS_PAGE,
+            max_tokens_ceiling=MAX_TOKENS_CEILING,
             unit=call_id,
             check=lambda reply: _check_page(rendered, reply),
             images=[ImageInput(media_type=PNG, data=png)],
@@ -241,7 +242,9 @@ def _transcribe(
         )
     except (AskFailed, RunFailed) as error:
         record_failures(work, failed)
-        if isinstance(error, RunFailed) and not call_failed(error):
+        # A reply cut off at the output limit cannot be used and would be cut off again: it fails
+        # this page only (Not Read, listed), not the run, as it does for an extraction call.
+        if isinstance(error, RunFailed) and not call_failed(error) and error.kind != "truncated":
             raise
         what = error.rule if isinstance(error, AskFailed) else error.kind
         ctx.warn(f"Page {location} of {source.id} could not be transcribed ({what}).")

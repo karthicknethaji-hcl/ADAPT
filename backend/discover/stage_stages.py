@@ -44,7 +44,7 @@ from discover.prompt_inputs import check_size, sources_table, units_json, usable
 from discover.replies import StagesReply
 from discover.stage_read import record_failures
 from discover.stores import LaneRecord, StageRecord
-from discover.work import MAX_TOKENS_STAGES, PROMPT_STAGES, Environment, Work
+from discover.work import MAX_TOKENS_CEILING, MAX_TOKENS_STAGES, PROMPT_STAGES, Environment, Work
 from repository.models import Unit
 
 
@@ -160,6 +160,7 @@ def propose_stages_and_lanes(ctx: RunContext, env: Environment, work: Work) -> N
             ctx,
             rendered,
             max_tokens=MAX_TOKENS_STAGES,
+            max_tokens_ceiling=MAX_TOKENS_CEILING,
             unit="stages-and-lanes",
             check=lambda reply: _reply_checks(reply, rendered, unit_texts, asks),
             items_key="stages",

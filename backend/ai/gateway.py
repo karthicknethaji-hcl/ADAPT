@@ -761,7 +761,14 @@ class Gateway:
             verify=context,
             trust_env=False,
             proxy=proxy,
-            limits=anthropic.DEFAULT_CONNECTION_LIMITS,
+            # No connection is kept for the next call. On 22 Nov 2026 every call that started within
+            # 5 seconds of the previous one (the keep-alive window) failed at once with "connection"
+            # and was retried: the path to the API closes a connection after its reply, and a
+            # reused one is dead. A fresh connection costs one handshake per call.
+            limits=httpx2.Limits(
+                max_connections=anthropic.DEFAULT_CONNECTION_LIMITS.max_connections,
+                max_keepalive_connections=0,
+            ),
             socket_options=_keepalive_options(),
         )
 

@@ -37,7 +37,14 @@ from discover.prompt_inputs import check_size, units_json, usable_units
 from discover.replies import LinkReply
 from discover.stage_read import record_failures
 from discover.stores import KIND_EVIDENCE
-from discover.work import MAX_TOKENS_LINK, PROMPT_LINK, Baseline, Environment, Work
+from discover.work import (
+    MAX_TOKENS_CEILING,
+    MAX_TOKENS_LINK,
+    PROMPT_LINK,
+    Baseline,
+    Environment,
+    Work,
+)
 
 
 def _nodes_json(baseline: Baseline) -> str:
@@ -119,6 +126,7 @@ def link_units(ctx: RunContext, env: Environment, work: Work) -> None:
             ctx,
             rendered,
             max_tokens=MAX_TOKENS_LINK,
+            max_tokens_ceiling=MAX_TOKENS_CEILING,
             unit="links",
             check=lambda reply: _reply_checks(reply, rendered, known),
             items_key="placements",

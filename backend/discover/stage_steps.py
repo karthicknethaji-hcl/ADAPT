@@ -57,7 +57,7 @@ from discover.replies import StepItem, StepsReply
 from discover.stage_read import record_failures
 from discover.stage_stages import as_is_units
 from discover.stores import LaneRecord, StageRecord
-from discover.work import MAX_TOKENS_STEPS, PROMPT_STEPS, Environment, Work
+from discover.work import MAX_TOKENS_CEILING, MAX_TOKENS_STEPS, PROMPT_STEPS, Environment, Work
 from repository.models import Unit
 
 
@@ -242,6 +242,7 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
             ctx,
             rendered,
             max_tokens=MAX_TOKENS_STEPS,
+            max_tokens_ceiling=MAX_TOKENS_CEILING,
             unit="steps",
             check=lambda reply: _reply_checks(reply, rendered),
             items_key="steps",
