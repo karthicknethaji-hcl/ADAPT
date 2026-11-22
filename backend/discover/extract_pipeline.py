@@ -21,6 +21,7 @@ an extraction that has already finished. A start after a failed or cancelled run
 again only the stages that did not finish.
 """
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -32,18 +33,16 @@ from discover.extract_work import (
     KIND_ROLE,
     KIND_SIGNATURE,
     PIPELINE_ID,
-    STAGE_RACI,
+    STAGE_BATCHES,
     STAGE_ROLES,
-    STAGE_RULES,
     ExtractWork,
 )
 from discover.guard import DEFAULT_ALLOW_LIST_PATH, live_ai_decision
 from discover.ingest import DiscoverIngest
 from discover.pipeline import build_environment
 from discover.prompt_inputs import usable_units
-from discover.stage_raci import assign_raci
+from discover.stage_batches import extract_rules_and_raci
 from discover.stage_roles import find_roles
-from discover.stage_rules import extract_rules
 from discover.stores import KIND_EVIDENCE, KIND_STEP, DiscoverStore
 from discover.work import Environment
 from frame.store import MapStore
@@ -125,11 +124,13 @@ def build_extract_environment(
     repository: Repository,
     initiative_id: str,
     switch_on: bool,
+    concurrency: int = 4,
     allow_list_path: Path = DEFAULT_ALLOW_LIST_PATH,
 ) -> Environment:
     """The snapshot the run works from, read once when it starts: the same one the analysis
-    takes (the sources, their inventory and the confirmed baseline)."""
-    return build_environment(
+    takes (the sources, their inventory and the confirmed baseline), and how many calls the batch
+    stage may make at once."""
+    env = build_environment(
         store=store,
         ingest=ingest,
         maps=maps,
@@ -138,6 +139,7 @@ def build_extract_environment(
         switch_on=switch_on,
         allow_list_path=allow_list_path,
     )
+    return replace(env, concurrency=max(1, concurrency))
 
 
 def _load(env: Environment, work: ExtractWork) -> None:
@@ -165,31 +167,23 @@ def roles_stage(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
     find_roles(ctx, env, work)
 
 
-def rules_stage(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
+def batches_stage(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
+    """Rules and RACI together: one pool of calls for the batch engine."""
     ctx.checkpoint()
     _load(env, work)
-    if _done(env, "rules"):
+    if _done(env, "rules") and _done(env, "raci"):
         return
-    extract_rules(ctx, env, work)
-
-
-def raci_stage(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
-    ctx.checkpoint()
-    _load(env, work)
-    if _done(env, "raci"):
-        return
-    assign_raci(ctx, env, work)
+    extract_rules_and_raci(ctx, env, work)
 
 
 def build_extract_pipeline(env: Environment) -> PipelineDef:
-    """The three stages of the extraction, with a fresh `ExtractWork` for this run."""
+    """The two stages of the extraction, with a fresh `ExtractWork` for this run."""
     work = ExtractWork()
     return PipelineDef(
         PIPELINE_ID,
         (
             StageDef(STAGE_ROLES, lambda ctx: roles_stage(ctx, env, work)),
-            StageDef(STAGE_RULES, lambda ctx: rules_stage(ctx, env, work)),
-            StageDef(STAGE_RACI, lambda ctx: raci_stage(ctx, env, work)),
+            StageDef(STAGE_BATCHES, lambda ctx: batches_stage(ctx, env, work)),
         ),
     )
 
@@ -207,7 +201,6 @@ __all__ = [
     "build_extract_environment",
     "build_extract_pipeline",
     "check_can_extract",
-    "raci_stage",
+    "batches_stage",
     "roles_stage",
-    "rules_stage",
 ]

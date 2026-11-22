@@ -105,13 +105,13 @@ def test_D8_a_rule_can_be_given_another_type_must_have_actors_or_be_rejected(
 ) -> None:
     replies = [
         refine_reply(
-            [roles_proposal("change_rule_type", rule_id="BR-02", new_type="control or check")]
+            [roles_proposal("change_rule_type", rule_id="BR-0001-02", new_type="control or check")]
         ),
         refine_reply(
             [
                 roles_proposal(
                     "set_must_have",
-                    rule_id="BR-01",
+                    rule_id="BR-0001-01",
                     must_have={
                         "value": "Yes",
                         "criteria": ["check_or_approval"],
@@ -120,8 +120,10 @@ def test_D8_a_rule_can_be_given_another_type_must_have_actors_or_be_rejected(
                 )
             ]
         ),
-        refine_reply([roles_proposal("set_rule_actors", rule_id="BR-02", actors=[KEEPER, HEAD])]),
-        refine_reply([roles_proposal("reject_rule", rule_id="BR-02")]),
+        refine_reply(
+            [roles_proposal("set_rule_actors", rule_id="BR-0001-02", actors=[KEEPER, HEAD])]
+        ),
+        refine_reply([roles_proposal("reject_rule", rule_id="BR-0001-02")]),
     ]
     rig = roles_rig(tmp_path, *replies)
     # The first rule's type is already that one, so a change to it is refused by the edit rules.
@@ -131,17 +133,19 @@ def test_D8_a_rule_can_be_given_another_type_must_have_actors_or_be_rejected(
     state = rig.ask("roles")  # set_must_have: offered, and kept as proposed with the reason
     (proposal,) = rig.last_proposals(state)
     rig.service.apply("roles", rig.id, proposal.id)
-    must = (next(u for u in rig.units("rule") if u.id == "BR-01").model_extra or {})["must_have"]
+    must = (next(u for u in rig.units("rule") if u.id == "BR-0001-01").model_extra or {})[
+        "must_have"
+    ]
     assert must["status"] == "proposed" and must["reason"] == "The documents support it."
     state = rig.ask("roles")
     (proposal,) = rig.last_proposals(state)
     rig.service.apply("roles", rig.id, proposal.id)
-    rule = next(u for u in rig.units("rule") if u.id == "BR-02")
+    rule = next(u for u in rig.units("rule") if u.id == "BR-0001-02")
     assert (rule.model_extra or {})["actors"] == ["RL-03", "RL-02"] and rule.provenance == "Edited"
     state = rig.ask("roles")
     (proposal,) = rig.last_proposals(state)
     rig.service.apply("roles", rig.id, proposal.id)
-    assert next(u for u in rig.units("rule") if u.id == "BR-02").review == "rejected"
+    assert next(u for u in rig.units("rule") if u.id == "BR-0001-02").review == "rejected"
 
 
 def test_D8_a_role_the_sources_do_not_name_is_added_as_the_consultants_own(tmp_path: Path) -> None:
@@ -160,7 +164,7 @@ def test_D8_a_comment_goes_on_a_letter_a_rule_or_a_role(tmp_path: Path) -> None:
     reply = refine_reply(
         [
             roles_proposal("add_comment", row_id=ROW2, role=HEAD, comment="Check with the clerk."),
-            roles_proposal("add_comment", rule_id="BR-01", comment="Confirm the limit."),
+            roles_proposal("add_comment", rule_id="BR-0001-01", comment="Confirm the limit."),
             roles_proposal("add_comment", role=KEEPER, comment="Is this one person?"),
         ]
     )
@@ -214,14 +218,16 @@ def test_D8_a_comment_goes_on_a_letter_a_rule_or_a_role(tmp_path: Path) -> None:
         ),
         (
             "a type nobody listed",
-            roles_proposal("change_rule_type", rule_id="BR-02", new_type="a type nobody listed"),
+            roles_proposal(
+                "change_rule_type", rule_id="BR-0001-02", new_type="a type nobody listed"
+            ),
             "the type is not one the profile lists",
         ),
         (
             "must-have yes with no criterion",
             roles_proposal(
                 "set_must_have",
-                rule_id="BR-02",
+                rule_id="BR-0001-02",
                 must_have={"value": "Yes", "criteria": [], "trigger_words": []},
             ),
             "Must-Have Yes names no criterion",
@@ -230,7 +236,7 @@ def test_D8_a_comment_goes_on_a_letter_a_rule_or_a_role(tmp_path: Path) -> None:
             "trigger word not in the rule",
             roles_proposal(
                 "set_must_have",
-                rule_id="BR-02",
+                rule_id="BR-0001-02",
                 must_have={
                     "value": "Yes",
                     "criteria": ["check_or_approval"],
@@ -241,12 +247,12 @@ def test_D8_a_comment_goes_on_a_letter_a_rule_or_a_role(tmp_path: Path) -> None:
         ),
         (
             "a field the operation does not use",
-            roles_proposal("reject_rule", rule_id="BR-02", comment="and a comment"),
+            roles_proposal("reject_rule", rule_id="BR-0001-02", comment="and a comment"),
             "comment must be null for this operation",
         ),
         (
             "no reason",
-            roles_proposal("reject_rule", rule_id="BR-02", reason=" "),
+            roles_proposal("reject_rule", rule_id="BR-0001-02", reason=" "),
             "a reason is required",
         ),
         (
@@ -542,7 +548,9 @@ def test_A4_the_chat_of_each_scope_is_its_own(tmp_path: Path) -> None:
 def test_A2_a_rule_given_to_a_role_that_is_not_in_the_list_is_not_offered_and_never_repaired(
     tmp_path: Path,
 ) -> None:
-    reply = refine_reply([roles_proposal("set_rule_actors", rule_id="BR-02", actors=["Ghost"])])
+    reply = refine_reply(
+        [roles_proposal("set_rule_actors", rule_id="BR-0001-02", actors=["Ghost"])]
+    )
     rig = roles_rig(tmp_path, reply)
     state = rig.ask("roles")
     assert rig.last_proposals(state) == []

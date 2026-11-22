@@ -112,6 +112,8 @@ class Environment:
     #: the run so it can be told afterwards what was sent and why it was allowed.
     non_synthetic_sources: int = 0
     switch_on: bool = False
+    #: How many calls the batch stage of the extraction may make at once (EXTRACT_CONCURRENCY).
+    concurrency: int = 4
 
     @property
     def roles(self) -> dict[str, str]:

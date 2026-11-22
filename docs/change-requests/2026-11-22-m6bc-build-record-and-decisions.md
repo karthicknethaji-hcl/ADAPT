@@ -8,18 +8,33 @@
 
 ### M6b: the extraction run (DIS-20 to DIS-30, DIS-43; AIS-07 to AIS-13)
 
-One separate run, **Extract Roles, Rules and RACI** (pipeline `P-08`), for every analysis. It reads what the analysis stored (the As-Is evidence units, the lanes and the steps) and adds roles, rules and RACI letters. It does not touch what the analysis made (stages 2 and 5 of `P-03`).
+One separate run, **Extract Roles, Rules and RACI** (pipeline `P-08`), for every analysis. It has two stages: the roles, then the rules and the RACI letters together (they do not depend on each other). It reads what the analysis stored (the As-Is evidence units, the lanes and the steps) and adds roles, rules and RACI letters. It does not touch what the analysis made (stages 2 and 5 of `P-03`).
 
 | Stage (named as the screen shows it) | Prompt | What is stored |
 | --- | --- | --- |
 | Finding the roles | `p08.extract_roles` v1 | `role` (RL-01 ...), `responsibility`, `authority`, `signature_line` (SG-01 ...) |
-| Extracting the rules | `p08.extract_rules` v1 | `rule` (BR-01 ...), actors as role ids, Must-Have as proposed |
-| Assigning RACI letters | `p08.assign_raci` v1 | `raci_cell` units (`RC-<step>.<role>.<letter>`) and the `raci_rows` record, one row for every step |
+| Extracting rules and RACI (one pool of calls) | `p08.extract_rules` v1 and `p08.assign_raci` v1 | `rule` (`BR-<position>-<n>`), actors as role ids, Must-Have as proposed; `raci_cell` units (`RC-<step>.<role>.<letter>`) and, once every step has its letters, the `raci_rows` record |
 
 - **Output labels:** all three are **Augmented LLM workflow**: the model proposes, scripts verify, nothing is stored unless it passed. The counts, the flags (No A, Joint A, No Role), the coverage sentence and the statuses are **Deterministic** and are computed on read from what is stored, never asked of a model.
 - **Where:** `backend/discover/extract_work.py`, `extract_pipeline.py`, `extract_service.py`, `stage_roles.py`, `stage_rules.py`, `stage_raci.py`, `roles_replies.py`; routes in `backend/app/routes/discover.py` (`GET /discover/extract`, `POST /discover/extract`, `POST /discover/extract/retry`); `DiscoverService.start_extract`, `retry_extract`, `extract_state`; `ExtractState` in `discover/schemas.py`; the panel `frontend/src/screens/Discover/findings/ExtractPanel.tsx`.
 - **Verifiers:** the 16 names the three prompts list that were not built are built and run over the data, in `backend/ai/verifiers/discover_roles.py` (`role_named_in_unit`, `signature_unit_is_field`, `no_silent_merge`, `role_in_list`, `a_trigger_allowed`, `c_and_i_are_inferred`, `inferred_has_verb`, `verb_is_substring_of_cited_unit`, `every_step_has_a_row`, `statement_is_substring_of_cited_unit`, `must_have_has_criteria`, `trigger_words_in_unit`, `condition_in_unit`, `actor_in_list`, `type_in_profile_list`, `verify_externally_follows_unit`) and added to `BUILT`. Planted-fault tests: `tests/backend/test_verifiers_discover_roles.py`.
 - **Refusals (each says why and that nothing was started):** the reference initiative; a run already active; the analysis has not built the process map; no As-Is evidence unit; no step that was not rejected; roles, rules and RACI already extracted. **A frozen baseline is not a refusal:** as the M6 amendments say, a start on a frozen baseline opens the next version first (0.2 after 0.1) and then runs; a start that is refused opens nothing (test `test_D4_a_frozen_baseline_has_its_next_version_opened_first...`).
+
+### The batch engine (added 22 Nov 2026 after the first live extraction was cut off)
+
+The first live run of the rules stage sent all 841 evidence units in one call and was cut off at 32,000 output tokens. A second version sent fixed parts of 60 units and was cut off again. **Neither adapts:** how much the model writes for a batch cannot be known beforehand, so any fixed size is a guess. `backend/discover/batching.py` does not guess:
+
+- **Concurrent first** (`EXTRACT_CONCURRENCY`, default 4, 1 runs one call at a time): the rules and RACI calls are one pool.
+- **A reply cut off is split in half** and each half is asked on its own, down to a floor (4 units for rules, 1 step for RACI). A reply that fails its checks three times is split the same way.
+- **An API that pushes back slows the engine toward one call at a time** (rate limit, overload, timeout, lost connection: concurrency is halved, the batch waits 2, 4, 8 s and is asked again, at most 3 times) and climbs back after 4 successes.
+- **A part that cannot be done is listed, not fatal.** What was verified stays stored; the run ends failed with Retry offered ("N source lines for the rules and M steps for the RACI letters could not be processed"). Retry is careful: one call at a time, parts of 6 units or 4 steps, and only for what is left (`records/extract_progress.json`).
+- **It always ends:** every task is committed, split, retried a bounded number of times, or given up on, and the number of calls is capped.
+- Each part is stored the moment it returns, so the tab fills in progressively; ids do not depend on which part finished first (`BR-<position of the part's first unit>-<n>`).
+- Tests: `test_batching.py` (39, including a property test that every item is committed or given up exactly once and the engine ends) and the batch-stage tests in `test_extract_pipeline.py` (parts, concurrency gives the same result as one at a time, cut-off split, pushback, give-up and careful Retry).
+
+**Measured once on the live 841-unit document** (`scripts/eval/measure_rules_call.py`; counts and tokens only): the slice that failed gave 56 rules and 25,950 output tokens in 90 s; the same slice with `effort: low` gave 57 rules and 19,609 tokens in 64 s; 24 units gave 34 rules and 16,575 tokens in 57 s. So a rule costs about 480 output tokens, a dense stretch gives about 1.4 rules per unit, and hidden reasoning is **not** the main cost (visible reply about 1.2 to 1.6 characters per output token). The starting part is 16 units (about 11,000 tokens) and the limit per call 20,000. [P] Effort `low` saves about 25 % of time and tokens with similar rule counts; its effect on quality is unchecked, so it is **not** switched on.
+
+**Recommendation for a v2 of `p08.extract_rules` (Nethaji's to write):** most of the output is each rule's `statement`, which is the source's own words already in the input. A reply that returns the unit id, type, actors and Must-Have only, with code filling the statement from the unit, would be several times smaller and faster.
 
 ### M6c: Refine with AI on the Roles and RACI tab and on Gaps and Questions (DIS-45)
 
@@ -36,12 +51,12 @@ The model proposes, the scripts verify, a person applies. Same dock, same rules 
 **M6b**
 
 1. **A role or rule that fails a verifier is not stored; it is listed in the run's result** with its temporary id, its real id and the rule it broke (`result.json`). A RACI letter that fails is stored, as rejected, because the matrix already draws a rejected letter and says so (FND-11).
-2. **Real ids are given by code**, in the order the model returned the items, and a rejected item keeps the id it was given: `RL-01`, `BR-01`, `SG-01`, `RC-<step>`.
+2. **Real ids are given by code**, and a rejected item keeps the id it was given: `RL-01` and `SG-01` in the order the model returned them, `RC-<step>` per step, and `BR-<position of the part's first unit, 4 digits>-<n>` for rules, so an id depends only on where its part starts and never on which part finished first.
 3. **Confidence is derived by rule** (`confidence_source: "rule"`): High, or Low when every unit the item rests on was read from an image no person has checked. The prompts return no confidence for a role, a rule or a Stated letter. An Inferred C or I keeps the model's confidence, lowered to Low by the same rule.
-4. **Each stage stores what it verified at once.** A failure later keeps it, and Retry runs only the stages that have not finished.
+4. **Each part stores what it verified at once.** A failure later keeps it, and Retry asks only for the units and steps not yet processed (see the batch engine).
 5. **A rule's actors are role ids.** The words "Not stated in source" are not an actor; the rule keeps `actors_not_stated: true`.
 6. **`units_accounted` for rules is a listing, not a rejection:** a unit that no rule cites and no `not_a_rule` entry names is listed on the run (a review), because nothing was proposed for it.
-7. **`every_step_has_a_row` is strict:** a reply without a row for every step, or with a row for a step that is not there, is asked again (three asks), then the run fails with Retry. [U] On a map with very many steps the model may drop a row three times running; the failure is visible and costs nothing stored. Raising it needs a prompt change, which is Nethaji's.
+7. **`every_step_has_a_row` is strict, per group of steps:** a reply without a row for every step of the group, or with a row for a step that is not in it, is asked again (three asks) and then the group is split by the engine.
 8. **A control point is a step.** Every step that was not rejected gets a row of kind `step`; no flags are stored.
 9. **The profile's rule types** are read from the "Rule types" line of the engagement profile text by code (`profile_rule_types`); "other" is always allowed.
 10. **A partial run shows the empty state.** The tab counts as extracted only when the `raci_rows` record exists; roles and rules a failed run stored are kept and a Retry continues from them.
@@ -63,9 +78,9 @@ The model proposes, the scripts verify, a person applies. Same dock, same rules 
 
 ## 4. Not done, and why
 
-- **The live synthetic call for each new prompt, and the rehearsal against the SWIFT PTW registers, were not run.** `LIVE_AI_ENABLED` is off in this environment (`scripts/eval/rehearse_extraction.py` stopped before any call and said so: "Live AI is not enabled"). I did not change a switch you set. Both are ready to run:
-  - `.venv\Scripts\python.exe scripts\eval\rehearse_extraction.py` sends the reference's As-Is units to the Anthropic API through the gateway (your approval of 22 Nov 2026 covers it), works in a scratch store under `data\rehearsal\` and prints **counts and ids only**. Its criteria are proposals: at least 80 % of the register's roles found by name; every As-Is unit accounted for by a rule; every step has a row and the Accountable roles agree with the register on at least 70 % of the rows both have. A criterion is "met" or "not met", never "validated".
-  - **Until it runs, nothing about the quality of these prompts on real documents is known.** They are version 1 drafts and untested.
+- **The live synthetic call for each new prompt was not run, and the rehearsal against the SWIFT PTW registers was not run.** **Correction (22 Nov 2026, later):** I first wrote that `LIVE_AI_ENABLED` was off. That was my mistake: `rehearse_extraction.py` called `load_settings()` without the `.env` file, so it never saw your settings (`load_settings(config.ENV_FILE)` is what the app and the smoke test use). Fixed. Live AI is on, as your own extraction runs show. The rehearsal is ready to run and was **not** run, because it sends the reference documents to the API and you have not asked for it:
+  - `.venv\Scripts\python.exe scripts\eval\rehearse_extraction.py` works in a scratch store under `data\rehearsal\` and prints **counts and ids only**. Its criteria are proposals: at least 80 % of the register's roles found by name; every As-Is unit accounted for by a rule; every step has a row and the Accountable roles agree with the register on at least 70 % of the rows both have. A criterion is "met" or "not met", never "validated".
+  - **Until it runs, nothing is known about the quality of these prompts on the reference documents.** They are version 1 drafts and untested.
 - **The extraction panel and the two Refine docks were not opened in the built-in browser** (definition of done, step 6). A backend that started before M6b was already serving port 8000 and I did not stop a process I had not started, so the new routes were not there. The states are covered by Vitest; the measured comparison for them is not done. `docs/checks/M6-prototype-comparison.md` says so.
 - **No remote exists, so nothing was pushed.** The work is merged into the local `master` (section 7).
 - **Not in M6:** Download (M8), the Requirements screen (M7), `p10.*`, `p07.draft_workshop_questions`, Solution Options.

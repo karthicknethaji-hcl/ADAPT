@@ -108,7 +108,12 @@ def create_app(
         openapi_url=None,
         lifespan=lifespan,
     )
-    discover = DiscoverService(repository, runs, switch_on=cfg.live_ai_on_non_synthetic_data)
+    discover = DiscoverService(
+        repository,
+        runs,
+        switch_on=cfg.live_ai_on_non_synthetic_data,
+        extract_concurrency=cfg.extract_concurrency,
+    )
     application.state.initiatives = InitiativeService(
         repository,
         is_busy=runs.has_active_run,

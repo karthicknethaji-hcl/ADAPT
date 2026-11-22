@@ -383,12 +383,12 @@ describe("D4, DIS-26, DIS-27, DIS-28, DIS-29, DIS-43: roles, rules and conflicts
     const failed = extractState({
       can_extract: false,
       can_retry: true,
-      completed: ["roles", "rules"],
+      completed: ["roles"],
       run: discoverRun({
         status: "failed",
         stages: EXTRACT_STAGE_NAMES.map((name, index) => ({
           name,
-          status: index < 2 ? "done" : "failed",
+          status: index < 1 ? "done" : "failed",
         })),
         error: {
           kind: "reply_rejected",

@@ -1,21 +1,22 @@
-"""Stage 2 of the extraction run, "Extracting the rules" (M6b; spec 05 DIS-28 to DIS-30, DIS-43;
-prompt p08.extract_rules).
+"""The rules half of the batch stage of the extraction, "Extracting rules and RACI" (M6b; spec 05
+DIS-28 to DIS-30, DIS-43; prompt p08.extract_rules).
 
-One call carries every As-Is evidence unit (with its `legal_reference` mark) and the names of the
-roles the first stage found. The reply is checked as a whole (schema, a temporary id used twice, an
-excluded term) and asked again, up to three asks in all. Then each rule is checked on its own: one
-that fails is rejected and listed in the run's result, never repaired, never stored.
+The evidence units go to the model in parts (the batch engine, `batching.py`): a part is a call
+that carries the units of one stretch of the document (each with its `legal_reference` mark) and the
+names of the roles the first stage found. The reply is checked as a whole (schema, a temporary id
+used twice, an excluded term) and asked again, up to three asks; a reply that is cut off, or that
+still fails, is split by the engine. Then each rule is checked on its own: one that fails is
+rejected and listed in the run's result, never repaired, never stored.
 
-A stored rule is one `rule` unit, BR-01 ...: its statement is the source's own words, its actors
-are role ids (the words "Not stated in source" are not an actor and leave the list empty), and its
-Must-Have is the model's proposal with its criteria, the words that triggered them and the reason,
-status "proposed". The status is never "confirmed" here: no person has defined Must-Have for the
-engagement (DIS-43).
+A stored rule is one `rule` unit, BR-<position>-<number> (`rule_id_for`): its statement is the
+source's own words, its actors are role ids (the words "Not stated in source" are not an actor and
+leave the list empty), and its Must-Have is the model's proposal with its criteria, the words that
+triggered them and the reason, status "proposed". The status is never "confirmed" here: no person
+has defined Must-Have for the engagement (DIS-43).
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Final
 
 from pydantic import JsonValue
 
@@ -47,25 +48,23 @@ from discover.asks import (
     run_failure,
 )
 from discover.assemble import flags_of, live_unit, rejected, rule_confidence_of, step_verification
+from discover.batching import Task
+from discover.extract_progress import Progress
 from discover.extract_work import (
     KIND_RULE,
-    MAX_TOKENS_RULES,
+    MAX_TOKENS_BATCH,
     NOT_STATED,
     PROMPT_RULES,
+    RULES_FLOOR,
     ExtractWork,
     created_by,
 )
 from discover.prompt_inputs import check_size, sources_table, unit_payload
 from discover.roles_replies import RulesReply
-from discover.work import MAX_TOKENS_CEILING, Environment
-from repository.errors import RecordNotFound
+from discover.work import Environment
 from repository.models import Unit
 
 RULE_TYPES_LINE = "Rule types"
-#: How many evidence units go to the model in one call of the rules stage. An operational value,
-#: not measured [U]: one reply for a whole long document cannot fit the output limit.
-RULES_BATCH_UNITS: Final = 60
-PROGRESS_RECORD: Final = "extract_progress"
 VERIFY_EXTERNALLY = "verify_externally"
 
 
@@ -159,7 +158,7 @@ def _rule_unit(
 
 @dataclass
 class _Batch:
-    """What one call of the rules stage made."""
+    """What one call of the rules stage made. No id is final until the coordinator keeps it."""
 
     rules: list[Unit] = field(default_factory=list)
     proposed: int = 0
@@ -169,33 +168,13 @@ class _Batch:
     not_accounted: list[JsonValue] = field(default_factory=list)
 
 
-def _read_progress(env: Environment, total: int) -> tuple[int, int]:
-    """How many parts an earlier run finished and the next rule number, or (0, 1) when there is
-    nothing to resume (no record, or one made with another part size)."""
-    try:
-        raw = env.repository.read_records(env.initiative_id, PROGRESS_RECORD)
-    except RecordNotFound as error:
-        if error.what == "initiative":
-            raise
-        return 0, 1
-    if not isinstance(raw, dict) or raw.get("rules_batch_units") != RULES_BATCH_UNITS:
-        return 0, 1
-    done, number = raw.get("rules_batches_done"), raw.get("rules_next_number")
-    if not isinstance(done, int) or not isinstance(number, int) or not 0 < done <= total:
-        return 0, 1
-    return done, number
+def rule_id_for(start: int, number: int) -> str:
+    """BR-<position of the batch's first unit, 4 digits>-<rule number in the reply, 2 digits>.
 
-
-def _write_progress(env: Environment, done: int, number: int) -> None:
-    env.repository.write_records(
-        env.initiative_id,
-        PROGRESS_RECORD,
-        {
-            "rules_batch_units": RULES_BATCH_UNITS,
-            "rules_batches_done": done,
-            "rules_next_number": number,
-        },
-    )
+    The id depends only on where the batch starts in the units and on the order of the reply, never
+    on which batch finished first, so concurrent batches cannot collide and a rerun of the same
+    batch gives the same ids. It sorts as written."""
+    return f"BR-{start + 1:04d}-{number:02d}"
 
 
 def _extract_batch(
@@ -205,9 +184,11 @@ def _extract_batch(
     units: Sequence[Unit],
     *,
     label: str,
-    first_number: int,
+    start: int,
 ) -> _Batch:
-    """One call: the units of one part of the document, checked and turned into rules."""
+    """One call (on a worker thread): the units of one part of the document, checked and turned
+    into rules. It stores nothing; a reply that is cut off or fails its checks raises RunFailed and
+    the engine splits the batch."""
     by_id: dict[str, Unit] = {unit.id: unit for unit in units}
     role_ids = {norm(role.label): role.id for role in work.roles}
     role_names = [role.label for role in work.roles]
@@ -225,8 +206,8 @@ def _extract_batch(
         _, page = ask(
             ctx,
             rendered,
-            max_tokens=MAX_TOKENS_RULES,
-            max_tokens_ceiling=MAX_TOKENS_CEILING,
+            max_tokens=MAX_TOKENS_BATCH,
+            max_tokens_ceiling=None,  # a cut-off is split by the engine, not asked again bigger
             unit=label,
             items_key="rules",
             check=lambda reply: _reply_checks(reply, rendered),
@@ -280,8 +261,8 @@ def _extract_batch(
 
     made = created_by(PROMPT_RULES, rendered.version)
     batch = _Batch(proposed=len(refs), verified=len(verified), not_a_rule=len(page.not_a_rule))
-    for number, (ref, rule) in enumerate(zip(refs, page.rules, strict=True), start=first_number):
-        rule_id = f"BR-{number:02d}"
+    for number, (ref, rule) in enumerate(zip(refs, page.rules, strict=True), start=1):
+        rule_id = rule_id_for(start, number)
         found = [f for f in run.findings if f.unit_ref == ref]
         if ref not in verified:
             batch.rejected_rules.append(
@@ -337,59 +318,126 @@ def _extract_batch(
     return batch
 
 
-def extract_rules(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
-    """Stores the rules that passed their checks, one part of the document at a time.
+class RulesJob:
+    """The rules of every As-Is unit, as tasks for the batch engine.
 
-    The units go to the model in parts of `RULES_BATCH_UNITS`, in the order they were read, because
-    one reply for a long document cannot fit the output limit. Each part is checked and stored as
-    soon as it is back, and the stage records how many parts are done, so a Retry after a failure
-    carries on from the next part instead of asking again for what was kept. Real ids run on from
-    part to part (BR-01 ...) and a rejected rule keeps the id it was given."""
-    units = list(work.units)
-    parts = [units[i : i + RULES_BATCH_UNITS] for i in range(0, len(units), RULES_BATCH_UNITS)]
-    done, number = _read_progress(env, len(parts))
-    stored: list[Unit] = (
-        sorted(env.store.units(env.initiative_id, KIND_RULE), key=lambda unit: unit.id)
-        if done
-        else []
-    )
-    totals = _Batch()
-    for index in range(done, len(parts)):
-        ctx.checkpoint()
-        batch = _extract_batch(
-            ctx,
-            env,
-            work,
-            parts[index],
-            label=f"rules, part {index + 1} of {len(parts)}",
-            first_number=number,
+    The units that no earlier run processed go to the model in parts, concurrently. Each part is
+    checked and stored the moment it is back; the ids of the units that were processed are
+    recorded, so a Retry asks only for what is left. A part the engine could not process is listed
+    with its reason and is not stored."""
+
+    def __init__(
+        self,
+        ctx: RunContext,
+        env: Environment,
+        work: ExtractWork,
+        progress: Progress,
+        *,
+        size: int,
+    ) -> None:
+        self._ctx, self._env, self._work, self._progress = ctx, env, work, progress
+        self._size = size
+        self._positions = {unit.id: index for index, unit in enumerate(work.units)}
+        self._stored: list[Unit] = (
+            sorted(env.store.units(env.initiative_id, KIND_RULE), key=lambda u: u.id)
+            if progress.rules_processed
+            else []
         )
-        number += batch.proposed
-        stored = [*stored, *batch.rules]
-        with env.writing():  # the shared lock; refuses if the baseline was frozen meanwhile
-            env.store.replace_units(env.initiative_id, KIND_RULE, stored)
-            _write_progress(env, index + 1, number)
-        totals.proposed += batch.proposed
-        totals.verified += batch.verified
-        totals.not_a_rule += batch.not_a_rule
-        totals.rejected_rules.extend(batch.rejected_rules)
-        totals.not_accounted.extend(batch.not_accounted)
+        self._totals = _Batch()
+        self._parts_done = 0
+
+    @property
+    def remaining(self) -> list[Unit]:
+        done = self._progress.rules_processed
+        return [unit for unit in self._work.units if unit.id not in done]
+
+    @property
+    def complete(self) -> bool:
+        return not self.remaining
+
+    def tasks(self) -> list[Task]:
+        todo = self.remaining
+        return [self._task(todo[i : i + self._size]) for i in range(0, len(todo), self._size)]
+
+    def _task(self, units: Sequence[Unit]) -> Task:
+        first, last = self._positions[units[0].id] + 1, self._positions[units[-1].id] + 1
+        label = f"rules, units {first} to {last}"
+
+        def split() -> tuple[Task, Task] | None:
+            if len(units) <= RULES_FLOOR:
+                return None
+            middle = len(units) // 2
+            return self._task(units[:middle]), self._task(units[middle:])
+
+        return Task(
+            label=label,
+            size=len(units),
+            run=lambda: _extract_batch(
+                self._ctx,
+                self._env,
+                self._work,
+                units,
+                label=label,
+                start=self._positions[units[0].id],
+            ),
+            commit=lambda result: self._commit(units, result),
+            split=split,
+            give_up=lambda reason: self._give_up(units, reason),
+        )
+
+    def _commit(self, units: Sequence[Unit], result: object) -> None:
+        assert isinstance(result, _Batch)
+        self._stored = sorted([*self._stored, *result.rules], key=lambda unit: unit.id)
+        ids = {unit.id for unit in units}
+        self._progress.rules_processed |= ids
+        for unit_id in ids:
+            self._progress.rules_unprocessed.pop(unit_id, None)
+        with self._env.writing():  # the shared lock; refuses if the baseline was frozen meanwhile
+            self._env.store.replace_units(self._env.initiative_id, KIND_RULE, self._stored)
+            self._progress.write(self._env)
+        totals = self._totals
+        totals.proposed += result.proposed
+        totals.verified += result.verified
+        totals.not_a_rule += result.not_a_rule
+        totals.rejected_rules.extend(result.rejected_rules)
+        totals.not_accounted.extend(result.not_accounted)
+        self._parts_done += 1
         # Only what this run verified counts as kept by it; earlier parts are on file already.
-        work.kept_rules += len(batch.rules)
-        work.sections["rules"] = {
-            "parts": len(parts),
-            "parts_done": index + 1,
+        self._work.kept_rules += len(result.rules)
+        self._section()
+        self._work.keep(self._ctx)
+
+    def _give_up(self, units: Sequence[Unit], reason: str) -> None:
+        for unit in units:
+            self._progress.rules_unprocessed[unit.id] = reason
+        with self._env.writing():
+            self._progress.write(self._env)
+        self._section()
+
+    def _section(self) -> None:
+        totals = self._totals
+        self._work.sections["rules"] = {
+            "parts_done": self._parts_done,
+            "units": len(self._work.units),
+            "units_processed": len(self._progress.rules_processed),
+            "units_not_processed": [*sorted(self._progress.rules_unprocessed)],
             "proposed": totals.proposed,
             "verified": totals.verified,
             "rejected": totals.proposed - totals.verified,
-            "stored": len(stored),
+            "stored": len(self._stored),
             "rejected_rules": totals.rejected_rules,
             "not_a_rule": totals.not_a_rule,
             "units_not_accounted": totals.not_accounted,
         }
-        work.keep(ctx)
-    with env.writing():
-        env.store.mark_complete(env.initiative_id, "rules")
+
+    def start_clean(self) -> None:
+        """No earlier progress is on file: nothing a former version of this stage stored is kept,
+        so no rule can be stored twice."""
+        if not self._progress.rules_processed and self._env.store.units(
+            self._env.initiative_id, KIND_RULE
+        ):
+            with self._env.writing():
+                self._env.store.replace_units(self._env.initiative_id, KIND_RULE, [])
 
 
-__all__ = ["extract_rules", "profile_rule_types"]
+__all__ = ["RulesJob", "profile_rule_types", "rule_id_for"]

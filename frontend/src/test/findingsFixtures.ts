@@ -316,7 +316,7 @@ export function gapsState(overrides: Partial<GapsState> = {}): GapsState {
   };
 }
 
-export const EXTRACT_STAGE_NAMES = ["Finding the roles", "Extracting the rules", "Assigning RACI"];
+export const EXTRACT_STAGE_NAMES = ["Finding the roles", "Extracting rules and RACI"];
 
 export function extractState(overrides: Partial<ExtractState> = {}): ExtractState {
   return {
