@@ -90,6 +90,10 @@ class DesignStore:
         """One atomic write: the records and the open draft change together or not at all."""
         self._write(initiative_id, RECORD_VERSIONS, _VERSIONS, value)
 
+    def write_record(self, initiative_id: str, name: str, data: JsonValue) -> None:
+        """Write one of this package's own records as given (the suggestions)."""
+        self._repository.write_records(initiative_id, name, data)
+
     # --- units --------------------------------------------------------------------------------
 
     def requirements(self, initiative_id: str) -> list[Unit]:

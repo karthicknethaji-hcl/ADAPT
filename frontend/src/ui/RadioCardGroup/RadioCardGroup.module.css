@@ -1,0 +1,112 @@
+/* The prototype's `tcard`: a 1.5 px grey edge and 8 px corners on white, 14 px by 16 px inside; the
+   chosen card has the purple edge and the tint. The radio is 20 px, as the prototype draws it. The
+   padding is the nearest steps of the space scale (12 and 16 px). */
+.group {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+}
+
+.columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 800px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--size-control-min);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-control-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.card:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-chip) solid var(--color-control-border);
+}
+
+/* Chosen is the tint and the purple edge, and the heavier lower edge, so it is never colour alone
+   (the radio is also filled). */
+.checked,
+.checked:hover {
+  color: var(--color-text);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple);
+  box-shadow: var(--shadow-pressed);
+}
+
+.card:has(.radio:focus-visible) {
+  outline: var(--border-width-focus) solid var(--color-purple);
+  outline-offset: var(--size-focus-offset);
+}
+
+.disabled,
+.disabled:hover {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-control-border);
+  cursor: not-allowed;
+}
+
+.radio {
+  flex: 0 0 auto;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: var(--space-1) 0 0;
+  accent-color: var(--color-purple);
+  cursor: inherit;
+}
+
+.radio:focus-visible {
+  outline: none;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.rest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.small {
+  font-size: var(--font-size-xs);
+}
+
+.extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}

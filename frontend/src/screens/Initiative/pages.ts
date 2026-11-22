@@ -19,12 +19,6 @@ export const PENDING_PAGES: PendingPageSpec[] = [
       "The next action, the pipeline, what is in this initiative, what needs your decision and recent activity (spec 07).",
   },
   {
-    segment: "design",
-    title: "Design and Validate",
-    milestone: "M7",
-    holds: "The target solution, the fit-gap and the requirements (spec 06).",
-  },
-  {
     segment: "decide",
     title: "Decide",
     milestone: "M8",

@@ -33,6 +33,7 @@ export { FileDrop } from "./FileDrop/FileDrop";
 export { Heading } from "./Heading/Heading";
 export { Icon, ICON_NAMES, type IconName } from "./Icon/Icon";
 export { FilterBar, type FilterSelect } from "./FilterBar/FilterBar";
+export { FilterChips, type FilterChipOption } from "./FilterChips/FilterChips";
 export { IdChip } from "./IdChip/IdChip";
 export {
   InitiativeCard,
@@ -47,6 +48,7 @@ export { HistoryList, type HistoryChange, type HistoryListItem } from "./History
 export { LinkButton } from "./LinkButton/LinkButton";
 export { PageImage } from "./PageImage/PageImage";
 export { QuoteBox } from "./QuoteBox/QuoteBox";
+export { RadioCardGroup, type RadioCardOption } from "./RadioCardGroup/RadioCardGroup";
 export { Cluster } from "./layout/Cluster";
 export { Columns } from "./layout/Columns";
 export { FormColumns } from "./layout/FormColumns";

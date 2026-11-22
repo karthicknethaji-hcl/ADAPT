@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { InitiativesProvider } from "./initiatives/InitiativesProvider";
 import { CataloguePage } from "./screens/catalogue/CataloguePage";
+import { DesignPage } from "./screens/Design/DesignPage";
 import { DiscoverPage } from "./screens/Discover/DiscoverPage";
 import { FramePage } from "./screens/Frame/FramePage";
 import { HomeScreen } from "./screens/Home/HomeScreen";
@@ -34,6 +35,7 @@ export function AppRoutes() {
           <Route index element={<InitiativeIndex />} />
           <Route path="frame" element={<FramePage />} />
           <Route path="discover" element={<DiscoverPage />} />
+          <Route path="design" element={<DesignPage />} />
           {PENDING_PAGES.map((page) => (
             <Route key={page.segment} path={page.segment} element={<PendingPage page={page} />} />
           ))}

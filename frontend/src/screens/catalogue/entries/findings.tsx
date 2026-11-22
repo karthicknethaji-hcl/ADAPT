@@ -8,6 +8,7 @@ import {
   Chip,
   CoverageList,
   FilterBar,
+  FilterChips,
   OpenItemRow,
   QuestionCard,
   RaciLetter,
@@ -432,6 +433,29 @@ export const FINDINGS_ENTRIES: CatalogueEntry[] = [
         render: () => (
           <FilterBar
             search={{ label: "Search lines", value: "", onChange: noop }}
+            selects={[]}
+            summary="16 of 16 lines"
+            canClear={false}
+            onClear={noop}
+          />
+        ),
+      },
+      {
+        name: "With toggle chips, as the fit-gap draws it",
+        render: () => (
+          <FilterBar
+            search={{ label: "Search lines", value: "", onChange: noop }}
+            chips={
+              <FilterChips
+                label="Filter by disposition"
+                options={[
+                  { value: "a", label: "Standard Fit", count: 4, variant: "green" },
+                  { value: "b", label: "Not Evidenced", count: 4, variant: "neutral" },
+                ]}
+                pressed={[]}
+                onToggle={noop}
+              />
+            }
             selects={[]}
             summary="16 of 16 lines"
             canClear={false}

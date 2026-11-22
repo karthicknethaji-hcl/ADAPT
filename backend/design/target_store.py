@@ -46,7 +46,14 @@ class TargetStore(DiscoverStore):
         return super().units(initiative_id, _kind(kind))
 
     def replace_units(self, initiative_id: str, kind: str, units: Sequence[Unit]) -> None:
-        super().replace_units(initiative_id, _kind(kind), units)
+        """Store the units under the target kind. A unit Discover's stage made says its kind is
+        `evidence_unit`; here it is kept as a `target_unit`, which is what it is."""
+        wanted = _kind(kind)
+        kept = [
+            unit if unit.kind == wanted else Unit.from_json({**unit.to_json(), "kind": wanted})
+            for unit in units
+        ]
+        super().replace_units(initiative_id, wanted, kept)
 
 
 __all__ = ["TargetStore"]

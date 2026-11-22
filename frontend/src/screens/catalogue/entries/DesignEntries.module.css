@@ -1,0 +1,5 @@
+/* The box the Design and Validate parts are previewed in on the catalogue page. */
+.cards {
+  width: 100%;
+  max-width: var(--size-form-max);
+}

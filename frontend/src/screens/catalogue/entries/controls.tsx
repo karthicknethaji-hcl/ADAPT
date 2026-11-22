@@ -534,6 +534,19 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
+        name: "No description, as the target-document zone draws it",
+        render: () => (
+          <FileDrop
+            title="Add the Target Documentation"
+            description=""
+            accept=".pdf"
+            multiple
+            dropHint="or drop files here"
+            onFiles={noFiles}
+          />
+        ),
+      },
+      {
         name: "A file held over the zone",
         render: () => (
           <FileDrop

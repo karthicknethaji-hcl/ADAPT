@@ -1,0 +1,66 @@
+/* The prototype's pill (`tab` at 36 px high, 12 px of padding at the sides, 14 px words): the same
+   shape at the 44 px control height. The edge is the colour of the Chip of that meaning; Not
+   Evidenced and Not Recorded keep the dashed edge of the neutral chip. A chip that is on takes the
+   tint and the purple edge and the heavier lower edge, as a pressed toggle button does. */
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control-min);
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-control-border);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.green {
+  border: var(--border-width-chip) solid var(--color-teal);
+}
+
+.amber {
+  color: var(--color-text);
+  background: var(--color-amber-tint);
+  border: var(--border-width-chip) solid var(--color-amber);
+}
+
+.red {
+  border: var(--border-width-chip) solid var(--color-red);
+}
+
+.blue,
+.plain {
+  border: var(--border-width-chip) solid var(--color-blue);
+}
+
+.purple {
+  border: var(--border-width-chip) solid var(--color-purple);
+}
+
+.neutral {
+  border: var(--border-width-chip) dashed var(--color-control-border);
+}
+
+.chip:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.on,
+.on:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple);
+  box-shadow: var(--shadow-pressed);
+  font-weight: var(--font-weight-bold);
+}

@@ -209,6 +209,19 @@ const REQUIRED_STATES: Record<string, string[]> = {
     "Bands, one per variant, each with its own stage header",
     "No steps",
   ],
+  radiocardgroup: [
+    "Two choices, none chosen",
+    "Two choices, the second chosen",
+    "A list with a name, a fit line, notes and chips, the first chosen",
+    "A list, none chosen",
+    "Disabled, as a confirmed version shows it",
+  ],
+  filterchips: [
+    "None on",
+    "One on",
+    "Two on",
+    "With a Not Recorded chip, shown only when some rows have no value",
+  ],
   "swimlane-scale": ["Synthetic data, with the mode and backward-flow toggles and the readout"],
 };
 

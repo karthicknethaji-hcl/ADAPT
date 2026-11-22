@@ -1,0 +1,129 @@
+/* The arrangement of the Design and Validate screens. Spacing is the scale and sizes are tokens. Where
+   a size of the prototype is not a token it is set to the nearest one and listed in
+   docs/checks/M7-prototype-comparison.md: the choice column is the prototype's 980 px at the form
+   width (1080 px), the Describe the Product panel and the target documents panel are its 760 px at the
+   empty-state width (720 px). */
+
+/* Step 1: the title, two cards side by side, and the panel under them. */
+.choice {
+  width: 100%;
+  max-width: var(--size-form-max);
+  margin: 0 auto;
+}
+
+.narrow {
+  width: 100%;
+  max-width: var(--size-empty-max);
+}
+
+/* "Suggest Options" and the plain reason beside it. */
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+/* A kind of solution that names no product: a plain box, not a choice. */
+.kind {
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+}
+
+.kindHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  align-items: baseline;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The staged card's page: the card at most 720 px with what goes with it under it. */
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--size-run-card-max);
+}
+
+/* Step 2: one centred panel. */
+.docs {
+  width: 100%;
+  max-width: var(--size-empty-max);
+}
+
+/* Step 3: a card with a header row and a body that scrolls inside it (the prototype's `pcard`), the
+   same as the findings tabs of Discover. */
+.frame {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+}
+
+.body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.note {
+  padding: var(--space-3) var(--space-4);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The lists of the Details panel. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The foot's hint when it holds more than one line. */
+.hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

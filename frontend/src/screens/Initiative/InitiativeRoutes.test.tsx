@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import { expectNoAxeViolations } from "../../test/axe";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
+import { designState, stubDesign } from "../../test/designFixtures";
 import { frameState, stubFrame } from "../../test/frameFixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
 import { PENDING_PAGES } from "./pages";
@@ -91,6 +92,7 @@ describe("the screens of an initiative", () => {
 
   it("FND-17: opening a screen from the rail moves focus to its title", async () => {
     stubBackend(response([referenceEntry()]));
+    stubDesign(designState({ initiative_id: REFERENCE_ID, name: "SWIFT PTW" }));
     renderApp(`/initiatives/${REFERENCE_ID}/overview`);
     await screen.findByRole("heading", { level: 1, name: "Overview" });
     await userEvent.setup().click(
@@ -103,6 +105,7 @@ describe("the screens of an initiative", () => {
 
   it("each screen has exactly one level-one heading, so a route change has a title to land on", async () => {
     stubBackend(response([referenceEntry()]));
+    stubDesign(designState({ initiative_id: REFERENCE_ID, name: "SWIFT PTW" }));
     renderApp(`/initiatives/${REFERENCE_ID}/design`);
     await screen.findByRole("heading", { level: 1, name: "Design and Validate" });
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -110,6 +113,7 @@ describe("the screens of an initiative", () => {
 
   it("a screen of an initiative passes axe as a whole page", async () => {
     stubBackend(response([referenceEntry()]));
+    stubDesign(designState({ initiative_id: REFERENCE_ID, name: "SWIFT PTW" }));
     const { container } = renderApp(`/initiatives/${REFERENCE_ID}/design`);
     await screen.findByRole("heading", { level: 1, name: "Design and Validate" });
     await expectNoAxeViolations(container, { wholePage: true });

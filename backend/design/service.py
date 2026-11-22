@@ -11,7 +11,7 @@ requirement text, classifying, suggesting targets) are added in M7b (`design.fit
 `design.suggest`).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from typing import Final
 
 from ai.runs import RunService
@@ -19,9 +19,8 @@ from ai.runs.models import RunRecord
 from app.actor import LOCAL_ACTOR
 from design import confirm, lines, read
 from design.documents import TargetSet, load_target_set
+from design.generation import record_generation
 from design.models import (
-    KIND_QUESTION,
-    NOT_RECORDED,
     PIPELINE_FITGAP,
     PIPELINE_SUGGEST,
     Deployment,
@@ -29,11 +28,11 @@ from design.models import (
     DesignState,
     DesignTargetFile,
     Generated,
-    Sample,
     TargetChange,
     TargetProfile,
     target_label,
 )
+from design.questions import make_question, question_req
 from design.schemas import (
     CoverageRefOut,
     DesignStateOut,
@@ -120,6 +119,13 @@ class DesignService:
         None ("Not recorded")."""
         versions = self._discover.read_versions(initiative_id)
         return versions.draft or approve.latest_approved(versions)
+
+    def ensure_not_frozen(self, initiative_id: str) -> None:
+        """Raise EditConflict while the confirmed version is frozen (asking Refine is allowed then;
+        applying is not)."""
+        versions = self._store.read_versions(initiative_id)
+        if confirm.is_frozen(versions):
+            raise EditConflict(confirm.frozen_sentence(versions))
 
     def ensure_editable(self, initiative_id: str) -> None:
         """Raise EditConflict while a run is going or the confirmed version is frozen."""
@@ -538,7 +544,7 @@ class DesignService:
             self._replace_requirement(
                 initiative_id, lines.delete_requirement(unit, reason, clock=self._clock)
             )
-            kept = [q for q in self._questions(initiative_id) if _question_req(q) != req_id]
+            kept = [q for q in self._questions(initiative_id) if question_req(q) != req_id]
             self._store.replace_questions(initiative_id, kept)
 
     def _replace_requirement(self, initiative_id: str, changed: Unit) -> None:
@@ -553,7 +559,7 @@ class DesignService:
         """A Not Evidenced line has one question in the log; a line that is no longer Not Evidenced
         has none that a model or the product made (a person's own stays: none are made by hand)."""
         questions = self._questions(initiative_id)
-        mine = [q for q in questions if _question_req(q) == unit.id]
+        mine = [q for q in questions if question_req(q) == unit.id]
         if lines.disposition_of(unit) == "Not Evidenced":
             text = lines.fit_gap_text(unit, "question_to_ask") or lines.default_question(unit)
             if mine:
@@ -564,7 +570,7 @@ class DesignService:
             )
         elif mine:
             self._store.replace_questions(
-                initiative_id, [q for q in questions if _question_req(q) != unit.id]
+                initiative_id, [q for q in questions if question_req(q) != unit.id]
             )
 
     # --- the fit-gap with no target document (Deterministic, amendment C) ---------------------
@@ -601,7 +607,7 @@ class DesignService:
                 )
                 updated = lines.with_fit_gap(unit, gap)
                 changed[unit.id] = updated
-                if not any(_question_req(q) == unit.id for q in questions):
+                if not any(question_req(q) == unit.id for q in questions):
                     questions = [
                         *questions,
                         make_question(
@@ -612,7 +618,8 @@ class DesignService:
                 initiative_id, [changed.get(unit.id, unit) for unit in requirements]
             )
             self._store.replace_questions(initiative_id, questions)
-            self.record_generation(
+            record_generation(
+                self._store,
                 initiative_id,
                 Generated(
                     at=now,
@@ -628,34 +635,6 @@ class DesignService:
                 ],
                 completed=["classifying"],
             )
-
-    def record_generation(
-        self,
-        initiative_id: str,
-        generated: Generated,
-        *,
-        checks: Sequence[str],
-        completed: Sequence[str],
-    ) -> None:
-        """Record how the lines were made, pick the sample, and remember the target they were made
-        for. Called after a run's last stage and after the deterministic path."""
-        requirements = self._store.requirements(initiative_id)
-        chosen = read.sample_lines(requirements)
-
-        def change(state: DesignState) -> DesignState:
-            return state.model_copy(
-                update={
-                    "generated": generated,
-                    "target_signature": generated.target_label,
-                    "checks_run": list(checks),
-                    "completed": list(completed),
-                    "sample": Sample(
-                        line_ids=chosen, selected_at=generated.at, rule=read.SAMPLE_RULE
-                    ),
-                }
-            )
-
-        self._store.update_state(initiative_id, change)
 
     # --- running ------------------------------------------------------------------------------
 
@@ -749,48 +728,4 @@ def _deployment(value: str) -> Deployment:
     return "Not Decided"
 
 
-def _question_req(question: Unit) -> str | None:
-    value = (question.model_extra or {}).get("req_id")
-    return value if isinstance(value, str) else None
-
-
-def make_question(
-    existing: Sequence[Unit], requirement: Unit, text: str, at: str, how: str
-) -> Unit:
-    """The question a Not Evidenced line adds to the log (DSV-10, DSV-22): its own unit kind,
-    because
-    the Gaps tab's clarification list is Discover's and is left as it is (M7 decision)."""
-    from discover.findings_edits import next_id
-
-    number = next_id("FQ", existing)
-    return Unit.from_json(
-        {
-            "id": number,
-            "kind": KIND_QUESTION,
-            "label": " ".join(text.split()),
-            "source_id": requirement.source_id or NOT_RECORDED,
-            "location": requirement.location or NOT_RECORDED,
-            "excerpt": "",
-            "basis": "Inferred",
-            "confidence": "High",
-            "provenance": "Automated",
-            "verification": "verified",
-            "review": "not_reviewed",
-            "phase": "design",
-            "version": 1,
-            "links": [{"kind": "requirement", "id": requirement.id}],
-            "flags": [],
-            "created_by": f"design:{how}",
-            "origin": "live",
-            "reviewed_by": None,
-            "reviewed_at": None,
-            "history": [],
-            "namespace": "F",
-            "req_id": requirement.id,
-            "fg_id": lines.fg_id(requirement.id),
-            "added_at": at,
-        }
-    )
-
-
-__all__ = ["DesignService", "NoSuchLine", "make_question"]
+__all__ = ["DesignService", "NoSuchLine"]

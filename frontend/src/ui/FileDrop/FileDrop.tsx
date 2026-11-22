@@ -7,7 +7,8 @@ import styles from "./FileDrop.module.css";
 interface FileDropProps {
   /** The bold line, which also names the zone for a screen reader. */
   title: string;
-  /** One paragraph, or several that are drawn one under another (the prototype's evidence screen). */
+  /** One paragraph, or several that are drawn one under another (the prototype's evidence screen).
+   * An empty string draws no description, as the prototype's target-document zone has none. */
   description: string | readonly string[];
   /** The kinds of file the picker offers, for example ".xlsx". A dropped file is not filtered. */
   accept: string;
@@ -97,7 +98,7 @@ export function FileDrop({
     <div
       role="group"
       aria-labelledby={titleId}
-      aria-describedby={descriptionId}
+      aria-describedby={description === "" ? undefined : descriptionId}
       aria-busy={busy || undefined}
       className={cx(
         styles.zone,
@@ -112,7 +113,7 @@ export function FileDrop({
     >
       <div className={styles.words}>
         <strong id={titleId}>{title}</strong>
-        {typeof description === "string" ? (
+        {description === "" ? null : typeof description === "string" ? (
           <Text id={descriptionId}>{description}</Text>
         ) : (
           <div id={descriptionId} className={styles.paragraphs}>
