@@ -77,7 +77,16 @@ const RUN_HELP = (
 
 const FINDINGS_HELP = (
   <Stack gap="3">
-    <SectionLabel first>What you are looking at</SectionLabel>
+    <SectionLabel first>Reading the map</SectionLabel>
+    <Text>
+      Solid blue arrows with a filled head follow the order the sources give. Dashed purple arrows
+      with a filled head are flows you added. Dotted arrows with a hollow head go back to an earlier
+      stage; they are not drawn, and each is listed in the Details of its step. An amber badge is an
+      open item. A purple badge is a handover to another role. &ldquo;Review&rdquo; marks a step
+      that needs your attention. Hover a step and use its round buttons to connect it to a next or
+      previous step.
+    </Text>
+    <SectionLabel>What you are looking at</SectionLabel>
     <Text>
       The findings are proposed by the model and checked by script. A step is shown with the words
       of its source and the page it came from. Nothing here has been checked by a person until you

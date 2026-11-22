@@ -1,12 +1,7 @@
 // What the Process Map derives from the stored findings (spec 05 DIS-10 to DIS-14, DIS-19, DIS-37; M5
 // plan R3, R6, R10, R13). Pure functions, synthetic data: no number is made up, no variant is named.
 import { describe, expect, it } from "vitest";
-import {
-  approvedState,
-  findingsState,
-  FROZEN_LIST,
-  NOT_BUILT_LIST,
-} from "../../test/discoverFixtures";
+import { approvedState, findingsState } from "../../test/discoverFixtures";
 import {
   emptyFindings,
   flow,
@@ -20,14 +15,12 @@ import {
   approveWords,
   controlRows,
   frozenReason,
-  frozenText,
   handoverRows,
   layoutInput,
-  legendLead,
-  legendTail,
   nextToReview,
   processFoot,
   startIds,
+  unplacedNote,
   variantOfValue,
   variantOptions,
   variantValue,
@@ -141,26 +134,18 @@ describe("DIS-19: Review Next", () => {
   });
 });
 
-describe("DIS-12: the legend", () => {
-  it("names the variants found, or says none is named", () => {
-    expect(legendLead(variantFindings(), undefined)).toBe(
-      "Showing all variants. Variants found: CW, HW.",
-    );
-    expect(legendLead(variantFindings(), "CW")).toBe(
-      "Showing the variant CW. Variants found: CW, HW.",
-    );
-    expect(legendLead(syntheticFindings(), undefined)).toBe(
-      "Showing all variants. No variant is named in the sources.",
-    );
+describe("DIS-12: what the map could not place", () => {
+  it("says nothing when everything is placed, so the card has the room", () => {
+    expect(unplacedNote(emptyFindings(), { undrawn: [] } as never)).toBeNull();
   });
 
   it("says what could not be placed, so nothing is dropped silently", () => {
     const findings = emptyFindings({ unresolved_flows: 2 });
-    const tail = legendTail(findings, {
+    const note = unplacedNote(findings, {
       undrawn: [{ from: "A", to: "B", kind: "stated", reason: "x" }],
     } as never);
-    expect(tail).toContain("1 flow could not be placed on the map.");
-    expect(tail).toContain("2 flows join steps the map cannot place together.");
+    expect(note).toContain("1 flow could not be placed on the map.");
+    expect(note).toContain("2 flows join steps the map cannot place together.");
   });
 });
 
@@ -230,13 +215,6 @@ describe("DIS-37, R6: the foot", () => {
     });
     expect(foot.hint).not.toMatch(/Discover is approved/);
   });
-
-  it("the frozen note lists what is frozen and what is not built in this version, from the data", () => {
-    const text = frozenText(approvedState().approval);
-    expect(text).toBe(
-      `Version 0.1 of the Process Map is frozen. Frozen: ${FROZEN_LIST.join("; ")}. Not built in this version: ${NOT_BUILT_LIST.join(", ")}.`,
-    );
-  });
 });
 
 describe("DIS-15 to DIS-17: the words of the Details", () => {
@@ -303,22 +281,17 @@ describe("DIS-37, O6: the words before Approve", () => {
     versions: [],
   };
 
-  it("names what is frozen and what is not built, and the next version", () => {
+  it("is short: the version is frozen and cannot change, a later change opens the next version", () => {
     const words = approveWords(approval);
-    expect(words.title).toBe("Approve version 0.1 of the Process Map?");
-    expect(words.effect).toContain("Approving freezes version 0.1 of the Process Map.");
-    expect(words.effect).toContain(
-      "What is frozen: sources and page inventory; process steps and flows.",
+    expect(words.title).toBe("Approve version 0.1?");
+    expect(words.effect).toBe(
+      "Version 0.1 will be frozen and cannot be changed. Any later change opens version 0.2.",
     );
-    expect(words.effect).toContain(
-      "Not built in this version: Roles and RACI, Gaps and Questions.",
-    );
-    expect(words.effect).toContain("A later change opens version 0.2");
     expect(`${words.title} ${words.effect}`).not.toMatch(/Discover is approved|validated/i);
   });
 
-  it("leaves out a list the backend did not send rather than inventing one", () => {
-    const words = approveWords({ ...approval, frozen: [], not_built: [] });
+  it("does not list what is frozen or what is not built", () => {
+    const words = approveWords(approval);
     expect(words.effect).not.toContain("What is frozen");
     expect(words.effect).not.toContain("Not built");
   });

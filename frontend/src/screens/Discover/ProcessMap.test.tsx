@@ -51,7 +51,7 @@ const stepButton = (id: string) =>
 const side = () => screen.getByRole("complementary", { name: "Details of the selected item" });
 const confirmApprove = async (user: ReturnType<typeof userEvent.setup>) => {
   const dialog = await screen.findByRole("alertdialog");
-  await user.click(within(dialog).getByRole("button", { name: "Approve Process Map Baseline" }));
+  await user.click(within(dialog).getByRole("button", { name: "Approve" }));
 };
 const toasts = () => screen.getByRole("region", { name: "Notifications" });
 
@@ -93,15 +93,12 @@ describe("D3, DIS-10: the three views of the Process Map", () => {
     expect(stepButton("ST-01")).toHaveAccessibleName(expect.stringContaining("Start of the flow."));
   });
 
-  it("DIS-12: the legend names the three arrow styles, the variants found and that none is named", async () => {
+  it("DIS-12: there is no legend under the card, so the map has the room; the arrow kinds are in Help", async () => {
     open(findingsState());
     await ready();
-    const legend = screen.getByText(/^Showing all variants\./);
-    expect(legend).toHaveTextContent("No variant is named in the sources.");
-    expect(legend).toHaveTextContent("Solid blue arrows");
-    expect(legend).toHaveTextContent("Dashed purple arrows");
-    expect(legend).toHaveTextContent("Dotted arrows");
-    expect(legend).toHaveTextContent("No flow goes back to an earlier stage.");
+    expect(screen.queryByText(/^Showing all variants\./)).toBeNull();
+    expect(screen.queryByText(/Solid blue arrows/)).toBeNull();
+    expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull();
   });
 
   it("DIS-14: Control Points is a table of steps with their role, stage and source, and a row chooses the step", async () => {
@@ -210,14 +207,10 @@ describe("DIS-11: the variants", () => {
     ).toEqual(["All variants", "CW", "HW"]);
     expect(within(swimlane()).getByRole("group", { name: "Variant: CW" })).toBeInTheDocument();
     expect(within(swimlane()).getByRole("group", { name: "Variant: HW" })).toBeInTheDocument();
-    expect(screen.getByText(/^Showing all variants\./)).toHaveTextContent(
-      "Variants found: CW, HW.",
-    );
     await user.selectOptions(select, "HW");
     expect(within(swimlane()).queryByRole("group", { name: /^Variant:/ })).toBeNull();
     expect(stepButton("ST-03")).toBeInTheDocument();
     expect(within(swimlane()).queryByRole("button", { name: /^ST-01\./ })).toBeNull();
-    expect(screen.getByText(/^Showing the variant HW\./)).toBeInTheDocument();
   });
 
   it("DIS-14: Handovers gets a Variant column under All variants and none under one variant", async () => {
@@ -268,14 +261,12 @@ describe("DIS-11: the variants", () => {
     expect(stepButton("ST-07")).toBeInTheDocument();
   });
 
-  it("DIS-12: a flow that goes back to an earlier stage is counted in the legend and listed, not drawn", async () => {
+  it("DIS-12: a flow that goes back to an earlier stage is not drawn and not announced under the card", async () => {
     const findings = syntheticFindings();
     findings.flows = [...findings.flows, flow("ST-04", "ST-01")];
     open(findingsState({ findings }));
     await ready();
-    expect(screen.getByText(/^Showing all variants\./)).toHaveTextContent(
-      "1 flow goes back to an earlier stage. It is not drawn and is listed in Details.",
-    );
+    expect(screen.queryByText(/goes back to an earlier stage/)).toBeNull();
   });
 });
 
@@ -611,7 +602,7 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
         "1 image-read step needs a spot-check before approval. Select a step marked “Review”.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve Process Map Baseline" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Approve Baseline" })).toBeDisabled();
   });
 
   it("the foot counts what the backend counts and uses the plural", async () => {
@@ -636,10 +627,8 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
       }),
     );
     await ready();
-    expect(
-      screen.getByText("Approving freezes version 0.1 of the Process Map."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve Process Map Baseline" })).toBeEnabled();
+    expect(screen.queryByText("Approving freezes version 0.1 of the Process Map.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Approve Baseline" })).toBeEnabled();
   });
 
   it("a blocker the backend names is shown as written", async () => {
@@ -654,7 +643,7 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
     );
     await ready();
     expect(screen.getByText("An analysis is running. Nothing was changed.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve Process Map Baseline" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Approve Baseline" })).toBeDisabled();
   });
 
   it("Approve calls the backend, takes its state, and the foot says what is frozen, with no way on", async () => {
@@ -671,7 +660,7 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
       return Promise.resolve(approvedState());
     });
     await ready();
-    await user.click(screen.getByRole("button", { name: "Approve Process Map Baseline" }));
+    await user.click(screen.getByRole("button", { name: "Approve Baseline" }));
     expect(approveBaseline).not.toHaveBeenCalled(); // the dialog asks first (O6)
     await confirmApprove(user);
     expect(approveBaseline).toHaveBeenCalledWith(ID);
@@ -680,11 +669,11 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
         selector: "span",
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve Process Map Baseline" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve Baseline" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull();
   });
 
-  it("DIS-37, O6: Approve asks first, names what is frozen and what is not built, and Cancel changes nothing", async () => {
+  it("DIS-37, O6: Approve asks first, in a few words, and Cancel changes nothing", async () => {
     const { user, approveBaseline } = open(
       findingsState({
         approval_blockers: { unchecked_image_steps: 0, other: null, footer: null },
@@ -692,21 +681,19 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
       }),
     );
     await ready();
-    await user.click(screen.getByRole("button", { name: "Approve Process Map Baseline" }));
-    const dialog = await screen.findByRole("alertdialog", {
-      name: "Approve version 0.1 of the Process Map?",
-    });
-    expect(dialog).toHaveTextContent("Approving freezes version 0.1 of the Process Map.");
-    expect(dialog).toHaveTextContent("What is frozen:");
-    expect(dialog).toHaveTextContent("Not built in this version:");
-    expect(dialog).toHaveTextContent("A later change opens version 0.2");
+    await user.click(screen.getByRole("button", { name: "Approve Baseline" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Approve version 0.1?" });
+    expect(dialog).toHaveTextContent("Version 0.1 will be frozen and cannot be changed.");
+    expect(dialog).toHaveTextContent("Any later change opens version 0.2.");
     expect(dialog).toHaveTextContent("This cannot be undone.");
+    expect(dialog).not.toHaveTextContent("What is frozen");
+    expect(within(dialog).getByRole("button", { name: "Approve" })).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent(/Discover is approved/i);
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(approveBaseline).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Approve Process Map Baseline" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Approve Baseline" })).toBeEnabled();
   });
 
   it("DIS-37, O6: the approval dialog has no accessibility violations", async () => {
@@ -717,7 +704,7 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
       }),
     );
     await ready();
-    await user.click(screen.getByRole("button", { name: "Approve Process Map Baseline" }));
+    await user.click(screen.getByRole("button", { name: "Approve Baseline" }));
     await screen.findByRole("alertdialog");
     await expectNoAxeViolations(screen.getByRole("alertdialog"));
   });
@@ -738,7 +725,7 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
       ),
     );
     await ready();
-    await user.click(screen.getByRole("button", { name: "Approve Process Map Baseline" }));
+    await user.click(screen.getByRole("button", { name: "Approve Baseline" }));
     await confirmApprove(user);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The baseline was not approved");
@@ -746,7 +733,7 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
 });
 
 describe("DIS-37, R6: the approved baseline", () => {
-  it("the header chip, the four steps done, the frozen list and what is not built in this version", async () => {
+  it("the header chip and the steps; no box above the map says what is frozen, so the card has the room", async () => {
     open(approvedState());
     await ready();
     const main = screen.getByRole("main");
@@ -756,12 +743,10 @@ describe("DIS-37, R6: the approved baseline", () => {
     for (const name of ["Assess", "Validate Findings", "Approve Baseline"]) {
       expect(steps.getByText(name).closest("li")).not.toHaveAttribute("aria-current");
     }
-    const note = screen.getByText(/^Baseline approved\./).closest("div") as HTMLElement;
-    expect(note).toHaveTextContent("Version 0.1 of the Process Map is frozen.");
-    expect(note).toHaveTextContent("Frozen: Sources and page inventory;");
-    expect(note).toHaveTextContent(
-      "Not built in this version: Roles and RACI, Map vs Evidence, Gaps and Questions, Solution Options.",
-    );
+    expect(screen.queryByText(/^Baseline approved\./)).toBeNull();
+    expect(screen.queryByText(/Not built in this version/)).toBeNull();
+    // Open Version is the one action of the foot, not a button in a box above the map.
+    expect(screen.getByRole("button", { name: "Open Version 0.2" })).toBeInTheDocument();
   });
 
   it("the foot says it exactly, has no Continue button and nowhere says Discover is approved", async () => {
@@ -773,7 +758,7 @@ describe("DIS-37, R6: the approved baseline", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Continue/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Approve Process Map Baseline" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve Baseline" })).toBeNull();
     expect(document.body.textContent).not.toMatch(/Discover is approved/i);
     expect(document.body.textContent).not.toMatch(/Discover approved/i);
   });

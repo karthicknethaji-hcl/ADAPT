@@ -91,9 +91,8 @@ describe("A5, DIS-38: the Refine bar under the Process Map, as the prototype dra
     const card = screen.getByRole("region", { name: "As-is process" });
     expect(card.compareDocumentPosition(closed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
-      closed.compareDocumentPosition(
-        screen.getByRole("button", { name: "Approve Process Map Baseline" }),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      closed.compareDocumentPosition(screen.getByRole("button", { name: "Approve Baseline" })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 

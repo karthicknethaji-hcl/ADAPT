@@ -707,7 +707,7 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
     const { container } = open(referenceDiscoverState(), REF_ID);
     await ready();
     expect(within(main()).getByText("Reference run")).toBeInTheDocument();
-    expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
+    expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull();
     const tabs = within(screen.getByRole("tablist", { name: "Discover findings" }));
     expect(tabs.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Process Map",

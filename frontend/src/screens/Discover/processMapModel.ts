@@ -164,32 +164,13 @@ export function nextToReview(order: readonly string[], selectedId: string | null
   return order[(at + 1) % order.length] ?? null;
 }
 
-// --- the legend -----------------------------------------------------------------------------
+// --- what the map could not place ----------------------------------------------------------
 
-/** "Showing all variants. Variants found: CW, HW." or, with none named, "No variant is named in the
- * sources." The names come from the data and nothing here invents one. */
-export function legendLead(findings: DiscoverFindings, variant: string | null | undefined): string {
-  const shown =
-    variant === undefined
-      ? "Showing all variants."
-      : variant === null
-        ? `Showing the steps with ${VARIANT_NOT_NAMED.toLowerCase()}.`
-        : `Showing the variant ${variant}.`;
-  const found =
-    findings.variants.length === 0
-      ? "No variant is named in the sources."
-      : `Variants found: ${findings.variants.join(", ")}.`;
-  return `${shown} ${found}`;
-}
-
-/** The sentences after the arrow kinds: how to connect, what the badges mean, and what the map could
- * not place, so nothing is dropped silently. */
-export function legendTail(findings: DiscoverFindings, layout: SwimlaneLayout): string {
-  const parts = [
-    "Hover a step and use its round buttons to connect it to a next or previous step.",
-    "Amber badge: an open item. Purple badge: a handover to another role.",
-    "“Review”: a step that needs your attention.",
-  ];
+/** The one sentence under the card, only when the map could not place something, so nothing is
+ * dropped silently. Null when everything is placed. The legend that used to stand here (the arrow
+ * kinds, the badges, how to connect) is in the Help panel, so the card has the room. */
+export function unplacedNote(findings: DiscoverFindings, layout: SwimlaneLayout): string | null {
+  const parts: string[] = [];
   if (layout.undrawn.length > 0) {
     parts.push(`${plural(layout.undrawn.length, "flow", "flows")} could not be placed on the map.`);
   }
@@ -198,7 +179,7 @@ export function legendTail(findings: DiscoverFindings, layout: SwimlaneLayout): 
       `${plural(findings.unresolved_flows, "flow", "flows")} join steps the map cannot place together.`,
     );
   }
-  return parts.join(" ");
+  return parts.length === 0 ? null : parts.join(" ");
 }
 
 // --- the tables -----------------------------------------------------------------------------
@@ -302,7 +283,10 @@ export function handoverRows(
  * so it is off and says why (M5 end-to-end check, O8). */
 export const NO_VARIANT_NAMED = "No variant is named in the sources.";
 
-export const APPROVE_LABEL = "Approve Process Map Baseline";
+export const APPROVE_LABEL = "Approve Baseline";
+
+/** The button of the approval dialog. */
+export const APPROVE_CONFIRM_LABEL = "Approve";
 
 /** The one sentence for a change to an approved Process Map: the backend's own, shown beside every
  * control that is off and in every refusal, so the screen never words it a second way (M5
@@ -341,40 +325,18 @@ export function processFoot(state: DiscoverState): ProcessFootModel {
     clauses.push(
       `${plural(blockers.unchecked_image_steps, "image-read step needs", "image-read steps need")} a spot-check before approval. Select a step marked “Review”.`,
     );
-  } else if (!approval.draft) {
-    clauses.push(`Approving freezes version ${state.phase.version} of the Process Map.`);
   }
   return { hint: clauses.join(" "), approveShown: true, approveEnabled: state.can_approve };
 }
 
-const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** The note that says what the approval froze and what this version does not hold. */
-export function frozenText(approval: ApprovalView): string {
-  const head = `Version ${approval.version} of the Process Map is frozen.`;
-  const frozen = approval.frozen.length > 0 ? ` Frozen: ${approval.frozen.join("; ")}.` : "";
-  const notBuilt =
-    approval.not_built.length > 0
-      ? ` ${capital(approval.not_built_text)}: ${approval.not_built.join(", ")}.`
-      : "";
-  return `${head}${frozen}${notBuilt}`;
-}
-
-/** The dialog before Approve (M5 end-to-end check, O6): what is frozen, what is not built in this
- * version, that a later change opens the next version, and that the approval cannot be undone. It
- * is worded from the backend's own lists and never says Discover is approved. The dialog adds "This
- * cannot be undone." after this effect. */
+/** The dialog before Approve: short. It says the version is frozen, that it cannot be changed after,
+ * and that a later change opens the next version. The dialog adds "This cannot be undone." after
+ * this effect. It never says Discover is approved. */
 export function approveWords(approval: ApprovalView): { title: string; effect: string } {
   const version = approval.version;
-  const frozen =
-    approval.frozen.length > 0 ? ` What is frozen: ${approval.frozen.join("; ")}.` : "";
-  const notBuilt =
-    approval.not_built.length > 0
-      ? ` ${capital(approval.not_built_text)}: ${approval.not_built.join(", ")}.`
-      : "";
   return {
-    title: `Approve version ${version} of the Process Map?`,
-    effect: `Approving freezes version ${version} of the Process Map.${frozen}${notBuilt} A later change opens version ${nextVersion(version)}, and version ${version} stays as it is. Opening version ${nextVersion(version)} is the only way to change what is frozen.`,
+    title: `Approve version ${version}?`,
+    effect: `Version ${version} will be frozen and cannot be changed. Any later change opens version ${nextVersion(version)}.`,
   };
 }
 

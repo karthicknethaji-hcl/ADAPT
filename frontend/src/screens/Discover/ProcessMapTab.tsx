@@ -1,13 +1,13 @@
 // The Process Map tab of the findings screen (spec 05 DIS-10 to DIS-19; M5 plan sections 2 and 4; the
 // prototype's process card): a card with a three-way switch (Swimlane, Control Points, Handovers),
-// the Variant select, Needs Review, Review Next and Add Step; under it the map, or a table; and the
-// legend. The map is drawn by the layout engine from the stored findings. A selected step opens its
+// the Variant select, Needs Review, Review Next and Add Step; under it the map, or a table. The map is drawn by the layout engine from the stored findings. A selected step opens its
 // Details in the right-hand panel; Add Step opens its form there; the round buttons on a step start
 // connect mode, which the connect bar announces and which keyboard and mouse both finish.
 //
 // A change is made through the backend and the state is read again, so the counts, the handovers and
 // the Needs Review number on screen are always the stored ones. Once the baseline is approved the map
-// can be looked at but not changed: the note at the top says why and how to open the next version.
+// can be looked at but not changed; the foot of the screen offers the next version. Nothing sits above
+// or below the card but a problem, so the map has the room (Nethaji, 22 Nov 2026).
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiError, type DiscoverState } from "../../api/discover";
 import { connectSteps, disconnectSteps, type StepDetails } from "../../api/discoverMap";
@@ -15,14 +15,11 @@ import { DetailsContent, useSidePanel } from "../../shell";
 import {
   Banner,
   Button,
-  ConfirmDialog,
-  Cluster,
   ConnectBar,
   Field,
   Select,
   SegmentedControl,
   Swimlane,
-  SwimlaneLegend,
   Text,
   connectTargets,
   connectText,
@@ -31,7 +28,6 @@ import {
   type ConnectDirection,
   type ConnectState,
 } from "../../ui";
-import { nextVersion } from "../Frame/frameModel";
 import { AddStepForm } from "./details/AddStepForm";
 import type { FlowPair } from "./details/FlowSection";
 import { StepDetailsPanel } from "./details/StepDetailsPanel";
@@ -40,16 +36,14 @@ import { ControlPointsTable, HandoversTable } from "./ProcessTables";
 import {
   ALL_VARIANTS,
   frozenReason,
-  frozenText,
   layoutInput,
-  legendLead,
-  legendTail,
   nextToReview,
   NO_VARIANT_NAMED,
   PROCESS_VIEWS,
   rejectedIds,
   reviewOrder,
   stepInfo,
+  unplacedNote,
   variantOfValue,
   variantOptions,
   type ProcessView,
@@ -64,8 +58,6 @@ interface ProcessMapTabProps {
   state: DiscoverState;
   /** A change was kept: read the state again. */
   onChanged: () => Promise<void>;
-  /** Open version 0.2 of an approved baseline. Rejects with the backend's refusal. */
-  onOpenNextVersion: () => Promise<void>;
   /** The chosen step. The findings screen holds it, so Refine's scope follows it and it is still
    * chosen when the person comes back to this tab. */
   selectedId: string | null;
@@ -78,7 +70,6 @@ interface ProcessMapTabProps {
 export function ProcessMapTab({
   state,
   onChanged,
-  onOpenNextVersion,
   selectedId,
   setSelectedId,
   active,
@@ -92,7 +83,6 @@ export function ProcessMapTab({
       state={state}
       findings={findings}
       onChanged={onChanged}
-      onOpenNextVersion={onOpenNextVersion}
       selectedId={selectedId}
       setSelectedId={setSelectedId}
       active={active}
@@ -104,20 +94,11 @@ interface MapBodyProps extends ProcessMapTabProps {
   findings: NonNullable<DiscoverState["findings"]>;
 }
 
-function MapBody({
-  state,
-  findings,
-  onChanged,
-  onOpenNextVersion,
-  selectedId,
-  setSelectedId,
-  active,
-}: MapBodyProps) {
+function MapBody({ state, findings, onChanged, selectedId, setSelectedId, active }: MapBodyProps) {
   const initiativeId = state.initiative_id;
   const toast = useToast();
   const side = useSidePanel();
   const frozen = state.phase.approved;
-  const nextLabel = nextVersion(state.approval.version);
 
   const [view, setView] = useState<ProcessView>("swim");
   const [choice, setChoice] = useState(ALL_VARIANTS);
@@ -129,8 +110,6 @@ function MapBody({
   );
   const [problem, setProblem] = useState<{ title: string; text: string } | null>(null);
   const [removeRequest, setRemoveRequest] = useState<FlowPair | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [opening, setOpening] = useState(false);
 
   const variantNoteId = useId();
   const noVariants = findings.variants.length === 0;
@@ -321,41 +300,12 @@ function MapBody({
     if (selected) openDetails?.({ chip: selected.id, heading: selected.label });
   };
 
-  const openNext = async () => {
-    setAsking(false);
-    setOpening(true);
-    try {
-      await onOpenNextVersion();
-    } catch (failure: unknown) {
-      setProblem({
-        title: `Version ${nextLabel} was not opened`,
-        text: reasonOf(failure, "The next version could not be opened."),
-      });
-    } finally {
-      setOpening(false);
-    }
-  };
-
   const swim = view === "swim";
+  const unplaced = unplacedNote(findings, layout);
   const noSteps = findings.steps.length === 0;
 
   return (
     <div className={styles.mapArea}>
-      {frozen ? (
-        <Banner
-          variant="info"
-          lead="Baseline approved."
-          action={
-            <Cluster gap="3">
-              <Button variant="secondary" disabled={opening} onClick={() => setAsking(true)}>
-                Open Version {nextLabel}
-              </Button>
-            </Cluster>
-          }
-        >
-          {frozenText(state.approval)} To change the map, open version {nextLabel}.
-        </Banner>
-      ) : null}
       {problem ? (
         <Banner variant="error" title={problem.title} onDismiss={() => setProblem(null)}>
           {problem.text}
@@ -455,29 +405,11 @@ function MapBody({
         </div>
       </section>
 
-      {swim ? (
+      {swim && unplaced !== null ? (
         <div className={styles.legend}>
-          <SwimlaneLegend
-            lead={legendLead(findings, shownVariant)}
-            backwardDrawn={0}
-            backwardListed={layout.backward.length}
-            drawBackward={false}
-          >
-            {legendTail(findings, layout)}
-          </SwimlaneLegend>
+          <Text small>{unplaced}</Text>
         </div>
       ) : null}
-
-      <ConfirmDialog
-        open={asking}
-        title={`Open version ${nextLabel}?`}
-        effect={`This opens version ${nextLabel}. The frozen version ${state.phase.version} stays as it is.`}
-        confirmVariant="primary"
-        canUndo={false}
-        confirmLabel={`Open Version ${nextLabel}`}
-        onCancel={() => setAsking(false)}
-        onConfirm={() => void openNext()}
-      />
 
       {active ? (
         <DetailsContent>

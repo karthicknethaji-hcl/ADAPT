@@ -15,13 +15,14 @@ import {
   TabList,
   TabPanel,
 } from "../../ui";
+import { nextVersion } from "../Frame/frameModel";
 import { DISCOVER_TAB_PAGES } from "../Initiative/pages";
 import { PendingNotice } from "../Initiative/PendingNotice";
 import { FINDINGS_TABS } from "./discoverModel";
 import { GateNotes } from "./GateNotes";
 import { ProcessMapTab } from "./ProcessMapTab";
 import { ProcessRefineDock } from "./ProcessRefineDock";
-import { APPROVE_LABEL, approveWords, processFoot } from "./processMapModel";
+import { APPROVE_CONFIRM_LABEL, APPROVE_LABEL, approveWords, processFoot } from "./processMapModel";
 
 interface FindingsScreenProps {
   state: DiscoverState;
@@ -52,6 +53,9 @@ export function FindingsScreen({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [widened, setWidened] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [openProblem, setOpenProblem] = useState<{ title: string; text: string } | null>(null);
   const [refineProblem, setRefineProblem] = useState<{ title: string; text: string } | null>(null);
   const choose = useCallback((stepId: string | null) => {
     setSelectedId(stepId);
@@ -65,6 +69,26 @@ export function FindingsScreen({
   const foot = processFoot(state);
   const approveText = approveWords(state.approval);
   const notice = state.live_ai?.notice ?? null;
+  const nextLabel = nextVersion(state.approval.version);
+  const hasHint = foot.hint !== "" || notice !== null;
+
+  // Opening the next version is the foot's one action once the baseline is frozen. The map itself
+  // carries no note about it, so the card has the whole height (Nethaji, 22 Nov 2026).
+  const openNext = async () => {
+    setAsking(false);
+    setOpening(true);
+    setOpenProblem(null);
+    try {
+      await onOpenNextVersion();
+    } catch (failure: unknown) {
+      setOpenProblem({
+        title: `Version ${nextLabel} was not opened`,
+        text: failure instanceof Error ? failure.message : "The next version could not be opened.",
+      });
+    } finally {
+      setOpening(false);
+    }
+  };
   return (
     <ScreenFrame
       fill
@@ -83,10 +107,12 @@ export function FindingsScreen({
             ) : undefined
           }
           hint={
-            <Stack gap="1">
-              <span>{foot.hint}</span>
-              {notice ? <span>{notice}</span> : null}
-            </Stack>
+            hasHint ? (
+              <Stack gap="1">
+                {foot.hint !== "" ? <span>{foot.hint}</span> : null}
+                {notice ? <span>{notice}</span> : null}
+              </Stack>
+            ) : undefined
           }
           action={
             foot.approveShown ? (
@@ -96,7 +122,11 @@ export function FindingsScreen({
               >
                 {APPROVE_LABEL}
               </Button>
-            ) : undefined
+            ) : (
+              <Button disabled={opening} onClick={() => setAsking(true)}>
+                Open Version {nextLabel}
+              </Button>
+            )
           }
         />
       }
@@ -119,6 +149,11 @@ export function FindingsScreen({
         {problem ? (
           <Banner variant="error" title={problem.title}>
             {problem.text}
+          </Banner>
+        ) : null}
+        {openProblem ? (
+          <Banner variant="error" title={openProblem.title} onDismiss={() => setOpenProblem(null)}>
+            {openProblem.text}
           </Banner>
         ) : null}
         {refineProblem ? (
@@ -145,7 +180,6 @@ export function FindingsScreen({
                 <ProcessMapTab
                   state={state}
                   onChanged={onChanged}
-                  onOpenNextVersion={onOpenNextVersion}
                   selectedId={selectedId}
                   setSelectedId={choose}
                   active={entry.id === tab}
@@ -163,12 +197,22 @@ export function FindingsScreen({
         effect={approveText.effect}
         confirmVariant="primary"
         canUndo={false}
-        confirmLabel={APPROVE_LABEL}
+        confirmLabel={APPROVE_CONFIRM_LABEL}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
           void onApprove();
         }}
+      />
+      <ConfirmDialog
+        open={asking}
+        title={`Open version ${nextLabel}?`}
+        effect={`This opens version ${nextLabel}. The frozen version ${state.phase.version} stays as it is.`}
+        confirmVariant="primary"
+        canUndo={false}
+        confirmLabel={`Open Version ${nextLabel}`}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => void openNext()}
       />
     </ScreenFrame>
   );
