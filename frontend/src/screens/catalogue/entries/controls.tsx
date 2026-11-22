@@ -6,11 +6,13 @@ import {
   Checkbox,
   ConfirmDialog,
   Field,
+  FileButton,
   FileDrop,
   FormColumns,
   FormPage,
   KebabMenu,
   Menu,
+  Panel,
   PickOrType,
   SegmentedControl,
   Select,
@@ -525,12 +527,10 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
               "Every step, role and control we find is traced back to its source page.",
             ]}
             accept=".pdf"
-            browseLabel="Browse Files"
+            browseLabel="Upload"
             dropHint="or drop files here"
             onFiles={noFiles}
-          >
-            <Text small>Each source is logged with an ID and a role you can change.</Text>
-          </FileDrop>
+          />
         ),
       },
       {
@@ -582,6 +582,38 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
               Download the import template
             </Button>
           </FileDrop>
+        ),
+      },
+    ],
+  },
+  {
+    id: "filebutton",
+    title: "FileButton",
+    covers: ["FileButton"],
+    description:
+      "A button that opens the file picker, for a place where a drop zone would take too much room, such as the heading of a list that more files can be added to. It reports the files chosen. A disabled one does nothing and says why beside it.",
+    states: [
+      {
+        name: "In the heading of a panel",
+        render: () => (
+          <Panel
+            title="As-Is Sources"
+            aside={
+              <FileButton accept=".pdf" multiple icon="plus" onFiles={noFiles}>
+                Upload More Files
+              </FileButton>
+            }
+          >
+            <Text>The sources table goes here.</Text>
+          </Panel>
+        ),
+      },
+      {
+        name: "Disabled",
+        render: () => (
+          <FileButton accept=".pdf" multiple icon="plus" disabled onFiles={noFiles}>
+            Upload More Files
+          </FileButton>
         ),
       },
     ],

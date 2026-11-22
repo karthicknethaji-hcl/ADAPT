@@ -279,3 +279,15 @@ Findings O1 to O13 of `docs/checks/M5-e2e-check.md`. Each row is a visible diffe
 | 9 | Home: a live initiative with an analysis counts its stored Not Supplied and Difference items as recorded ("1 recorded, 1 computed"); a live initiative with no analysis reads "Not recorded"; the reference keeps "49 recorded" | FND-06, HOM-03; extends difference 38 of the Process Map table above |
 
 **Not yet measured:** the History list, the Approve dialog and the disabled Variant list have not been opened in the built-in browser at 1440 x 960 and measured; that pass is open and the milestone is not done until it is made.
+
+## Changes from Nethaji's review of 22 Nov 2026 (first use of the page)
+
+Each row is a visible difference from the prototype or the spec's wording, made on his direction in chat. Measured in the built-in browser at 1440 x 960 on a live initiative with three sources.
+
+| # | Difference | Reason |
+| --- | --- | --- |
+| 1 | The Collect Evidence button reads **Upload**, not "Browse Files". Frame's import keeps "Browse Files". | Nethaji's direction, 22 Nov. FileDrop already takes a label, so no new component. |
+| 2 | The line under the button, "Each source is logged with an ID and a role you can change.", is gone. | Nethaji's direction: it repeats the two sentences above it. |
+| 3 | The foot no longer says "Add your as-is evidence to start the assessment." on the empty screen, and no longer carries "N sources, N pages. ..." on Assess. The foot says only why Start is off (the backend's own Live AI, baseline, role or unread-page sentence) and the Live AI notice. `coverageLine` is removed. | Nethaji's direction: the Reading Coverage panel already gives the counts. **Kept on purpose:** the reason Start is off. Removing it would leave a dead button with no reason, against FND-17 and R1/V11. |
+| 4 | The As-Is Sources panel has an **Upload More Files** button at the right of its heading (secondary, plus icon, 183 x 44 px, measured). It takes PDFs, several at a time, and adds them without leaving Assess. It is off with the reason already shown below the table once the analysis has built the map, and absent on the reference initiative. The prototype draws no way to add files from Assess. | Nethaji's direction (no easy way to add files after the first upload); DIS-02 (more than one file may be added), FND-17. New library component `FileButton` with a catalogue entry and tests. |
+| 5 | A banner's action (Retry) keeps the size of its own words (71 to 99 px wide, 44 px high, measured) instead of stretching across the banner. | Nethaji's direction: it read as a full-width panel, not a button. Applies to every banner with an action; minimum control height 44 px kept. |

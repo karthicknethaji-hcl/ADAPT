@@ -70,7 +70,7 @@ export function Banner({ variant, title, lead, icon, action, onDismiss, children
             children
           )}
         </div>
-        {action}
+        {action ? <div className={styles.action}>{action}</div> : null}
       </div>
       {onDismiss ? (
         <button type="button" className={styles.dismiss} onClick={onDismiss}>

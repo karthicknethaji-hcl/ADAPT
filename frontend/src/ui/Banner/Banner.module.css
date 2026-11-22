@@ -46,6 +46,12 @@
   font-weight: var(--font-weight-bold);
 }
 
+/* The body is a column, which would stretch a button to the full width of the banner. The action
+   keeps the size of its own words. */
+.action {
+  align-self: flex-start;
+}
+
 /* The prototype's amber note is tighter than its teal one: 8 px above and below, 14 px at the
    sides (the nearest steps are 8 and 16). Every other banner keeps the padding it has. */
 .warning.runIn {

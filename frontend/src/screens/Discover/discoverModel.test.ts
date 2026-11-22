@@ -16,7 +16,6 @@ import {
   acknowledgeLabel,
   acknowledgeUnreadWhere,
   chooseView,
-  coverageLine,
   footModel,
   keptText,
   notSuppliedText,
@@ -27,46 +26,12 @@ import {
   unreadCount,
 } from "./discoverModel";
 
-const totals = (
-  sources: number,
-  pages: number | null,
-  images: number | null,
-  unread: number | null,
-) => ({
-  sources,
-  pages,
-  read_as_text: pages,
-  read_from_images: images,
-  cannot_be_read: unread,
-});
-
-describe("DIS-04, DIS-05: the foot's coverage line, in the prototype's shape", () => {
-  it("names both counts when both are above zero", () => {
-    expect(coverageLine(totals(4, 78, 5, 1))).toBe(
-      "4 sources, 78 pages. 5 pages will need a spot-check, and 1 can't be read and will be listed as an open item.",
-    );
-  });
-
-  it("leaves a clause out when its count is 0, and never prints 0 as a claim", () => {
-    expect(coverageLine(totals(4, 78, 5, 0))).toBe(
-      "4 sources, 78 pages. 5 pages will need a spot-check.",
-    );
-    expect(coverageLine(totals(4, 78, 0, 2))).toBe(
-      "4 sources, 78 pages. 2 pages can't be read and will be listed as an open item.",
-    );
-    const none = coverageLine(totals(4, 78, 0, 0));
-    expect(none).toBe("4 sources, 78 pages.");
-    expect(none).not.toMatch(/\b0 pages/);
-  });
-
-  it("uses the singular for one", () => {
-    expect(coverageLine(totals(1, 1, 1, 0))).toBe(
-      "1 source, 1 page. 1 page will need a spot-check.",
-    );
-  });
-
-  it("FND-06: a count that is not recorded is not printed", () => {
-    expect(coverageLine(totals(2, null, null, null))).toBe("2 sources.");
+describe("DIS-04, DIS-05: the foot carries no coverage line", () => {
+  it("what the sources add up to is the Reading Coverage panel's, so the foot says only why Start is off", () => {
+    expect(footModel(readyState()).lines).toEqual([]);
+    expect(footModel(assessState()).lines).toEqual([
+      "Acknowledge the pages that can't be read to start the assessment.",
+    ]);
   });
 });
 
@@ -94,10 +59,10 @@ describe("DIS-06: the acknowledgement", () => {
 });
 
 describe("DIS-01, DIS-06, R1, R9: why Start is disabled", () => {
-  it("nothing added: the prototype's sentence", () => {
+  it("nothing added: Start says why only to a reader; the foot is silent, the empty zone above says what to do", () => {
     expect(startBlock(discoverState())).toBe("Add your as-is evidence to start the assessment.");
     expect(footModel(discoverState())).toMatchObject({
-      lines: ["Add your as-is evidence to start the assessment."],
+      lines: [],
       startShown: true,
       startEnabled: false,
     });

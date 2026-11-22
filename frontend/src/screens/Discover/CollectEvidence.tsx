@@ -2,7 +2,7 @@
 // middle of the area with the two sentences of DIS-01, Browse Files and "or drop files here". More
 // than one file may be added. The zone is the same on the way back to add more files.
 import type { ReactNode } from "react";
-import { Banner, FileDrop, Stack, Text } from "../../ui";
+import { Banner, FileDrop, Stack } from "../../ui";
 import styles from "./Discover.module.css";
 
 const COLLECT_TITLE = "Add Your As-Is Evidence";
@@ -11,7 +11,6 @@ const COLLECT_DESCRIPTION = [
   "Every step, role and control we find is traced back to its source page.",
 ] as const;
 const LOCKED_NOTE = "Documents and roles are fixed once the analysis has built the map.";
-const COLLECT_NOTE = "Each source is logged with an ID and a role you can change.";
 
 interface CollectEvidenceProps {
   onFiles: (files: File[]) => void;
@@ -38,11 +37,10 @@ export function CollectEvidence({ onFiles, busy, notes, locked = false }: Collec
           size="roomy"
           busy={busy}
           disabled={locked}
+          browseLabel="Upload"
           dropHint="or drop files here"
           onFiles={onFiles}
-        >
-          <Text small>{COLLECT_NOTE}</Text>
-        </FileDrop>
+        />
       </Stack>
     </div>
   );

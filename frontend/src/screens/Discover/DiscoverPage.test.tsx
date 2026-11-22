@@ -69,19 +69,19 @@ describe("D1, DIS-01: Collect Evidence, nothing added yet", () => {
         "Every step, role and control we find is traced back to its source page.",
       ),
     ).toBeInTheDocument();
-    expect(within(zone).getByRole("button", { name: "Browse Files" })).toBeInTheDocument();
+    expect(within(zone).getByRole("button", { name: "Upload" })).toBeInTheDocument();
+    expect(within(zone).queryByRole("button", { name: "Browse Files" })).toBeNull();
     expect(within(zone).getByText("or drop files here")).toBeInTheDocument();
+    // Said once by the two sentences above; the zone does not repeat it.
     expect(
-      within(zone).getByText("Each source is logged with an ID and a role you can change."),
-    ).toBeInTheDocument();
+      screen.queryByText("Each source is logged with an ID and a role you can change."),
+    ).toBeNull();
   });
 
-  it("DIS-06: the foot says what to do and Start is disabled", async () => {
+  it("DIS-06: Start is disabled and the foot does not repeat what the empty zone says", async () => {
     open(discoverState());
     await ready();
-    expect(
-      screen.getByText("Add your as-is evidence to start the assessment."),
-    ).toBeInTheDocument();
+    expect(screen.queryByText("Add your as-is evidence to start the assessment.")).toBeNull();
     expect(start()).toBeDisabled();
   });
 
@@ -309,24 +309,12 @@ describe("D1, DIS-03 to DIS-05: Assess, the sources and the reading coverage", (
     ).toBeInTheDocument();
   });
 
-  it("DIS-04: the foot is in the prototype's shape, with the numbers from the data", async () => {
+  it("DIS-04: the counts are in the Reading Coverage panel, and the foot does not repeat them", async () => {
     open(assessState());
     await ready();
-    expect(
-      screen.getByText(
-        /^4 sources, 78 pages\. 5 pages will need a spot-check, and 1 can't be read and will be listed as an open item\./,
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("DIS-04: a zero count is left out of the foot, never printed as a claim", async () => {
-    open(readyState());
-    await ready();
-    const foot = screen.getByText(/^4 sources, 78 pages\./);
-    expect(foot).toHaveTextContent("4 sources, 78 pages.");
-    expect(foot).not.toHaveTextContent(/\b0 pages/);
-    expect(foot).not.toHaveTextContent("spot-check");
-    expect(start()).toBeEnabled();
+    expect(screen.queryByText(/^4 sources, 78 pages\./)).toBeNull();
+    const panel = screen.getByRole("region", { name: "Reading Coverage" });
+    expect(within(panel).getByText("Pages in Total")).toBeInTheDocument();
   });
 
   it("S-F3: the header has Collect Evidence done as a button, Assess current, and the sources screen passes axe", async () => {
@@ -777,10 +765,38 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
     expect(roles.length).toBeGreaterThan(0);
     for (const role of roles) expect(role).toBeDisabled();
     expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload More Files" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: /^Collect Evidence/ }));
-    expect(await screen.findByRole("button", { name: "Browse Files" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Upload" })).toBeDisabled();
     expect(screen.getByText(NOTE)).toBeInTheDocument();
     await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("DIS-02, DIS-03: more files are added from the sources panel, without going back to Collect Evidence", async () => {
+    const { user, addSource, container } = open(assessState());
+    await ready();
+    addSource.mockResolvedValue(assessState());
+    const panel = screen.getByRole("region", { name: "As-Is Sources" });
+    expect(within(panel).getByRole("button", { name: "Upload More Files" })).toBeEnabled();
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    if (input === null) throw new Error("the file input is missing");
+    await user.upload(input, [pdf("three.pdf")]);
+    await waitFor(() => expect(addSource).toHaveBeenCalledWith(ID, expect.any(File)));
+    await waitFor(() => expect(toasts()).toHaveTextContent("1 source added."));
+    expect(screen.getByRole("table", { name: "As-Is Sources" })).toBeInTheDocument();
+  });
+
+  it("DIS-03: the reference initiative's read-only sources offer no upload", async () => {
+    open(referenceDiscoverState());
+    await ready();
+    expect(screen.queryByRole("button", { name: "Upload More Files" })).toBeNull();
+  });
+
+  it("DIS-03: the Assess foot says only why Start is off, not what the sources add up to", async () => {
+    open(readyState());
+    await ready();
+    expect(screen.queryByText(/\d+ sources?, \d+ pages?\./)).toBeNull();
+    expect(start()).toBeEnabled();
   });
 
   it("DIS-03: a file name written with underscores may break at them, and its text is unchanged (M5 end-to-end check)", async () => {

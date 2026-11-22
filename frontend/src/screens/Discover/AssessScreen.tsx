@@ -23,6 +23,7 @@ import {
   DataTable,
   DetailList,
   Field,
+  FileButton,
   Panel,
   Select,
   Text,
@@ -38,6 +39,11 @@ interface AssessScreenProps {
   /** The loaded reference data: no role to change, nothing to acknowledge. */
   readOnly: boolean;
   onRole: (sourceId: string, role: string) => void;
+  /** More files are added from the sources panel, so a person who has landed here with one file
+   * never has to find the way back to Collect Evidence. */
+  onAddFiles: (files: File[]) => void;
+  /** Files are being added: the button waits (no second batch until the first is done). */
+  adding: boolean;
   onAcknowledge: () => void;
   /** Change a Not Supplied item to Needed or Decide, with a reason (DIS-07). Resolves when it is
    * kept and shown; rejects with the backend's words. */
@@ -81,6 +87,8 @@ export function AssessScreen({
   state,
   readOnly,
   onRole,
+  onAddFiles,
+  adding,
   onAcknowledge,
   onEditItem,
   lockedReason,
@@ -141,7 +149,22 @@ export function AssessScreen({
     <Columns
       proportion="wide"
       main={
-        <Panel title="As-Is Sources">
+        <Panel
+          title="As-Is Sources"
+          aside={
+            readOnly ? undefined : (
+              <FileButton
+                accept=".pdf,application/pdf"
+                multiple
+                icon="plus"
+                disabled={rolesLocked || adding}
+                onFiles={onAddFiles}
+              >
+                Upload More Files
+              </FileButton>
+            )
+          }
+        >
           <DataTable
             caption="As-Is Sources"
             columns={columns}

@@ -9,7 +9,6 @@ import type {
   NotSuppliedItem,
   SourceItem,
   StaleView,
-  Totals,
   UnreadView,
 } from "../../api/discover";
 
@@ -75,30 +74,6 @@ export function phaseSteps(state: DiscoverState): PhaseStepModel[] {
 
 export const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
-
-/**
- * The first part of the foot on the sources screen, in the prototype's shape: "4 sources, 78
- * pages. 5 pages will need a spot-check, and 1 can't be read and will be listed as an open item."
- * A clause whose count is 0 is left out, never printed as a claim, and a count that is not
- * recorded is not printed at all.
- */
-export function coverageLine(totals: Totals): string {
-  const head =
-    totals.pages === null
-      ? `${plural(totals.sources, "source", "sources")}.`
-      : `${plural(totals.sources, "source", "sources")}, ${plural(totals.pages, "page", "pages")}.`;
-  const images = totals.read_from_images ?? 0;
-  const unread = totals.cannot_be_read ?? 0;
-  const imageClause = `${plural(images, "page", "pages")} will need a spot-check`;
-  if (images > 0 && unread > 0) {
-    return `${head} ${imageClause}, and ${unread} can't be read and will be listed as an open item.`;
-  }
-  if (images > 0) return `${head} ${imageClause}.`;
-  if (unread > 0) {
-    return `${head} ${plural(unread, "page", "pages")} can't be read and will be listed as an open item.`;
-  }
-  return head;
-}
 
 /** How many pages cannot be read, over every source. */
 export function unreadCount(unread: UnreadView): number {
@@ -188,20 +163,20 @@ export function footModel(state: DiscoverState): FootModel {
       startEnabled: false,
     };
   }
+  // The foot says only why Start is off. What the sources add up to is the Reading Coverage panel's
+  // job, and with no source the empty zone above already says what to do.
   if (state.sources.length === 0) {
-    return { lines: [ADD_EVIDENCE], notice, startShown: true, startEnabled: false };
+    return { lines: [], notice, startShown: true, startEnabled: false };
   }
   if (state.screen === "process_map") {
-    return {
-      lines: [coverageLine(state.totals)],
-      notice: null,
-      startShown: false,
-      startEnabled: false,
-    };
+    return { lines: [], notice: null, startShown: false, startEnabled: false };
   }
-  const lines = [coverageLine(state.totals)];
-  if (reason !== null) lines.push(reason);
-  return { lines, notice, startShown: true, startEnabled: reason === null };
+  return {
+    lines: reason === null ? [] : [reason],
+    notice,
+    startShown: true,
+    startEnabled: reason === null,
+  };
 }
 
 export const RUN_TITLE = "Running the As-Is Assessment";

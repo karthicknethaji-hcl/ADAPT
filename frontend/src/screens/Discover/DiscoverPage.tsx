@@ -344,6 +344,8 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
           state={state}
           readOnly={state.reference}
           onRole={(sourceId, role) => void changeRole(sourceId, role)}
+          onAddFiles={(files) => void addFiles(files)}
+          adding={adding}
           onAcknowledge={() => void acknowledge()}
           onEditItem={changeItem}
           lockedReason={state.phase.approved ? frozenReason(state.approval.version) : null}
@@ -365,13 +367,16 @@ interface DiscoverFootProps {
  * disabled, then "Start As-Is Assessment". The Live AI guard's texts are the backend's, as written. */
 function DiscoverFoot({ state, starting, onStart, onBackToFindings }: DiscoverFootProps) {
   const foot = footModel(state);
+  const hasWords = foot.lines.length > 0 || foot.notice !== null;
   return (
     <Dock
       hint={
-        <Stack gap="1">
-          {foot.lines.length > 0 ? <span>{foot.lines.join(" ")}</span> : null}
-          {foot.notice ? <span>{foot.notice}</span> : null}
-        </Stack>
+        hasWords ? (
+          <Stack gap="1">
+            {foot.lines.length > 0 ? <span>{foot.lines.join(" ")}</span> : null}
+            {foot.notice ? <span>{foot.notice}</span> : null}
+          </Stack>
+        ) : undefined
       }
       action={
         foot.startShown ? (

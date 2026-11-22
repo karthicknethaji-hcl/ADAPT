@@ -20,6 +20,7 @@ export { DownloadMenu, type DownloadFormat } from "./DownloadMenu/DownloadMenu";
 export { EmptyState } from "./EmptyState/EmptyState";
 export { EvidenceBlock } from "./EvidenceBlock/EvidenceBlock";
 export { Field, type FieldControlProps } from "./Field/Field";
+export { FileButton } from "./FileButton/FileButton";
 export { FileDrop } from "./FileDrop/FileDrop";
 export { Heading } from "./Heading/Heading";
 export { Icon, ICON_NAMES, type IconName } from "./Icon/Icon";
