@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from ai.gateway import GatewayError
 from discover import stage_units
 from discover.ids import unit_id_matches
 from discover.stores import REASON_FAILED
@@ -535,3 +536,69 @@ def test_D2_a_call_that_proposes_no_unit_is_a_valid_empty_result() -> None:
     run.run_over_nothing(quote_ok, location_ok)
     assert run.names == ["quote_ok", "location_ok"]
     assert run.findings == []
+
+
+def cut_off(_: object) -> str:
+    """A reply that filled the whole output limit: the gateway raises, nothing is returned."""
+    raise GatewayError(
+        "truncated", "The reply was cut off at max_tokens (16000). It is not complete.", attempts=1
+    )
+
+
+HALF_ONE = p03_reply(
+    [
+        unit("u-1", "S1", 1, Q_REQUEST, subject="borrower"),
+        unit("u-2", "S1", 1, Q_FIELDS, kind="obligation"),
+        unit("u-3", "S1", 1, Q_APPROVE, subject="department head"),
+        unit("u-4", "S1", 2, Q_ISSUE, subject="store keeper"),
+        unit("u-5", "S1", 2, Q_SEGREGATION, kind="restriction"),
+    ]
+)
+HALF_TWO = p03_reply(
+    [unit("u-1", "S1", 3, Q_RETURN)], no_content=[("S1", 4, "A title with no statements")]
+)
+
+
+def test_D2_a_reply_cut_off_at_the_output_limit_is_thrown_away_and_the_pages_asked_in_two_halves(
+    tmp_path: Path,
+) -> None:
+    gateway = ScriptedGateway().script(
+        "p03.extract_evidence_units", cut_off, HALF_ONE, HALF_TWO, S2_REPLY, S3_REPLY
+    )
+    rig = standard(tmp_path, gateway)
+    run, work = rig.go(units_only=True)
+    assert run.status == "completed", run.error
+    requests = rig.run_files(run.run_id)["request"]
+    assert [r["unit"] for r in requests] == [
+        "X-S1-001-004",
+        "X-S1-001-002",
+        "X-S1-003-004",
+        "X-S2-001-001",
+        "X-S3-001-001",
+    ]
+    assert len(rig.units()) == 8 and work.kept_units == 8
+    assert any("cut off at the output limit" in w for w in run.warnings)
+    # Each half is on the record under its own id, and the pages are read.
+    done = {c.call_id: c.pages for c in rig.store.read_state(rig.id).calls if c.status == "done"}
+    assert done["X-S1-001-002"] == [1, 2] and done["X-S1-003-004"] == [3, 4]
+    assert done["X-S1-001-004"] == [1, 2, 3, 4]
+    # Nothing of the cut-off reply was kept: ids run on from the first unit of the first half.
+    assert [u.id for u in rig.units()][:2] == ["EU-S1-001-01", "EU-S1-001-02"]
+
+
+def test_D2_a_single_page_whose_reply_is_cut_off_fails_its_own_call_and_the_run_goes_on(
+    tmp_path: Path,
+) -> None:
+    gateway = ScriptedGateway().script("p03.extract_evidence_units", S1_REPLY, cut_off, S3_REPLY)
+    rig = standard(tmp_path, gateway)
+    run, _ = rig.go(units_only=True)
+    assert run.status == "failed" and run.error is not None
+    assert run.error.kind == "extraction_failed" and run.error.retryable is True
+    assert "1 of 3 extraction call(s) failed after retries" in run.error.message
+    assert "7 verified unit(s) were kept" in run.error.message
+    calls = rig.run_files(run.run_id)["result"]["calls"]
+    assert [c["status"] for c in calls] == ["done", "failed", "done"]
+    assert "truncated" in calls[1]["reason"]
+    stored = rig.store.read_page_text(rig.id)
+    page = stored.page("S2", 1)
+    assert page is not None and page.status == "not_read" and page.reason == REASON_FAILED

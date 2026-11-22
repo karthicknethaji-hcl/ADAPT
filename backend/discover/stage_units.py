@@ -62,7 +62,7 @@ from discover.assemble import build_evidence_unit, creator
 from discover.config import P03_MAX_INPUT_CHARS, P03_MAX_PAGE_CHARS, P03_MAX_PAGES_PER_CALL
 from discover.ids import UnitIdAllocator, capacity_findings, line_index_of, relation_from_arrow
 from discover.page_text import page_location, page_number
-from discover.plan import CallPlan, PageInput, plan_calls
+from discover.plan import CallPlan, PageInput, extract_call_id, plan_calls
 from discover.prompt_inputs import sources_table
 from discover.replies import P03UnitsReply
 from discover.serialise import (
@@ -343,7 +343,15 @@ def _run_call(
         )
     except (AskFailed, RunFailed) as error:
         record_failures(work, failed)
-        if isinstance(error, RunFailed) and not call_failed(error):
+        if isinstance(error, RunFailed) and _truncated(error) and len(call.pages) > 1:
+            # The reply filled the whole output limit. It is thrown away, never repaired or cut:
+            # the same pages are asked about again as two smaller calls (M5, 22 Nov 2026).
+            ctx.warn(
+                f"The reply for {call.call_id} was cut off at the output limit. "
+                "Its pages are asked about again in two smaller calls."
+            )
+            return _run_halves(ctx, env, work, call, pages, allocator)
+        if isinstance(error, RunFailed) and not call_failed(error) and not _truncated(error):
             raise
         rule = error.rule if isinstance(error, AskFailed) else error.kind
         detail = error.detail if isinstance(error, AskFailed) else error.message
@@ -404,6 +412,62 @@ def _run_call(
         source_id=call.source_id,
         pages=list(call.pages),
         status="done",
+        run_id=ctx.run_id,
+    )
+
+
+def _truncated(error: RunFailed) -> bool:
+    """The gateway stopped at max_tokens: the reply is not complete and cannot be used."""
+    return error.kind == "truncated"
+
+
+def _halves(call: CallPlan, pages: Mapping[int, StoredPage]) -> tuple[CallPlan, CallPlan]:
+    """The same pages as two calls, the first half and the rest. Pages stay whole and in order."""
+    middle = len(call.pages) // 2
+    first, second = call.pages[:middle], call.pages[middle:]
+
+    def part(numbers: tuple[int, ...]) -> CallPlan:
+        return CallPlan(
+            extract_call_id(call.source_id, numbers[0], numbers[-1]),
+            call.source_id,
+            numbers,
+            sum(len(pages[n].text) for n in numbers),
+        )
+
+    return part(first), part(second)
+
+
+def _run_halves(
+    ctx: RunContext,
+    env: Environment,
+    work: Work,
+    call: CallPlan,
+    pages: Mapping[int, StoredPage],
+    allocator: UnitIdAllocator,
+) -> CallRecord:
+    """Ask again about a call whose reply was cut off, as two smaller calls. Each half is recorded
+    under its own id; the whole is `done` only when both halves are, so a half that failed is
+    asked about again by a Retry and the other is not."""
+    records = []
+    for half in _halves(call, pages):
+        record = _run_call(ctx, env, work, half, allocator)
+        env.store.record_calls(env.initiative_id, [record])
+        records.append(record)
+    if all(record.status == "done" for record in records):
+        return CallRecord(
+            call_id=call.call_id,
+            source_id=call.source_id,
+            pages=list(call.pages),
+            status="done",
+            run_id=ctx.run_id,
+        )
+    reasons = "; ".join(f"{r.call_id}: {r.reason}" for r in records if r.status != "done")
+    return CallRecord(
+        call_id=call.call_id,
+        source_id=call.source_id,
+        pages=list(call.pages),
+        status="failed",
+        reason=reasons[:300],
         run_id=ctx.run_id,
     )
 
