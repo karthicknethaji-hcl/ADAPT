@@ -20,6 +20,8 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
 from app.schemas import HomeEntry, LoadSummary, UnreadableEntry
 from app.services import progress
+from deliverables.facts import read_facts
+from deliverables.rows import ready_count
 from design.store import DesignStore
 from discover import approve as discover_approve
 from discover.stores import DiscoverStore
@@ -31,7 +33,7 @@ from repository.models import InitiativeRecord
 logger = logging.getLogger(__name__)
 
 INDEX_NAME: Final = "home_index"
-INDEX_VERSION: Final = 6  # 2: has_map. 3: marker. 4: capabilities. 5: Frame (M4). 6: M8
+INDEX_VERSION: Final = 7  # 2: has_map. 3: marker. 4: capabilities. 5: Frame. 6: Discover. 7: M8
 MAX_NAME_CHARS: Final = 120
 
 PROTECTED_MESSAGE: Final = (
@@ -227,7 +229,8 @@ class InitiativeService:
             phases=list(phases),
             open_items=progress.open_item_count(facts, phases[1]),
             computed_open_items=progress.computed_open_item_count(facts, phases[1]),
-            deliverables=None,  # no deliverable logic until M8 (change request D5)
+            # The deliverables whose artefact is recorded and downloadable (M8; reverses M2 D5).
+            deliverables=ready_count(read_facts(self._repository, record)),
             next=next_step,
             attention=progress.attention(next_step),
             load=_load_summary(record.load),

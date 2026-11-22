@@ -77,7 +77,7 @@ def test_H2_blanks_are_null_never_zero_in_the_payload(
 ) -> None:
     repository.create_initiative("Synthetic new")
     entry = _client(data_dir).get("/api/initiatives").json()["initiatives"][0]
-    assert entry["open_items"] is None and entry["deliverables"] is None
+    assert entry["open_items"] is None and entry["deliverables"] == 0
     assert entry["industry"] is None and entry["badge"] is None and entry["load"] is None
     assert entry["has_map"] is False
     assert entry["phases"] == ["current", "todo", "todo", "todo", "todo"]

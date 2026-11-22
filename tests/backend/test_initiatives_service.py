@@ -75,7 +75,9 @@ def test_H6_the_reference_initiative_shows_the_values_derived_from_its_loaded_da
     assert entry.capabilities == expected and expected > 0
     assert entry.phases == ["supplied", "current", "todo", "todo", "todo"]
     assert entry.open_items == 3  # the synthetic file has 2 differences and 1 not-supplied item
-    assert entry.deliverables is None  # no deliverable logic until M8
+    assert (
+        entry.deliverables is not None
+    )  # counted from recorded artefacts (M8); see test_deliverables_rows
     assert entry.next == "Confirm the baseline" and entry.attention == "Confirm the baseline"
     assert entry.load is not None and entry.load.state == "loaded" and entry.load.problems == []
 
@@ -118,7 +120,7 @@ def test_H2_a_new_initiative_has_no_recorded_open_items_deliverables_or_industry
 ) -> None:
     record = repository.create_initiative("Synthetic new initiative")
     entry = service.entry(record.id)
-    assert entry.open_items is None and entry.deliverables is None and entry.industry is None
+    assert entry.open_items is None and entry.deliverables == 0 and entry.industry is None
     assert entry.capabilities is None  # no map is stored, so there is nothing to count
     assert entry.has_map is False  # opening it goes to the form, not Overview (HOM-09)
     assert entry.phases == ["current", "todo", "todo", "todo", "todo"]
