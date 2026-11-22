@@ -30,6 +30,8 @@ from openpyxl.writer.excel import ExcelWriter  # type: ignore[import-untyped]
 NOT_RECORDED: Final = "Not recorded"
 
 _WHITESPACE_CONTROLS = "\t\n\r\x0b\x0c"
+# Not allowed in XML (Word and Excel files) and not text: dropped with the control characters.
+_NONCHARACTERS = "\ufffe\uffff"
 _FORMULA_START = re.compile(r"^\s*[=+\-@]")
 _CREATOR = "Blueprint Studio"
 _FIXED_TIME = datetime(2026, 1, 1, 0, 0, 0)
@@ -42,7 +44,8 @@ def strip_controls(text: str) -> str:
     return "".join(
         " " if character in _WHITESPACE_CONTROLS else character
         for character in text
-        if character in _WHITESPACE_CONTROLS or unicodedata.category(character) != "Cc"
+        if character in _WHITESPACE_CONTROLS
+        or (unicodedata.category(character) not in ("Cc", "Cs") and character not in _NONCHARACTERS)
     )
 
 

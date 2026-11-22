@@ -115,7 +115,7 @@ def hierarchy(nodes: Sequence[CapabilityNode]) -> Sheet:
             (
                 node.id,
                 node.level,
-                node.name,
+                text(node.name),
                 text(node.parent_id),
                 text(node.why),
                 node.status,
@@ -185,7 +185,7 @@ def steps(findings: Findings, quotes: Mapping[str, str]) -> Sheet:
         rows.append(
             (
                 step.id,
-                step.label,
+                text(step.label),
                 text(stages.get(step.stage_id or "")),
                 text(lanes.get(step.lane_id or "")),
                 text(step.variant),
@@ -225,12 +225,14 @@ def steps(findings: Findings, quotes: Mapping[str, str]) -> Sheet:
 
 
 def process_sheets(findings: Findings) -> list[Sheet]:
-    stage_sheet = Sheet("Stages", ("ID", "Name"), tuple((s.id, s.name) for s in findings.stages))
+    stage_sheet = Sheet(
+        "Stages", ("ID", "Name"), tuple((s.id, text(s.name)) for s in findings.stages)
+    )
     role_sheet = Sheet(
         "Roles",
         ("ID", "Name", "Permit type", "Stated in the source"),
         tuple(
-            (lane.id, lane.name, text(lane.variant), yes_no(not lane.not_stated))
+            (lane.id, text(lane.name), text(lane.variant), yes_no(not lane.not_stated))
             for lane in findings.lanes
         ),
     )
@@ -261,10 +263,10 @@ def process_sheets(findings: Findings) -> list[Sheet]:
             (
                 h.id,
                 text(h.variant),
-                h.from_lane,
-                h.to_lane,
-                h.from_step,
-                h.to_step,
+                text(h.from_lane),
+                text(h.to_lane),
+                text(h.from_step),
+                text(h.to_step),
                 yes_no(h.backward),
             )
             for h in findings.handovers
@@ -280,10 +282,10 @@ def coverage(state: CoverageState) -> Sheet:
             rows.append(
                 (
                     group.number,
-                    group.name,
+                    text(group.name),
                     row.number,
                     row.id,
-                    row.name,
+                    text(row.name),
                     row.level,
                     number(row.units),
                     number(row.steps),
@@ -324,7 +326,7 @@ def open_items(gaps: GapsState, units: Mapping[str, Unit]) -> Sheet:
                 item.id,
                 item.type,
                 text(item.chip),
-                item.title,
+                text(item.title),
                 yes_no(item.in_questions),
                 text(item.question_id),
                 *unit_cells(units.get(item.id)),
@@ -351,7 +353,7 @@ def questions(gaps: GapsState, units: Mapping[str, Unit]) -> Sheet:
             (
                 row.number,
                 row.id,
-                row.text,
+                text(row.text),
                 row.source_label,
                 text(row.priority),
                 yes_no(row.edited),
@@ -393,7 +395,7 @@ def roles_sheets(
         tuple(
             (
                 role.id,
-                role.name,
+                text(role.name),
                 text(role.tier),
                 role.counts.r,
                 role.counts.a,
@@ -414,7 +416,7 @@ def roles_sheets(
             row.id,
             text(row.step_id),
             text(row.variant),
-            row.label,
+            text(row.label),
             text(row.foot),
             joined(list(row.flags)),
         )
@@ -468,7 +470,7 @@ def roles_sheets(
         "Responsibilities",
         ("Role ID", "Role", "Text", "Source"),
         tuple(
-            (role.id, role.name, line.text, text(line.foot))
+            (role.id, text(role.name), text(line.text), text(line.foot))
             for role, lines in responsibilities
             for line in lines
         ),
@@ -493,7 +495,7 @@ def roles_sheets(
             (
                 rule.id,
                 rule.rule_type,
-                rule.statement,
+                text(rule.statement),
                 joined(rule.roles),
                 joined(rule.variants),
                 text(rule.must_have),
@@ -526,7 +528,7 @@ def roles_sheets(
         tuple(
             (
                 conflict.id,
-                conflict.topic,
+                text(conflict.topic),
                 joined(conflict.roles),
                 joined(conflict.variants),
                 joined(conflict.says),
@@ -595,7 +597,7 @@ def fit_gap(lines: Sequence[LineOut]) -> Sheet:
             (
                 line.fg_id,
                 line.req_id,
-                line.description,
+                text(line.description),
                 text(line.today),
                 text(line.needed),
                 text(line.must_have_word),
@@ -635,7 +637,7 @@ def requirements(lines: Sequence[LineOut]) -> Sheet:
         tuple(
             (
                 line.req_id,
-                line.description,
+                text(line.description),
                 text(line.today),
                 text(line.needed),
                 text(line.must_have_word),

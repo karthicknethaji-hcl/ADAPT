@@ -15,11 +15,19 @@ import re
 from collections.abc import Sequence
 
 from deliverables.datasets import Built, Cell, Cover, Sheet
-from export_core.xlsx import bold, finish, new_workbook, set_widths, write_row, zip_parts
+from export_core.xlsx import (
+    bold,
+    finish,
+    new_workbook,
+    set_widths,
+    strip_controls,
+    write_row,
+    zip_parts,
+)
 
 COVER_SHEET = "Cover"
 MAX_WIDTH = 60
-_FORMULA_START = re.compile(r"^\s*[=+\-@]")
+_FORMULA_START = re.compile(r"^[\s]*[=+\-@]")
 _SHEET_NAME_UNSAFE = re.compile(r"[\\/*?:\[\]]")
 
 
@@ -79,9 +87,12 @@ def build_xlsx(built: Built) -> bytes:
 
 
 def _csv_cell(value: Cell) -> Cell:
-    if isinstance(value, str) and _FORMULA_START.match(value):
-        return f"'{value}"
-    return value
+    if not isinstance(value, str):
+        return value
+    clean = strip_controls(value)
+    if _FORMULA_START.match(value) or _FORMULA_START.match(clean):
+        return f"'{clean}"
+    return clean
 
 
 def csv_bytes(header: Sequence[str], rows: Sequence[Sequence[Cell]]) -> bytes:

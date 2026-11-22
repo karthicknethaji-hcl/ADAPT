@@ -16,15 +16,17 @@ from deliverables.datasets import Built, Cover, Sheet
 from deliverables.docx_out import build_docx
 from deliverables.facts import ArtefactFacts, read_facts
 from deliverables.files import build_csv_zip, build_xlsx
-from deliverables.names import file_name
+from deliverables.names import file_name, slug
 from deliverables.rows import LAYER, NO_FORMAT, NOT_RECORDED
 from deliverables.schemas import DeliverableRow
 from deliverables.service import DeliverableService
 from design.service import DesignService
 from design.store import DesignStore
+from discover.errors import DiscoverError
 from discover.findings_service import FindingsService
 from discover.service import DiscoverService
 from discover.stores import DiscoverStore
+from frame.errors import FrameError
 from frame.service import FrameService
 from frame.workbook import CONFIDENTIAL_MARKING
 from repository.errors import RepositoryError
@@ -128,7 +130,7 @@ class DownloadService:
                 continue
             try:
                 made = self._make(initiative_id, row, row.formats[0].id)
-            except (NotDownloadable, RepositoryError) as error:
+            except (NotDownloadable, RepositoryError, FrameError, DiscoverError) as error:
                 items.append(ArchiveItem(row.name, None, None, str(error)))
                 continue
             items.append(ArchiveItem(row.name, made.file_name, made.content, None))
@@ -137,7 +139,7 @@ class DownloadService:
                 "No deliverable can be downloaded yet: each is not created, or has no download "
                 "format in this version. Nothing was made."
             )
-        name = file_name(state.name, "All deliverables", NOT_RECORDED, "zip")
+        name = f"{slug(state.name)}_All-deliverables.zip"
         return Download(build_archive(items), name, MEDIA_TYPES["zip"])
 
     # --- what a file holds --------------------------------------------------------------------
@@ -168,13 +170,14 @@ class DownloadService:
             }
             if key == "steps":
                 sheets = [datasets.steps(findings, quotes)]
-                counts = [("Steps", kept)]
+                counts = [("Steps", kept), ("Rejected steps", len(findings.steps) - kept)]
             else:
                 sheets = [*datasets.process_sheets(findings), datasets.steps(findings, quotes)]
                 counts = [
                     ("Stages", len(findings.stages)),
                     ("Roles", len(findings.lanes)),
                     ("Steps", kept),
+                    ("Rejected steps", len(findings.steps) - kept),
                     ("Flows", len(findings.flows)),
                     ("Handovers", len(findings.handovers)),
                 ]
@@ -206,6 +209,10 @@ class DownloadService:
             sheets = datasets.roles_sheets(roles, by_kind, duties)
             counts = [
                 ("RACI rows", len(roles.rows)),
+                (
+                    "Lines in the RACI sheet",
+                    sum(max(1, sum(len(c.letters) for c in r.cells)) for r in roles.rows),
+                ),
                 ("Roles", len(roles.roles)),
                 ("Rules", len(roles.rules)),
                 ("Conflicts", len(roles.conflicts)),

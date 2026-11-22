@@ -21,6 +21,7 @@ from repository.models import InitiativeRecord
 
 KIND_ROLE = "role"
 KIND_QUESTION = "clarification"
+KIND_STEP = "process_step"
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,8 @@ class ArtefactFacts:
     map_levels: dict[int, int]
     sources: int
     evidence_units: int
+    #: Process steps are stored: the analysis made a process map to read (spec 05).
+    steps: int
     #: Discover: the baseline is approved and no later draft is open.
     discover_frozen: bool
     discover_label: str
@@ -71,6 +74,7 @@ def read_facts(repository: Repository, record: InitiativeRecord) -> ArtefactFact
         map_levels=tree.level_counts(capability_map.nodes) if capability_map else {},
         sources=len(repository.list_uploads(initiative_id)),
         evidence_units=len(repository.list_units(initiative_id, KIND_EVIDENCE)),
+        steps=len(repository.list_units(initiative_id, KIND_STEP)),
         discover_frozen=discover_approve.is_frozen(discover),
         discover_label=discover_approve.current_label(discover),
         discover_draft=discover.draft is not None,

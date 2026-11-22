@@ -32,11 +32,14 @@ RECENT = 5
 ROLES_NOT_EVALUATED = "Role conflicts are not evaluated for this initiative."
 
 
-def _safe[T](read: Callable[[], T]) -> T | None:
-    """A read that may fail on a stored file: None, so the field reads "Not recorded"."""
+def _safe[T](read: Callable[[], T], failed: list[str] | None = None, name: str = "") -> T | None:
+    """A read that may fail on a stored file: None, so the field reads "Not recorded". A failure is
+    named in `failed` when the caller keeps one, so a screen never reads it as "nothing there"."""
     try:
         return read()
     except RepositoryError:
+        if failed is not None and name:
+            failed.append(name)
         return None
 
 
@@ -64,21 +67,25 @@ class DeliverableService:
     # --- reads of the screens' own states, only where there is something to read -------------
 
     def _discover_state(
-        self, record: InitiativeRecord, facts: ArtefactFacts
+        self, record: InitiativeRecord, facts: ArtefactFacts, failed: list[str] | None = None
     ) -> DiscoverState | None:
         if not (facts.sources or facts.evidence_units):
             return None
-        return _safe(lambda: self._discover.state(record.id))
+        return _safe(lambda: self._discover.state(record.id), failed, "Discover")
 
     def _design_state(
-        self, record: InitiativeRecord, facts: ArtefactFacts
+        self, record: InitiativeRecord, facts: ArtefactFacts, failed: list[str] | None = None
     ) -> DesignStateOut | None:
         if not (facts.generated or facts.target or facts.requirements):
             return None
-        return _safe(lambda: self._design.state(record.id))
+        return _safe(lambda: self._design.state(record.id), failed, "Design and Validate")
 
-    def _roles_state(self, record: InitiativeRecord, facts: ArtefactFacts) -> RolesState | None:
-        return _safe(lambda: self._findings.roles(record.id)) if facts.roles else None
+    def _roles_state(
+        self, record: InitiativeRecord, facts: ArtefactFacts, failed: list[str] | None = None
+    ) -> RolesState | None:
+        if not facts.roles:
+            return None
+        return _safe(lambda: self._findings.roles(record.id), failed, "Roles and RACI")
 
     # --- Deliverables -------------------------------------------------------------------------
 
@@ -180,10 +187,14 @@ class DeliverableService:
         record = self._repository.get_initiative(initiative_id)
         entry: HomeEntry = self._initiatives.entry(initiative_id)
         facts = read_facts(self._repository, record)
-        discover = self._discover_state(record, facts)
-        design = self._design_state(record, facts)
-        roles = self._roles_state(record, facts)
+        failed: list[str] = []
+        discover = self._discover_state(record, facts, failed)
+        design = self._design_state(record, facts, failed)
+        roles = self._roles_state(record, facts, failed)
         decisions, not_evaluated = self._decisions(facts, discover, design, roles)
+        not_evaluated.extend(
+            f"{name} could not be read, so its decisions were not checked." for name in failed
+        )
         steps = (
             sum(1 for s in discover.findings.steps if s.review != "rejected")
             if discover is not None and discover.findings is not None

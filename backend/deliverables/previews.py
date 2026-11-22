@@ -156,6 +156,16 @@ def _card(line: LineLike) -> RoadmapCard:
     )
 
 
+def _feeds(count: int) -> str | None:
+    if count == 0:
+        return None
+    return (
+        "1 requirement feeds the feature list"
+        if count == 1
+        else f"{count} requirements feed the feature list"
+    )
+
+
 def deliver(
     initiative_id: str,
     name: str,
@@ -208,7 +218,7 @@ def deliver(
             CountLine(label="Team and Owners", value=None),
             CountLine(
                 label="Features in Scope",
-                value=f"{len(lines)} requirements feed the feature list" if lines else None,
+                value=_feeds(len(lines)),
             ),
         ],
     )

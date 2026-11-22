@@ -50,7 +50,11 @@ def _exists(key: str, f: ArtefactFacts) -> bool:
             return f.capability_map is not None
         case "sources":
             return f.sources > 0
-        case "steps" | "process" | "coverage" | "items":
+        case "steps" | "process":
+            return f.steps > 0
+        case "coverage":
+            return f.evidence_units > 0 and f.capability_map is not None
+        case "items":
             return f.evidence_units > 0
         case "roles":
             return f.roles > 0
