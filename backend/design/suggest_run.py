@@ -28,7 +28,7 @@ from pydantic import JsonValue, TypeAdapter
 from ai.prompt_loader import RenderedPrompt, json_input
 from ai.runs import PipelineDef, RunContext, StageDef
 from ai.runs.context import ParsedReply
-from ai.verifiers import forbidden_terms_absent, id_resolves
+from ai.verifiers import DEFAULT_FORBIDDEN_TERMS, forbidden_terms_absent, id_resolves
 from ai.verifiers.design_requirements import (
     ProductClaim,
     driven_by_keys_exist,
@@ -161,7 +161,10 @@ def _frame_inputs(record: InitiativeRecord) -> tuple[str, str]:
 
 def _checks(reply: ParsedReply, rendered: RenderedPrompt) -> SuggestReply:
     page = parsed(SuggestReply, reply)
-    texts: dict[str, str] = {f"note {n}": note for n, note in enumerate(page.notes, start=1)}
+    # The model's notes are not checked for excluded terms here: the prompt tells it to say in
+    # `notes` what it left out ("no ranking given"), which names the term it was told to avoid. A
+    # note that holds one is simply not shown (see the stage); it never fails the reply.
+    texts: dict[str, str] = {}
     for i, category in enumerate(page.categories):
         texts[f"cat-{i + 1} reason"] = category.why_relevant
         for j, product in enumerate(category.products):
@@ -214,7 +217,8 @@ def suggest_stage(
         keep = _verify(
             ctx, rendered, page, {str(n["id"]) for n in nodes}, {str(f["key"]) for f in found}
         )
-        stored = _build(keep, page, ctx.run_id, clock())
+        shown = _notes_without_excluded_terms(ctx, page.notes, rendered.forbidden_terms)
+        stored = _build(keep, page, ctx.run_id, clock(), shown)
         store.write_record(
             initiative_id, RECORD_SUGGESTIONS, _SUGGESTIONS.dump_python(stored, mode="json")
         )
@@ -222,7 +226,7 @@ def suggest_stage(
             {
                 "categories": len(stored.categories),
                 "products": sum(len(c.products) for c in stored.categories),
-                "notes": list(page.notes),
+                "notes": list(shown),
             },
             units=sum(1 + len(c.products) for c in stored.categories),
         )
@@ -280,7 +284,25 @@ def _verify(
     return verified
 
 
-def _build(verified: set[str], page: SuggestReply, run_id: str, at: str) -> SuggestionsOut:
+def _notes_without_excluded_terms(
+    ctx: RunContext, notes: Sequence[str], forbidden: Sequence[str] | None
+) -> list[str]:
+    """The notes that may be shown. A note with an excluded term in it is left out and the run says
+    how many were (the model's own report of what it left out is not a reason to lose the
+    answer)."""
+    terms = tuple(forbidden or ()) or DEFAULT_FORBIDDEN_TERMS
+    kept = [n for n in notes if not forbidden_terms_absent({"note": n}, terms)]
+    if len(kept) != len(notes):
+        ctx.warn(
+            f"{len(notes) - len(kept)} note(s) from the model were not shown: each holds a term "
+            "the product leaves out."
+        )
+    return kept
+
+
+def _build(
+    verified: set[str], page: SuggestReply, run_id: str, at: str, notes: Sequence[str]
+) -> SuggestionsOut:
     categories: list[CategoryOut] = []
     for i, category in enumerate(page.categories):
         ref = f"cat-{i + 1}"
@@ -317,7 +339,7 @@ def _build(verified: set[str], page: SuggestReply, run_id: str, at: str) -> Sugg
         basis="General Knowledge",
         verify_externally=True,
         knowledge_may_be_out_of_date=True,
-        notes=list(page.notes),
+        notes=list(notes),
         run_id=run_id,
         at=at,
     )

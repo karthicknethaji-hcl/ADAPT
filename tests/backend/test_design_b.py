@@ -767,3 +767,34 @@ def test_F_a_failed_second_run_keeps_what_the_first_made_and_retry_classifies_ag
     assert again["run"]["status"] == "completed", again["run"]["error"]
     assert [line["disposition"] for line in again["lines"]] == ["Not Evidenced", "Not Evidenced"]
     assert again["generated"]["run_id"] == again["run"]["run_id"]
+
+
+def test_F_a_note_that_names_an_excluded_term_does_not_fail_the_reply(tmp_path: Path) -> None:
+    """The prompt tells the model to say in `notes` what it left out, which names the term ("no
+    ranking is given"). That must not lose the answer: the note is not shown and the run says so."""
+    reply = json.loads(
+        suggest_reply([category("Permit workflow", ["variants.CW"], [product("A Co", "A Tool")])])
+    )
+    reply["notes"] = ["No ranking is given.", "Names are illustrative."]
+    rig, gateway = suggest_rig(tmp_path, json.dumps(reply))
+    state = finish_suggest(rig)
+    assert state["run"]["status"] == "completed", state["run"]["error"]
+    assert state["suggestions"]["notes"] == ["Names are illustrative."]
+    assert len(gateway.calls(PROMPT_SUGGEST)) == 1
+    assert any("not shown" in warning for warning in state["run"]["warnings"])
+
+
+def test_F_a_note_in_the_fit_gap_replies_that_names_an_excluded_term_is_accepted(
+    tmp_path: Path, gateway: ScriptedGateway
+) -> None:
+    rig = make(tmp_path, gateway)
+    draft = json.loads(good_draft())
+    draft["notes"] = ["No ranking or maturity score was written."]
+    classify = json.loads(good_classify(rig.unit_a, rig.unit_b))
+    classify["notes"] = ["Requirements are not ranked."]
+    gateway.script(PROMPT_DRAFT, json.dumps(draft))
+    gateway.script(PROMPT_CLASSIFY, json.dumps(classify))
+    state = rig.run()
+    assert state["run"]["status"] == "completed", state["run"]["error"]
+    assert state["run"]["counts"]["rejected"] == 0
+    assert len(gateway.calls(PROMPT_DRAFT)) == 1 and len(gateway.calls(PROMPT_CLASSIFY)) == 1

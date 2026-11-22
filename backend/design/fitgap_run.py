@@ -385,7 +385,9 @@ def _draft_reply_checks(
     ]
     if missing:
         raise ReplyProblem("rules_accounted", missing[0].reason)
-    texts = {f"note {n}": note for n, note in enumerate(page.notes, start=1)}
+    # Notes are not checked for excluded terms: the prompts tell the model to say in `notes` what
+    # it left out, which names the term. They are not shown on any screen.
+    texts: dict[str, str] = {}
     for item in page.requirements:
         texts[f"{item.temp_id} statement"] = item.statement
     problem = excluded_terms_problem(texts, rendered.forbidden_terms)
@@ -615,7 +617,7 @@ def _classify_checks(
     ]
     if problems:
         raise ReplyProblem(problems[0].verifier, problems[0].reason)
-    texts: dict[str, str] = {f"note {n}": note for n, note in enumerate(page.notes, start=1)}
+    texts: dict[str, str] = {}  # notes: see the drafting check
     for item in page.items:
         for name, value in (
             ("reading", item.reading),
