@@ -104,10 +104,33 @@ ROLES_CHECKS = {
 }
 
 
+# The Design checks (M7, ai/verifiers/design_fitgap.py and design_requirements.py): the ones the
+# Design prompts name. `trigger_words_in_unit` and `no_silent_merge` are in the sets above.
+DESIGN_CHECKS = {
+    "every_requirement_has_an_item",
+    "one_item_per_requirement",
+    "units_are_target_only",
+    "unsupported_has_explicit_quote",
+    "unsupported_trigger_is_negative",
+    "not_evidenced_cites_nothing",
+    "not_evidenced_has_question",
+    "gap_type_matches_disposition",
+    "search_partial_follows_coverage",
+    "rules_accounted",
+    "statement_words_trace_to_rules",
+    "scope_scan",
+    "driven_by_keys_exist",
+    "unsure_products_are_category_only",
+    "vendor_and_product_together",
+    "product_order_is_alphabetical",
+    "units_are_target_only_for_dispositions",
+}
+
+
 def test_A2_every_verifier_the_spec_defines_is_built_and_nothing_else_is_claimed() -> None:
     """Spec 4.3, the Frame map checks and the Discover checks; a name added to BUILT must be
     added here too."""
-    assert BUILT == SPEC_4_3 | FRAME_MAP_CHECKS | DISCOVER_CHECKS | ROLES_CHECKS
+    assert BUILT == SPEC_4_3 | FRAME_MAP_CHECKS | DISCOVER_CHECKS | ROLES_CHECKS | DESIGN_CHECKS
 
 
 def test_A2_the_not_built_list_is_what_the_prompts_name_minus_what_exists(tmp_path: Path) -> None:

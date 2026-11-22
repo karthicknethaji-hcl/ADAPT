@@ -95,6 +95,27 @@ BUILT: Final = frozenset(
         # Refine of roles and questions (p12.refine_roles, p12.refine_questions).
         "unit_ids_exist",
         "duplicate_check",
+        # Design and validate (M7; ai/verifiers/design_*.py): the fit-gap (p10.classify_fit_gap,
+        # p12.refine_fitgap), the requirement text (p10.draft_requirements) and the target
+        # suggestions (p09.suggest_targets). `trigger_words_in_unit` and `no_silent_merge` also
+        # exist above under the same name, with the Design claim shapes in the Design module.
+        "every_requirement_has_an_item",
+        "one_item_per_requirement",
+        "units_are_target_only",
+        "unsupported_has_explicit_quote",
+        "unsupported_trigger_is_negative",
+        "not_evidenced_cites_nothing",
+        "not_evidenced_has_question",
+        "gap_type_matches_disposition",
+        "search_partial_follows_coverage",
+        "rules_accounted",
+        "statement_words_trace_to_rules",
+        "scope_scan",
+        "driven_by_keys_exist",
+        "unsure_products_are_category_only",
+        "vendor_and_product_together",
+        "product_order_is_alphabetical",
+        "units_are_target_only_for_dispositions",
     }
 )
 

@@ -244,10 +244,42 @@ def search_partial_follows_coverage(claims: Sequence[FitGapClaim], coverage: str
     return found
 
 
+# --- p12.refine_fitgap ------------------------------------------------------------------------
+
+
+def units_are_target_only_for_dispositions(
+    changes: Sequence[tuple[str, Sequence[str]]], target_unit_ids: Collection[str]
+) -> list[Finding]:
+    """A proposal that changes a disposition cites only units of the target documents. `changes` is
+    (proposal id, the unit ids it cites)."""
+    return [
+        Finding(
+            "units_are_target_only_for_dispositions",
+            "the change cites a unit that is not from a target document",
+            ref,
+        )
+        for ref, cited in changes
+        if any(unit not in target_unit_ids for unit in cited)
+    ]
+
+
+def evidence_unit_exists_if_present(
+    cited: Sequence[tuple[str, Sequence[str]]], all_target_unit_ids: Collection[str]
+) -> list[Finding]:
+    """A unit a proposal cites exists. A proposal that cites none passes: the unit is optional (the
+    line is then labelled as added by the person)."""
+    return [
+        Finding("evidence_unit_exists_if_present", "a cited unit does not exist", ref)
+        for ref, ids in cited
+        if any(unit not in all_target_unit_ids for unit in ids)
+    ]
+
+
 __all__ = [
     "NEGATION_PHRASES",
     "FitGapClaim",
     "every_requirement_has_an_item",
+    "evidence_unit_exists_if_present",
     "gap_type_matches_disposition",
     "has_negation",
     "not_evidenced_cites_nothing",
@@ -256,6 +288,7 @@ __all__ = [
     "search_partial_follows_coverage",
     "trigger_words_in_unit",
     "units_are_target_only",
+    "units_are_target_only_for_dispositions",
     "unsupported_has_explicit_quote",
     "unsupported_trigger_is_negative",
 ]

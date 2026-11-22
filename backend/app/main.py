@@ -41,6 +41,7 @@ from app.routes.initiatives import router as initiatives_router
 from app.routes.runs import router as runs_router
 from app.services.initiatives import InitiativeService
 from app.synced_folder import warn_if_synced
+from design.runs import DesignRuns
 from design.service import DesignService
 from discover.findings_refine_service import FindingsRefineService
 from discover.findings_service import FindingsService
@@ -148,7 +149,21 @@ def create_app(
         library=library,
         switch_on=cfg.live_ai_on_non_synthetic_data,
     )
-    application.state.design = DesignService(repository, runs)
+    design_runs = DesignRuns(
+        repository,
+        runs,
+        live_ai_enabled=cfg.live_ai_enabled,
+        live_ai_on_reference_data=cfg.live_ai_on_reference_data,
+    )
+    design_service = DesignService(
+        repository,
+        runs,
+        run_starter=design_runs.start_fitgap,
+        suggest_starter=design_runs.start_suggest,
+        suggestions_reader=design_runs.suggestions,
+        model_refusal=design_runs.model_refusal,
+    )
+    application.state.design = design_service
     application.state.reference_status = status
     application.include_router(initiatives_router)
     application.include_router(runs_router)
