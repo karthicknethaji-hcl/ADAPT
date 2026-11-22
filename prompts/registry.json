@@ -3,7 +3,7 @@
   "active": {
     "p02.transcribe_page": 1,
     "p03.extract_evidence_units": 1,
-    "p03.extract_steps": 1,
+    "p03.extract_steps": 2,
     "p03.propose_stages_and_lanes": 1,
     "p04.generate_capability_map": 1,
     "p06.map_units_to_capabilities": 1,

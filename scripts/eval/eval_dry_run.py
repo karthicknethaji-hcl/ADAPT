@@ -272,7 +272,7 @@ def _step(
         "confidence": confidence,
         "order_from": []
         if after is None
-        else [{"step_temp_id": after[0], "order_unit_id": after[1]}],
+        else [{"step_temp_id": after[0], "order_unit_id": after[1], "order_basis": "Stated"}],
         "position": "placed",
         "dispute_note": None,
         "is_control": control,

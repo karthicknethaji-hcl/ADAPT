@@ -598,6 +598,8 @@ class FlowChipOut(BaseModel):
     kind: FlowKind
     added_by_you: bool
     backward: bool
+    #: True when the order was read from reading order and no unit states it (basis Inferred).
+    inferred: bool = False
 
 
 class ControlPointDetail(BaseModel):

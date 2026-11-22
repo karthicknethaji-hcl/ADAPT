@@ -16,6 +16,7 @@ Handovers and control points are not stored: they are derived on read.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from ai.prompt_loader import RenderedPrompt, json_input
 from ai.runs import RunContext
@@ -67,6 +68,7 @@ class _Edge:
     follows: str
     step: str
     order_unit_id: str
+    basis: Literal["Stated", "Inferred"] = "Stated"
 
     @property
     def ref(self) -> str:
@@ -124,9 +126,19 @@ def _edges(
                         flow_id(follows, sid),
                     )
                 )
+            elif entry.order_basis == "Inferred" and entry.order_unit_id not in step.unit_ids:
+                # An order read from reading order cites the later step's own unit; any other unit
+                # would make it look as if the source said it (prompt p03.extract_steps v2).
+                refused.append(
+                    Finding(
+                        "order_source_present",
+                        "an inferred order must cite a unit of the step that follows",
+                        flow_id(follows, sid),
+                    )
+                )
             elif (follows, sid) not in seen:
                 seen.add((follows, sid))
-                valid.append(_Edge(follows, sid, entry.order_unit_id))
+                valid.append(_Edge(follows, sid, entry.order_unit_id, entry.order_basis))
     return valid, refused
 
 
@@ -175,6 +187,8 @@ def _verify(
     flagged: set[str] = set()
     run.run(order_source_present, [], texts, list(ids))  # records that it ran when no edge is valid
     for edge in edges:
+        if edge.basis == "Inferred":
+            continue  # no unit states it, so the check for a sequence word has nothing to look for
         found = run.run(
             order_source_present,
             [OrderEdge(edge.step, edge.follows, edge.order_unit_id)],
@@ -287,7 +301,8 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
             to_step=edge.step,
             flow_unit_id=edge.ref,
             order_unit=by_id[edge.order_unit_id],
-            confidence="Medium" if edge.ref in flagged else "High",
+            confidence="Medium" if edge.basis == "Inferred" or edge.ref in flagged else "High",
+            basis=edge.basis,
             variant=variants.get(edge.follows),
             run_id=ctx.run_id,
             created_by=made,

@@ -282,6 +282,25 @@ describe("DIS-15 to DIS-18: the Details of a text step", () => {
     ).toBeInTheDocument();
   });
 
+  it("DIS-13, FND-06: a flow whose order was read from reading order says so, so it is never taken for one the source states", async () => {
+    const { user } = open({
+      "ST-01": stepDetails("ST-01", {
+        flow_to: [
+          {
+            step_id: "ST-02",
+            label: "Check the identity papers",
+            kind: "stated",
+            added_by_you: false,
+            backward: false,
+            inferred: true,
+          },
+        ],
+      }),
+    });
+    await select(user, "ST-01");
+    expect(within(side()).getByText("Order inferred")).toBeInTheDocument();
+  });
+
   it("DIS-17: Roles reads Not recorded, with no link, until the roles are built", async () => {
     const { user } = open();
     await select(user, "ST-01");

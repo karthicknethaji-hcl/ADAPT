@@ -199,6 +199,8 @@ export interface FlowChip {
   kind: FlowKind;
   added_by_you: boolean;
   backward: boolean;
+  /** The order was read from reading order; no unit states it (basis Inferred). */
+  inferred?: boolean;
 }
 
 export interface ControlPointDetail {
@@ -523,7 +525,8 @@ function isFlowChip(value: unknown): value is FlowChip {
     isStr(value.label) &&
     isFlowKind(value.kind) &&
     isBool(value.added_by_you) &&
-    isBool(value.backward)
+    isBool(value.backward) &&
+    (value.inferred === undefined || isBool(value.inferred))
   );
 }
 

@@ -1,0 +1,167 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p03.extract_steps output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "steps",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "temp_id",
+          "label",
+          "unit_ids",
+          "lane",
+          "stage",
+          "variant",
+          "basis",
+          "confidence",
+          "order_from",
+          "position",
+          "dispute_note",
+          "is_control",
+          "control_unit_id",
+          "question_hint"
+        ],
+        "properties": {
+          "temp_id": {
+            "type": "string",
+            "pattern": "^t-[0-9]+$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "lane": {
+            "type": "string"
+          },
+          "stage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "Stated",
+              "Inferred"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "High",
+              "Medium",
+              "Low"
+            ]
+          },
+          "order_from": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "step_temp_id",
+                "order_unit_id",
+                "order_basis"
+              ],
+              "properties": {
+                "step_temp_id": {
+                  "type": "string",
+                  "pattern": "^t-[0-9]+$"
+                },
+                "order_unit_id": {
+                  "type": "string"
+                },
+                "order_basis": {
+                  "type": "string",
+                  "enum": [
+                    "Stated",
+                    "Inferred"
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "placed",
+              "floated"
+            ]
+          },
+          "dispute_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_control": {
+            "type": "boolean"
+          },
+          "control_unit_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

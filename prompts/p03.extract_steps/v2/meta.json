@@ -1,0 +1,50 @@
+{
+  "id": "p03.extract_steps",
+  "version": 2,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "extract",
+  "pipeline": "P-03",
+  "pattern": "Augmented LLM workflow",
+  "model_task": "ANTHROPIC_MODEL_EXTRACT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "units_json",
+    "stages_json",
+    "lanes_json"
+  ],
+  "derived_by_code": [
+    "handovers (edges where the lane changes)",
+    "control-point view (is_control)",
+    "step to capability link (from the placements of its units)",
+    "counts"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "label_is_substring_of_cited_unit",
+    "id_resolves",
+    "units_are_as_is_sources_only",
+    "lane_in_list",
+    "stage_in_list",
+    "floated_has_no_order",
+    "order_source_present",
+    "cut_keeps_negation"
+  ],
+  "golden_reference": "The approved BASF process steps (read from engagements\\ at test time) are a comparison. Report overlap honestly; do not target a count.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    },
+    {
+      "version": 2,
+      "note": "22 Nov 2026, on Nethaji's instruction (the first live run on the 1A deck gave 44 steps and 1 flow). Order may now be Inferred from reading order: steps on one page follow one another down the page, and the first step of a stage follows the last step of the previous stage, within one source and one variant. Each order entry carries order_basis (Stated or Inferred); an Inferred order cites the later step's own unit. Every step unit must rest in a step or be named in notes. Untested."
+    }
+  ]
+}

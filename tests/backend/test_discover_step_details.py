@@ -80,6 +80,7 @@ def test_DIS15_flows_in_and_out_are_chips_and_a_backward_flow_is_listed_as_backw
         ("ST-02", "stated", False, False)
     ]
     assert [(c.step_id, c.backward) for c in first.flow_from] == [("ST-03", True)]
+    assert not any(c.inferred for c in first.flow_to + first.flow_from)  # these are stated flows
     third = rig.service.step_details(rig.id, "ST-03")
     assert [(c.step_id, c.backward) for c in third.flow_to] == [("ST-01", True)]
 

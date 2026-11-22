@@ -363,9 +363,11 @@ def build_flow_unit(
     variant: str | None,
     run_id: str,
     created_by: str,
+    basis: Literal["Stated", "Inferred"] = "Stated",
 ) -> Unit:
-    """A live stated flow (plan R8): the source and location of the order unit, its quote as the
-    excerpt, basis Stated, confidence rule-derived, provenance Automated."""
+    """A live flow (plan R8): the source and location of the order unit, its quote as the excerpt,
+    basis Stated, or Inferred when the order was read from reading order and no unit states it
+    (the unit then is the later step's own), confidence rule-derived, provenance Automated."""
     pending = is_pending_image_unit(order_unit)
     return _unit(
         unit_id=flow_unit_id,
@@ -374,7 +376,7 @@ def build_flow_unit(
         source_id=order_unit.source_id,
         location=order_unit.location,
         excerpt=order_unit.excerpt,
-        basis="Stated",
+        basis=basis,
         confidence=confidence,
         verification="vision_spot_check_pending" if pending else "verified",
         flags=[],

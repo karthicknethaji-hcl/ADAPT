@@ -101,6 +101,7 @@ export function FlowSection({
                   {/* Under the link, so the remove button stays beside it: in the narrow panel the
                       chip beside the link pushed the button onto a line of its own. */}
                   {chip.added_by_you ? <Chip variant="purple">Added by You</Chip> : null}
+                  {chip.inferred === true ? <Chip variant="blue">Order inferred</Chip> : null}
                 </div>
                 <Button
                   variant="secondary"

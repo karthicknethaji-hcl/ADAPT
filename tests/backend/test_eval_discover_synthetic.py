@@ -94,7 +94,8 @@ def test_V4_a_dry_run_completes_and_writes_a_report_with_every_section(
     for number in range(1, 14):
         assert f"\n## {number}. " in text, number
     for prompt_id in script.EVALUATED_PROMPTS:
-        assert f"### {prompt_id} (version 1)" in text
+        version = 2 if prompt_id == "p03.extract_steps" else 1  # v2 on 22 Nov 2026
+        assert f"### {prompt_id} (version {version})" in text
     for part in (
         "| Source | File |",  # the sources
         "Characters sent",  # the per stage table

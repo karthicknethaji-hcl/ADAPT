@@ -81,10 +81,11 @@ const FINDINGS_HELP = (
     <Text>
       Solid blue arrows with a filled head follow the order the sources give. Dashed purple arrows
       with a filled head are flows you added. Dotted arrows with a hollow head go back to an earlier
-      stage; they are not drawn, and each is listed in the Details of its step. An amber badge is an
-      open item. A purple badge is a handover to another role. &ldquo;Review&rdquo; marks a step
-      that needs your attention. Hover a step and use its round buttons to connect it to a next or
-      previous step.
+      stage; they are not drawn, and each is listed in the Details of its step. A flow marked
+      &ldquo;Order inferred&rdquo; in the Details was read from the order of the steps on a page, or
+      from one stage to the next; no source states it in words. An amber badge is an open item. A
+      purple badge is a handover to another role. &ldquo;Review&rdquo; marks a step that needs your
+      attention. Hover a step and use its round buttons to connect it to a next or previous step.
     </Text>
     <SectionLabel>What you are looking at</SectionLabel>
     <Text>

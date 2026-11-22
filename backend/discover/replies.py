@@ -132,6 +132,8 @@ class StagesReply(_Reply):
 class OrderFrom(_Reply):
     step_temp_id: str
     order_unit_id: str
+    # Version 2 of the prompt says how the order is known. Version 1 replies carry none: Stated.
+    order_basis: Literal["Stated", "Inferred"] = "Stated"
 
 
 class StepItem(_Reply):

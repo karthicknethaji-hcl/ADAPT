@@ -511,6 +511,7 @@ def _chips(ctx: MapContext, view: StepView, *, incoming: bool) -> list[FlowChipO
                 kind=flow.kind,
                 added_by_you=flow.kind == "added",
                 backward=a is not None and b is not None and b < a,
+                inferred=flow.basis == "Inferred",
             )
         )
     return chips

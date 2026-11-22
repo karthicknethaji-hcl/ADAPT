@@ -198,7 +198,7 @@ def test_D2_a_step_carries_six_fields_its_lane_stage_and_units_and_a_flow_follow
     assert extra(step)["lane"] == "department head" and extra(step)["lane_id"] == "LN-02"
     assert extra(step)["stage"] == "Request and approval" and extra(step)["stage_id"] == "STG-01"
     assert extra(step)["unit_ids"] == [U_APPROVAL]
-    assert step.created_by == "prompt:p03.extract_steps@v1"
+    assert step.created_by == "prompt:p03.extract_steps@v2"
     flow = next(f for f in work.flows if f.id == "FL-ST-01-ST-02")
     assert flow.kind == "process_flow" and flow.basis == "Stated" and flow.confidence == "High"
     assert (flow.source_id, flow.location, flow.excerpt) == ("S1", "p. 1", N_APPROVAL)
@@ -326,6 +326,53 @@ def test_D2_an_order_that_cites_a_unit_that_was_not_supplied_is_rejected_as_a_fl
     assert step_of(work, "ST-02").verification == "verified"
     assert "FL-ST-01-ST-02" not in {f.id for f in work.flows}
     assert ("FL-ST-01-ST-02", "id_resolves") in rejected_by(run)
+
+
+def test_D2_an_inferred_order_is_stored_as_an_inferred_medium_flow_and_the_step_is_not_flagged(
+    tmp_path: Path,
+) -> None:
+    steps = good_steps()
+    steps[1] = step_item(
+        "t-2",
+        "approves the request",
+        [U_APPROVAL],
+        lane="department head",
+        stage="Request and approval",
+        order_from=[("t-1", U_APPROVAL, "Inferred")],
+    )
+    _, run, work = build(tmp_path, steps)
+    assert run.status == "completed", run.error
+    flow = next(f for f in work.flows if f.id == "FL-ST-01-ST-02")
+    assert (
+        flow.basis == "Inferred" and flow.confidence == "Medium" and flow.verification == "verified"
+    )
+    assert extra(flow)["order_unit_id"] == U_APPROVAL and extra(flow)["flow_kind"] == "stated"
+    # No sequence word is looked for in an order that says it is read from reading order.
+    assert step_of(work, "ST-02").verification == "verified"
+    assert "order_source_present" not in {
+        f["verifier"] for f in step_of(work, "ST-02").flags if isinstance(f, dict)
+    }
+    assert "order_source_present" not in {r.verifier for r in run.reviews}
+    # A stated order from the same reply is unchanged.
+    assert next(f for f in work.flows if f.id == "FL-ST-02-ST-03").basis == "Stated"
+
+
+def test_D2_an_inferred_order_that_cites_a_unit_of_another_step_is_rejected_as_a_flow_only(
+    tmp_path: Path,
+) -> None:
+    steps = good_steps()
+    steps[1] = step_item(
+        "t-2",
+        "approves the request",
+        [U_APPROVAL],
+        lane="department head",
+        stage="Request and approval",
+        order_from=[("t-1", U_REQUEST, "Inferred")],  # a unit of t-1, not of t-2
+    )
+    _, run, work = build(tmp_path, steps)
+    assert step_of(work, "ST-02").verification == "verified"
+    assert "FL-ST-01-ST-02" not in {f.id for f in work.flows}
+    assert ("FL-ST-01-ST-02", "order_source_present") in rejected_by(run)
 
 
 def test_D2_steps_that_follow_each_other_in_a_loop_are_rejected_and_listed(tmp_path: Path) -> None:

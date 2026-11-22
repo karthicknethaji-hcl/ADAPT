@@ -239,7 +239,7 @@ def step_item(
     stage: str | None = None,
     variant: str | None = None,
     confidence: str = "High",
-    order_from: Sequence[tuple[str, str]] = (),
+    order_from: Sequence[tuple[str, ...]] = (),
     position: str = "placed",
     dispute_note: str | None = None,
     is_control: bool = False,
@@ -254,7 +254,14 @@ def step_item(
         "variant": variant,
         "basis": "Stated",
         "confidence": confidence,
-        "order_from": [{"step_temp_id": s, "order_unit_id": u} for s, u in order_from],
+        "order_from": [
+            {
+                "step_temp_id": e[0],
+                "order_unit_id": e[1],
+                "order_basis": e[2] if len(e) > 2 else "Stated",
+            }
+            for e in order_from
+        ],
         "position": position,
         "dispute_note": dispute_note,
         "is_control": is_control,
