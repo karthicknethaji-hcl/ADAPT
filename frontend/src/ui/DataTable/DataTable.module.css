@@ -122,6 +122,39 @@
   background: var(--color-tint);
 }
 
+/* The tick column of a table whose rows can be ticked (for sending many at once): as narrow as the
+   44 px target, and above a choosable row's stretched button so a tick never opens the row. */
+.tick {
+  width: 1%;
+  padding-block: 0;
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+
+.tickLabel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-control-min);
+  min-height: var(--size-control-min);
+  cursor: pointer;
+}
+
+.tickBox {
+  flex: 0 0 auto;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: 0;
+  accent-color: var(--color-purple);
+  cursor: inherit;
+}
+
+.tickBox:disabled {
+  cursor: not-allowed;
+}
+
 /* Bare: the card around the table is its border. */
 .scroll.bare,
 .table.bare {

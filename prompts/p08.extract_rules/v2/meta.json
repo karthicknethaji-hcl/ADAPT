@@ -1,0 +1,54 @@
+{
+  "id": "p08.extract_rules",
+  "version": 2,
+  "status": "draft, to be read against the live comparison before it is made active",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "extract",
+  "pipeline": "P-08",
+  "pattern": "Augmented LLM workflow with tagged judgement",
+  "model_task": "ANTHROPIC_MODEL_EXTRACT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "must-have-criteria": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "units_json",
+    "roles_json"
+  ],
+  "derived_by_code": [
+    "rule counts by type and by Must-Have",
+    "links from rules to roles",
+    "the Send-to-requirements action",
+    "differences between rules (p07 finds them)"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "statement_is_substring_of_cited_unit",
+    "statement_is_complete_rule",
+    "units_accounted",
+    "type_in_profile_list",
+    "must_have_has_criteria",
+    "trigger_words_in_unit",
+    "condition_in_unit",
+    "actor_in_list",
+    "units_are_as_is_sources_only",
+    "verify_externally_follows_unit"
+  ],
+  "open_question": "Nethaji's criteria make 'explicitly mandated' a Must-Have criterion. This draft narrows it to an explicit mandatory marker or stated consequence, because modal verbs alone would make nearly every rule Must-Have. To be confirmed.",
+  "golden_reference": "The approved BASF role rules (23 recorded) are a partial comparison. There is no recorded wide rules register to compare against; the wide register is checked by coverage (every unit accounted for) and human review. The v1 against v2 comparison is made on the same units, from the stored evidence units, by scripts/dev/compare_rules_prompt.py.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    },
+    {
+      "version": 2,
+      "note": "Written 22 Nov 2026 after a reading of the 568 rules a live run of v1 stored: about two in three had a fault, and most of those were fragments (headings, bare topic labels, field labels, half sentences, statements cut with an ellipsis). v2 changes the text only; the schema is the same. It defines a rule as a complete sentence or clause, lists what is not a rule (headings, topic labels, form labels, descriptions, vague phrases, half sentences), tells the model that a sentence is often spread over consecutive units and that it should cite them in order and join their quotes, forbids a statement that begins or ends with an ellipsis or ends with a colon, asks for a self-check before each rule, and says fewer complete rules beat many fragments. The new script check statement_is_complete_rule backs it, and the substring check now accepts a statement made of whole cited units joined in order. Source of the method: the rule definition and the 'do not turn description into a rule' wording in the reconstructed BASF WS1 prompt library v0.1, P5; the rest is new."
+    }
+  ]
+}

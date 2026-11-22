@@ -8,6 +8,8 @@
     POST  .../discover/raci/{row}/reviewed           {reviewed}: mark a row reviewed, or take it
     back
     POST  .../discover/rules/{rule}/requirement      make a requirement stub from a rule (once)
+    POST  .../discover/rules/send-to-requirements    {rule_ids}: the same for many rules, saved
+    together; a rule sent before is listed and left alone
     GET   .../discover/coverage                      Map vs Evidence
     GET   .../discover/coverage/{capability}         Details of a capability
     GET   .../discover/gaps                          the open items and the workshop questions
@@ -32,6 +34,8 @@ from fastapi import APIRouter, HTTPException, Request
 from app.routes.discover import _fail as _discover_fail
 from discover.errors import DiscoverError
 from discover.findings_schemas import (
+    BulkSendBody,
+    BulkSendResult,
     CellEditBody,
     CellOut,
     CellReviewBody,
@@ -139,6 +143,15 @@ def mark_row(
 def send_rule(initiative_id: str, rule_id: str, request: Request) -> RequirementOut:
     try:
         return _service(request).send_to_requirements(initiative_id, rule_id)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+        raise
+
+
+@router.post(f"{BASE}/rules/send-to-requirements", response_model=BulkSendResult)
+def send_rules(initiative_id: str, body: BulkSendBody, request: Request) -> BulkSendResult:
+    try:
+        return _service(request).send_many_to_requirements(initiative_id, body.rule_ids)
     except (RepositoryError, DiscoverError) as error:
         _fail(error)
         raise

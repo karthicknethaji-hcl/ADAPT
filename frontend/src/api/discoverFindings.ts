@@ -557,6 +557,10 @@ const isRequirement = shape<RequirementOut>({
   must_have: str,
   disposition: str,
 });
+const isBulkSend = shape<{ sent: RequirementOut[]; already: string[] }>({
+  sent: listOf(isRequirement),
+  already: listOf(str),
+});
 const isHigh = shape<{ added: number; already: number }>({ added: num, already: num });
 
 // --- calls ----------------------------------------------------------------------------------
@@ -645,6 +649,18 @@ export async function sendRuleToRequirements(id: string, rule: string): Promise<
   return understood(
     await request("POST", `${base(id)}/rules/${part(rule)}/requirement`),
     isRequirement,
+  );
+}
+
+/** Send many rules to Requirements in one go. A rule sent before is listed in `already` and left as
+ * it was; an unknown rule refuses the whole request. */
+export async function sendRulesToRequirements(
+  id: string,
+  rules: string[],
+): Promise<{ sent: RequirementOut[]; already: string[] }> {
+  return understood(
+    await request("POST", `${base(id)}/rules/send-to-requirements`, { body: { rule_ids: rules } }),
+    isBulkSend,
   );
 }
 

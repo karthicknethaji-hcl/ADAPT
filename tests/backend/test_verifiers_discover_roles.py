@@ -19,6 +19,7 @@ from ai.verifiers.discover_roles import (
     role_in_list,
     role_named_in_unit,
     signature_unit_is_field,
+    statement_is_complete_rule,
     statement_is_substring_of_cited_unit,
     trigger_words_in_unit,
     type_in_profile_list,
@@ -228,6 +229,170 @@ def test_D5_a_statement_in_a_cited_unit_passes_and_a_cut_with_an_ellipsis_too() 
 def test_A2_planted_fault_a_reworded_statement_is_rejected() -> None:
     found = statement_is_substring_of_cited_unit([_rule(statement="Issuers shall sign")], QUOTES)
     assert _names(found) == [("statement_is_substring_of_cited_unit", "reject", "br-1")]
+
+
+def test_D5_a_statement_made_of_whole_cited_units_joined_in_order_passes() -> None:
+    quotes = {
+        "UA": "If the item is damaged,",
+        "UB": "a damage report shall be filed before the item is returned.",
+        "UC": "Records are kept.",
+    }
+    joined = _rule(
+        statement=(
+            "If the item is damaged, a damage report shall be filed before the item is returned."
+        ),
+        unit_ids=["UA", "UB"],
+    )
+    assert statement_is_substring_of_cited_unit([joined], quotes) == []
+    # Planted faults: the wrong order, a unit that was not cited, a half unit joined to a whole.
+    wrong_order = _rule(
+        statement=(
+            "a damage report shall be filed before the item is returned. If the item is damaged,"
+        ),
+        unit_ids=["UA", "UB"],
+    )
+    uncited = _rule(statement="If the item is damaged, Records are kept.", unit_ids=["UA", "UB"])
+    half = _rule(
+        statement="If the item is damaged, a damage report shall be filed",
+        unit_ids=["UA", "UB"],
+    )
+    for fault in (wrong_order, uncited, half):
+        assert _names(statement_is_substring_of_cited_unit([fault], quotes)) == [
+            ("statement_is_substring_of_cited_unit", "reject", "br-1")
+        ]
+
+
+def test_DIS27_units_are_joined_only_when_they_are_neighbours_in_one_source() -> None:
+    quotes = {
+        "UA": "If the item is damaged,",
+        "UB": "a damage report shall be filed.",
+        "UX": "Unrelated line between them.",
+    }
+    joined = _rule(
+        statement="If the item is damaged, a damage report shall be filed.",
+        unit_ids=["UA", "UB"],
+    )
+    neighbours = {"UA": ("S1", 4), "UB": ("S1", 5), "UX": ("S1", 6)}
+    assert statement_is_substring_of_cited_unit([joined], quotes, neighbours) == []
+    assert (
+        condition_in_unit(
+            [_rule(unit_ids=["UA", "UB"], condition="damaged a damage report")], quotes, neighbours
+        )
+        == []
+    )
+    # Planted faults: a unit between them, two sources, and a unit that has no place at all.
+    far = {"UA": ("S1", 4), "UB": ("S1", 6), "UX": ("S1", 5)}
+    other_source = {"UA": ("S1", 4), "UB": ("S2", 5)}
+    unplaced = {"UA": ("S1", 4)}
+    for positions in (far, other_source, unplaced):
+        assert _names(statement_is_substring_of_cited_unit([joined], quotes, positions)) == [
+            ("statement_is_substring_of_cited_unit", "reject", "br-1")
+        ]
+        runs_on = _rule(unit_ids=["UA", "UB"], condition="damaged a damage report")
+        assert _names(condition_in_unit([runs_on], quotes, positions)) == [
+            ("condition_in_unit", "reject", "br-1")
+        ]
+
+
+def test_DIS27_a_statement_is_not_joined_from_more_units_than_the_prompt_allows() -> None:
+    quotes = {f"U{n}": f"Part {n} of it." for n in range(1, 7)}
+    text = " ".join(quotes.values())
+    positions = {f"U{n}": ("S1", n) for n in range(1, 7)}
+    many = _rule(statement=text, unit_ids=list(quotes))
+    assert _names(statement_is_substring_of_cited_unit([many], quotes, positions)) == [
+        ("statement_is_substring_of_cited_unit", "reject", "br-1")
+    ]
+
+
+def test_DIS27_the_completeness_check_catches_a_comma_and_spares_a_capital_letter_ending() -> None:
+    assert [
+        f.reason for f in statement_is_complete_rule([_rule(statement="If the item is damaged,")])
+    ][0].startswith("the statement ends with a comma")
+    # A form, zone or annex letter is not the word "a"; "OR" in capitals is a name, not a connector.
+    for fine in (
+        "The borrower fills in Form A",
+        "The item is kept in Zone A",
+        "Return it to the OR",
+    ):
+        assert statement_is_complete_rule([_rule(statement=fine)]) == [], fine
+    # A line that opens with a number is not a sentence that lost its start.
+    assert (
+        statement_is_complete_rule(
+            [_rule(statement="24 hours after return, the item is inspected.")]
+        )
+        == []
+    )
+    # An ellipsis in brackets is still an ellipsis at the edge.
+    for bracketed in (
+        "[…] the item is inspected on return.",
+        "The item is inspected on return (...)",
+    ):
+        assert _names(statement_is_complete_rule([_rule(statement=bracketed)]))[0][:2] == (
+            "statement_is_complete_rule",
+            "reject",
+        ), bracketed
+
+
+def test_D5_a_condition_that_runs_across_joined_units_is_in_the_unit_text() -> None:
+    quotes = {
+        "UA": "Return the item to the counter whenever-",
+        "UB": "the clerk asks for it back;",
+        "UC": "Records are kept.",
+    }
+    joined = _rule(
+        statement="Return the item to the counter whenever- the clerk asks for it back;",
+        unit_ids=["UA", "UB"],
+        condition="whenever the clerk asks for it back",
+    )
+    assert condition_in_unit([joined], quotes) == []
+    # Planted fault: words that are in no cited unit, and in a unit that was not cited.
+    for words in ("whenever the clerk is away", "Records are kept"):
+        fault = _rule(unit_ids=["UA", "UB"], condition=words)
+        assert _names(condition_in_unit([fault], quotes)) == [
+            ("condition_in_unit", "reject", "br-1")
+        ]
+
+
+def test_D5_a_complete_statement_passes_the_completeness_check() -> None:
+    assert statement_is_complete_rule([_rule(statement="The Issuer must sign the permit.")]) == []
+    assert (
+        statement_is_complete_rule(
+            [_rule(statement="If the item is damaged, … a damage report shall be filed.")]
+        )
+        == []
+    )
+
+
+def test_A2_planted_faults_a_fragment_is_rejected_by_the_completeness_check() -> None:
+    faults = {
+        "leading ellipsis": "…the borrower is told of every loan condition.",
+        "trailing ellipsis": "Items are checked on return…",
+        "trailing three dots": "Items are checked on return...",
+        "colon": "The following conditions apply:",
+        "a label of two words": "Usually applies",
+        "a topic": "Return counter",
+        "a list lead-in": "Return the item to the counter as soon as possible whenever-",
+        "a lead-in with a bad character": "Tell the clerk about any damage whenever �",
+        "ends on a connector": "The borrower returns the item to",
+    }
+    for name, text in faults.items():
+        found = statement_is_complete_rule([_rule(statement=text)])
+        assert [(f.verifier, f.action, f.unit_ref) for f in found][0] == (
+            "statement_is_complete_rule",
+            "reject",
+            "br-1",
+        ), name
+
+
+def test_D5_a_statement_that_begins_in_lower_case_is_asked_about_not_rejected() -> None:
+    found = statement_is_complete_rule(
+        [_rule(statement="the store keeper shall log the loan with a signature")]
+    )
+    assert _names(found) == [("statement_is_complete_rule", "review", "br-1")]
+    # A numbered line that starts in capitals is fine.
+    assert (
+        statement_is_complete_rule([_rule(statement="1. Name / Date / Signature of Issuer")]) == []
+    )
 
 
 def test_D5_a_yes_with_a_criterion_passes() -> None:

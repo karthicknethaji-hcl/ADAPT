@@ -100,6 +100,26 @@ def test_D5_a_rule_is_sent_once_over_http(api: Api) -> None:
     assert send(api, "POST", "/rules/XX/requirement").status_code == 404
 
 
+def test_DIS28_many_rules_are_sent_over_http(api: Api) -> None:
+    done = send(api, "POST", "/rules/send-to-requirements", {"rule_ids": ["SD-01", "LG-01"]})
+    assert done.status_code == 200
+    assert [made["rule_id"] for made in done.json()["sent"]] == ["SD-01", "LG-01"]
+    again = send(api, "POST", "/rules/send-to-requirements", {"rule_ids": ["SD-01"]})
+    assert again.json() == {"sent": [], "already": ["SD-01"]}
+    assert send(api, "POST", "/rules/send-to-requirements", {"rule_ids": []}).status_code == 422
+    too_many = [f"X-{n}" for n in range(5001)]  # the cap only stops a runaway request
+    assert (
+        send(api, "POST", "/rules/send-to-requirements", {"rule_ids": too_many}).status_code == 422
+    )
+    assert send(api, "POST", "/rules/send-to-requirements", {"rule_ids": ["XX"]}).status_code == 404
+    assert (
+        send(
+            api, "POST", "/rules/send-to-requirements", {"rule_ids": ["SD-01"]}, FOREIGN
+        ).status_code
+        == 403
+    )
+
+
 def test_D6_questions_can_be_made_and_changed_over_http(api: Api) -> None:
     ticked = send(api, "POST", "/gaps/items/DF-02/question", {"included": True}).json()
     assert [q["item_id"] for q in ticked["questions"] if q["item_id"]] == ["DF-02"]

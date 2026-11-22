@@ -384,6 +384,7 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/initiatives/{initiative_id}/discover/refine/{kind}/proposals/{proposal_id}/apply",
         "/api/initiatives/{initiative_id}/discover/refine/{kind}/proposals/{proposal_id}/discard",
         "/api/initiatives/{initiative_id}/discover/refine/{kind}/proposals/{proposal_id}/undo",
+        "/api/initiatives/{initiative_id}/discover/rules/send-to-requirements",
         "/api/initiatives/{initiative_id}/discover/rules/{rule_id}/requirement",
         "/api/initiatives/{initiative_id}/discover/sources",
         "/api/initiatives/{initiative_id}/discover/steps",

@@ -39,6 +39,14 @@
   max-width: 100%;
 }
 
+/* In Rules and Conflicts the search box shares its line with two filters, so it gives way: down to
+   its least width where the line is full (the Details panel is open), up to the usual width. */
+.searchFlex {
+  flex: 1 1 var(--size-search-min);
+  min-width: var(--size-search-min);
+  max-width: var(--size-search-narrow);
+}
+
 .spacer {
   flex: 1 1 0;
 }
@@ -66,12 +74,25 @@
   padding: var(--space-4);
 }
 
-.section {
-  margin: var(--space-5) 0 var(--space-2);
+/* The line above the Rules table: its heading and "n of N rules" on the left, the tick actions on the
+   right. It carries the count so the filters share the card header's single line and the table gets
+   the height. */
+.ruleHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-2);
 }
 
-.firstSection {
-  margin: 0 0 var(--space-2);
+.count {
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+.section {
+  margin: var(--space-5) 0 var(--space-2);
 }
 
 .list {

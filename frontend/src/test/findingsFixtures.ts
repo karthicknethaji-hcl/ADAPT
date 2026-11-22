@@ -391,6 +391,7 @@ export function stubFindings(
     commentOnCell: vi.spyOn(findings, "commentOnCell"),
     setRowReviewed: vi.spyOn(findings, "setRowReviewed"),
     sendRuleToRequirements: vi.spyOn(findings, "sendRuleToRequirements"),
+    sendRulesToRequirements: vi.spyOn(findings, "sendRulesToRequirements"),
     getCoverage: vi
       .spyOn(findings, "getCoverage")
       .mockResolvedValue(states.coverage ?? coverageState()),

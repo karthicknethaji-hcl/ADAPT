@@ -321,3 +321,27 @@ def test_D5_a_rule_is_sent_once_and_the_second_try_names_the_requirement(tmp_pat
     assert second.id != first.id
     with pytest.raises(NoSuchFinding):
         rig.service.send_to_requirements(rig.id, "XX-99")
+
+
+def test_DIS28_many_rules_are_sent_together_and_a_sent_rule_is_listed_not_repeated(
+    tmp_path: Path,
+) -> None:
+    rig = _rig(tmp_path)
+    first = rig.service.send_to_requirements(rig.id, "SD-01")
+    result = rig.service.send_many_to_requirements(rig.id, ["LG-01", "SD-01", "LG-01"])
+    assert [made.rule_id for made in result.sent] == ["LG-01"]  # named twice, made once
+    assert result.already == ["SD-01"]
+    assert result.sent[0].id != first.id
+    rules = {rule.id: rule for rule in rig.service.roles(rig.id).rules}
+    assert rules["LG-01"].requirement_id == result.sent[0].id
+    assert rules["SD-01"].requirement_id == first.id  # left as it was
+    again = rig.service.send_many_to_requirements(rig.id, ["LG-01", "SD-01"])
+    assert again.sent == [] and again.already == ["LG-01", "SD-01"]
+
+
+def test_DIS28_an_unknown_rule_in_a_bulk_send_sends_nothing(tmp_path: Path) -> None:
+    rig = _rig(tmp_path)
+    with pytest.raises(NoSuchFinding):
+        rig.service.send_many_to_requirements(rig.id, ["SD-01", "XX-99"])
+    rules = {rule.id: rule for rule in rig.service.roles(rig.id).rules}
+    assert rules["SD-01"].requirement_id is None

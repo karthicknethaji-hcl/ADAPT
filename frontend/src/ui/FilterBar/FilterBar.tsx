@@ -28,6 +28,9 @@ interface FilterBarProps {
   /** Keeps the controls on one line where they can: the search box takes what is left, between
    * `--size-search-min` and `--size-search-narrow`, instead of its fixed width. */
   compact?: boolean;
+  /** No bar of its own: the selects and Clear Filters join the row they are placed in, so a card's
+   * header can hold its view switch, search box and filters on one line (Rules and Conflicts). */
+  embedded?: boolean;
 }
 
 export function FilterBar({
@@ -38,11 +41,12 @@ export function FilterBar({
   canClear = false,
   onClear,
   compact = false,
+  embedded = false,
 }: FilterBarProps) {
   const searchId = useId();
   const selectId = useId();
   return (
-    <div className={cx(styles.bar, compact && styles.compact)}>
+    <div className={cx(styles.bar, compact && styles.compact, embedded && styles.embedded)}>
       {search ? (
         <>
           <label htmlFor={searchId} className="visually-hidden">

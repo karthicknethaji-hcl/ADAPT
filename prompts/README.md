@@ -19,7 +19,7 @@ Nineteen prompts and the shared pieces they use. All are version 1, drafts, unte
 **M6 (Discover, part 2)**
 - `p08.extract_roles`: roles as the sources name them, with tier, qualification, authority, duties and signature lines.
 - `p08.assign_raci`: letters per step and role, each earned by a cited trigger; C and I always Inferred with a quoted verb.
-- `p08.extract_rules`: the wide rules register, with a Must-Have proposal (criteria and trigger words) on every rule.
+- `p08.extract_rules`: the wide rules register, with a Must-Have proposal (criteria and trigger words) on every rule. Version 2 is active (23 Nov 2026): a rule must be a complete sentence, headings, labels and half sentences are not rules, and a sentence spread over consecutive units is cited and joined in order. Version 1 is kept.
 - `p12.refine_roles`: chat proposals for letters, roles and rules.
 - `p09.suggest_targets`: example solution categories and, only where confident, products, marked General knowledge and Verify externally.
 

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { cx } from "../cx";
 import styles from "./DataTable.module.css";
+import { TickBox } from "./TickBox";
 
 export interface Column<Row> {
   key: string;
@@ -15,6 +16,22 @@ export interface Column<Row> {
   align?: "start" | "end";
   /** Take only the room its content needs; the other columns share what is left. */
   fit?: boolean;
+}
+
+/** Rows that can be ticked, with a box in a first column and "select all" in its header. The screen
+ * owns what is ticked; the table only draws it. */
+export interface RowSelection<Row> {
+  isChecked: (row: Row) => boolean;
+  /** A row that cannot be ticked (it has already been dealt with): its box is drawn, off. */
+  isDisabled?: (row: Row) => boolean;
+  onToggle: (row: Row, checked: boolean) => void;
+  /** What the header box shows: nothing ticked, some of the rows, or every row that can be. */
+  state: "none" | "some" | "all";
+  onToggleAll: (checked: boolean) => void;
+  /** The accessible name of a row's box, for example "Select BR-0001-01". */
+  rowLabel: (row: Row) => string;
+  /** The accessible name of the header box, for example "Select all 212 shown rules". */
+  allLabel: string;
 }
 
 interface DataTableProps<Row> {
@@ -41,6 +58,8 @@ interface DataTableProps<Row> {
   selectedKey?: string | null;
   /** The button's accessible name, for example "Select ST-05". Required with onSelectRow. */
   selectLabel?: (row: Row) => string;
+  /** Adds a column of tick boxes in front of the others. */
+  selection?: RowSelection<Row>;
 }
 
 export function DataTable<Row>({
@@ -54,6 +73,7 @@ export function DataTable<Row>({
   onSelectRow,
   selectedKey = null,
   selectLabel,
+  selection,
 }: DataTableProps<Row>) {
   return (
     // A wide table scrolls sideways inside its own box, which can take focus so a keyboard user can
@@ -68,6 +88,18 @@ export function DataTable<Row>({
         <caption className="visually-hidden">{caption}</caption>
         <thead>
           <tr>
+            {selection ? (
+              <th scope="col" className={cx(styles.cell, styles.header, styles.tick)}>
+                <span className="visually-hidden">Select rows</span>
+                <TickBox
+                  label={selection.allLabel}
+                  checked={selection.state === "all"}
+                  mixed={selection.state === "some"}
+                  disabled={rows.every((row) => selection.isDisabled?.(row) ?? false)}
+                  onChange={selection.onToggleAll}
+                />
+              </th>
+            ) : null}
             {columns.map((column) => (
               <th
                 key={column.key}
@@ -91,7 +123,7 @@ export function DataTable<Row>({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td className={styles.cell} colSpan={columns.length}>
+              <td className={styles.cell} colSpan={columns.length + (selection ? 1 : 0)}>
                 {empty ?? "Nothing to show."}
               </td>
             </tr>
@@ -122,6 +154,16 @@ export function DataTable<Row>({
                     chosen && styles.chosen,
                   )}
                 >
+                  {selection ? (
+                    <td className={cx(styles.cell, styles.tick)}>
+                      <TickBox
+                        label={selection.rowLabel(row)}
+                        checked={selection.isChecked(row)}
+                        disabled={selection.isDisabled?.(row) ?? false}
+                        onChange={(checked) => selection.onToggle(row, checked)}
+                      />
+                    </td>
+                  ) : null}
                   {columns.map((column, index) =>
                     column.rowHeader ? (
                       <th

@@ -278,6 +278,11 @@ CHECK_WORDS: dict[str, tuple[str, str]] = {
         "The rule is not written in the words of the source lines cited.",
         "The rule may not be written in the words of the source lines cited. Check the rule.",
     ),
+    "statement_is_complete_rule": (
+        "The rule is a fragment: it starts or stops in the middle of a sentence, ends with a "
+        "colon, or is only a topic or a label.",
+        "The rule may be the middle of a sentence. Check that it reads as a complete rule.",
+    ),
     "must_have_has_criteria": (
         "The Must-Have value does not match the criteria or the reason given.",
         "The Must-Have value may not match the criteria or the reason given. Check the rule.",
