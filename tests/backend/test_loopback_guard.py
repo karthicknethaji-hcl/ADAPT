@@ -251,12 +251,20 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
     # the latest refine run: it writes nothing. The six findings GETs (M6a) read the roles, RACI
     # rows and rules, the capability coverage, the open items and the workshop questions, and the
     # Details of a role, a capability and an open item, all computed from the stored units: none
-    # writes.
+    # writes. The four M8 GETs (Overview, Deliverables, Decide and Deliver) read the stored data
+    # and the other screens' own states and write nothing; the Home index they may rebuild is the
+    # cache of the /api/initiatives decision above. The two M8b download GETs build one file or one
+    # zip from the stored data and keep it nowhere (deterministic, DLV-09): they write nothing.
     assert _routes_by_method()["get"] == [
         "/api/actor",
         "/api/frame/import-template.xlsx",
         "/api/health",
         "/api/initiatives",
+        "/api/initiatives/{initiative_id}/decide",
+        "/api/initiatives/{initiative_id}/deliver",
+        "/api/initiatives/{initiative_id}/deliverables",
+        "/api/initiatives/{initiative_id}/deliverables/download-all",
+        "/api/initiatives/{initiative_id}/deliverables/{key}/download",
         "/api/initiatives/{initiative_id}/design",
         "/api/initiatives/{initiative_id}/design/lines/{req_id}",
         "/api/initiatives/{initiative_id}/design/refine",
@@ -275,6 +283,7 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
         "/api/initiatives/{initiative_id}/frame",
         "/api/initiatives/{initiative_id}/frame/export.pdf",
         "/api/initiatives/{initiative_id}/frame/export.xlsx",
+        "/api/initiatives/{initiative_id}/overview",
         "/api/initiatives/{initiative_id}/runs",
         "/api/initiatives/{initiative_id}/runs/{run_id}",
     ]

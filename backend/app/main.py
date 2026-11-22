@@ -31,6 +31,7 @@ from app import config
 from app.actor import Actor, local_actor
 from app.config import Settings, load_settings
 from app.loopback_guard import LoopbackGuard
+from app.routes.deliverables import router as deliverables_router
 from app.routes.design import router as design_router
 from app.routes.design_refine import router as design_refine_router
 from app.routes.discover import router as discover_router
@@ -42,6 +43,8 @@ from app.routes.initiatives import router as initiatives_router
 from app.routes.runs import router as runs_router
 from app.services.initiatives import InitiativeService
 from app.synced_folder import warn_if_synced
+from deliverables.downloads import DownloadService
+from deliverables.service import DeliverableService
 from design import refine as design_refine
 from design.refine import DesignRefine
 from design.runs import DesignRuns
@@ -173,6 +176,22 @@ def create_app(
         refine_enabled=design_refine.ENABLED,
     )
     application.state.design = design_service
+    application.state.deliverables = DeliverableService(
+        repository,
+        application.state.initiatives,
+        runs,
+        discover,
+        application.state.findings,
+        design_service,
+    )
+    application.state.downloads = DownloadService(
+        repository,
+        application.state.deliverables,
+        application.state.frame,
+        discover,
+        application.state.findings,
+        design_service,
+    )
     application.state.design_refine = DesignRefine(
         repository,
         runs,
@@ -189,6 +208,7 @@ def create_app(
     application.include_router(discover_findings_router)
     application.include_router(discover_findings_refine_router)
     application.include_router(design_router)
+    application.include_router(deliverables_router)
     if design_refine.ENABLED:
         application.include_router(design_refine_router)
     application.add_middleware(

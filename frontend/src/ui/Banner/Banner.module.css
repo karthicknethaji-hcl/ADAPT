@@ -88,3 +88,12 @@
   background: var(--color-green-tint);
   border: var(--border-width-chip) solid var(--color-teal);
 }
+
+/* The prototype's purple note on a screen that is not built yet (Decide, Deliver): the purple
+   border on the tint, the words in the deep purple. */
+.upcoming {
+  color: var(--color-deep-purple);
+  font-weight: var(--font-weight-medium);
+  background: var(--color-tint);
+  border: var(--border-width-chip) solid var(--color-purple-border);
+}

@@ -258,14 +258,20 @@ def test_USR05_the_approval_routes_are_refused_without_the_apps_own_origin(api: 
 # --- the phase Home and the rail show (H2) --------------------------------------------------------
 
 
-def test_H2_approving_the_baseline_does_not_change_the_discover_phase_home_shows(api: Api) -> None:
+def test_H2_approving_the_baseline_makes_home_show_discover_done_and_moves_the_next_action_on(
+    api: Api,
+) -> None:
+    """M8 reverses the M5 hold (plan R6: Home kept Discover `current` "until M6"). M6 is built, so
+    the approved Process Map baseline is the Discover gate Home reads (HOM-13): Discover is done,
+    Design is where the work is, and the next action is to choose a target. Opening the next
+    version unfreezes it, so Home shows Discover current again."""
     initiative_id = ready(api)
     before = home_entry(api, initiative_id)
     assert before["phases"][1] == "current" and before["next"] == "Review the findings"
     assert approve(api, initiative_id).status_code == 200
     after = home_entry(api, initiative_id)
-    assert after["phases"] == before["phases"] and after["phases"][1] == "current"
-    assert after["next"] == before["next"] == "Review the findings"
-    assert after["attention"] == before["attention"]
+    assert after["phases"][1] == "done" and after["phases"][2] == "current"
+    assert after["next"] == "Choose a target solution"
     post(api, initiative_id, "/versions", None)
-    assert home_entry(api, initiative_id)["phases"] == before["phases"]
+    reopened = home_entry(api, initiative_id)
+    assert reopened["phases"] == before["phases"] and reopened["next"] == "Review the findings"

@@ -30,6 +30,7 @@ import { AssessScreen } from "./AssessScreen";
 import { CollectEvidence } from "./CollectEvidence";
 import { chooseView, footModel, plural, type ChosenView } from "./discoverModel";
 import { DiscoverPhaseBar } from "./DiscoverPhaseBar";
+import { FindingsHeader } from "./FindingsHeader";
 import { FindingsScreen } from "./FindingsScreen";
 import { GateNotes } from "./GateNotes";
 import { helpFor } from "./help";
@@ -228,6 +229,7 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
   };
 
   const header = <DiscoverPhaseBar state={state} onOpen={open} />;
+  const findingsHeader = (tab: string) => <FindingsHeader state={state} tab={tab} onOpen={open} />;
   const notes = (
     <>
       <GateNotes state={state} />
@@ -286,7 +288,7 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
     return (
       <FindingsScreen
         state={state}
-        header={header}
+        header={findingsHeader}
         problem={problem}
         approving={starting}
         onChanged={changed}

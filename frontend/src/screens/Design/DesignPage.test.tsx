@@ -22,6 +22,11 @@ import {
   tenLines,
 } from "../../test/designFixtures";
 import { expectNoAxeViolations } from "../../test/axe";
+import {
+  deliverableRow,
+  deliverablesState,
+  stubDeliverables,
+} from "../../test/deliverablesFixtures";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
 
@@ -1420,6 +1425,36 @@ describe("V6, DSV-19, DSV-23: the foot and the gate", () => {
     expect(within(main()).getByText("Draft, Version 0.2")).toBeInTheDocument();
     expect(screen.queryByText(/Version 0.1 is confirmed and frozen/)).toBeNull();
     expect(screen.getByRole("button", { name: "Confirm Fit-Gap" })).toBeInTheDocument();
+  });
+
+  it("M8b, DLV-05: the header Download follows the tab: Fit-Gap, then Requirements", async () => {
+    stubDeliverables({
+      deliverables: deliverablesState([
+        deliverableRow("fitgap", {
+          exists: true,
+          ready: true,
+          reason: null,
+          formats: [{ id: "xlsx", label: "Excel Workbook (.xlsx)" }],
+        }),
+        deliverableRow("requirements", {
+          exists: true,
+          ready: true,
+          reason: null,
+          formats: [
+            { id: "xlsx", label: "Excel Workbook (.xlsx)" },
+            { id: "docx", label: "Word Document (.docx)" },
+          ],
+        }),
+      ]),
+    });
+    const { user } = open(confirmedState());
+    await ready();
+    await user.click(await screen.findByRole("button", { name: "Download" }));
+    expect(screen.getByRole("menu", { name: "Fit-Gap Analysis" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("tab", { name: "Requirements" }));
+    await user.click(await screen.findByRole("button", { name: "Download" }));
+    expect(screen.getByRole("menu", { name: "Requirements" })).toBeInTheDocument();
   });
 
   it("Continue to Decide goes to Decide", async () => {

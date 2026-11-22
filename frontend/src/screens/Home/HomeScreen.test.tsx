@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import { expectNoAxeViolations } from "../../test/axe";
+import { overviewState, stubDeliverables } from "../../test/deliverablesFixtures";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
 import { frameState, stubFrame } from "../../test/frameFixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
@@ -307,21 +308,22 @@ describe("H4 Open an initiative", () => {
 
   it("one with a stored map opens Overview", async () => {
     stubBackend(response([alpha, bravo]));
+    stubDeliverables({ overview: overviewState({ name: "Bravo" }) });
     renderApp();
     await screen.findByRole("list", { name: "Initiatives" });
     await userEvent.setup().click(within(cards()).getByRole("button", { name: "Bravo" }));
-    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
-    expect(screen.getByText("Built in milestone M8")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Bravo" })).toBeInTheDocument();
   });
 
   it("an initiative listed in Needs Your Attention opens from there too", async () => {
     stubBackend(response([referenceEntry()]));
+    stubDeliverables({ overview: overviewState({ name: "SWIFT PTW" }) });
     renderApp();
     const panel = await screen.findByRole("region", { name: "Needs Your Attention" });
     await userEvent
       .setup()
       .click(within(panel).getByRole("button", { name: "Open SWIFT PTW: Confirm the baseline" }));
-    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" })).toBeInTheDocument();
   });
 });
 
@@ -599,10 +601,11 @@ describe("H6 Reference initiative", () => {
 
   it("H6: opening it shows the Reference run badge on the screen, the handling note, and names it in the rail", async () => {
     stubBackend(response([referenceEntry()]));
+    stubDeliverables({ overview: overviewState({ name: "SWIFT PTW", badge: "reference" }) });
     renderApp();
     await screen.findByRole("list", { name: "Initiatives" });
     await userEvent.setup().click(within(cards()).getByRole("button", { name: "SWIFT PTW" }));
-    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" })).toBeInTheDocument();
     expect(screen.getAllByText("Reference run").length).toBeGreaterThan(0);
     expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(

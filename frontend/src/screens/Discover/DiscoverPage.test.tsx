@@ -21,6 +21,11 @@ import {
   source,
   stubDiscover,
 } from "../../test/discoverFixtures";
+import {
+  deliverableRow,
+  deliverablesState,
+  stubDeliverables,
+} from "../../test/deliverablesFixtures";
 import { stubFindings } from "../../test/findingsFixtures";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
@@ -752,6 +757,31 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
     await user.click(screen.getByRole("tab", { name: "Gaps and Questions" }));
     expect(await screen.findByRole("heading", { name: "Open Items (3)" })).toBeInTheDocument();
     expect(screen.queryByText("Built in milestone M6")).toBeNull();
+  });
+
+  it("M8b, DLV-05: the header Download offers the formats of the open tab's deliverable", async () => {
+    const xlsx = { id: "xlsx", label: "Excel Workbook (.xlsx)" };
+    const csv = { id: "csv", label: "CSV (.zip of .csv files)" };
+    stubDeliverables({
+      deliverables: deliverablesState([
+        deliverableRow("process", { exists: true, ready: true, reason: null, formats: [xlsx] }),
+        deliverableRow("roles", { exists: true, ready: true, reason: null, formats: [xlsx, csv] }),
+      ]),
+    });
+    stubFindings();
+    const { user } = open(referenceDiscoverState(), REF_ID);
+    await ready();
+    await user.click(await screen.findByRole("button", { name: "Download" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Excel Workbook (.xlsx)",
+    ]);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("tab", { name: "Roles and RACI" }));
+    await user.click(await screen.findByRole("button", { name: "Download" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Excel Workbook (.xlsx)",
+      "CSV (.zip of .csv files)",
+    ]);
   });
 
   it("the tabs are one tab stop and the arrow keys move between them", async () => {

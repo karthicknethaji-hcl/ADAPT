@@ -20,7 +20,11 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
 from app.schemas import HomeEntry, LoadSummary, UnreadableEntry
 from app.services import progress
+from deliverables.facts import read_facts
+from deliverables.rows import ready_count
 from design.store import DesignStore
+from discover import approve as discover_approve
+from discover.stores import DiscoverStore
 from frame.store import MapStore
 from repository.errors import RecordNotFound, RecordUnreadable, RepositoryError, WriteFailed
 from repository.interface import Repository, UnreadableInitiative
@@ -29,7 +33,7 @@ from repository.models import InitiativeRecord
 logger = logging.getLogger(__name__)
 
 INDEX_NAME: Final = "home_index"
-INDEX_VERSION: Final = 5  # 2: has_map. 3: the change marker. 4: capabilities. 5: Frame (M4)
+INDEX_VERSION: Final = 7  # 2: has_map. 3: marker. 4: capabilities. 5: Frame. 6: Discover. 7: M8
 MAX_NAME_CHARS: Final = 120
 
 PROTECTED_MESSAGE: Final = (
@@ -225,7 +229,8 @@ class InitiativeService:
             phases=list(phases),
             open_items=progress.open_item_count(facts, phases[1]),
             computed_open_items=progress.computed_open_item_count(facts, phases[1]),
-            deliverables=None,  # no deliverable logic until M8 (change request D5)
+            # The deliverables whose artefact is recorded and downloadable (M8; reverses M2 D5).
+            deliverables=ready_count(read_facts(self._repository, record)),
             next=next_step,
             attention=progress.attention(next_step),
             load=_load_summary(record.load),
@@ -259,6 +264,10 @@ class InitiativeService:
             fit_gap_reviewed=bool(designed.read_versions(initiative_id).versions),
             has_documents=bool(self._repository.list_uploads(initiative_id)),
             has_evidence=bool(self._repository.list_units(initiative_id, "evidence_unit")),
+            # The Process Map baseline is approved and no later draft is open (DIS-37).
+            findings_approved=discover_approve.is_frozen(
+                DiscoverStore(self._repository).read_versions(initiative_id)
+            ),
             open_items=units + (stored or 0),
             # A live initiative the analysis has stored nothing for: its items are not recorded
             # yet, which is not a count of 0 (FND-06).
