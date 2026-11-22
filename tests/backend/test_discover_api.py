@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.routes import discover as discover_routes
 from discover import pdf_pages
-from discover.guard import OFF_REASON
 from discover.pipeline import (
     REFUSED_COMPLETED,
     REFUSED_NO_AS_IS,
@@ -239,27 +238,18 @@ def test_D2_an_acknowledgement_is_stored_with_who_and_when(
 # --- the guard's texts in the state (A4) ----------------------------------------------------------
 
 
-def test_A4_a_real_file_with_the_switch_off_shows_the_exact_text_and_never_the_switch(
-    api: Api,
+def test_A4_a_real_file_is_allowed_whatever_the_switch_and_the_state_says_nothing_about_it(
+    tmp_path: Path,
 ) -> None:
-    initiative_id = api.create()
-    api.upload(initiative_id, make_pdf("Some words that are not on the synthetic list."))
-    text = api.client.get(api.url(initiative_id)).text
-    state = json.loads(text)
-    assert state["live_ai"] == {"allowed": False, "reason": OFF_REASON, "notice": None}
-    assert state["sources"][0]["synthetic"] is False
-    assert "LIVE_AI" not in text and "cleared" not in text.lower()
-
-
-def test_A4_with_the_switch_on_the_state_carries_the_notice(tmp_path: Path) -> None:
-    api = Api(tmp_path, switch_on=True)
-    initiative_id = api.create()
-    api.upload(initiative_id, make_pdf("Some words that are not on the synthetic list."))
-    live_ai = api.state(initiative_id)["live_ai"]
-    assert live_ai["allowed"] is True and live_ai["reason"] is None
-    assert (
-        live_ai["notice"] == "Live AI is on. Source pages and text are sent to the Anthropic API."
-    )
+    for switch_on in (False, True):
+        api = Api(tmp_path / str(switch_on), switch_on=switch_on)
+        initiative_id = api.create()
+        api.upload(initiative_id, make_pdf("Some words that are not on the synthetic list."))
+        text = api.client.get(api.url(initiative_id)).text
+        state = json.loads(text)
+        assert state["live_ai"] == {"allowed": True, "reason": None, "notice": None}
+        assert state["sources"][0]["synthetic"] is False
+        assert "LIVE_AI" not in text and "cleared" not in text.lower()
 
 
 # --- the page image (AIS-17) ----------------------------------------------------------------------
@@ -452,7 +442,7 @@ def test_D2_a_start_with_nothing_to_analyse_is_a_409_with_the_reason_and_starts_
     assert api.state(initiative_id)["cannot_start_reason"] == REFUSED_NO_BASELINE
 
 
-def test_R1_a_real_file_with_the_switch_off_is_refused_with_the_exact_text_and_no_call_is_made(
+def test_R1_a_real_file_is_not_refused_for_being_real_the_analysis_starts(
     tmp_path: Path,
 ) -> None:
     gateway = ScriptedGateway(strict=False)
@@ -460,10 +450,10 @@ def test_R1_a_real_file_with_the_switch_off_is_refused_with_the_exact_text_and_n
     initiative_id = api.create()
     api.upload(initiative_id, make_pdf("Some words that are not on the synthetic list."))
     confirm_baseline(api, initiative_id)
-    refused = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN)
-    assert refused.status_code == 409 and refused.json()["detail"] == OFF_REASON
-    assert gateway.requests == []
-    assert api.client.get(f"/api/initiatives/{initiative_id}/runs").json()["runs"] == []
+    assert api.state(initiative_id)["can_start"] is True
+    started = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN)
+    assert started.status_code == 200, started.text
+    assert len(api.client.get(f"/api/initiatives/{initiative_id}/runs").json()["runs"]) == 1
 
 
 def test_D3_the_reference_initiative_refuses_the_analysis_with_its_reason(

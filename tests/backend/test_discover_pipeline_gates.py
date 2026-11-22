@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from discover import pdf_pages
-from discover.guard import OFF_REASON
 from discover.pipeline import (
     REFUSED_ACTIVE,
     REFUSED_NO_AS_IS,
@@ -80,7 +79,7 @@ def test_D1_unread_pages_must_be_acknowledged_before_analysis_can_start(
     assert rig.refusal() == REFUSED_UNREAD
 
 
-def test_D2_a_source_that_is_not_a_known_synthetic_file_is_refused_while_the_switch_is_off(
+def test_D2_a_source_that_is_not_a_known_synthetic_file_is_not_refused_and_is_counted(
     tmp_path: Path,
 ) -> None:
     real = make_pdf("A page of made-up words about a loan form.")
@@ -88,7 +87,8 @@ def test_D2_a_source_that_is_not_a_known_synthetic_file_is_refused_while_the_swi
     rig.confirm_baseline()
     rig.add(S1_PDF)
     rig.add("other.pdf", real)  # not in the committed list of synthetic hashes
-    assert rig.refusal() == OFF_REASON == "Live AI is off: data-handling clearance not recorded"
+    assert rig.refusal() is None
+    assert (rig.environment().non_synthetic_sources, rig.environment().switch_on) == (1, False)
     rig.switch_on = True
     assert rig.refusal() is None
     env = rig.environment()

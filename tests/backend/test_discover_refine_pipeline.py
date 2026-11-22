@@ -11,7 +11,6 @@ import pytest
 
 from ai.gateway import GatewayError, GatewayRequest
 from ai.runs import RunRecord
-from discover.guard import OFF_REASON
 from discover.refine_errors import RefineConflict, RefineRefused
 from tests.backend.discover_refine_support import (
     PROMPT,
@@ -542,18 +541,18 @@ def test_AIS18_one_active_refine_run_per_initiative(rig: RefineRig) -> None:
     ]
 
 
-def test_A1_a_source_not_known_to_be_synthetic_refuses_the_ask_with_the_guards_exact_text(
-    tmp_path: Path,
-) -> None:
+def test_A1_a_source_not_known_to_be_synthetic_does_not_refuse_the_ask(tmp_path: Path) -> None:
     rig = RefineRig(tmp_path)
     rig.add_non_synthetic_source()
-    with pytest.raises(RefineConflict) as refused:
-        rig.refine.start(rig.id, ask_body("Move it."))
-    assert (
-        str(refused.value) == OFF_REASON == "Live AI is off: data-handling clearance not recorded"
-    )
-    assert rig.gateway.requests == []  # no model call
-    assert rig.refine.state(rig.id).messages == []  # nothing stored
+    rig.script(reply("Fine."))
+    run = rig.ask("Move it.")
+    assert run.status == "completed"
+    assert len(rig.gateway.requests) == 1
+    result = rig.repository.read_run_file(rig.id, run.run_id, "result")
+    assert isinstance(result, dict)
+    parameters = result["parameters"]
+    assert isinstance(parameters, dict)
+    assert parameters["non_synthetic_sources"] == 1 and parameters["live_ai_switch_on"] is False
 
 
 def test_A1_with_the_switch_on_the_ask_goes_ahead_and_the_run_says_what_was_sent(

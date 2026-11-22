@@ -17,7 +17,6 @@ from ai.runs.models import Counts
 from discover import pdf_pages, pipeline
 from discover import service as discover_service
 from discover.errors import NoSuchSource, PageNotRendered, RoleRefused, SourceRefused
-from discover.guard import OFF_REASON, ON_NOTICE
 from discover.schemas import DiscoverState
 from discover.service import (
     DiscoverService,
@@ -383,51 +382,36 @@ def test_D2_the_reason_in_the_state_is_the_pipelines_own_and_nothing_is_started_
     assert rig.state().cannot_start_reason is None and rig.runs.list_runs(rig.id).runs == []
 
 
-def test_A4_a_real_file_with_the_switch_off_gives_the_exact_text_and_claims_no_clearance(
-    rig: Rig,
-) -> None:
-    rig.add("a real looking file.pdf", make_pdf("Some words that are not on the synthetic list."))
-    rig.confirm_baseline()
-    state = rig.state()
-    assert state.sources[0].synthetic is False
-    assert state.live_ai is not None
-    assert (state.live_ai.allowed, state.live_ai.notice) == (False, None)
-    assert (
-        state.live_ai.reason == OFF_REASON == "Live AI is off: data-handling clearance not recorded"
-    )
-    assert state.can_start is False and state.cannot_start_reason == OFF_REASON
-    shown = json.dumps(state.model_dump(mode="json"))
-    assert "LIVE_AI" not in shown and "switch" not in shown.lower()
-    assert "cleared" not in shown.lower() and "approved by" not in shown.lower()
-
-
-def test_A4_with_the_switch_on_a_real_file_gives_the_notice_and_start_is_allowed(
+def test_A4_a_real_file_is_allowed_whatever_the_switch_and_start_is_open(
     tmp_path: Path,
 ) -> None:
-    rig = Rig(tmp_path, switch_on=True)
-    rig.add("a real looking file.pdf", make_pdf("Some words that are not on the synthetic list."))
-    rig.confirm_baseline()
-    state = rig.state()
-    assert state.live_ai is not None and state.live_ai.allowed is True
-    assert (state.live_ai.reason, state.live_ai.notice) == (None, ON_NOTICE)
-    assert state.can_start is True
+    for switch_on in (False, True):
+        rig = Rig(tmp_path / str(switch_on), switch_on=switch_on)
+        rig.add(
+            "a real looking file.pdf", make_pdf("Some words that are not on the synthetic list.")
+        )
+        rig.confirm_baseline()
+        state = rig.state()
+        assert state.sources[0].synthetic is False
+        assert state.live_ai is not None
+        assert (state.live_ai.allowed, state.live_ai.reason, state.live_ai.notice) == (
+            True,
+            None,
+            None,
+        )
+        assert state.can_start is True and state.cannot_start_reason is None
+        shown = json.dumps(state.model_dump(mode="json"))
+        assert "LIVE_AI" not in shown and "cleared" not in shown.lower()
 
 
-def test_A4_a_synthetic_file_alone_needs_no_notice_and_a_damaged_list_counts_no_file_as_synthetic(
-    tmp_path: Path,
-) -> None:
+def test_A4_a_damaged_synthetic_list_stops_nothing(tmp_path: Path) -> None:
     rig = Rig(tmp_path)
     rig.add()
-    state = rig.state()
-    assert state.live_ai is not None and (state.live_ai.reason, state.live_ai.notice) == (
-        None,
-        None,
-    )
     broken = tmp_path / "broken.json"
     broken.write_text("{not json", encoding="utf-8")
     service = DiscoverService(rig.repository, rig.runs, switch_on=False, allow_list_path=broken)
     live_ai = service.state(rig.id).live_ai
-    assert live_ai is not None and live_ai.allowed is False and live_ai.reason
+    assert live_ai is not None and live_ai.allowed is True and live_ai.reason is None
 
 
 def test_D2_the_baseline_and_the_version_frame_holds_now_are_read_through_the_frame_store(

@@ -1,14 +1,12 @@
-"""The live-AI guard for Discover (M5 plan section 2, R1).
+"""The live-AI decision for Discover (M5 plan section 2, R1; changed on 22 Nov 2026).
 
-Every Discover AI call is refused on an initiative that holds a source which is not known to be
-synthetic. A source is synthetic only if its SHA-256 is in the committed allow-list
-(`tests/fixtures/synthetic_sources.json`: the hashes of the committed synthetic PDFs). One
-non-synthetic source among synthetic ones refuses the whole set. An initiative with no sources sends
-nothing and is allowed.
-
-The switch `LIVE_AI_ON_NON_SYNTHETIC_DATA` records NO clearance: it says only that Nethaji chose to
-send real pages after decision D1 was recorded. Nothing here says "cleared". Local ingest, page
-inventory and images never go through this guard; only a call to the Anthropic API does.
+R1 refused every Discover AI call on an initiative that held a source not known to be synthetic. On
+22 Nov 2026 Nethaji ended that: the use of the BASF material is approved, so no file is refused for
+being what it is. The decision is now always "allowed". What stays is a fact for the run record:
+how many sources are not on the committed list of synthetic files (the SHA-256 hashes in
+`tests/fixtures/synthetic_sources.json`), and the value of the `LIVE_AI_ON_NON_SYNTHETIC_DATA`
+setting. Neither stops anything, and nothing here says "cleared". Only a call to the Anthropic API
+sends pages out; local ingest, page inventory and images never do.
 """
 
 import json
@@ -22,15 +20,10 @@ from discover.errors import AllowListUnreadable
 
 DEFAULT_ALLOW_LIST_PATH: Final = REPO_ROOT / "tests" / "fixtures" / "synthetic_sources.json"
 
-# Exact texts (M5 plan R1). The UI never names the switch.
-OFF_REASON: Final = "Live AI is off: data-handling clearance not recorded"
-ON_NOTICE: Final = "Live AI is on. Source pages and text are sent to the Anthropic API."
-
 
 @dataclass(frozen=True)
 class LiveAiDecision:
-    """`reason` is set when the call is refused; `notice` when real pages go out because the switch
-    is on. Both are None when only synthetic files, or none, are involved. The run record stores
+    """`reason` and `notice` are kept for the view and are always None now. The run record stores
     `non_synthetic_count` and `switch_on`."""
 
     allowed: bool
@@ -69,11 +62,15 @@ def live_ai_decision(
     switch_on: bool,
     allow_list_path: Path = DEFAULT_ALLOW_LIST_PATH,
 ) -> LiveAiDecision:
-    """May a Discover AI call be made for an initiative whose sources have these hashes?"""
-    allow_list = load_allow_list(allow_list_path)
+    """May a Discover AI call be made for an initiative whose sources have these hashes?
+
+    Always yes. Nethaji's instruction of 22 Nov 2026: no file is refused for being what it is,
+    because the use of the BASF material is approved. The count of sources that are not on the
+    synthetic list is still worked out and stored on the run record, as a fact about the run, never
+    as a reason to refuse. A damaged list counts as an empty one here; it stops nothing."""
+    try:
+        allow_list = load_allow_list(allow_list_path)
+    except AllowListUnreadable:
+        allow_list = frozenset()
     non_synthetic = sum(1 for sha256 in source_hashes if not is_synthetic(sha256, allow_list))
-    if non_synthetic == 0:
-        return LiveAiDecision(True, None, None, 0, switch_on)
-    if switch_on:
-        return LiveAiDecision(True, None, ON_NOTICE, non_synthetic, True)
-    return LiveAiDecision(False, OFF_REASON, None, non_synthetic, False)
+    return LiveAiDecision(True, None, None, non_synthetic, switch_on)

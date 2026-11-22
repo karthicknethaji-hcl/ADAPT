@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 
-from discover.guard import OFF_REASON
 from tests.backend.discover_refine_support import PROMPT, RefineRig, prop, reply
 from tests.backend.discover_support import ScriptedGateway
 from tests.backend.test_discover_api import FOREIGN, ORIGIN, Api
@@ -137,17 +136,13 @@ def test_USR05_every_refine_write_is_refused_without_the_apps_own_origin(
     assert refine_api.gateway.requests == []
 
 
-def test_A1_the_off_text_over_http_is_the_guards_exact_text_and_no_call_is_made(
-    tmp_path: Path,
-) -> None:
+def test_A1_a_real_file_does_not_stop_a_refine_request_over_http(tmp_path: Path) -> None:
     api = RefineApi(tmp_path)
     api.rig.add_non_synthetic_source()
-    response = api.post("", BODY)
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Live AI is off: data-handling clearance not recorded"
-    assert response.json()["detail"] == OFF_REASON
-    assert api.gateway.requests == []
-    assert api.get().json()["messages"] == []
+    api.gateway.script(PROMPT, reply("Looked, nothing to change."))
+    run = api.ask(BODY)
+    assert run["status"] == "completed"
+    assert len(api.gateway.requests) == 1
 
 
 def test_S_F6_refusals_are_plain_text_with_the_right_status(refine_api: RefineApi) -> None:
