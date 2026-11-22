@@ -22,6 +22,7 @@ import {
   pagesText,
   phaseSteps,
   startBlock,
+  stillRunningText,
   staleText,
   unreadCount,
 } from "./discoverModel";
@@ -187,5 +188,42 @@ describe("FND-03: the header steps and the screen", () => {
     expect(chooseView(failed, null, null)).toBe("run");
     expect(chooseView(failed, null, "run-0002")).toBe("assess");
     expect(chooseView(failed, "assess", null)).toBe("assess");
+  });
+});
+
+describe("DIS-08, AIS-11: a note raised while the run goes on says it is still running", () => {
+  it("a reply cut off at the output limit reads as pages asked about again, not as a failure", () => {
+    expect(
+      stillRunningText(
+        "The reply for X-S1-096-100 was cut off at the output limit. Its pages are asked about again in two smaller calls.",
+      ),
+    ).toBe(
+      "Still running. The answer for S1 pages 96 to 100 was too long and was cut off, so those pages are being asked about again in smaller parts.",
+    );
+    expect(
+      stillRunningText("The reply for X-S2-003-003 was cut off at the output limit. x"),
+    ).toMatch(/S2 page 3 was too long.*that page is being asked/);
+  });
+
+  it("a reply that failed its checks says it is asked for again, with the attempt", () => {
+    expect(
+      stillRunningText(
+        "The reply for stages-and-lanes did not pass its checks (lane_name: 2 lane(s)). It was not repaired; the model was asked again (attempt 2 of 3).",
+      ),
+    ).toBe(
+      "Still running. One answer did not pass its checks, so it is being asked for again (attempt 2 of 3).",
+    );
+  });
+
+  it("a page that could not be read is listed and the others go on", () => {
+    expect(stillRunningText("Page p. 35 of S1 could not be transcribed (truncated).")).toMatch(
+      /^Still running\. Page p\. 35 of S1 could not be read and is listed as Not Read\./,
+    );
+  });
+
+  it("a note it does not know is passed through, with the words in front", () => {
+    expect(stillRunningText("Something else happened.")).toBe(
+      "Still running. Something else happened.",
+    );
   });
 });

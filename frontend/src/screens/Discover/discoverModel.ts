@@ -193,6 +193,33 @@ export function footModel(state: DiscoverState): FootModel {
   };
 }
 
+/**
+ * A note the backend raises while the analysis goes on, in plain words that say it is still
+ * running. The backend's text is a log line ("The reply for X-S1-096-100 was cut off at the output
+ * limit. ..."); alone, on the card, it reads like a failure. A note this does not know is passed
+ * through with "Still running." in front, never reworded.
+ */
+export function stillRunningText(note: string): string {
+  const cut = /^The reply for X-(S\d+)-(\d+)-(\d+) was cut off at the output limit\./.exec(note);
+  if (cut) {
+    const [, source, first, last] = cut;
+    const pages =
+      first === last ? `page ${Number(first)}` : `pages ${Number(first)} to ${Number(last)}`;
+    return `Still running. The answer for ${source} ${pages} was too long and was cut off, so ${
+      first === last ? "that page is" : "those pages are"
+    } being asked about again in smaller parts.`;
+  }
+  const again = /attempt (\d+) of (\d+)\)\.$/.exec(note);
+  if (/^The reply for \S+ did not pass its checks/.test(note) && again) {
+    return `Still running. One answer did not pass its checks, so it is being asked for again (attempt ${again[1]} of ${again[2]}).`;
+  }
+  const page = /^Page (.+?) of (S\d+) could not be transcribed/.exec(note);
+  if (page) {
+    return `Still running. Page ${page[1]} of ${page[2]} could not be read and is listed as Not Read. The other pages go on.`;
+  }
+  return `Still running. ${note}`;
+}
+
 export const RUN_TITLE = "Running the As-Is Assessment";
 export const RUN_DETAIL = "Each step is checked against its source page.";
 
@@ -208,5 +235,4 @@ export const FINDINGS_TABS = [
   { id: "roles", label: "Roles and RACI" },
   { id: "coverage", label: "Map vs Evidence" },
   { id: "gaps", label: "Gaps and Questions" },
-  { id: "options", label: "Solution Options" },
 ] as const;
