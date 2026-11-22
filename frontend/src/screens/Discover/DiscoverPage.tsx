@@ -292,6 +292,7 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
         onChanged={changed}
         onApprove={approve}
         onOpenNextVersion={openNext}
+        onRetry={() => void retryRun()}
       />
     );
   }

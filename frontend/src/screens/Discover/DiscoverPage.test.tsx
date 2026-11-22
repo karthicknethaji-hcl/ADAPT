@@ -644,6 +644,21 @@ describe("D2, DIS-08, AIS-11 to AIS-13: the analysis running", () => {
     expect(retryAssessment).toHaveBeenCalledWith(ID);
   });
 
+  it("AIS-13: once the map is built, a later stage that did not finish is retried from the foot of the findings", async () => {
+    const { user, retryAssessment } = open(findingsState({ can_retry: true, can_approve: false }));
+    retryAssessment.mockResolvedValue(undefined);
+    await ready();
+    expect(screen.getByRole("button", { name: "Approve Baseline" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retryAssessment).toHaveBeenCalledWith(ID);
+  });
+
+  it("AIS-13: with nothing to retry the foot has no Retry button", async () => {
+    open(findingsState({ can_retry: false }));
+    await ready();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
   it("AIS-11, O12: after a Retry the card shows the retry run's counts once the next read has them, never the earlier run's", async () => {
     const stopped = assessState({
       run: discoverRun({

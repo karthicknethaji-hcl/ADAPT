@@ -8,6 +8,7 @@ import type { DiscoverState } from "../../api/discover";
 import {
   Banner,
   Button,
+  Cluster,
   ConfirmDialog,
   Dock,
   ScreenFrame,
@@ -32,6 +33,8 @@ interface FindingsScreenProps {
   onChanged: () => Promise<void>;
   onApprove: () => Promise<void>;
   onOpenNextVersion: () => Promise<void>;
+  /** Run the stages that did not finish again. The foot offers it while the backend says it can. */
+  onRetry?: () => void;
   /** Why the last approval did not go through, in the backend's words. */
   problem?: { title: string; text: string } | null;
   approving?: boolean;
@@ -43,6 +46,7 @@ export function FindingsScreen({
   onChanged,
   onApprove,
   onOpenNextVersion,
+  onRetry,
   problem = null,
   approving = false,
 }: FindingsScreenProps) {
@@ -116,12 +120,19 @@ export function FindingsScreen({
           }
           action={
             foot.approveShown ? (
-              <Button
-                disabled={!foot.approveEnabled || approving}
-                onClick={() => setConfirming(true)}
-              >
-                {APPROVE_LABEL}
-              </Button>
+              <Cluster gap="3">
+                {state.can_retry && onRetry !== undefined ? (
+                  <Button variant="secondary" disabled={approving} onClick={onRetry}>
+                    Retry
+                  </Button>
+                ) : null}
+                <Button
+                  disabled={!foot.approveEnabled || approving}
+                  onClick={() => setConfirming(true)}
+                >
+                  {APPROVE_LABEL}
+                </Button>
+              </Cluster>
             ) : (
               <Button disabled={opening} onClick={() => setAsking(true)}>
                 Open Version {nextLabel}
