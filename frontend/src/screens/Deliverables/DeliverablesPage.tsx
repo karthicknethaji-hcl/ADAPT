@@ -29,6 +29,7 @@ import {
   Text,
 } from "../../ui";
 import { deliverableColumns } from "./deliverableColumns";
+import { useDownloader } from "./useDownloads";
 import {
   ALL_PHASES,
   downloadable,
@@ -68,6 +69,7 @@ function DeliverablesBody({ entry }: { entry: HomeEntry }) {
 
 function DeliverablesScreen({ deliverables }: { deliverables: DeliverablesState }) {
   const navigate = useNavigate();
+  const downloader = useDownloader(deliverables.initiative_id);
   const [search, setSearch] = useState("");
   const [phase, setPhase] = useState(ALL_PHASES);
   const groups = useMemo(
@@ -80,8 +82,9 @@ function DeliverablesScreen({ deliverables }: { deliverables: DeliverablesState 
       deliverableColumns({
         onOpen: (row: DeliverableRow) =>
           void navigate(`/initiatives/${deliverables.initiative_id}/${row.open_path}`),
+        onDownload: (row: DeliverableRow, format: string) => downloader.one(row, format),
       }),
-    [navigate, deliverables.initiative_id],
+    [navigate, deliverables.initiative_id, downloader],
   );
   const canDownloadAll = downloadable(deliverables.rows).length > 0;
   return (
@@ -95,6 +98,7 @@ function DeliverablesScreen({ deliverables }: { deliverables: DeliverablesState 
           <Button
             variant="secondary"
             disabled={!canDownloadAll}
+            onClick={downloader.all}
             aria-describedby={canDownloadAll ? undefined : "download-all-reason"}
           >
             Download All

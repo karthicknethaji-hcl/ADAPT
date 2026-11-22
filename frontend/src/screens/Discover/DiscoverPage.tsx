@@ -29,6 +29,7 @@ import { AnalysisRunning } from "./AnalysisRunning";
 import { AssessScreen } from "./AssessScreen";
 import { CollectEvidence } from "./CollectEvidence";
 import { chooseView, footModel, plural, type ChosenView } from "./discoverModel";
+import { useHeaderDownload } from "../Deliverables/useDownloads";
 import { DiscoverPhaseBar } from "./DiscoverPhaseBar";
 import { FindingsScreen } from "./FindingsScreen";
 import { GateNotes } from "./GateNotes";
@@ -48,6 +49,14 @@ const reasonOf = (error: unknown, fallback: string): string => {
 
 /** The page is keyed by the initiative, so opening another one starts from a clean state and never
  * shows the first one's sources under the second's id. */
+/** The deliverable each findings tab downloads: the prototype's header Download (M8b). */
+const FINDINGS_DOWNLOADS: Record<string, string> = {
+  process: "process",
+  roles: "roles",
+  coverage: "coverage",
+  gaps: "questions",
+};
+
 export function DiscoverPage() {
   const entry = useOutletContext<HomeEntry>();
   return <DiscoverBody key={entry.id} entry={entry} />;
@@ -64,6 +73,13 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
   const [refused, setRefused] = useState<Refusal[]>([]);
   const [problem, setProblem] = useState<{ title: string; text: string } | null>(null);
   const [starting, setStarting] = useState(false);
+  // The Download menu of the findings header follows its tab (M8b).
+  const downloads = useHeaderDownload(
+    entry.id,
+    load.status === "ready"
+      ? `${load.discover.approval.version}-${load.discover.approval.approved}`
+      : "",
+  );
   const busy = useRef(false);
 
   const state = load.status === "ready" ? load.discover : null;
@@ -228,6 +244,13 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
   };
 
   const header = <DiscoverPhaseBar state={state} onOpen={open} />;
+  const findingsHeader = (tab: string) => (
+    <DiscoverPhaseBar
+      state={state}
+      onOpen={open}
+      download={downloads(FINDINGS_DOWNLOADS[tab] ?? "")}
+    />
+  );
   const notes = (
     <>
       <GateNotes state={state} />
@@ -286,7 +309,7 @@ function DiscoverBody({ entry }: { entry: HomeEntry }) {
     return (
       <FindingsScreen
         state={state}
-        header={header}
+        header={findingsHeader}
         problem={problem}
         approving={starting}
         onChanged={changed}

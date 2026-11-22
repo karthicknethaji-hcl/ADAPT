@@ -4,6 +4,8 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as api from "../../api/deliverables";
+import { ApiError } from "../../api/client";
 import { expectNoAxeViolations } from "../../test/axe";
 import {
   deliverableRow,
@@ -149,5 +151,68 @@ describe("L1: the list of deliverables", () => {
   it("passes axe as a whole page", async () => {
     const { container } = await open();
     await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("DLV-05: a deliverable that can be downloaded offers only the formats that work", async () => {
+    const download = vi.spyOn(api, "downloadDeliverable").mockResolvedValue();
+    await open([
+      deliverableRow("requirements", {
+        exists: true,
+        ready: true,
+        status: "Draft v0.1",
+        status_variant: "amber",
+        contents: "3 requirements",
+        reason: null,
+        formats: [
+          { id: "xlsx", label: "Excel Workbook (.xlsx)" },
+          { id: "docx", label: "Word Document (.docx)" },
+        ],
+      }),
+    ]);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Download" }));
+    const menu = screen.getByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Excel Workbook (.xlsx)", "Word Document (.docx)"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Word Document (.docx)" }));
+    expect(download).toHaveBeenCalledWith("ini-00000001", "requirements", "docx");
+    expect(await screen.findByText("Downloaded Requirements.")).toBeInTheDocument();
+  });
+
+  it("DLV-05: a download the backend refuses says why and that nothing was made", async () => {
+    vi.spyOn(api, "downloadDeliverable").mockRejectedValue(
+      new ApiError("Requirements cannot be downloaded: Needs: a fit-gap. Nothing was made.", 409),
+    );
+    await open([
+      deliverableRow("requirements", {
+        exists: true,
+        ready: true,
+        reason: null,
+        formats: [{ id: "xlsx", label: "Excel Workbook (.xlsx)" }],
+      }),
+    ]);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Download" }));
+    await user.click(screen.getByRole("menuitem", { name: "Excel Workbook (.xlsx)" }));
+    expect(await screen.findByText(/Nothing was made/)).toBeInTheDocument();
+  });
+
+  it("DLV-07: Download All is on when something can be downloaded, and asks for the one zip", async () => {
+    const all = vi.spyOn(api, "downloadAll").mockResolvedValue();
+    await open([
+      deliverableRow("sources", {
+        exists: true,
+        ready: true,
+        reason: null,
+        formats: [{ id: "xlsx", label: "Excel Workbook (.xlsx)" }],
+      }),
+    ]);
+    const button = screen.getByRole("button", { name: "Download All" });
+    expect(button).toBeEnabled();
+    await userEvent.setup().click(button);
+    expect(all).toHaveBeenCalledWith("ini-00000001");
   });
 });

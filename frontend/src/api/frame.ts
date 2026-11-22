@@ -461,7 +461,7 @@ export async function undoProposal(id: string, proposalId: string): Promise<Fram
 }
 
 /** Offer a file the backend built to the person for saving. */
-function offerFile(blob: Blob, filename: string): void {
+export function offerFile(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

@@ -3,7 +3,7 @@
 // Download says why in words in the Contents cell, and the button points at that line (DLV-05).
 import type { ChipVariant } from "../../ui";
 import type { DeliverableRow } from "../../api/deliverables";
-import { Button, Chip, type Column, Cluster, Stack, Text } from "../../ui";
+import { Button, Chip, DownloadMenu, type Column, Cluster, Stack, Text } from "../../ui";
 
 const NOT_RECORDED = "Not recorded";
 
@@ -14,9 +14,13 @@ function outputVariant(outputType: string): ChipVariant {
 
 interface ColumnActions {
   onOpen: (row: DeliverableRow) => void;
+  onDownload: (row: DeliverableRow, format: string) => void;
 }
 
-export function deliverableColumns({ onOpen }: ColumnActions): Column<DeliverableRow>[] {
+export function deliverableColumns({
+  onOpen,
+  onDownload,
+}: ColumnActions): Column<DeliverableRow>[] {
   return [
     {
       key: "name",
@@ -84,14 +88,24 @@ export function deliverableColumns({ onOpen }: ColumnActions): Column<Deliverabl
           >
             Open
           </Button>
-          <Button
-            variant="secondary"
-            disabled
-            aria-label={`Download ${row.name}`}
-            aria-describedby={row.reason ? `reason-${row.key}` : undefined}
-          >
-            Download
-          </Button>
+          {row.ready && row.formats.length > 0 ? (
+            <DownloadMenu
+              title={row.name}
+              formats={row.formats.map((format) => ({
+                label: format.label,
+                onSelect: () => onDownload(row, format.id),
+              }))}
+            />
+          ) : (
+            <Button
+              variant="secondary"
+              disabled
+              aria-label={`Download ${row.name}`}
+              aria-describedby={row.reason ? `reason-${row.key}` : undefined}
+            >
+              Download
+            </Button>
+          )}
         </Cluster>
       ),
     },

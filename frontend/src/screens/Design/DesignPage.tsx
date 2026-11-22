@@ -12,6 +12,7 @@ import { useDocumentTitle } from "../../shell/useDocumentTitle";
 import { useHelp } from "../../shell/useHelp";
 import { Banner, Button, Page, Text } from "../../ui";
 import { defaultStep, isRunning, type DesignStep } from "./designModel";
+import { useHeaderDownload } from "../Deliverables/useDownloads";
 import { DesignPhaseBar } from "./DesignPhaseBar";
 import { DocumentsStep } from "./DocumentsStep";
 import { FitGapStep } from "./FitGapStep";
@@ -85,6 +86,11 @@ function DesignScreens({ state, apply, refresh }: DesignScreensProps) {
   // Chosen once from the first state; after that only the person (or a started run) moves it.
   const [step, setStep] = useState<DesignStep>(() => defaultStep(state));
   useHelp(helpFor(step));
+  // The header's Download menu follows the tab of the fit-gap step: Fit-Gap or Requirements.
+  const downloads = useHeaderDownload(
+    state.initiative_id,
+    `${state.phase.chip}-${state.counts.requirements}-${state.generated?.at ?? ""}`,
+  );
 
   const open = (next: DesignStep) => {
     setStep(next);
@@ -108,5 +114,14 @@ function DesignScreens({ state, apply, refresh }: DesignScreensProps) {
   if (step === 2) {
     return <DocumentsStep state={state} header={header} apply={apply} onStarted={() => open(3)} />;
   }
-  return <FitGapStep state={state} header={header} apply={apply} refresh={refresh} />;
+  const withDownload = (tab: string) => (
+    <DesignPhaseBar
+      state={state}
+      step={step}
+      onOpen={open}
+      locked={isRunning(state)}
+      download={downloads(tab === "requirements" ? "requirements" : "fitgap")}
+    />
+  );
+  return <FitGapStep state={state} header={withDownload} apply={apply} refresh={refresh} />;
 }

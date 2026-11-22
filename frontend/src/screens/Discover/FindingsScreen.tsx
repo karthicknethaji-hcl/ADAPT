@@ -31,7 +31,7 @@ import { APPROVE_CONFIRM_LABEL, APPROVE_LABEL, approveWords, processFoot } from 
 interface FindingsScreenProps {
   state: DiscoverState;
   /** The phase header, which this screen fixes above its tab strip. */
-  header: ReactNode;
+  header: ReactNode | ((tab: string) => ReactNode);
   /** A change was kept: read the state again. */
   onChanged: () => Promise<void>;
   onApprove: () => Promise<void>;
@@ -184,7 +184,7 @@ export function FindingsScreen({
       }
       header={
         <>
-          {header}
+          {typeof header === "function" ? header(tab) : header}
           <TabList
             look="underline"
             label="Discover findings"

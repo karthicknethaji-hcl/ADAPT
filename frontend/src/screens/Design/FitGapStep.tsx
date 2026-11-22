@@ -56,7 +56,7 @@ const TABS = [
 interface FitGapStepProps {
   state: DesignState;
   /** The phase header, which this screen fixes above its tab strip. */
-  header: ReactNode;
+  header: ReactNode | ((tab: string) => ReactNode);
   apply: (state: DesignState) => void;
   refresh: () => Promise<DesignState | null>;
 }
@@ -215,7 +215,7 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
 
   if (run !== null && isRunning(state)) {
     return (
-      <ScreenFrame centerBody header={header}>
+      <ScreenFrame centerBody header={typeof header === "function" ? header(tab) : header}>
         <DesignRunCard
           kind="fitgap"
           run={run}
@@ -240,7 +240,7 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
       fill
       header={
         <>
-          {header}
+          {typeof header === "function" ? header(tab) : header}
           <TabList
             look="underline"
             label="Fit-gap and requirements"

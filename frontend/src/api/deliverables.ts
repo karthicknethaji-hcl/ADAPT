@@ -1,7 +1,8 @@
 // The Overview, Deliverables, Decide and Deliver calls (spec 07; M8): typed, guarded, read-only. A
 // value the backend did not record is null and the screen words it "Not recorded" (non-negotiable
 // 1); nothing here turns a null into a 0.
-import { isRecord, request, understood } from "./client";
+import { isRecord, request, requestFile, understood } from "./client";
+import { offerFile } from "./frame";
 
 export type Badge = "reference" | "synthetic";
 export type StatusVariant = "green" | "amber" | "purple" | "neutral";
@@ -188,4 +189,18 @@ export async function getDecide(id: string, signal?: AbortSignal): Promise<Decid
 
 export async function getDeliver(id: string, signal?: AbortSignal): Promise<DeliverState> {
   return understood(await request("GET", `${base(id)}/deliver`, { signal }), isDeliverState);
+}
+
+/** Download one deliverable in one format (DLV-05). The file is built by the backend from what is
+ * stored; a refusal comes back as an ApiError that names why and that nothing was made. */
+export async function downloadDeliverable(id: string, key: string, format: string): Promise<void> {
+  const path = `${base(id)}/deliverables/${encodeURIComponent(key)}/download?format=${encodeURIComponent(format)}`;
+  const { blob, filename } = await requestFile(path);
+  offerFile(blob, filename ?? `${key}.${format}`);
+}
+
+/** Download every deliverable that can be downloaded, as one zip with a manifest (DLV-07). */
+export async function downloadAll(id: string): Promise<void> {
+  const { blob, filename } = await requestFile(`${base(id)}/deliverables/download-all`);
+  offerFile(blob, filename ?? "deliverables.zip");
 }
