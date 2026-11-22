@@ -38,13 +38,23 @@ PROMPT_RULES: Final = "p08.extract_rules"
 PROMPT_RACI: Final = "p08.assign_raci"
 
 STAGE_ROLES: Final = "Finding the roles"
-STAGE_RULES: Final = "Extracting the rules"
-STAGE_RACI: Final = "Assigning RACI"
-STAGE_NAMES: Final = (STAGE_ROLES, STAGE_RULES, STAGE_RACI)
+STAGE_BATCHES: Final = "Extracting rules and RACI"
+STAGE_NAMES: Final = (STAGE_ROLES, STAGE_BATCHES)
 
 MAX_TOKENS_ROLES: Final = 16000
-MAX_TOKENS_RULES: Final = 32000
-MAX_TOKENS_RACI: Final = 32000
+#: The output limit of one call of the batch stage. A reply that does not fit is not asked again
+#: with a bigger limit; the engine splits the batch (batching.py).
+MAX_TOKENS_BATCH: Final = 20000
+# How the batch stage cuts its work, in items per call. Measured once on a live 841-unit document
+# (22 Nov 2026, scripts/eval/measure_rules_call.py): a rule costs about 480 output tokens and a
+# dense stretch gives 1.4 rules per unit, so 16 units is about 11,000 tokens, half the limit. The
+# engine splits a part that is cut off, so a size that is too big costs a call, not the run.
+RULES_BATCH_UNITS: Final = 16
+RULES_FLOOR: Final = 4
+CAREFUL_RULES_UNITS: Final = 6
+RACI_BATCH_STEPS: Final = 12
+RACI_FLOOR: Final = 1
+CAREFUL_RACI_STEPS: Final = 4
 
 NOT_STATED: Final = "Not stated in source"
 
@@ -125,19 +135,23 @@ __all__ = [
     "KIND_ROLE",
     "KIND_RULE",
     "KIND_SIGNATURE",
-    "MAX_TOKENS_RACI",
+    "CAREFUL_RACI_STEPS",
+    "CAREFUL_RULES_UNITS",
+    "MAX_TOKENS_BATCH",
     "MAX_TOKENS_ROLES",
-    "MAX_TOKENS_RULES",
     "NOT_STATED",
     "PIPELINE_ID",
     "PROMPT_RACI",
     "PROMPT_ROLES",
     "PROMPT_RULES",
     "ROWS_RECORD",
+    "RACI_BATCH_STEPS",
+    "RACI_FLOOR",
+    "RULES_BATCH_UNITS",
+    "RULES_FLOOR",
+    "STAGE_BATCHES",
     "STAGE_NAMES",
-    "STAGE_RACI",
     "STAGE_ROLES",
-    "STAGE_RULES",
     "ExtractWork",
     "created_by",
 ]

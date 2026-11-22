@@ -40,6 +40,7 @@ sys.path.insert(0, str(REPO / "backend"))
 from ai.gateway import Gateway  # noqa: E402
 from ai.prompt_loader import PromptLibrary  # noqa: E402
 from ai.runs import RunService  # noqa: E402
+from app import config  # noqa: E402
 from app.config import ConfigError, load_settings  # noqa: E402
 from discover.extract_pipeline import build_extract_pipeline  # noqa: E402
 from discover.extract_work import STAGE_NAMES  # noqa: E402
@@ -98,7 +99,7 @@ def main() -> int:
     args = parser.parse_args()
     folder = _scratch_folder(args.scratch)
     try:
-        settings = load_settings()
+        settings = load_settings(config.ENV_FILE)
     except ConfigError as error:
         print(f"Live AI cannot run: {error}")
         return 2

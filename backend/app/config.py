@@ -130,6 +130,9 @@ class Settings(BaseSettings):
     # Discover (M5, R1): lets AI calls run on sources that are not in the synthetic allow-list. It
     # records no clearance; see backend/discover/guard.py. Fails closed.
     live_ai_on_non_synthetic_data: bool = False
+    # How many model calls the batch stage of the roles, rules and RACI extraction may make at once.
+    # 1 runs them one at a time. The engine lowers it by itself when the API pushes back.
+    extract_concurrency: int = Field(default=4, ge=1, le=16)
 
     @classmethod
     def settings_customise_sources(

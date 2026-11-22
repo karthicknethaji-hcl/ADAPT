@@ -3,10 +3,13 @@ the shapes of the three prompts' schemas, and a rig that runs the whole analysis
 documents first and then the extraction through the service the routes call. Synthetic data only; no
 test here can reach the network."""
 
+import json
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from ai.gateway import GatewayError, GatewayRequest
 from ai.runs import RunRecord
 from discover.extract_service import DiscoverExtract
 from tests.backend.discover_support import DiscoverRig, ScriptedGateway, j
@@ -225,6 +228,51 @@ def good_raci() -> str:
     )
 
 
+UNIT_IDS = re.compile(r'"id":"(EU-[A-Za-z0-9.-]+)"')
+STEP_IDS = re.compile(r'"id":"(ST-[0-9]+)"')
+
+
+def smart_rules(request: GatewayRequest) -> str:
+    """The rules reply for whichever units this call carries, so it does not matter how the work
+    was cut into parts or which part is asked first."""
+    units = list(dict.fromkeys(UNIT_IDS.findall(request.user_text)))
+    rules: list[dict[str, Any]] = []
+    others: list[tuple[str, str]] = []
+    for unit in units:
+        if unit == U_APPROVAL:
+            rules.append(rule_item("br-1", "The department head approves the request.", [unit]))
+        elif unit == U_ISSUE:
+            rules.append(
+                rule_item(
+                    f"br-{len(rules) + 1}",
+                    "The store keeper checks the item",
+                    [unit],
+                    rule_type="control or check",
+                    actors=[KEEPER],
+                    must="No",
+                    criteria=[],
+                    words=[],
+                    reason="The sentence describes the step.",
+                )
+            )
+        else:
+            others.append((unit, "A description of the step."))
+    for number, rule in enumerate(rules, start=1):
+        rule["temp_id"] = f"br-{number}"
+    return rules_reply(rules, not_a_rule=others)
+
+
+def smart_raci(request: GatewayRequest) -> str:
+    """The RACI reply for whichever steps this call carries."""
+    wanted = set(STEP_IDS.findall(request.user_text.split("<steps>")[-1].split("</steps>")[0]))
+    rows = [row for row in json.loads(good_raci())["rows"] if row["step_id"] in wanted]
+    return j({"rows": rows, "notes": [], "flags": []})
+
+
+def cut_off(request: GatewayRequest) -> str:
+    raise GatewayError("truncated", "The reply was cut off at max_tokens (16000).")
+
+
 class ExtractRig:
     """The synthetic analysis, completed, and the extraction service over the same repository."""
 
@@ -236,6 +284,7 @@ class ExtractRig:
         rules: Sequence[str] | None = None,
         raci: Sequence[str] | None = None,
         gateway: ScriptedGateway | None = None,
+        concurrency: int = 1,
     ) -> None:
         gateway = gateway or ScriptedGateway()
         gateway.script("p08.extract_roles", *(roles if roles is not None else [good_roles()]))
@@ -247,6 +296,7 @@ class ExtractRig:
             self.rig.repository,
             self.rig.runs,
             switch_on=False,
+            concurrency=concurrency,
             ingest=self.rig.ingest,
             allow_list_path=self.rig.allow_list,
         )

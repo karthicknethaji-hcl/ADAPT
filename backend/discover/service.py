@@ -248,6 +248,7 @@ class DiscoverService:
         runs: RunService,
         *,
         switch_on: bool,
+        extract_concurrency: int = 4,
         allow_list_path: Path = DEFAULT_ALLOW_LIST_PATH,
         clock: Clock = utc_now,
     ) -> None:
@@ -270,6 +271,7 @@ class DiscoverService:
             repository,
             runs,
             switch_on=switch_on,
+            concurrency=extract_concurrency,
             ingest=self._ingest,
             clock=clock,
             allow_list_path=allow_list_path,

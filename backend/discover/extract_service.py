@@ -34,6 +34,7 @@ class DiscoverExtract:
         runs: RunService,
         *,
         switch_on: bool,
+        concurrency: int = 4,
         ingest: DiscoverIngest | None = None,
         clock: Clock = utc_now,
         allow_list_path: Path = DEFAULT_ALLOW_LIST_PATH,
@@ -41,6 +42,7 @@ class DiscoverExtract:
         self._repository = repository
         self._runs = runs
         self._switch_on = switch_on
+        self._concurrency = concurrency
         self._allow_list_path = allow_list_path
         self._ingest = ingest or DiscoverIngest(
             repository, clock=clock, allow_list_path=allow_list_path
@@ -72,6 +74,7 @@ class DiscoverExtract:
                 repository=self._repository,
                 initiative_id=initiative_id,
                 switch_on=self._switch_on,
+                concurrency=self._concurrency,
                 allow_list_path=self._allow_list_path,
             )
             return self._runs.start(initiative_id, build_extract_pipeline(env))
