@@ -34,18 +34,34 @@ content after row MAX_IMPORT_ROWS + 1 is a problem even when blank rows come bef
 import io
 import logging
 import re
-import unicodedata
 import zipfile
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Literal
 
-from openpyxl import Workbook, load_workbook  # type: ignore[import-untyped]
+from openpyxl import load_workbook  # type: ignore[import-untyped]
 from openpyxl.styles import Font  # type: ignore[import-untyped]
 from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
-from openpyxl.writer.excel import ExcelWriter  # type: ignore[import-untyped]
+
+from export_core.xlsx import (
+    finish as _finish,
+)
+from export_core.xlsx import (
+    new_workbook as _new_workbook,
+)
+from export_core.xlsx import (
+    recorded as _recorded,
+)
+from export_core.xlsx import (
+    set_widths as _set_widths,
+)
+from export_core.xlsx import (
+    strip_controls as _strip_controls,
+)
+from export_core.xlsx import (
+    write_row as _write_row,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -79,16 +95,11 @@ _EXCEL_ROW_CEILING = 1_048_576
 _WHITESPACE_CONTROLS = "\t\n\r\x0b\x0c"
 _LABEL_LENGTH = 60
 _MAIN_CONTENT_TYPE = b"spreadsheetml.sheet.main+xml"
-_FORMULA_START = re.compile(r"^\s*[=+\-@]")
 _WHOLE_NUMBER = re.compile(r"[0-9]{1,15}")
 # An id travels in the address of an edit, move or remove. These characters cannot, so a file that
 # uses one is refused with the reason instead of being kept and then failing every edit.
 _ID_UNSAFE = re.compile(r"[/\\?#%]")
 
-_CREATOR = "Blueprint Studio"
-_FIXED_TIME = datetime(2026, 1, 1, 0, 0, 0)
-_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
-_ZIP_COMPRESSION_LEVEL = 6
 
 _TEMPLATE_ROWS: tuple[tuple[str, int, str, str | None], ...] = (
     ("1", 1, "Example top level", None),
@@ -618,15 +629,6 @@ def _is_blank(value: object) -> bool:
     return value is None or (isinstance(value, str) and not _strip_controls(value).strip())
 
 
-def _strip_controls(text: str) -> str:
-    """Tabs and line breaks become a space; every other control character is dropped."""
-    return "".join(
-        " " if character in _WHITESPACE_CONTROLS else character
-        for character in text
-        if character in _WHITESPACE_CONTROLS or unicodedata.category(character) != "Cc"
-    )
-
-
 def _key(text: str) -> str:
     """A name compared without case or spacing differences."""
     return " ".join(_strip_controls(text).split()).casefold()
@@ -764,11 +766,6 @@ def build_export(nodes: Sequence[ExportNode], about: ExportAbout) -> bytes:
     return _finish(workbook)
 
 
-def _recorded(text: str | None) -> str:
-    """A blank value is "Not recorded", never an empty cell or an invented value (rule 1)."""
-    return text if text is not None and text.strip() else NOT_RECORDED
-
-
 def export_order(nodes: Sequence[ExportNode]) -> list[ExportNode]:
     """The order every download lists a map in (the .xlsx and the PDF): parents before children,
     siblings as given, every node exactly once."""
@@ -800,15 +797,6 @@ def _tree_order(nodes: Sequence[ExportNode]) -> list[ExportNode]:
     return [nodes[index] for index in ordered]
 
 
-def _new_workbook() -> Any:
-    workbook = Workbook()
-    workbook.properties.creator = _CREATOR
-    workbook.properties.lastModifiedBy = _CREATOR
-    workbook.properties.created = _FIXED_TIME
-    workbook.properties.modified = _FIXED_TIME
-    return workbook
-
-
 def _write_totals(sheet: Any, counts: dict[int, int]) -> None:
     _write_row(sheet, 1, TOTALS_COLUMNS, header=True)
     for index, level in enumerate(LEVELS, start=2):
@@ -838,61 +826,3 @@ def _write_about(sheet: Any, about: ExportAbout, counts: dict[int, int], total: 
         _write_row(sheet, index, (key, value))
         sheet.cell(row=index, column=1).font = Font(bold=True)
     _set_widths(sheet, (24, 60))
-
-
-def _write_row(
-    sheet: Any, row: int, values: Sequence[str | int | None], header: bool = False
-) -> None:
-    for column, value in enumerate(values, start=1):
-        if value is None:
-            continue
-        if isinstance(value, int):
-            sheet.cell(row=row, column=column, value=value)
-        else:
-            _put_text(sheet, row, column, value)
-        if header:
-            sheet.cell(row=row, column=column).font = Font(bold=True)
-
-
-def _put_text(sheet: Any, row: int, column: int, text: str) -> None:
-    """Write a text so that no program can run it: always a string cell, quote-prefixed if risky."""
-    clean = _strip_controls(text)
-    if not clean:
-        return
-    cell = sheet.cell(row=row, column=column)
-    cell.value = clean
-    cell.data_type = "s"
-    if _FORMULA_START.match(clean):
-        cell.quotePrefix = True
-
-
-def _set_widths(sheet: Any, widths: Sequence[int]) -> None:
-    for column, width in enumerate(widths, start=1):
-        sheet.column_dimensions[get_column_letter(column)].width = width
-
-
-def _finish(workbook: Any) -> bytes:
-    """Serialise, then rewrite the zip so the bytes depend only on the content.
-
-    openpyxl's own save stamps the current time on the file and on every entry. Its writer class
-    does not, so the workbook is written through that, and the entries are rewritten in a fixed
-    order with a fixed date.
-    """
-    buffer = io.BytesIO()
-    archive = zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED)
-    ExcelWriter(workbook, archive).save()
-    return _fixed_zip(buffer.getvalue())
-
-
-def _fixed_zip(raw: bytes) -> bytes:
-    with zipfile.ZipFile(io.BytesIO(raw)) as source:
-        names = sorted(source.namelist(), key=lambda name: (name != "[Content_Types].xml", name))
-        parts = [(name, source.read(name)) for name in names]
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as target:
-        for name, content in parts:
-            info = zipfile.ZipInfo(name, date_time=_ZIP_TIME)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.create_system = 0
-            target.writestr(info, content, compresslevel=_ZIP_COMPRESSION_LEVEL)
-    return buffer.getvalue()
