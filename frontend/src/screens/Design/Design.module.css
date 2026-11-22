@@ -127,3 +127,15 @@
   flex-direction: column;
   gap: var(--space-1);
 }
+
+/* The line under the Fit-Gap table: how many lines are shown, and Clear Filters when a filter is on. */
+.lineCount {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-xs);
+  border-top: var(--border-width-hairline) solid var(--color-border-panel);
+}

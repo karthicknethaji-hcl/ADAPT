@@ -84,7 +84,15 @@ const OPTIONS: FilterChipOption[] = [
   { value: "Not Evidenced", label: "Not Evidenced", count: 4, variant: "neutral" },
 ];
 
-function Chips({ initial, more = false }: { initial: string[]; more?: boolean }) {
+function Chips({
+  initial,
+  more = false,
+  compact = false,
+}: {
+  initial: string[];
+  more?: boolean;
+  compact?: boolean;
+}) {
   const [pressed, setPressed] = useState<string[]>(initial);
   const options = more
     ? [
@@ -97,6 +105,7 @@ function Chips({ initial, more = false }: { initial: string[]; more?: boolean })
       label="Filter by disposition"
       options={options}
       pressed={pressed}
+      compact={compact}
       onToggle={(value) =>
         setPressed((current) =>
           current.includes(value) ? current.filter((word) => word !== value) : [...current, value],
@@ -146,6 +155,10 @@ export const DESIGN_ENTRIES: CatalogueEntry[] = [
       {
         name: "With a Not Recorded chip, shown only when some rows have no value",
         render: () => <Chips initial={[]} more />,
+      },
+      {
+        name: "Compact, for a filter row that stays on one line: closer padding, the count without brackets",
+        render: () => <Chips initial={["Local Process Change"]} compact />,
       },
     ],
   },

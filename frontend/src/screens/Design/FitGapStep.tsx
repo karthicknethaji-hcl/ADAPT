@@ -1,7 +1,7 @@
 // Step 3 of Design and Validate, "Fit-Gap and Requirements" (spec 06 DSV-08 to DSV-23; the prototype's
 // `06-fitgap`, `06-requirements`, `06-fitgap-detail`): the phase header over a tab strip that stays put
-// while the card scrolls, the amber note about what the fit-gap is, the card of the chosen tab, and the
-// foot with the gate. A line opens its Details in the right-hand panel. While a run goes on the card
+// while the card scrolls, the card of the chosen tab (the table is the one thing in the main panel),
+// and the foot with the gate and, on a frozen version, Open Version. A line opens its Details in the right-hand panel. While a run goes on the card
 // of the run is shown instead; a run that ended without a result is shown above the lines it kept.
 // Nothing is counted here: the counts, the gate and the Stale reasons are the backend's.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -31,7 +31,6 @@ import { DesignRunCard, RejectionList } from "./DesignRunCard";
 import {
   confirmedToast,
   fitgapHint,
-  fitgapNote,
   isRunning,
   nextVersion,
   PARTIAL_SEARCH_NOTE,
@@ -254,6 +253,11 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
           }
           action={
             <Cluster gap="3">
+              {frozen && state.can_open_next_version ? (
+                <Button variant="secondary" disabled={busy} onClick={() => void openNext()}>
+                  Open Version {nextLabel}
+                </Button>
+              ) : null}
               {state.can_retry ? (
                 <Button variant="secondary" disabled={busy} onClick={() => void start()}>
                   Retry
@@ -277,21 +281,6 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
         {state.stale.stale ? (
           <Banner variant="warning" lead="Stale.">
             {staleText(state.stale.reasons)}
-          </Banner>
-        ) : null}
-        {frozen ? (
-          <Banner
-            variant="info"
-            action={
-              state.can_open_next_version ? (
-                <Button variant="secondary" disabled={busy} onClick={() => void openNext()}>
-                  Open Version {nextLabel}
-                </Button>
-              ) : undefined
-            }
-          >
-            {state.phase.frozen_sentence ??
-              `Version ${state.phase.version} is confirmed and frozen.`}
           </Banner>
         ) : null}
         {problem ? (
@@ -320,11 +309,11 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
             </Stack>
           </Banner>
         ) : null}
-        <Banner variant="warning" icon="none">
-          {fitgapNote(state)}
-          {state.search_partial ? ` ${PARTIAL_SEARCH_NOTE}` : ""}
-        </Banner>
-        {state.generated_line ? <Text small>{state.generated_line}</Text> : null}
+        {state.search_partial ? (
+          <Banner variant="warning" icon="none">
+            {PARTIAL_SEARCH_NOTE}
+          </Banner>
+        ) : null}
         {TABS.map((entry) => (
           <TabPanel
             key={entry.id}

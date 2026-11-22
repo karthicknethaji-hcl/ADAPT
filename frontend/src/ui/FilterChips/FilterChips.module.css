@@ -64,3 +64,14 @@
   box-shadow: var(--shadow-pressed);
   font-weight: var(--font-weight-bold);
 }
+
+/* Compact: the chips stay on one line (the row wraps as a whole, not inside the group) with 8 px at
+   the sides of the words and 4 px between chips. */
+.compactGroup {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+
+.compactChip {
+  padding: var(--space-1) var(--space-2);
+}

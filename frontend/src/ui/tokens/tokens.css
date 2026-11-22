@@ -122,6 +122,8 @@
   --size-item-min: 56px;
   --size-pane-a: 380px;
   --size-search-narrow: 200px;
+  --size-search-min: 96px;
+  --size-select-compact: 168px;
   --size-pane-b: 420px;
   /* border-width */
   --border-width-hairline: 1px;

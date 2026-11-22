@@ -21,22 +21,39 @@ interface FilterChipsProps {
   /** The values that are on. */
   pressed: readonly string[];
   onToggle: (value: string) => void;
+  /** Closer padding and gaps, so a row of five chips takes less of the line. Same words, same 44 px. */
+  compact?: boolean;
 }
 
-export function FilterChips({ label, options, pressed, onToggle }: FilterChipsProps) {
+export function FilterChips({
+  label,
+  options,
+  pressed,
+  onToggle,
+  compact = false,
+}: FilterChipsProps) {
   return (
-    <div role="group" aria-label={label} className={styles.group}>
+    <div
+      role="group"
+      aria-label={label}
+      className={cx(styles.group, compact && styles.compactGroup)}
+    >
       {options.map((option) => {
         const on = pressed.includes(option.value);
         return (
           <button
             key={option.value}
             type="button"
-            className={cx(styles.chip, styles[option.variant], on && styles.on)}
+            className={cx(
+              styles.chip,
+              styles[option.variant],
+              compact && styles.compactChip,
+              on && styles.on,
+            )}
             aria-pressed={on}
             onClick={() => onToggle(option.value)}
           >
-            {option.label} ({option.count})
+            {compact ? `${option.label} ${option.count}` : `${option.label} (${option.count})`}
           </button>
         );
       })}

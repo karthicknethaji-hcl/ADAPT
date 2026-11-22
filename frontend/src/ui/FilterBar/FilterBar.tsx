@@ -3,6 +3,7 @@
 // rows are shown ("16 of 16 lines"). Every control has a real label; the summary is announced when it
 // changes. Fit-gap (M7) reuses it.
 import { useId, type ReactNode } from "react";
+import { cx } from "../cx";
 import { LinkButton } from "../LinkButton/LinkButton";
 import styles from "./FilterBar.module.css";
 
@@ -19,18 +20,29 @@ interface FilterBarProps {
   /** Toggle chips between the search box and the selects (the fit-gap's disposition chips). */
   chips?: ReactNode;
   selects: FilterSelect[];
-  /** "5 of 23 rules". */
-  summary: string;
+  /** "5 of 23 rules". Left out where the screen says it under the table (a `compact` bar). */
+  summary?: string;
   /** Clear Filters is offered, because a filter is on. */
-  canClear: boolean;
-  onClear: () => void;
+  canClear?: boolean;
+  onClear?: () => void;
+  /** Keeps the controls on one line where they can: the search box takes what is left, between
+   * `--size-search-min` and `--size-search-narrow`, instead of its fixed width. */
+  compact?: boolean;
 }
 
-export function FilterBar({ search, chips, selects, summary, canClear, onClear }: FilterBarProps) {
+export function FilterBar({
+  search,
+  chips,
+  selects,
+  summary,
+  canClear = false,
+  onClear,
+  compact = false,
+}: FilterBarProps) {
   const searchId = useId();
   const selectId = useId();
   return (
-    <div className={styles.bar}>
+    <div className={cx(styles.bar, compact && styles.compact)}>
       {search ? (
         <>
           <label htmlFor={searchId} className="visually-hidden">
@@ -55,6 +67,7 @@ export function FilterBar({ search, chips, selects, summary, canClear, onClear }
           <select
             id={`${selectId}-${index}`}
             className={styles.select}
+            title={select.options.find((option) => option.value === select.value)?.label}
             value={select.value}
             onChange={(event) => select.onChange(event.target.value)}
           >
@@ -66,11 +79,15 @@ export function FilterBar({ search, chips, selects, summary, canClear, onClear }
           </select>
         </span>
       ))}
-      {canClear ? <LinkButton onClick={onClear}>Clear Filters</LinkButton> : null}
-      <span className={styles.spacer} />
-      <span className={styles.summary} role="status">
-        {summary}
-      </span>
+      {canClear && onClear ? <LinkButton onClick={onClear}>Clear Filters</LinkButton> : null}
+      {summary === undefined ? null : (
+        <>
+          <span className={styles.spacer} />
+          <span className={styles.summary} role="status">
+            {summary}
+          </span>
+        </>
+      )}
     </div>
   );
 }

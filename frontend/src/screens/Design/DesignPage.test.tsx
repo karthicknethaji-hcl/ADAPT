@@ -764,27 +764,23 @@ const lineRows = () =>
     .slice(1);
 
 describe("V4, DSV-11, DSV-17, DSV-18: the Fit-Gap tab", () => {
-  it("shows the amber note, how the lines were made, the chips with their counts and the table", async () => {
+  it("shows the table first: no note and no generated line above it, the chips with their counts", async () => {
     open(designState());
     await ready();
-    expect(
-      screen.getByText(
-        "Fit-gap for Example Vendor Example Permit Product. Where the target documents are silent the line reads “Not Evidenced”. “Unsupported” appears only with a quote.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Generated 2026-11-22, run run-0003")).toBeInTheDocument();
+    expect(screen.queryByText(/Where the target documents are silent/)).toBeNull();
+    expect(screen.queryByText(/^Generated /)).toBeNull();
     const chips = screen.getByRole("group", { name: "Filter by disposition" });
     expect(
       within(chips)
         .getAllByRole("button")
         .map((b) => b.textContent),
     ).toEqual([
-      "Standard Fit (1)",
-      "Configurable (1)",
-      "Local Process Change (1)",
-      "Unsupported (1)",
-      "Not Evidenced (0)",
-      "Not Recorded (6)",
+      "Standard Fit 1",
+      "Configurable 1",
+      "Local Process Change 1",
+      "Unsupported 1",
+      "Not Evidenced 0",
+      "Not Recorded 6",
     ]);
     expect(screen.getByText("10 of 10 lines")).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Fit-gap lines" });
@@ -834,16 +830,16 @@ describe("V4, DSV-11, DSV-17, DSV-18: the Fit-Gap tab", () => {
       }),
     );
     await ready();
-    expect(screen.getByRole("button", { name: "Not Evidenced (1)" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Standard Fit (0)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Not Evidenced 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Standard Fit 0" })).toBeInTheDocument();
   });
 
   it("V4: choosing the Unsupported chip shows only those lines, and Clear Filters restores them", async () => {
     const { user } = open(designState());
     await ready();
     expect(screen.queryByRole("button", { name: "Clear Filters" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Unsupported (1)" }));
-    expect(screen.getByRole("button", { name: "Unsupported (1)" })).toHaveAttribute(
+    await user.click(screen.getByRole("button", { name: "Unsupported 1" }));
+    expect(screen.getByRole("button", { name: "Unsupported 1" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -853,7 +849,7 @@ describe("V4, DSV-11, DSV-17, DSV-18: the Fit-Gap tab", () => {
     await user.click(screen.getByRole("button", { name: "Clear Filters" }));
     expect(lineRows()).toHaveLength(10);
     expect(screen.getByText("10 of 10 lines")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Unsupported (1)" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Unsupported 1" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -1251,9 +1247,7 @@ describe("V5, DSV-12, DSV-16, DSV-21: the Requirements tab", () => {
     expect(
       screen.getByText("Must-have is proposed until the client defines it."),
     ).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/Fit-gap for Example Vendor Example Permit Product\./).length,
-    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/Fit-gap for Example Vendor/)).toBeNull();
   });
 
   it("FND-06: Today and Needed that are not recorded say Not recorded", async () => {
@@ -1395,7 +1389,9 @@ describe("V6, DSV-19, DSV-23: the foot and the gate", () => {
     );
     await ready();
     expect(within(main()).getByText("Confirmed, Version 0.1")).toBeInTheDocument();
-    expect(screen.getByText(/Version 0.1 is confirmed and frozen/)).toBeInTheDocument();
+    // The foot says it is frozen and holds Open Version; nothing sits above the table.
+    expect(screen.getByText("Fit-gap confirmed. Version 0.1 is frozen.")).toBeInTheDocument();
+    expect(screen.queryByText(/Version 0.1 is confirmed and frozen/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Open Version 0.2" }));
     expect(openNextDesignVersion).toHaveBeenCalledWith(ID);
     await waitFor(() =>

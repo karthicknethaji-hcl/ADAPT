@@ -263,11 +263,6 @@ export function requirementsSummary(shown: number, requirements: number, withDis
 export const PARTIAL_SEARCH_NOTE =
   "The search of the target documents was partial, so a Not Evidenced line does not mean the documents are silent.";
 
-export function fitgapNote(state: DesignState): string {
-  const label = state.target?.label ?? "the target (not recorded)";
-  return `Fit-gap for ${label}. Where the target documents are silent the line reads “Not Evidenced”. “Unsupported” appears only with a quote.`;
-}
-
 export const NO_REQUIREMENTS_TEXT =
   "No requirements yet. Requirements are made from rules: open Roles and RACI in Discover, choose a rule and select Send to Requirements.";
 

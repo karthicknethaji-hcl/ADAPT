@@ -37,3 +37,24 @@
   color: var(--color-text);
   font-size: var(--font-size-xs);
 }
+
+/* A bar that keeps its controls on one line where the width allows (Fit-Gap at the width of a 14 inch
+   screen): the search box asks for its least width when the line is filled and then grows into what is
+   left, up to the narrow search width. A line too narrow for the controls still wraps. */
+.compact {
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+}
+
+.compact .select {
+  max-width: var(--size-select-compact);
+  padding-inline: var(--space-2);
+  text-overflow: ellipsis;
+}
+
+.compact .search {
+  flex: 1 1 var(--size-search-min);
+  width: auto;
+  min-width: var(--size-search-min);
+  max-width: var(--size-search-narrow);
+}

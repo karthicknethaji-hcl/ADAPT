@@ -63,11 +63,11 @@ The prototype's screenshots `06-*.png` at 1440 x 960 and its markup and CSS (rea
 | 12 | A sixth chip, "Not Recorded (n)", only when n is more than 0; the count words are "10 requirements, 4 with a disposition" | DSV-16, FND-06. |
 | 13 | "Clear Filters" appears only while a filter is on | The library's `FilterBar` rule (M6); a button that does nothing is not drawn. |
 | 14 | Migration Blocker is in the Gap Type select and the filter | Nethaji's decision Q1; a deliberate difference from the prototype. |
-| 15 | The amber banner has no "Illustrative and synthetic" prefix; it adds a "Partial search" sentence when the search was partial | DSV-18 (the prefix only when the documents are synthetic, which the API does not say) and DSV-20. Amber is a border here, never text colour. |
-| 16 | A small factual line "Generated <date>, run <id>" under the banner | Amendment B; decision 49. |
+| 15 | **Removed on review, 22 Nov 2026 (decision 41):** the amber note above the table is gone and the partial-search sentence stands alone, only when the search was partial. Earlier text: the amber banner had no "Illustrative and synthetic" prefix; it adds a "Partial search" sentence when the search was partial | DSV-18 (the prefix only when the documents are synthetic, which the API does not say) and DSV-20. Amber is a border here, never text colour. |
+| 16 | **Removed on review, 22 Nov 2026 (decision 41):** the line "Generated <date>, run <id>" is gone. Earlier: a small factual line under the banner | Amendment B; decision 49. |
 | 17 | The Details panel has a Reason field, a "Cite target unit" select and a "Words that show it" field when a quote is needed, and the sections Where It Sits, Steps That Support It, What the Sources Say, Question to Ask, Reading, Status and Basis, History | DSV-13, DSV-14, DSV-10, FND-09, FND-11. |
 | 18 | The Must-Have select has "Not recorded" | FND-06, RD-6. |
-| 19 | The foot says the gate's blocker and the sampled-review line; the button is "Confirm Fit-Gap" until confirmed, then "Continue to Decide" with an "Open Version 0.2" button in a blue note | DSV-19, DSV-23, Q3, FRM-19 (the pattern of the other phases). The prototype draws no gate. |
+| 19 | The foot says the gate's blocker and the sampled-review line; the button is "Confirm Fit-Gap" until confirmed, then "Continue to Decide" with "Open Version 0.2" as a secondary button in the foot beside it (moved from a blue note above the table on review, decision 41) | DSV-19, DSV-23, Q3, FRM-19 (the pattern of the other phases). The prototype draws no gate. |
 | 20 | The Delete confirmation has an optional reason | The review rule keeps a reason in history (FND-11). |
 | 21 | The running, failed, partial, stale, frozen and draft states | Not drawn in the prototype; they use the run card (M3), the banner and the chip patterns of M4 to M6 (spec 06 section 5.5). The stage list, the per-stage time and "Retry from this stage" follow amendment G. |
 | 22 | The Refine dock shows the shared `RefineDock` as M4 to M6 do, with "Use All Lines", the note "Nothing changes until you apply a proposal." and a "Reason:" appended to a card | The shared component (FND-20); the card has no reason slot. |
@@ -94,3 +94,9 @@ The prototype's screenshots `06-*.png` at 1440 x 960 and its markup and CSS (rea
 - **The table's minimum width** (difference 10) is left for the Designer; no token exists for it.
 - **A "Cite target unit" search** for a large target set: the select lists every target unit (reference: 25; a 60-page guide may hold hundreds). Listed in the decisions file.
 - **The states in the "not opened" list** were not measured in the browser.
+
+## Review of 22 Nov 2026: Fit-Gap tab on a 14 inch screen (decision 41)
+
+Measured in the built-in browser with the rail open and Details closed. The filter row (search box, five disposition chips, gap type select) is on one line at 1366 px (row 1069 px wide: search 198, chips 663, select 168) and at 1280 px (row 983 px: search 112, chips 663, select 168). Before: 1366 px needed about 1330 px and wrapped to a second line with the select and "8 of 8 lines". With Details open (380 px) the row is narrower than the chips and wraps; that is the fallback and is not hidden.
+
+Differences from the prototype, with reasons: the chips drop the brackets round the count ("Standard Fit 0") and sit closer (8 px padding, 4 px apart), height still 44 px (control minimum height rule); the search box is 96 to 200 px, not the prototype's fixed width (one line at the width asked for, Nethaji's review); the gap type select is cut with an ellipsis above 168 px and shows the full word as its title (same reason); "n of N lines" and Clear Filters are under the table, not in the row (same reason); the notes and the generated line are gone (same reason). New proposed tokens: `size.search-min` 96 px and `size.select-compact` 168 px, for the Designer to confirm.

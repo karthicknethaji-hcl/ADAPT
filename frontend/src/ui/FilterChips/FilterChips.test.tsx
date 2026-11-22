@@ -34,6 +34,21 @@ describe("FilterChips", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("V4: compact keeps the same words, the count without brackets, and stays a named group", async () => {
+    const { container } = render(
+      <FilterChips
+        compact
+        label="Filter by disposition"
+        options={OPTIONS}
+        pressed={[]}
+        onToggle={() => {}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Standard Fit 4" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Not Evidenced 0" })).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+
   it("V4: pressing a chip reports its value, with the mouse, and the next chip with the keyboard", async () => {
     const onToggle = vi.fn();
     const user = userEvent.setup();

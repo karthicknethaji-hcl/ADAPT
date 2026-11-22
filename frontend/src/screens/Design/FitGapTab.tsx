@@ -1,6 +1,7 @@
 // The Fit-Gap tab (spec 06 DSV-11, DSV-17, DSV-20; the prototype's `06-fitgap`): one card with a header
-// row (the search box, a toggle chip for each disposition with its count, the gap type select, Clear
-// Filters and "16 of 16 lines") over a table of the lines. The counts are the backend's. Not Evidenced
+// row (the search box, a toggle chip for each disposition with its count and the gap type select, kept
+// on one line at the width of a 14 inch screen) over a table of the lines, with "16 of 16 lines" and
+// Clear Filters on a line under the table. The counts are the backend's. Not Evidenced
 // is counted apart and never shown as a gap or a fit (DSV-17); on a partial search it says so
 // (DSV-20). A line that a verifier turned down says what the model proposed and why it was not kept.
 import { useState } from "react";
@@ -11,6 +12,7 @@ import {
   EmptyState,
   FilterBar,
   FilterChips,
+  LinkButton,
   NOT_RECORDED,
   Text,
   type Column,
@@ -148,6 +150,7 @@ export function FitGapTab({ state, selectedId, onSelect }: FitGapTabProps) {
   return (
     <section className={styles.frame} aria-label="Fit-gap lines">
       <FilterBar
+        compact
         search={{
           label: "Search lines",
           value: filters.query,
@@ -159,6 +162,7 @@ export function FitGapTab({ state, selectedId, onSelect }: FitGapTabProps) {
             options={chipOptions(state)}
             pressed={filters.dispositions}
             onToggle={toggle}
+            compact
           />
         }
         selects={[
@@ -172,9 +176,6 @@ export function FitGapTab({ state, selectedId, onSelect }: FitGapTabProps) {
             onChange: (gapType) => setFilters((current) => ({ ...current, gapType })),
           },
         ]}
-        summary={linesSummary(shown.length, state.lines.length)}
-        canClear={filtersOn(filters)}
-        onClear={() => setFilters(NO_FILTERS)}
       />
       <div className={styles.body}>
         <DataTable
@@ -194,6 +195,12 @@ export function FitGapTab({ state, selectedId, onSelect }: FitGapTabProps) {
           selectedKey={selectedId}
           selectLabel={(line) => `Select ${line.fg_id}`}
         />
+      </div>
+      <div className={styles.lineCount}>
+        <span role="status">{linesSummary(shown.length, state.lines.length)}</span>
+        {filtersOn(filters) ? (
+          <LinkButton onClick={() => setFilters(NO_FILTERS)}>Clear Filters</LinkButton>
+        ) : null}
       </div>
     </section>
   );

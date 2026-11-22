@@ -18,7 +18,6 @@ import {
   defaultStep,
   documentsHint,
   fitgapHint,
-  fitgapNote,
   linesShown,
   mustHaveChoice,
   nextVersion,
@@ -96,12 +95,6 @@ describe("the words", () => {
     expect(requirementsSummary(10, 10, 4)).toBe("10 requirements, 4 with a disposition");
     expect(requirementsSummary(1, 1, 0)).toBe("1 requirement, 0 with a disposition");
     expect(requirementsSummary(3, 10, 4)).toBe("3 of 10 requirements, 4 with a disposition");
-  });
-
-  it("the note names the target and never claims more than the spec does", () => {
-    expect(fitgapNote(designState())).toBe(
-      "Fit-gap for Example Vendor Example Permit Product. Where the target documents are silent the line reads “Not Evidenced”. “Unsupported” appears only with a quote.",
-    );
   });
 
   it("V6: the foot names the requirement that blocks the gate", () => {
