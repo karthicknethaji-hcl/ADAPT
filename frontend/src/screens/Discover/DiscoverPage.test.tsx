@@ -21,6 +21,7 @@ import {
   source,
   stubDiscover,
 } from "../../test/discoverFixtures";
+import { stubFindings } from "../../test/findingsFixtures";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
 
@@ -718,7 +719,7 @@ describe("D2, DIS-08, AIS-11 to AIS-13: the analysis running", () => {
 });
 
 describe("D3, FND-07, REF-10: the findings screen and the reference initiative", () => {
-  it("opens on the findings with the five tabs, the Reference run badge and the handling note", async () => {
+  it("opens on the findings with the four tabs, the Reference run badge and the handling note", async () => {
     const { container } = open(referenceDiscoverState(), REF_ID);
     await ready();
     expect(within(main()).getByText("Reference run")).toBeInTheDocument();
@@ -729,27 +730,28 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
       "Roles and RACI",
       "Map vs Evidence",
       "Gaps and Questions",
-      "Solution Options",
     ]);
+    expect(screen.queryByRole("tab", { name: "Solution Options" })).toBeNull();
     expect(screen.queryByText("Live")).toBeNull();
     expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
     await expectNoAxeViolations(container, { wholePage: true });
   });
 
-  it("DIS-10: the Process Map tab draws the map, and tabs 2 to 5 say Built in milestone M6", async () => {
+  it("DIS-10, DIS-20, DIS-31, DIS-33: the Process Map tab draws the map, and the three other tabs show their own findings", async () => {
+    stubFindings();
     const { user } = open(referenceDiscoverState(), REF_ID);
     await ready();
     expect(screen.getByRole("region", { name: "Process map, swimlane" })).toBeInTheDocument();
     expect(screen.queryByText("Built in the next slice")).toBeNull();
-    for (const name of [
-      "Roles and RACI",
-      "Map vs Evidence",
-      "Gaps and Questions",
-      "Solution Options",
-    ]) {
-      await user.click(screen.getByRole("tab", { name }));
-      expect(await screen.findByText("Built in milestone M6")).toBeInTheDocument();
-    }
+    await user.click(screen.getByRole("tab", { name: "Roles and RACI" }));
+    expect(
+      await screen.findByRole("group", { name: "RACI matrix: steps by roles" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Map vs Evidence" }));
+    expect(await screen.findByText("1 Plan the work")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Gaps and Questions" }));
+    expect(await screen.findByRole("heading", { name: "Open Items (3)" })).toBeInTheDocument();
+    expect(screen.queryByText("Built in milestone M6")).toBeNull();
   });
 
   it("the tabs are one tab stop and the arrow keys move between them", async () => {

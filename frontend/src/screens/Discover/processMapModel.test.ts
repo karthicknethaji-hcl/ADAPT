@@ -274,7 +274,7 @@ describe("DIS-37, O6: the words before Approve", () => {
     date: null,
     frozen: ["sources and page inventory", "process steps and flows"],
     not_built: ["Roles and RACI", "Gaps and Questions"],
-    not_built_text: "not built in this version",
+    not_built_text: "not frozen in this version",
     approved: false,
     draft: false,
     footer: null,

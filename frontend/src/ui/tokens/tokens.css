@@ -112,6 +112,17 @@
   --size-card-foot: 20px;
   --size-port: 24px;
   --size-chat-keep: 380px;
+  --size-matrix-step: 280px;
+  --size-matrix-role: 96px;
+  --size-matrix-permit: 72px;
+  --size-matrix-row: 60px;
+  --size-matrix-head: 52px;
+  --size-letter: 22px;
+  --size-accountable-bar: 220px;
+  --size-item-min: 56px;
+  --size-pane-a: 380px;
+  --size-search-narrow: 200px;
+  --size-pane-b: 420px;
   /* border-width */
   --border-width-hairline: 1px;
   --border-width-underline: 3px;

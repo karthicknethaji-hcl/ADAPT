@@ -1,0 +1,59 @@
+/* The prototype's letter circle: 22 px, bold 12 px. R is navy and A is purple with white letters, C
+   and I are white with a blue or grey edge. An inferred letter drops its fill for a dashed purple
+   edge; an added letter keeps its fill and gains a ring. Text on each fill is white on navy or
+   purple (above 4.5:1) or the text colour on white. */
+.letter {
+  display: inline-flex;
+  flex: 0 0 var(--size-letter);
+  align-items: center;
+  justify-content: center;
+  width: var(--size-letter);
+  height: var(--size-letter);
+  border: var(--border-width-chip) solid transparent;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact);
+}
+
+.R {
+  color: var(--color-white);
+  background: var(--color-navy);
+}
+
+.A {
+  color: var(--color-white);
+  background: var(--color-purple);
+}
+
+.C {
+  color: var(--color-navy);
+  background: var(--color-white);
+  border-color: var(--color-blue);
+}
+
+.I {
+  color: var(--color-text);
+  background: var(--color-white);
+  border-color: var(--color-control-border);
+}
+
+.inferred {
+  color: var(--color-deep-purple);
+  background: var(--color-white);
+  border-style: dashed;
+  border-color: var(--color-purple);
+}
+
+.added {
+  border-style: solid;
+  border-color: var(--color-purple);
+  outline: var(--border-width-chip) solid var(--color-purple);
+  outline-offset: var(--size-focus-offset);
+}
+
+.rejected {
+  text-decoration: line-through;
+  opacity: 1;
+  border-style: dotted;
+}

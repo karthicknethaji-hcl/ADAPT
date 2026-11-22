@@ -10,6 +10,9 @@ import styles from "./StepBadge.module.css";
  *   edited     a person changed the step
  *   rejected   a verifier or a person rejected the step
  *   to-check   an image-read step whose page has not been checked by a person
+ *   no-a       a RACI row with no Accountable role (M6; the prototype's "No A")
+ *   joint-a    a RACI row with two Accountable roles ("Joint A")
+ *   no-role    a RACI row that names no role ("No Role")
  */
 export type StepBadgeSpec =
   | { kind: "open-item"; id: string }
@@ -17,7 +20,10 @@ export type StepBadgeSpec =
   | { kind: "review" }
   | { kind: "edited" }
   | { kind: "rejected" }
-  | { kind: "to-check" };
+  | { kind: "to-check" }
+  | { kind: "no-a" }
+  | { kind: "joint-a" }
+  | { kind: "no-role" };
 
 /** The badge in plain words, for a screen reader and for a card's accessible name. */
 export function badgeWords(badge: StepBadgeSpec): string {
@@ -34,6 +40,12 @@ export function badgeWords(badge: StepBadgeSpec): string {
       return "Rejected";
     case "to-check":
       return "To check";
+    case "no-a":
+      return "No A";
+    case "joint-a":
+      return "Joint A";
+    case "no-role":
+      return "No Role";
   }
 }
 

@@ -41,6 +41,9 @@ const EVERY_BADGE: StepBadgeSpec[] = [
   { kind: "edited" },
   { kind: "rejected" },
   { kind: "to-check" },
+  { kind: "no-a" },
+  { kind: "joint-a" },
+  { kind: "no-role" },
 ];
 
 const CARD = {

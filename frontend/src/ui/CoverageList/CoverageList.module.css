@@ -1,0 +1,74 @@
+/* The prototype's two levels: a surface-tinted group bar with a hairline edge and 8 px corners, and
+   under it the capabilities indented 24 px, each a 44 px button with a hairline edge and 8 px
+   corners (the prototype's 6, nearest step). */
+.list,
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+}
+
+.groupName {
+  flex: 1 1 var(--size-node-name);
+}
+
+.small {
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0 var(--space-5);
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+  text-align: start;
+}
+
+.row:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.on {
+  color: var(--color-text);
+  background: var(--color-tint);
+  border-color: var(--color-purple);
+}
+
+.name {
+  flex: 1 1 auto;
+  font-weight: var(--font-weight-medium);
+}

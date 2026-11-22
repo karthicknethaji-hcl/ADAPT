@@ -17,9 +17,10 @@ import {
   TabPanel,
 } from "../../ui";
 import { nextVersion } from "../Frame/frameModel";
-import { DISCOVER_TAB_PAGES } from "../Initiative/pages";
-import { PendingNotice } from "../Initiative/PendingNotice";
 import { FINDINGS_TABS } from "./discoverModel";
+import { CoverageTab } from "./findings/CoverageTab";
+import { GapsTab } from "./findings/GapsTab";
+import { RolesTab } from "./findings/RolesTab";
 import { GateNotes } from "./GateNotes";
 import { ProcessMapTab } from "./ProcessMapTab";
 import { ProcessRefineDock } from "./ProcessRefineDock";
@@ -59,11 +60,25 @@ export function FindingsScreen({
   const [confirming, setConfirming] = useState(false);
   const [asking, setAsking] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [focusItemId, setFocusItemId] = useState<string | null>(null);
   const [openProblem, setOpenProblem] = useState<{ title: string; text: string } | null>(null);
   const [refineProblem, setRefineProblem] = useState<{ title: string; text: string } | null>(null);
   const choose = useCallback((stepId: string | null) => {
     setSelectedId(stepId);
     setWidened(false);
+  }, []);
+  // The findings tabs send a person to a step on the Process Map, or to an open item on Gaps and
+  // Questions: the tab changes and the step or item is the chosen one there.
+  const showStep = useCallback(
+    (stepId: string) => {
+      setTab("process");
+      choose(stepId);
+    },
+    [choose],
+  );
+  const openItem = useCallback((itemId: string) => {
+    setFocusItemId(itemId);
+    setTab("gaps");
   }, []);
   const findings = state.findings;
   const scopeStepId =
@@ -149,7 +164,10 @@ export function FindingsScreen({
             label="Discover findings"
             tabs={FINDINGS_TABS}
             value={tab}
-            onChange={setTab}
+            onChange={(next) => {
+              setTab(next);
+              if (next !== "gaps") setFocusItemId(null);
+            }}
             idBase={base}
           />
         </>
@@ -176,31 +194,37 @@ export function FindingsScreen({
             {refineProblem.text}
           </Banner>
         ) : null}
-        {FINDINGS_TABS.map((entry) => {
-          const page = DISCOVER_TAB_PAGES[entry.id];
-          return (
-            <TabPanel
-              key={entry.id}
-              idBase={base}
-              id={entry.id}
-              selected={entry.id === tab}
-              keepMounted={entry.id === "process"}
-              fill
-            >
-              {entry.id === "process" ? (
-                <ProcessMapTab
-                  state={state}
-                  onChanged={onChanged}
-                  selectedId={selectedId}
-                  setSelectedId={choose}
-                  active={entry.id === tab}
-                />
-              ) : page === undefined ? null : (
-                <PendingNotice page={page} />
-              )}
-            </TabPanel>
-          );
-        })}
+        {FINDINGS_TABS.map((entry) => (
+          <TabPanel
+            key={entry.id}
+            idBase={base}
+            id={entry.id}
+            selected={entry.id === tab}
+            keepMounted={entry.id === "process"}
+            fill
+          >
+            {entry.id === "process" ? (
+              <ProcessMapTab
+                state={state}
+                onChanged={onChanged}
+                selectedId={selectedId}
+                setSelectedId={choose}
+                active={entry.id === tab}
+              />
+            ) : entry.id === "roles" ? (
+              <RolesTab
+                state={state}
+                active={entry.id === tab}
+                onShowStep={showStep}
+                onOpenItem={openItem}
+              />
+            ) : entry.id === "coverage" ? (
+              <CoverageTab state={state} active={entry.id === tab} onShowStep={showStep} />
+            ) : (
+              <GapsTab state={state} active={entry.id === tab} focusItemId={focusItemId} />
+            )}
+          </TabPanel>
+        ))}
       </Stack>
       <ConfirmDialog
         open={confirming}

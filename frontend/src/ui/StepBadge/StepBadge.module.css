@@ -16,13 +16,15 @@
 
 .open-item,
 .review,
-.to-check {
+.to-check,
+.no-a {
   color: var(--color-text);
   background: var(--color-amber-tint);
   border: var(--border-width-chip) solid var(--color-amber);
 }
 
-.handover {
+.handover,
+.joint-a {
   color: var(--color-white);
   background: var(--color-purple);
   border: var(--border-width-chip) solid var(--color-purple);
@@ -34,7 +36,8 @@
   border: var(--border-width-chip) solid var(--color-purple-border);
 }
 
-.rejected {
+.rejected,
+.no-role {
   color: var(--color-white);
   background: var(--color-red);
   border: var(--border-width-chip) solid var(--color-red);

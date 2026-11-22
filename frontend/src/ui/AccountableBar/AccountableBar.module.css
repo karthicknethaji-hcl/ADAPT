@@ -1,0 +1,41 @@
+/* The prototype's 220 x 14 px bar with a hairline edge. The two hatched parts use 4 px of colour and
+   4 px of white at 135 degrees (the prototype's 4 and 7: nearest step of the space scale), the cue
+   that is not colour. The colours only fill shapes that hold no text. */
+.bar {
+  display: flex;
+  flex: 0 0 auto;
+  width: var(--size-accountable-bar);
+  max-width: 100%;
+  height: var(--size-phase-bar);
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-control-border);
+  border-radius: var(--radius-full);
+}
+
+.one {
+  background: var(--color-teal);
+}
+
+.joint {
+  background: var(--color-amber);
+}
+
+.noA {
+  color: var(--color-text);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-muted) 0 var(--space-1),
+    var(--color-white) var(--space-1) calc(var(--space-1) * 2)
+  );
+}
+
+.noRole {
+  color: var(--color-text);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-red) 0 var(--space-1),
+    var(--color-white) var(--space-1) calc(var(--space-1) * 2)
+  );
+}

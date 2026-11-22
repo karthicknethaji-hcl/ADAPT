@@ -2,6 +2,7 @@
 // not restyle them. A pattern that is not here needs a catalogue entry and Designer approval first
 // (FND-23). Every component below appears in the catalogue page in every state.
 export { cx } from "./cx";
+export { AccountableBar, type AccountableNumbers } from "./AccountableBar/AccountableBar";
 export { ActionRow } from "./ActionRow/ActionRow";
 export { Badge, type BadgeKind } from "./Badge/Badge";
 export { Banner, type BannerVariant } from "./Banner/Banner";
@@ -12,6 +13,13 @@ export { Checkbox } from "./Checkbox/Checkbox";
 export { Chip, type ChipVariant } from "./Chip/Chip";
 export { ConfirmDialog } from "./ConfirmDialog/ConfirmDialog";
 export { ConnectBar } from "./ConnectBar/ConnectBar";
+export {
+  CoverageList,
+  coverageVariant,
+  type CoverageListGroup,
+  type CoverageListRow,
+  type CoverageStatusWord,
+} from "./CoverageList/CoverageList";
 export { CoverageBar, coverageSentence, type CoverageNumbers } from "./CoverageBar/CoverageBar";
 export { DataTable, type Column } from "./DataTable/DataTable";
 export { DetailList, type DetailItem } from "./DetailList/DetailList";
@@ -24,6 +32,7 @@ export { FileButton } from "./FileButton/FileButton";
 export { FileDrop } from "./FileDrop/FileDrop";
 export { Heading } from "./Heading/Heading";
 export { Icon, ICON_NAMES, type IconName } from "./Icon/Icon";
+export { FilterBar, type FilterSelect } from "./FilterBar/FilterBar";
 export { IdChip } from "./IdChip/IdChip";
 export {
   InitiativeCard,
@@ -47,10 +56,24 @@ export { ScreenFrame } from "./layout/ScreenFrame";
 export { Stack } from "./layout/Stack";
 export { Menu, type MenuItem, type MenuTriggerRenderProps } from "./Menu/Menu";
 export { NameButton } from "./NameButton/NameButton";
+export { OpenItemRow, itemTypeVariant } from "./OpenItemRow/OpenItemRow";
 export { Page } from "./Page/Page";
 export { PhaseBar, type PhaseBarSegment } from "./PhaseBar/PhaseBar";
 export { PageHeader } from "./PageHeader/PageHeader";
 export { Panel } from "./Panel/Panel";
+export { QuestionCard, type QuestionPriority } from "./QuestionCard/QuestionCard";
+export {
+  RaciLetter,
+  letterWords,
+  type RaciLetterKind,
+  type RaciLetterName,
+} from "./RaciLetter/RaciLetter";
+export {
+  RaciMatrix,
+  type MatrixCell,
+  type MatrixRole,
+  type MatrixRowSpec,
+} from "./RaciMatrix/RaciMatrix";
 export { PickOrType } from "./PickOrType/PickOrType";
 export { ProgressBar } from "./ProgressBar/ProgressBar";
 export { ProgressStrip, type Step, type StepState } from "./ProgressStrip/ProgressStrip";

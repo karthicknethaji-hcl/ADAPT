@@ -76,12 +76,7 @@ export const FROZEN_LIST = [
   "Capability links (with the map version used)",
   "Handovers and control points, computed from the above",
 ];
-export const NOT_BUILT_LIST = [
-  "Roles and RACI",
-  "Map vs Evidence",
-  "Gaps and Questions",
-  "Solution Options",
-];
+export const NOT_BUILT_LIST = ["Roles and RACI", "Map vs Evidence", "Gaps and Questions"];
 
 /** The approval part of the state before any approval. */
 export function approvalParts(
@@ -93,7 +88,7 @@ export function approvalParts(
       date: null,
       frozen: FROZEN_LIST,
       not_built: NOT_BUILT_LIST,
-      not_built_text: "not built in this version",
+      not_built_text: "not frozen in this version",
       approved: false,
       draft: false,
       footer: null,
@@ -282,7 +277,7 @@ export function approvedState(overrides: Partial<DiscoverState> = {}): DiscoverS
         date: "2026-11-22",
         frozen: FROZEN_LIST,
         not_built: NOT_BUILT_LIST,
-        not_built_text: "not built in this version",
+        not_built_text: "not frozen in this version",
         approved: true,
         draft: false,
         footer: "Process Map baseline approved. Version 0.1 is frozen.",

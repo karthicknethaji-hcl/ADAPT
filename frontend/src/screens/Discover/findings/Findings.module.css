@@ -1,0 +1,211 @@
+/* The arrangement of the three findings tabs after the Process Map: a card with a header row and a
+   body that scrolls inside it (the prototype's `pcard`), and under it a legend. Spacing is the scale,
+   sizes are tokens. */
+.area {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.frame {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+}
+
+.head {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  color: var(--color-text);
+  background: var(--color-white);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.search {
+  width: var(--size-search-narrow);
+  max-width: 100%;
+}
+
+.spacer {
+  flex: 1 1 0;
+}
+
+.summary {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-white);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.padded {
+  padding: var(--space-4);
+}
+
+.section {
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+.firstSection {
+  margin: 0 0 var(--space-2);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  padding: var(--space-3);
+}
+
+/* The Gaps and Questions tab: two cards that sit side by side while both fit (380 and 420 px
+   bases, 1 and 1.3 parts of the width, as the prototype) and stack when they do not, as they do
+   beside the open Details panel. Each card is at most as tall as the screen gives it and scrolls
+   inside itself; when they stack, the area scrolls. */
+.columns {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow: auto;
+}
+
+.paneA {
+  flex: 1 1 var(--size-pane-a);
+  min-width: var(--size-card-min);
+  max-height: 100%;
+}
+
+.paneB {
+  flex: 1.3 1 var(--size-pane-b);
+  min-width: var(--size-card-min);
+  max-height: 100%;
+}
+
+.paneHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-3);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.paneBody {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-3);
+  overflow: auto;
+}
+
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+}
+
+.empty {
+  padding: var(--space-5);
+  text-align: center;
+}
+
+/* A line of the Details panel: a quote, a foot and a small note stack with a gap. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.letters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.letterLine {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.letterText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.foot {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* An id or a source that must not break at its hyphen or comma inside a narrow column. */
+.nowrap {
+  white-space: nowrap;
+}

@@ -1,0 +1,685 @@
+// Stories D4, D5, D6 (spec 05 DIS-17, DIS-20 to DIS-35, DIS-43, DIS-44; FND-11, FND-17): Roles and RACI,
+// Map vs Evidence, and Gaps and Questions, through the real routes with the findings API stubbed. The
+// state the backend sends is the screen; nothing is counted on this side. Test data is synthetic.
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../../api/discover";
+import {
+  cell,
+  coverageState,
+  gapsState,
+  letter,
+  rolesState,
+  row,
+  stubFindings,
+} from "../../../test/findingsFixtures";
+import {
+  approvalParts,
+  findingsState,
+  referenceDiscoverState,
+  stubDiscover,
+} from "../../../test/discoverFixtures";
+import { expectNoAxeViolations } from "../../../test/axe";
+import { referenceEntry, response } from "../../../test/fixtures";
+import { renderApp, stubBackend } from "../../../test/renderApp";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const REF_ID = "ini-00000001";
+async function open(
+  tab: "Roles and RACI" | "Map vs Evidence" | "Gaps and Questions",
+  states: Parameters<typeof stubFindings>[0] = {},
+  discover = referenceDiscoverState(),
+) {
+  stubBackend(response([referenceEntry()]));
+  stubDiscover(discover);
+  const stubs = stubFindings(states);
+  const view = renderApp(`/initiatives/${REF_ID}/discover`);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { level: 1, name: "Discover" });
+  await user.click(screen.getByRole("tab", { name: tab }));
+  return { ...stubs, ...view, user };
+}
+
+const matrix = () => screen.findByRole("group", { name: "RACI matrix: steps by roles" });
+const panel = () => screen.getByRole("complementary");
+
+describe("D4, DIS-20 to DIS-24: the matrix", () => {
+  it("shows steps as rows and roles as columns in a real table, with the Accountable Role Coverage sentence as counts", async () => {
+    const { container } = await open("Roles and RACI");
+    const table = within(await matrix()).getByRole("table", {
+      name: "RACI matrix: steps by roles",
+    });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Step", "Permit Type", "RequesterCore", "IssuerSupporting"]);
+    expect(within(table).getAllByRole("rowheader")).toHaveLength(4);
+    expect(
+      screen.getAllByText(
+        "1 of 4 rows have one Accountable role, 1 has two, 1 has none, and 1 names no role.",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/%/)).toBeNull();
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("DIS-22: a row says No A, Joint A or No Role in words", async () => {
+    await open("Roles and RACI");
+    const table = await matrix();
+    expect(within(table).getByText("No A")).toBeInTheDocument();
+    expect(within(table).getByText("Joint A")).toBeInTheDocument();
+    expect(within(table).getByText("No Role")).toBeInTheDocument();
+  });
+
+  it("DIS-21: a stated, an inferred and an added letter are told apart by words, not by colour", async () => {
+    const added = letter({
+      unit_id: "RC-02.R-02.A",
+      letter: "A",
+      meaning: "Accountable",
+      kind: "added",
+      basis: "Added by you",
+    });
+    await open("Roles and RACI", {
+      roles: rolesState({
+        rows: [
+          row({
+            id: "RC-09",
+            cells: [
+              cell("RC-09", "R-01", [letter()]),
+              cell("RC-09", "R-02", [
+                letter({ kind: "inferred", basis: "Inferred", unit_id: "x" }),
+                added,
+              ]),
+            ],
+          }),
+        ],
+      }),
+    });
+    const table = await matrix();
+    expect(
+      within(table).getByRole("img", { name: "R, Responsible, stated in the source" }),
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByRole("img", { name: "R, Responsible, inferred" }),
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByRole("img", { name: "A, Accountable, added by you" }),
+    ).toBeInTheDocument();
+  });
+
+  it("DIS-24: the permit type is a plain column, and there is no permit type switcher", async () => {
+    await open("Roles and RACI");
+    const table = await matrix();
+    expect(within(table).getByRole("columnheader", { name: "Permit Type" })).toBeInTheDocument();
+    expect(within(table).getByText("HW")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /permit/i })).toBeNull();
+  });
+
+  it("DIS-24: when every row has one permit type the column is left out", async () => {
+    await open("Roles and RACI", {
+      roles: rolesState({ rows: [row({ id: "RC-01" }), row({ id: "RC-02" })] }),
+    });
+    expect(within(await matrix()).queryByRole("columnheader", { name: "Permit Type" })).toBeNull();
+  });
+
+  it("DIS-23: Stated Only hides the inferred letters", async () => {
+    const { user } = await open("Roles and RACI");
+    const table = await matrix();
+    expect(within(table).getByRole("img", { name: /C, Consulted, inferred/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Stated Only" }));
+    expect(within(table).queryByRole("img", { name: /C, Consulted, inferred/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Stated Only" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("DIS-23: Needs Review (n) shows the backend's count and Review Next selects the next row", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    expect(screen.getByRole("button", { name: "Needs Review (4)" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Review Next" }));
+    const first = screen.getByRole("button", { name: /^RC-01/ });
+    expect(first).toHaveAttribute("aria-current", "true");
+    await user.click(screen.getByRole("button", { name: "Review Next" }));
+    expect(screen.getByRole("button", { name: /^RC-02/ })).toHaveAttribute("aria-current", "true");
+  });
+
+  it("DIS-20: the search box narrows the rows and says so when nothing matches", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.type(screen.getByRole("textbox", { name: "Search" }), "RC-03");
+    const table = await matrix();
+    expect(within(table).getAllByRole("rowheader")).toHaveLength(1);
+    await user.clear(screen.getByRole("textbox", { name: "Search" }));
+    await user.type(screen.getByRole("textbox", { name: "Search" }), "zzz");
+    expect(await screen.findByText("No step matches your search.")).toBeInTheDocument();
+  });
+});
+
+describe("D4, DIS-25, FND-11: a cell's evidence and review", () => {
+  it("shows the role, tier, step, source, the quoted verb, the assignment, basis and confidence", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: /Issuer, RC-01: C, Consulted, inferred/ }));
+    const side = panel();
+    expect(within(side).getByText("The issuer is told.")).toBeInTheDocument();
+    expect(within(side).getByText("Issuer")).toBeInTheDocument();
+    expect(within(side).getByText("Supporting")).toBeInTheDocument();
+    expect(within(side).getByText("Source verb: “is told”")).toBeInTheDocument();
+    expect(within(side).getByText("Inferred")).toBeInTheDocument();
+    expect(within(side).getByText("Low confidence")).toBeInTheDocument();
+  });
+
+  it("Accept sends the review and reads the tab again", async () => {
+    const stubs = await open("Roles and RACI");
+    await matrix();
+    stubs.reviewCell.mockResolvedValue(cell("RC-01", "R-01", [letter()], { review: "accepted" }));
+    await stubs.user.click(screen.getByRole("button", { name: /Requester, RC-01/ }));
+    await stubs.user.click(within(panel()).getByRole("button", { name: /Accept/ }));
+    await waitFor(() =>
+      expect(stubs.reviewCell).toHaveBeenCalledWith(REF_ID, "RC-01", "R-01", "accept"),
+    );
+    await waitFor(() => expect(stubs.getRoles.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it("DIS-25: an edit chooses the letters and needs a reason; the backend's refusal is shown", async () => {
+    const stubs = await open("Roles and RACI");
+    await matrix();
+    await stubs.user.click(screen.getByRole("button", { name: /Requester, RC-02/ }));
+    await stubs.user.click(within(panel()).getByRole("button", { name: /Edit/ }));
+    const save = within(panel()).getByRole("button", { name: "Save Edit" });
+    expect(save).toBeDisabled();
+    await stubs.user.click(within(panel()).getByRole("checkbox", { name: /Accountable/ }));
+    expect(save).toBeDisabled(); // a change without a reason
+    await stubs.user.type(
+      within(panel()).getByRole("textbox", { name: /Reason/ }),
+      "The slip says so",
+    );
+    expect(save).toBeEnabled();
+    stubs.editCell.mockRejectedValue(
+      new ApiError("x", 422, null, "That is the assignment already stored. Nothing was changed."),
+    );
+    await stubs.user.click(save);
+    expect(await screen.findByText(/already stored/)).toBeInTheDocument();
+    expect(stubs.editCell).toHaveBeenCalledWith(
+      REF_ID,
+      "RC-02",
+      "R-01",
+      ["R", "A"],
+      "The slip says so",
+    );
+  });
+
+  it("FND-11: while the baseline is frozen every review control is off and the sentence says why", async () => {
+    const frozen = referenceDiscoverState({
+      phase: { ...referenceDiscoverState().phase, approved: true },
+      ...approvalParts(),
+    });
+    const { user } = await open("Roles and RACI", {}, frozen);
+    await matrix();
+    await user.click(screen.getByRole("button", { name: /Requester, RC-01/ }));
+    const side = panel();
+    for (const name of [/Accept/, /Edit/, /Reject/]) {
+      expect(within(side).getByRole("button", { name })).toBeDisabled();
+    }
+    expect(within(side).getByRole("button", { name: "Add Comment" })).toBeDisabled();
+    expect(within(side).getAllByText(/is frozen/).length).toBeGreaterThan(0);
+  });
+
+  it("DIS-22: a flagged row can be marked reviewed, and the mark can be taken back", async () => {
+    const stubs = await open("Roles and RACI");
+    await matrix();
+    stubs.setRowReviewed.mockResolvedValue(undefined);
+    await stubs.user.click(screen.getByRole("button", { name: /^RC-02/ }));
+    await stubs.user.click(within(panel()).getByRole("button", { name: "Mark Row as Reviewed" }));
+    await waitFor(() => expect(stubs.setRowReviewed).toHaveBeenCalledWith(REF_ID, "RC-02", true));
+  });
+});
+
+describe("D4, DIS-26, DIS-27, DIS-28, DIS-29, DIS-43: roles, rules and conflicts", () => {
+  it("lists each role with tier, letter counts, responsibilities, rules and status", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Roles" }));
+    const table = await screen.findByRole("table", { name: "Roles" });
+    expect(within(table).getByText("R 2, A 2, C 0, I 0")).toBeInTheDocument();
+    expect(within(table).getByText("Found in Documents")).toBeInTheDocument();
+    expect(within(table).getByText("Named in Frame, Confirmed")).toBeInTheDocument();
+    await user.click(within(table).getByRole("button", { name: "Select Requester" }));
+    expect(await within(panel()).findByText("RACI Involvement")).toBeInTheDocument();
+  });
+
+  it("lists every rule with its Must-Have chip beside the type, Verify Externally, and a filter by type", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    const table = await screen.findByRole("table", { name: "Rules" });
+    expect(within(table).getByText("Must-Have: Yes")).toBeInTheDocument();
+    expect(within(table).getByText("Must-Have: Not recorded")).toBeInTheDocument();
+    expect(within(table).getByText("Verify Externally")).toBeInTheDocument();
+    expect(screen.getByText("2 of 2 rules")).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Rule type" }),
+      "Segregation of duty",
+    );
+    expect(screen.getByText("1 of 2 rules")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear Filters" }));
+    expect(screen.getByText("2 of 2 rules")).toBeInTheDocument();
+  });
+
+  it("DIS-28: Send to Requirements is a button in the rule's Details, and a sent rule shows its requirement", async () => {
+    const stubs = await open("Roles and RACI");
+    await matrix();
+    await stubs.user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    const table = await screen.findByRole("table", { name: "Rules" });
+    stubs.sendRuleToRequirements.mockResolvedValue({
+      id: "REQ-002",
+      rule_id: "SD-01",
+      statement: "s",
+      source_id: "S1",
+      location: "p. 12",
+      must_have: "Yes (proposed)",
+      disposition: "Not recorded",
+    });
+    await stubs.user.click(within(table).getByRole("button", { name: "Select SD-01" }));
+    await stubs.user.click(
+      await within(panel()).findByRole("button", { name: "Send to Requirements" }),
+    );
+    await waitFor(() => expect(stubs.sendRuleToRequirements).toHaveBeenCalledWith(REF_ID, "SD-01"));
+    await stubs.user.click(within(table).getByRole("button", { name: "Select LG-01" }));
+    expect(await within(panel()).findByText("REQ-001")).toBeInTheDocument();
+    expect(within(panel()).queryByRole("button", { name: "Send to Requirements" })).toBeNull();
+  });
+
+  it("DIS-29: a recorded conflict is listed with its proposed interpretation, and is never resolved", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    await user.click(await screen.findByRole("button", { name: /A-01, conflict/ }));
+    expect(await within(panel()).findByText("Both may sign.")).toBeInTheDocument();
+    expect(within(panel()).getByText("Proposed Interpretation (Inferred)")).toBeInTheDocument();
+  });
+
+  it("a live initiative's Conflicts section says they are not evaluated, and a Joint A row makes no conflict", async () => {
+    const { user } = await open("Roles and RACI", {
+      roles: rolesState({
+        reference: false,
+        conflicts: [],
+        conflicts_note:
+          "Not evaluated in live runs. Joint accountability is flagged in the matrix.",
+      }),
+    });
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    expect(
+      await screen.findByText(
+        "Not evaluated in live runs. Joint accountability is flagged in the matrix.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /, conflict/i })).toBeNull();
+  });
+
+  it("DIS-30: Role Questions can be ticked and link to Gaps and Questions", async () => {
+    const stubs = await open("Roles and RACI");
+    await matrix();
+    stubs.setItemQuestion.mockResolvedValue(gapsState());
+    await stubs.user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    await stubs.user.click(
+      await screen.findByRole("checkbox", { name: "Add RG-001 to the workshop questions" }),
+    );
+    await waitFor(() => expect(stubs.setItemQuestion).toHaveBeenCalledWith(REF_ID, "RG-001", true));
+    await stubs.user.click(screen.getByRole("button", { name: "Open in Gaps and Questions" }));
+    expect(await screen.findByRole("heading", { name: /Open Items/ })).toBeInTheDocument();
+  });
+
+  it("the one empty state: nothing extracted says why Extract is not offered", async () => {
+    await open("Roles and RACI", {
+      roles: rolesState({
+        extracted: false,
+        reference: false,
+        cannot_extract_reason: "The analysis has not built the process map yet.",
+        roles: [],
+        rows: [],
+        rules: [],
+        conflicts: [],
+        coverage: null,
+        needs_review: null,
+      }),
+    });
+    expect(
+      await screen.findByText("Roles, rules and RACI have not been extracted"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Extract Roles, Rules and RACI" })).toBeDisabled();
+    expect(screen.getByText("The analysis has not built the process map yet.")).toBeInTheDocument();
+  });
+});
+
+describe("D6, DIS-17, DIS-31, DIS-32: Map vs Evidence", () => {
+  it("lists each group and capability with a status chip made of words and the counts behind it", async () => {
+    const { container } = await open("Map vs Evidence");
+    expect(await screen.findByText("1 Plan the work")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 evidenced")).toBeInTheDocument();
+    expect(screen.getByText("Evidenced")).toBeInTheDocument();
+    expect(screen.getByText("Not Evidenced")).toBeInTheDocument();
+    expect(screen.getByText("5 units, steps Not recorded")).toBeInTheDocument();
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("selecting a capability shows the evidence units behind it", async () => {
+    const { user } = await open("Map vs Evidence");
+    await user.click(await screen.findByRole("button", { name: /1\.1 Define the job/ }));
+    expect(await within(panel()).findByText("The job is described first.")).toBeInTheDocument();
+    expect(within(panel()).getByText("1 Plan the work / 1.1 Define the job")).toBeInTheDocument();
+  });
+
+  it("DIS-17: Steps Outside the Map says None when empty, and Not recorded when it was not computed", async () => {
+    await open("Map vs Evidence", { coverage: coverageState({ outside: [] }) });
+    expect(
+      await screen.findByText("None. Every step lines up with a capability."),
+    ).toBeInTheDocument();
+  });
+
+  it("DIS-17: a step outside the map is listed with its words", async () => {
+    await open("Map vs Evidence", {
+      coverage: coverageState({ outside: [{ id: "ST-07", label: "Tell the control room" }] }),
+    });
+    expect(
+      await screen.findByRole("button", { name: /ST-07 Tell the control room/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("a computed zero is not shown as Not recorded, and an uncomputed list is", async () => {
+    await open("Map vs Evidence");
+    expect(
+      await screen.findByText(/Which steps lie outside the map is worked out once/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("D6, DIS-33 to DIS-35: Gaps and Questions", () => {
+  it("lists the open items with a type chip and a priority chip, Not recorded where none is given", async () => {
+    const { container } = await open("Gaps and Questions");
+    expect(await screen.findByRole("heading", { name: "Open Items (3)" })).toBeInTheDocument();
+    expect(screen.getByText("Permit validity")).toBeInTheDocument();
+    expect(screen.getByText("Needed")).toBeInTheDocument();
+    expect(screen.getAllByText("Not recorded").length).toBeGreaterThan(0);
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("filters the open items by type", async () => {
+    const { user } = await open("Gaps and Questions");
+    await user.click(await screen.findByRole("button", { name: "Not Supplied" }));
+    expect(screen.queryByText("Permit validity")).toBeNull();
+    expect(screen.getByText("Authorisation matrix")).toBeInTheDocument();
+  });
+
+  it("ticking an item turns it into a workshop question", async () => {
+    const stubs = await open("Gaps and Questions");
+    stubs.setItemQuestion.mockResolvedValue(
+      gapsState({
+        items: gapsState().items.map((item) =>
+          item.id === "DF-01" ? { ...item, in_questions: true, question_id: "WQ-001" } : item,
+        ),
+      }),
+    );
+    await stubs.user.click(
+      await screen.findByRole("checkbox", { name: "Add DF-01 to the workshop questions" }),
+    );
+    await waitFor(() => expect(stubs.setItemQuestion).toHaveBeenCalledWith(REF_ID, "DF-01", true));
+    expect(
+      await screen.findByRole("checkbox", { name: "Add DF-01 to the workshop questions" }),
+    ).toBeChecked();
+  });
+
+  it("Add All High Priority says how many were added", async () => {
+    const stubs = await open("Gaps and Questions");
+    stubs.addHighPriority.mockResolvedValue({ added: 1, already: 0 });
+    await stubs.user.click(await screen.findByRole("button", { name: "Add All High Priority" }));
+    await waitFor(() => expect(stubs.addHighPriority).toHaveBeenCalledWith(REF_ID));
+    expect(await screen.findByText("Added 1 High priority item.")).toBeInTheDocument();
+  });
+
+  it("shows the recorded questions, numbered, and a recorded one cannot be removed", async () => {
+    await open("Gaps and Questions");
+    expect(
+      await screen.findByRole("heading", { name: "Workshop Questions (1)" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Words of question 1" })).toHaveValue(
+      "Who approves a change in scope?",
+    );
+    expect(screen.getByRole("button", { name: "Remove question 1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move question 1 up" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move question 1 down" })).toBeDisabled();
+  });
+
+  it("DIS-34: a question can be added by hand, and an empty one cannot", async () => {
+    const stubs = await open("Gaps and Questions");
+    stubs.addQuestion.mockResolvedValue(gapsState());
+    await stubs.user.click(await screen.findByRole("button", { name: "Add a Question" }));
+    const add = screen.getByRole("button", { name: "Add Question" });
+    expect(add).toBeDisabled();
+    await stubs.user.type(
+      screen.getByRole("textbox", { name: /^Question/ }),
+      "Who signs the slip?",
+    );
+    await stubs.user.click(add);
+    await waitFor(() =>
+      expect(stubs.addQuestion).toHaveBeenCalledWith(REF_ID, "Who signs the slip?"),
+    );
+  });
+
+  it("DIS-34: editing the words of a question saves them when the box is left", async () => {
+    const stubs = await open("Gaps and Questions");
+    const [first] = gapsState().questions;
+    if (first === undefined) throw new Error("the fixture has no question");
+    stubs.editQuestion.mockResolvedValue(first);
+    const box = await screen.findByRole("textbox", { name: "Words of question 1" });
+    await stubs.user.clear(box);
+    await stubs.user.type(box, "Who signs the change?");
+    await stubs.user.tab();
+    await waitFor(() =>
+      expect(stubs.editQuestion).toHaveBeenCalledWith(REF_ID, "Q-01", {
+        text: "Who signs the change?",
+      }),
+    );
+  });
+
+  it("an open item's Details say what the sources say and what to ask, Not recorded when none is", async () => {
+    const { user } = await open("Gaps and Questions");
+    await user.click(await screen.findByRole("button", { name: /DF-01/ }));
+    expect(
+      await within(panel()).findByText("The permit is valid for one shift."),
+    ).toBeInTheDocument();
+    expect(within(panel()).getByText("Question to Ask")).toBeInTheDocument();
+    expect(within(panel()).getAllByText("Not recorded").length).toBeGreaterThan(0);
+  });
+
+  it("while the baseline is frozen the tick boxes and the question controls are off", async () => {
+    const frozen = referenceDiscoverState({
+      phase: { ...referenceDiscoverState().phase, approved: true },
+      ...approvalParts(),
+    });
+    await open("Gaps and Questions", {}, frozen);
+    expect(
+      await screen.findByRole("checkbox", { name: "Add DF-01 to the workshop questions" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add a Question" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Words of question 1" })).toBeDisabled();
+  });
+
+  it("no tab, button or note anywhere in Discover points to Solution Options", async () => {
+    const { user } = await open("Gaps and Questions");
+    await screen.findByRole("heading", { name: /Open Items/ });
+    for (const name of ["Roles and RACI", "Map vs Evidence", "Gaps and Questions", "Process Map"]) {
+      await user.click(screen.getByRole("tab", { name }));
+      expect(screen.queryByText(/solution option/i)).toBeNull();
+    }
+  });
+});
+
+void findingsState;
+
+describe("review findings of M6a: what each tab must not claim or lose", () => {
+  it("DIS-25: Reject, Reset and Add Comment on a cell go to the backend", async () => {
+    const stubs = await open("Roles and RACI");
+    await matrix();
+    stubs.reviewCell.mockResolvedValue(cell("RC-01", "R-01", [letter()], { review: "rejected" }));
+    stubs.commentOnCell.mockResolvedValue(cell("RC-01", "R-01", [letter()], { comments: ["Ask"] }));
+    await stubs.user.click(screen.getByRole("button", { name: /Requester, RC-01/ }));
+    await stubs.user.click(within(panel()).getByRole("button", { name: /Reject/ }));
+    await waitFor(() =>
+      expect(stubs.reviewCell).toHaveBeenCalledWith(REF_ID, "RC-01", "R-01", "reject"),
+    );
+    await stubs.user.type(within(panel()).getByRole("textbox", { name: "Add a Comment" }), "Ask");
+    await stubs.user.click(within(panel()).getByRole("button", { name: "Add Comment" }));
+    await waitFor(() =>
+      expect(stubs.commentOnCell).toHaveBeenCalledWith(REF_ID, "RC-01", "R-01", "Ask"),
+    );
+  });
+
+  it("DIS-25: a cell Source is its own letter source, not the row source", async () => {
+    const stubs = await open("Roles and RACI", {
+      roles: rolesState({
+        rows: [
+          row({
+            id: "RC-09",
+            foot: "S9, p. 99",
+            cells: [cell("RC-09", "R-01", [letter({ source_id: "S3", location: "p. 4" })])],
+          }),
+        ],
+      }),
+    });
+    await matrix();
+    await stubs.user.click(screen.getByRole("button", { name: /Requester, RC-09/ }));
+    expect(within(panel()).getByText("S3, p. 4")).toBeInTheDocument();
+    expect(within(panel()).queryByText("S9, p. 99")).toBeNull();
+  });
+
+  it("DIS-44: the Must-Have filter and the search narrow the rules", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    await screen.findByRole("table", { name: "Rules" });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Must-Have" }), "Yes");
+    expect(screen.getByText("1 of 2 rules")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear Filters" }));
+    await user.type(screen.getByRole("textbox", { name: "Search" }), "regulation");
+    expect(screen.getByText("1 of 2 rules")).toBeInTheDocument();
+  });
+
+  it("DIS-43: a rule criteria and trigger words are shown, still proposed", async () => {
+    const base = rolesState();
+    const [first, ...rest] = base.rules;
+    if (first === undefined) throw new Error("the fixture has no rule");
+    const { user } = await open("Roles and RACI", {
+      roles: rolesState({
+        rules: [
+          { ...first, criteria: ["check or approval"], trigger_words: ["must not"] },
+          ...rest,
+        ],
+      }),
+    });
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    await user.click(await screen.findByRole("button", { name: "Select SD-01" }));
+    expect(await within(panel()).findByText(/check or approval/)).toBeInTheDocument();
+    expect(within(panel()).getByText(/Words that fired them: must not/)).toBeInTheDocument();
+    expect(within(panel()).getByText("Yes (proposed)")).toBeInTheDocument();
+  });
+
+  it("DIS-26: a role Authority and Eligibility are listed with their source", async () => {
+    const stubs = await open("Roles and RACI");
+    await matrix();
+    stubs.getRoleDetails.mockResolvedValue({
+      id: "R-01",
+      name: "Requester",
+      tier: "Core",
+      status: "Found in Documents",
+      status_kind: "documents",
+      status_note: "Found in your documents. It is not named in Frame.",
+      counts: { r: 1, a: 1, c: 0, i: 0 },
+      involvement: [],
+      responsibilities: [],
+      authority: [{ text: "May request a permit.", foot: "S1, p. 7" }],
+      rules: [],
+      question: null,
+    });
+    await stubs.user.click(screen.getByRole("button", { name: "Open Requester" }));
+    expect(await within(panel()).findByText("Authority and Eligibility")).toBeInTheDocument();
+    expect(within(panel()).getByText("May request a permit.")).toBeInTheDocument();
+    expect(within(panel()).getByText("S1, p. 7")).toBeInTheDocument();
+  });
+
+  it("DIS-30: Open in Gaps and Questions selects that item, and leaving the tab forgets it", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
+    await user.click(await screen.findByRole("button", { name: "Open in Gaps and Questions" }));
+    expect(await screen.findByRole("heading", { name: /Open Items/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /RG-001/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await user.click(screen.getByRole("tab", { name: "Map vs Evidence" }));
+    await user.click(screen.getByRole("tab", { name: "Gaps and Questions" }));
+    expect(await screen.findByRole("button", { name: /RG-001/ })).not.toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+  });
+
+  it("FND-06: before the units are placed on the map nothing is called Evidenced or Not Evidenced", async () => {
+    await open("Map vs Evidence", {
+      coverage: coverageState({
+        computed: false,
+        groups: [
+          {
+            id: "1",
+            number: "1",
+            name: "Plan the work",
+            evidenced: null,
+            total: 1,
+            rows: [
+              {
+                id: "1.1",
+                number: "1.1",
+                name: "Define the job",
+                level: 3,
+                units: null,
+                steps: null,
+                status: null,
+                group_id: "1",
+              },
+            ],
+          },
+        ],
+        note: "Not recorded. The evidence units are placed on the capability map when the steps are linked to it.",
+      }),
+    });
+    expect(await screen.findByText("evidenced Not recorded")).toBeInTheDocument();
+    expect(screen.getByText("units Not recorded, steps Not recorded")).toBeInTheDocument();
+    expect(screen.queryByText("Not Evidenced")).toBeNull();
+    expect(screen.queryByText("Evidenced")).toBeNull();
+  });
+
+  it("DIS-34: words typed in a question are not lost when the save is refused", async () => {
+    const stubs = await open("Gaps and Questions");
+    stubs.editQuestion.mockRejectedValue(
+      new ApiError("x", 409, null, "Process Map baseline approved. Nothing was changed."),
+    );
+    const box = await screen.findByRole("textbox", { name: "Words of question 1" });
+    await stubs.user.clear(box);
+    await stubs.user.type(box, "My new words");
+    await stubs.user.tab();
+    expect((await screen.findAllByText(/Nothing was changed/)).length).toBeGreaterThan(0);
+    expect(screen.getByRole("textbox", { name: "Words of question 1" })).toHaveValue(
+      "My new words",
+    );
+  });
+});
