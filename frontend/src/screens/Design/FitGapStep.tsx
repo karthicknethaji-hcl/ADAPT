@@ -40,6 +40,7 @@ import {
   sampleText,
   staleText,
 } from "./designModel";
+import { FitGapRefineDock } from "./FitGapRefineDock";
 import { FitGapTab } from "./FitGapTab";
 import { LineDetailsPanel } from "./LineDetailsPanel";
 import { RequirementsTab } from "./RequirementsTab";
@@ -77,6 +78,10 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
+  // The line the scope was widened for: choosing another line narrows the scope again.
+  const [widenedFor, setWidenedFor] = useState<string | null>(null);
+  // A proposal applied or undone changes lines, so the open Details are read again.
+  const [changes, setChanges] = useState(0);
 
   const frozen = state.phase.frozen;
   const initiativeId = state.initiative_id;
@@ -219,6 +224,23 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
       }
       dock={
         <Dock
+          chat={
+            state.refine_enabled ? (
+              <FitGapRefineDock
+                key={initiativeId}
+                initiativeId={initiativeId}
+                scopeId={
+                  selected !== null && widenedFor !== selected.req_id ? selected.fg_id : null
+                }
+                onWiden={() => setWidenedFor(selectedId)}
+                onChanged={async () => {
+                  setChanges((count) => count + 1);
+                  await refresh();
+                }}
+                onProblem={setProblem}
+              />
+            ) : undefined
+          }
           hint={
             <div className={styles.hint}>
               <span>{hint}</span>
@@ -324,7 +346,7 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
           <Text tone="muted">Select a line to see its evidence and edit it.</Text>
         ) : (
           <LineDetailsPanel
-            key={selected.req_id}
+            key={`${selected.req_id}-${changes}`}
             initiativeId={initiativeId}
             reqId={selected.req_id}
             frozen={frozen ? (state.phase.frozen_sentence ?? "This version is confirmed.") : null}
