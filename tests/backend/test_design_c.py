@@ -1,6 +1,6 @@
 """Design and validate, slice M7c: Refine with AI on the fit-gap (stories A5, V4; spec 06 5.3;
 spec 02 AIS-18, AIS-19; prompt p12.refine_fitgap). The model PROPOSES, the scripts VERIFY, a
-person APPLIES. Every reply is recorded text; no test reaches the network and nothing here is BASF text."""
+person APPLIES. Every reply is recorded text; no test reaches the network; no text is BASF."""
 
 import json
 from pathlib import Path
