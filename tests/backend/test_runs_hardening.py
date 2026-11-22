@@ -147,7 +147,7 @@ def test_A2_a_prompt_with_an_unbuilt_verifier_is_refused_before_a_call_is_made(
     rig = Rig(
         tmp_path,
         gateway,
-        prompt_meta={"verifiers": ["schema_valid", "quote_ok", "role_named_in_unit"]},
+        prompt_meta={"verifiers": ["schema_valid", "quote_ok", "a_check_nobody_has_written"]},
     )
 
     def asks(ctx: RunContext) -> None:
@@ -157,7 +157,7 @@ def test_A2_a_prompt_with_an_unbuilt_verifier_is_refused_before_a_call_is_made(
     done = one_stage(rig, "P-GATE", asks)
     assert done.status == "failed" and done.error is not None
     assert done.error.kind == "verifier_missing"
-    assert "not built: role_named_in_unit" in done.error.message
+    assert "not built: a_check_nobody_has_written" in done.error.message
     assert "Nothing was sent" in done.error.message
     assert gateway.requests == []  # no live call was spent
     assert done.attempts == 0

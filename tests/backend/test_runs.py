@@ -744,7 +744,7 @@ def test_A2_a_prompt_that_names_a_verifier_that_is_not_built_cannot_run_to_a_ver
     rig = Rig(
         tmp_path,
         FakeGateway(result("{}")),
-        prompt_meta={"verifiers": ["schema_valid", "role_named_in_unit"]},
+        prompt_meta={"verifiers": ["schema_valid", "a_check_nobody_has_written"]},
     )
 
     def body(ctx: RunContext) -> None:
@@ -753,7 +753,7 @@ def test_A2_a_prompt_that_names_a_verifier_that_is_not_built_cannot_run_to_a_ver
 
     done = one_stage(rig, "P-UNBUILT", body)
     assert done.error is not None and done.error.kind == "verifier_missing"
-    assert "not built: role_named_in_unit" in done.error.message
+    assert "not built: a_check_nobody_has_written" in done.error.message
 
 
 def test_A2_claiming_to_have_run_a_verifier_that_does_not_exist_is_refused(tmp_path: Path) -> None:

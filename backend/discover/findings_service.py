@@ -23,6 +23,7 @@ from pydantic import JsonValue
 from discover import coverage_read, findings_edits, gaps_read, live_views, roles_read, source_roles
 from discover.edit_errors import EditConflict
 from discover.errors import DiscoverError
+from discover.findings_refine_ops import QuestionsSnapshot, RolesSnapshot
 from discover.findings_schemas import (
     CellOut,
     CoverageDetails,
@@ -53,7 +54,6 @@ ROW_REVIEWS_RECORD: Final = "raci_row_reviews"
 ORDER_RECORD: Final = gaps_read.ORDER_RECORD
 KIND_OPEN_ITEM: Final = "open_item"
 CANNOT_NOT_ANALYSED: Final = "The analysis has not built the process map yet."
-CANNOT_NOT_BUILT: Final = "Extracting roles, rules and RACI is not built in this version."
 
 
 class NoSuchFinding(DiscoverError):
@@ -170,6 +170,42 @@ class FindingsService:
             conflict_items={unit.id: unit.id for unit in conflicts},
         )
 
+    # --- what Refine reads (M6c) ----------------------------------------------------------------
+
+    def refine_roles_snapshot(self, initiative_id: str) -> RolesSnapshot:
+        """The roles, rules and letters as Refine on the Roles tab needs them. Reads only."""
+        record = self._repository.get_initiative(initiative_id)
+        inputs = self._inputs(initiative_id, record)
+        rows = roles_read.build_rows(inputs)
+        pt: dict[str, str | None] = {}
+        for entry in roles_read.row_records(inputs.rows):
+            row_id, variant = entry.get("id"), entry.get("pt")
+            if isinstance(row_id, str):
+                pt[row_id] = variant if isinstance(variant, str) else None
+        return RolesSnapshot(
+            rows=rows,
+            row_pt=pt,
+            roles=inputs.roles,
+            rules=inputs.rules,
+            cells=inputs.cells,
+            evidence={u.id: u for u in self._units(initiative_id, KIND_EVIDENCE)},
+            source_roles={k: v or "" for k, v in self._source_roles(initiative_id, record).items()},
+            profile_types=(),
+        )
+
+    def refine_questions_snapshot(self, initiative_id: str) -> QuestionsSnapshot:
+        """The workshop questions and the open items as Refine on the Gaps tab needs them."""
+        record = self._repository.get_initiative(initiative_id)
+        questions = self._units(initiative_id, gaps_read.KIND_CLARIFICATION)
+        items = self._gaps_items(initiative_id, record, self._rows_for_gaps(initiative_id, record))
+        return QuestionsSnapshot(
+            questions=questions,
+            order=self._order(initiative_id),
+            items=items,
+            made=gaps_read.question_item_ids(questions),
+            evidence={u.id: u for u in self._units(initiative_id, KIND_EVIDENCE)},
+        )
+
     # --- Roles and RACI -------------------------------------------------------------------------
 
     def roles(self, initiative_id: str) -> RolesState:
@@ -230,7 +266,7 @@ class FindingsService:
             return None
         if "assembled" not in self._store.read_state(initiative_id).completed:
             return CANNOT_NOT_ANALYSED
-        return CANNOT_NOT_BUILT
+        return None
 
     def role_details(self, initiative_id: str, role_id: str) -> RoleDetails:
         record = self._repository.get_initiative(initiative_id)

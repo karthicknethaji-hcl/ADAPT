@@ -75,6 +75,26 @@ BUILT: Final = frozenset(
         "op_fields_consistent",
         "flow_runs_left_to_right",
         "refine_add_step_is_cited",
+        # Roles, rules and RACI (p08.*; ai/verifiers/discover_roles.py).
+        "role_named_in_unit",
+        "signature_unit_is_field",
+        "no_silent_merge",
+        "role_in_list",
+        "a_trigger_allowed",
+        "c_and_i_are_inferred",
+        "inferred_has_verb",
+        "verb_is_substring_of_cited_unit",
+        "every_step_has_a_row",
+        "statement_is_substring_of_cited_unit",
+        "must_have_has_criteria",
+        "trigger_words_in_unit",
+        "condition_in_unit",
+        "actor_in_list",
+        "type_in_profile_list",
+        "verify_externally_follows_unit",
+        # Refine of roles and questions (p12.refine_roles, p12.refine_questions).
+        "unit_ids_exist",
+        "duplicate_check",
     }
 )
 

@@ -55,6 +55,9 @@ from discover.errors import (
     DiscoverError,
     NoSuchSource,
 )
+from discover.extract_pipeline import STAGE_KEYS as EXTRACT_STAGE_KEYS
+from discover.extract_service import DiscoverExtract
+from discover.extract_work import PIPELINE_ID as EXTRACT_PIPELINE_ID
 from discover.guard import DEFAULT_ALLOW_LIST_PATH, LiveAiDecision, live_ai_decision
 from discover.ingest import DiscoverIngest
 from discover.locks import initiative_lock
@@ -80,6 +83,7 @@ from discover.schemas import (
     CoverageView,
     DiscoverState,
     DispositionBody,
+    ExtractState,
     Findings,
     FlagsOut,
     FlowOut,
@@ -142,6 +146,7 @@ PNG_TYPE: Final = "image/png"
 #: The statuses of an analysis run that ended without finishing: the next start is its Retry.
 RETRYABLE_STATUSES: Final = frozenset({"failed", "cancelled", "partial"})
 NOTHING_TO_RETRY: Final = "There is no analysis to retry. Nothing was started."
+NOTHING_TO_RETRY_EXTRACT: Final = "There is no extraction to retry. Nothing was started."
 
 REFERENCE_REFUSES_SOURCES: Final = (
     "The loaded reference data does not take new documents. Nothing was changed."
@@ -260,6 +265,14 @@ class DiscoverService:
             clock=clock,
             allow_list_path=allow_list_path,
         )
+        self._extract = DiscoverExtract(
+            repository,
+            runs,
+            switch_on=switch_on,
+            ingest=self._ingest,
+            clock=clock,
+            allow_list_path=allow_list_path,
+        )
         self._clock = clock
 
     # --- changing things ----------------------------------------------------------------------
@@ -330,6 +343,61 @@ class DiscoverService:
             if run is None or run.status not in RETRYABLE_STATUSES:
                 raise StartRefused(NOTHING_TO_RETRY)
             return self._analysis.start(initiative_id)
+
+    def _open_if_frozen(self, initiative_id: str) -> None:
+        """Extraction adds roles, rules and RACI, which the approved baseline froze, so a frozen
+        baseline has its next version opened first (the M6 amendments of 22 Nov 2026)."""
+        versions = self._store.read_versions(initiative_id)
+        if approve.is_frozen(versions):
+            self._store.write_versions(initiative_id, approve.opened_file(versions))
+
+    def start_extract(self, initiative_id: str) -> RunRecord:
+        """Start the extraction of roles, rules and RACI (M6b). A frozen baseline has its next
+        version opened first, once the start is known to be allowed. Raises StartRefused with the
+        pipeline's own reason, or RunRefused or RunConflict from the run service. Nothing is started
+        and no version is opened then."""
+        with initiative_lock(initiative_id):
+            reason = self._extract.refusal(initiative_id)
+            if reason is not None:
+                raise StartRefused(reason)
+            self._open_if_frozen(initiative_id)
+            return self._extract.start(initiative_id)
+
+    def retry_extract(self, initiative_id: str) -> RunRecord:
+        """Retry after an extraction that failed, was cancelled or ended partial: only the stages
+        that did not finish run again. Raises StartRefused with NOTHING_TO_RETRY when there is no
+        such run."""
+        with initiative_lock(initiative_id):
+            run = self._latest_extract_run(initiative_id)
+            if run is None or run.status not in RETRYABLE_STATUSES:
+                raise StartRefused(NOTHING_TO_RETRY_EXTRACT)
+            return self.start_extract(initiative_id)
+
+    def _latest_extract_run(self, initiative_id: str) -> RunRecord | None:
+        runs = [
+            r for r in self._runs.list_runs(initiative_id).runs if r.pipeline == EXTRACT_PIPELINE_ID
+        ]
+        return runs[-1] if runs else None
+
+    def extract_state(self, initiative_id: str) -> ExtractState:
+        """What the Roles and RACI tab needs to offer Extract, Retry and the run's progress."""
+        record = self._repository.get_initiative(initiative_id)
+        refusal = self._extract.refusal(initiative_id)
+        done = [
+            key
+            for key in EXTRACT_STAGE_KEYS
+            if key in self._store.read_state(initiative_id).completed
+        ]
+        run = None if record.reference else self._latest_extract_run(initiative_id)
+        return ExtractState(
+            reference=record.reference,
+            can_extract=refusal is None,
+            cannot_extract_reason=refusal,
+            can_retry=refusal is None and run is not None and run.status in RETRYABLE_STATUSES,
+            extracted=len(done) == len(EXTRACT_STAGE_KEYS),
+            completed=done,
+            run=run,
+        )
 
     def page_image(self, initiative_id: str, source_id: str, page_no: int) -> PageImage:
         """The page drawn from the stored file (AIS-17). Raises NoSuchSource, NoSuchPage or

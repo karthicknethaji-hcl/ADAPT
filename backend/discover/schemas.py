@@ -454,6 +454,24 @@ class DiscoverState(BaseModel):
     can_approve: bool
 
 
+class ExtractState(BaseModel):
+    """Whether roles, rules and RACI can be extracted now, and the latest extraction run (M6b)."""
+
+    model_config = _OUT
+
+    reference: bool
+    can_extract: bool
+    #: The exact reason Extract is not offered, or None when it is.
+    cannot_extract_reason: str | None
+    can_retry: bool
+    #: True when all three stages finished.
+    extracted: bool
+    #: Which stages finished: "roles", "rules", "raci".
+    completed: list[str]
+    #: The latest extraction run (P-08), while it runs and after it ended.
+    run: RunRecord | None
+
+
 # --- the edit side of the Process Map (M5b; spec 05 DIS-13 to DIS-18) -----------------------------
 
 StepReviewAction = Literal["accept", "reject", "restore", "reset"]

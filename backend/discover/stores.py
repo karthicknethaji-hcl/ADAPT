@@ -67,7 +67,7 @@ ACTOR: Final = "local"
 PageStatus = Literal["read", "not_read"]
 PageMode = Literal["text", "vision"]
 CallStatus = Literal["done", "failed", "cancelled"]
-StageKey = Literal["assembled", "linked", "items"]
+StageKey = Literal["assembled", "linked", "items", "roles", "rules", "raci"]
 
 
 class _Stored(BaseModel):

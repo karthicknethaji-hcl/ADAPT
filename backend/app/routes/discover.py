@@ -6,6 +6,9 @@
     POST  /api/initiatives/{id}/discover/acknowledge               acknowledge the unread pages
     POST  /api/initiatives/{id}/discover/analyse                   start the analysis run (P-03)
     POST  /api/initiatives/{id}/discover/analyse/retry             run again what did not finish
+    GET   /api/initiatives/{id}/discover/extract            can roles, rules and RACI be extracted
+    POST  /api/initiatives/{id}/discover/extract            start the extraction run (P-08)
+    POST  /api/initiatives/{id}/discover/extract/retry      run the stages that did not finish
     GET   /api/initiatives/{id}/discover/pages/{source}/{page}.png one page, drawn from the file
 
 The Process Map's edit side (M5b; spec 05 DIS-13 to DIS-18), all under the same prefix:
@@ -65,6 +68,7 @@ from discover.schemas import (
     CommentBody,
     DiscoverState,
     DispositionBody,
+    ExtractState,
     FlowBody,
     FlowOut,
     NotSuppliedItem,
@@ -223,6 +227,30 @@ def analyse(initiative_id: str, request: Request) -> RunRecord:
 def retry(initiative_id: str, request: Request) -> RunRecord:
     try:
         return _service(request).retry(initiative_id)
+    except (RepositoryError, DiscoverError, StartRefused, RunRefused, RunConflict) as error:
+        _fail(error)
+
+
+@router.get("/api/initiatives/{initiative_id}/discover/extract", response_model=ExtractState)
+def get_extract(initiative_id: str, request: Request) -> ExtractState:
+    try:
+        return _service(request).extract_state(initiative_id)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+
+
+@router.post("/api/initiatives/{initiative_id}/discover/extract", response_model=RunRecord)
+def extract(initiative_id: str, request: Request) -> RunRecord:
+    try:
+        return _service(request).start_extract(initiative_id)
+    except (RepositoryError, DiscoverError, StartRefused, RunRefused, RunConflict) as error:
+        _fail(error)
+
+
+@router.post("/api/initiatives/{initiative_id}/discover/extract/retry", response_model=RunRecord)
+def retry_extract(initiative_id: str, request: Request) -> RunRecord:
+    try:
+        return _service(request).retry_extract(initiative_id)
     except (RepositoryError, DiscoverError, StartRefused, RunRefused, RunConflict) as error:
         _fail(error)
 

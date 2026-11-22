@@ -82,17 +82,38 @@ DISCOVER_CHECKS = {
     "refine_add_step_is_cited",
 }
 
+ROLES_CHECKS = {
+    "role_named_in_unit",
+    "signature_unit_is_field",
+    "no_silent_merge",
+    "role_in_list",
+    "a_trigger_allowed",
+    "c_and_i_are_inferred",
+    "inferred_has_verb",
+    "verb_is_substring_of_cited_unit",
+    "every_step_has_a_row",
+    "statement_is_substring_of_cited_unit",
+    "must_have_has_criteria",
+    "trigger_words_in_unit",
+    "condition_in_unit",
+    "actor_in_list",
+    "type_in_profile_list",
+    "verify_externally_follows_unit",
+    "unit_ids_exist",
+    "duplicate_check",
+}
+
 
 def test_A2_every_verifier_the_spec_defines_is_built_and_nothing_else_is_claimed() -> None:
     """Spec 4.3, the Frame map checks and the Discover checks; a name added to BUILT must be
     added here too."""
-    assert BUILT == SPEC_4_3 | FRAME_MAP_CHECKS | DISCOVER_CHECKS
+    assert BUILT == SPEC_4_3 | FRAME_MAP_CHECKS | DISCOVER_CHECKS | ROLES_CHECKS
 
 
 def test_A2_the_not_built_list_is_what_the_prompts_name_minus_what_exists(tmp_path: Path) -> None:
     for prompt_id, names in {
-        "p03.a": ["schema_valid", "quote_ok", "role_named_in_unit"],
-        "p03.b": ["quote_ok", "role_named_in_unit", "a_trigger_allowed"],
+        "p03.a": ["schema_valid", "quote_ok", "a_check_nobody_has_written"],
+        "p03.b": ["quote_ok", "a_check_nobody_has_written", "another_unwritten_check"],
     }.items():
         folder = tmp_path / prompt_id / "v1"
         folder.mkdir(parents=True)
@@ -101,8 +122,8 @@ def test_A2_the_not_built_list_is_what_the_prompts_name_minus_what_exists(tmp_pa
         )
     assert named_by_prompts(tmp_path)["quote_ok"] == ["p03.a", "p03.b"]
     assert not_built(tmp_path) == {
-        "a_trigger_allowed": ["p03.b"],
-        "role_named_in_unit": ["p03.a", "p03.b"],
+        "a_check_nobody_has_written": ["p03.a", "p03.b"],
+        "another_unwritten_check": ["p03.b"],
     }
 
 

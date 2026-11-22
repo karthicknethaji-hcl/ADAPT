@@ -122,6 +122,20 @@ def _unit(
     return Unit.from_json(data)
 
 
+live_unit = _unit
+"""A stored live unit of any kind, with the six unit fields and the creator (the roles, rules and
+RACI stages of M6b build theirs with it)."""
+
+
+def rule_confidence_of(cited: Sequence[Unit]) -> Confidence:
+    """The confidence of a unit built from other units, derived by rule (stored as
+    `confidence_source: "rule"`): Low when every unit it rests on was read from an image that no
+    person has checked (spec 05 5.2), and also when it rests on none; otherwise High."""
+    if not cited or all(is_pending_image_unit(unit) for unit in cited):
+        return "Low"
+    return "High"
+
+
 # --- evidence units -------------------------------------------------------------------------------
 
 
@@ -471,6 +485,7 @@ __all__ = [
     "build_difference_item",
     "build_evidence_unit",
     "rule_confidence",
+    "rule_confidence_of",
     "build_flow_unit",
     "build_lane_record",
     "build_not_supplied_item",
@@ -479,6 +494,7 @@ __all__ = [
     "cited_units",
     "creator",
     "flags_of",
+    "live_unit",
     "is_pending_image_unit",
     "placement_record",
     "rejected",

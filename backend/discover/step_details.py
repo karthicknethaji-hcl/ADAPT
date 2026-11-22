@@ -238,6 +238,78 @@ CHECK_WORDS: dict[str, tuple[str, str]] = {
         "A source line was left out or placed twice when the steps were linked to capabilities.",
         "A source line was left out or placed twice when linking to capabilities. Check the links.",
     ),
+    "role_named_in_unit": (
+        "The role is not named in the source lines cited for it.",
+        "The role may not be named in the source lines cited for it. Check the role.",
+    ),
+    "signature_unit_is_field": (
+        "A signature line cites a source line that is not a form field.",
+        "A signature line cites a source line that may not be a form field. Check it.",
+    ),
+    "no_silent_merge": (
+        "Two roles were merged although no source line says they are the same.",
+        "Two roles may have been merged although no source line says they are the same.",
+    ),
+    "role_in_list": (
+        "A letter names a role that is not in the list of roles.",
+        "A letter names a role that may not be in the list of roles. Check the role.",
+    ),
+    "a_trigger_allowed": (
+        "The source line given for a letter does not earn that letter.",
+        "The source line given for a letter may not earn that letter. Check the letter.",
+    ),
+    "c_and_i_are_inferred": (
+        "A Consulted or Informed letter is not marked as inferred from a verb.",
+        "A Responsible or Accountable letter is marked as inferred. Check the letter.",
+    ),
+    "inferred_has_verb": (
+        "An inferred letter has no verb or no confidence.",
+        "An inferred letter may lack a verb or a confidence. Check the letter.",
+    ),
+    "verb_is_substring_of_cited_unit": (
+        "The verb given for a letter is not in the source line cited.",
+        "The verb given for a letter may not be in the source line cited. Check the letter.",
+    ),
+    "every_step_has_a_row": (
+        "A step has no row in the matrix, or a row is for a step that is not there.",
+        "A step may have no row in the matrix. Check the rows.",
+    ),
+    "statement_is_substring_of_cited_unit": (
+        "The rule is not written in the words of the source lines cited.",
+        "The rule may not be written in the words of the source lines cited. Check the rule.",
+    ),
+    "must_have_has_criteria": (
+        "The Must-Have value does not match the criteria or the reason given.",
+        "The Must-Have value may not match the criteria or the reason given. Check the rule.",
+    ),
+    "trigger_words_in_unit": (
+        "A word given as the reason for a criterion is not in the source lines cited.",
+        "A word given as the reason for a criterion may not be in the source lines. Check it.",
+    ),
+    "condition_in_unit": (
+        "The condition of a rule is not written in the source lines cited.",
+        "The condition of a rule may not be written in the source lines cited. Check the rule.",
+    ),
+    "actor_in_list": (
+        "A rule names a role that is not in the list of roles.",
+        "A rule names a role that may not be in the list of roles. Check the rule.",
+    ),
+    "type_in_profile_list": (
+        "The type is not one the engagement profile lists.",
+        "The type may not be one the engagement profile lists. Check the type.",
+    ),
+    "verify_externally_follows_unit": (
+        "The Verify Externally mark does not follow the legal reference in the source lines.",
+        "The Verify Externally mark may not follow the legal reference in the source lines.",
+    ),
+    "unit_ids_exist": (
+        "A question cites a source line that does not exist.",
+        "A question may cite a source line that does not exist. Check the question.",
+    ),
+    "duplicate_check": (
+        "A question repeats one already in the list.",
+        "A question may repeat one already in the list. Check the questions.",
+    ),
     "l4_requires_l3": (
         "The item was placed on a lowest-level capability with no capability above it.",
         "The item was placed on a capability with no capability above it. Check the placement.",
