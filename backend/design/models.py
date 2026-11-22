@@ -152,6 +152,9 @@ class DesignState(_Stored):
     #: The stages of the current fit-gap that finished, so a Retry runs only the others.
     completed: list[StageKey] = Field(default_factory=list)
     sample: Sample | None = None
+    #: Stages to do again for every line a person has not edited, until the run that asked for it
+    #: finishes them (a Retry after a failed fresh run carries on with the same redo).
+    redo: list[StageKey] = Field(default_factory=list)
     #: Which requirements the draft stage wrote text for, and which the classify stage did.
     drafted: list[str] = Field(default_factory=list)
     #: The target (label) the lines were made for, to tell a change of target after the run.

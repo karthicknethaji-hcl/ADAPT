@@ -81,7 +81,7 @@ class DesignRuns:
             raise EditConflict(confirm.frozen_sentence(versions))
         state = self._store.read_state(initiative_id)
         completed: list[StageKey] = list(state.completed)
-        redo: set[str] = set()
+        redo: set[str] = set(state.redo)
         if from_stage is not None and from_stage in STAGES:
             position = STAGES.index(from_stage)
             completed = [key for key in completed if STAGES.index(key) < position]
@@ -96,8 +96,10 @@ class DesignRuns:
             redo=frozenset(redo),
             discover_version=self._discover_version(initiative_id),
         )
+        wanted = [key for key in STAGES if key in redo]
         self._store.update_state(
-            initiative_id, lambda s: s.model_copy(update={"completed": completed})
+            initiative_id,
+            lambda s: s.model_copy(update={"completed": completed, "redo": wanted}),
         )
         record = self._runs.start(initiative_id, build_fitgap_pipeline(env))
         self._remember_run(initiative_id, record.run_id, completed)

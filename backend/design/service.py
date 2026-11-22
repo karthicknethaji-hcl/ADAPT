@@ -240,7 +240,7 @@ class DesignService:
             stale=self._stale(initiative_id, state, target_file.profile),
             gate=GateOut(
                 can_confirm=blocker is None and not confirm.is_frozen(file),
-                blocker=confirm.ALREADY_CONFIRMED if confirm.is_frozen(file) else blocker,
+                blocker=_shown(confirm.ALREADY_CONFIRMED if confirm.is_frozen(file) else blocker),
                 must_have_open=counts.must_have_open,
             ),
             generated=generated,
@@ -715,6 +715,12 @@ class DesignService:
             confirm.check_can_open(file)
             self._store.write_versions(initiative_id, confirm.opened_file(file))
         return self.state(initiative_id)
+
+
+def _shown(sentence: str | None) -> str | None:
+    """A refusal's sentence as the screen's foot says it: "Nothing was changed." belongs to the 409
+    a press gets, not to a hint read before pressing."""
+    return None if sentence is None else sentence.removesuffix(" Nothing was changed.")
 
 
 def _deployment(value: str) -> Deployment:

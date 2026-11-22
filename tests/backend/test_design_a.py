@@ -382,7 +382,9 @@ def test_V6_a_must_have_with_no_disposition_blocks_the_gate_and_is_named(tmp_pat
     assert blocked.json()["detail"] == (
         "REQ-001 is a Must-Have with no recorded disposition. Nothing was changed."
     )
-    assert rig.state()["gate"]["blocker"] == blocked.json()["detail"]
+    assert rig.state()["gate"]["blocker"] == blocked.json()["detail"].removesuffix(
+        " Nothing was changed."
+    )
 
 
 def test_V6_confirm_freezes_a_version_with_a_record_and_a_frozen_version_refuses_changes(

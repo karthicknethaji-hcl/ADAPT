@@ -83,7 +83,7 @@ def test_G_every_stage_has_its_timing_and_the_reading_is_skipped_for_existing_un
     by_stage = {t["stage"]: t for t in state["timings"]}
     assert set(by_stage) == {"reading", "drafting", "classifying"}
     assert by_stage["reading"]["status"] == "skipped"
-    assert "no target document was added in design" in by_stage["reading"]["reason"].lower()
+    assert by_stage["reading"]["reason"] == "The target units already exist, so nothing was read."
     assert by_stage["drafting"]["status"] == "done" and by_stage["classifying"]["status"] == "done"
     for timing_row in state["timings"]:
         assert timing_row["seconds"] >= 0 and timing_row["started_at"] <= timing_row["ended_at"]
@@ -738,3 +738,32 @@ def test_V1_the_model_is_given_only_facts_the_system_built(tmp_path: Path) -> No
     assert "rules.type.Segregation of duty" in text and "variants.CW" in text
     assert "The documents state 1 rule(s) of the type Segregation of duty." in text
     assert "Synthetic rule" not in text
+
+
+def test_F_a_failed_second_run_keeps_what_the_first_made_and_retry_classifies_again(
+    tmp_path: Path, gateway: ScriptedGateway
+) -> None:
+    rig = make(tmp_path, gateway)
+    gateway.script(PROMPT_DRAFT, good_draft())
+    gateway.script(PROMPT_CLASSIFY, good_classify(rig.unit_a, rig.unit_b))
+    first = rig.run()
+    assert [line["disposition"] for line in first["lines"]] == ["Configurable", "Unsupported"]
+    short = classify_reply([classify_item("REQ-001", "Not Evidenced", question="Does it?")])
+    gateway.script(PROMPT_CLASSIFY, short, short, short)
+    failed = rig.run()
+    assert failed["run"]["status"] == "failed"
+    assert [line["disposition"] for line in failed["lines"]] == ["Configurable", "Unsupported"]
+    assert failed["generated"]["run_id"] == first["run"]["run_id"]  # the record is the first run's
+    gateway.script(
+        PROMPT_CLASSIFY,
+        classify_reply(
+            [
+                classify_item("REQ-001", "Not Evidenced", question="Is it in the guide?"),
+                classify_item("REQ-002", "Not Evidenced", question="Is it in the guide?"),
+            ]
+        ),
+    )
+    again = rig.run()
+    assert again["run"]["status"] == "completed", again["run"]["error"]
+    assert [line["disposition"] for line in again["lines"]] == ["Not Evidenced", "Not Evidenced"]
+    assert again["generated"]["run_id"] == again["run"]["run_id"]

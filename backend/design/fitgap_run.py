@@ -222,7 +222,8 @@ def _write_requirements(env: FitGapEnv, changed: Mapping[str, Unit]) -> None:
 def _mark_done(env: FitGapEnv, key: StageKey) -> None:
     def change(state: DesignState) -> DesignState:
         done = state.completed if key in state.completed else [*state.completed, key]
-        return state.model_copy(update={"completed": done})
+        left = [item for item in state.redo if item != key]
+        return state.model_copy(update={"completed": done, "redo": left})
 
     env.store.update_state(env.initiative_id, change)
 
@@ -251,7 +252,14 @@ def reading_stage(ctx: RunContext, env: FitGapEnv, work: FitGapWork) -> None:
             return
         sources = env.ingest.list_sources(env.initiative_id)
         if not sources:
-            handle.skip("No target document was added in Design, so there is nothing to read.")
+            known = load_target_set(
+                env.repository, env.repository.get_initiative(env.initiative_id)
+            ).units
+            handle.skip(
+                "The target units already exist, so nothing was read."
+                if known
+                else "No target document was added in Design, so there is nothing to read."
+            )
             _mark_done(env, "reading")
             return
         read_pages = env.target_store.read_page_text(env.initiative_id)
@@ -707,8 +715,8 @@ def classifying_stage(ctx: RunContext, env: FitGapEnv, work: FitGapWork) -> None
             raise RunFailed(
                 "classification_failed",
                 f"{failures} part(s) of the fit-gap failed their checks after three asks, so those "
-                "lines are Not recorded and say why. What was kept stays. Retry from this stage "
-                "classifies only those lines again.",
+                "lines have no new disposition: a line that had one keeps it, and a line that had "
+                "none is Not recorded and says why. Retry from this stage asks again for them.",
                 retryable=True,
             )
         if env.only is None:
@@ -823,6 +831,8 @@ def _classify_batch(
         text = run_failure(PROMPT_CLASSIFY, error).message
         work.notes.append(text)
         why = f"Not classified: the model's reply failed its checks ({error.rule})."
+        # A line that already has a disposition from an earlier run keeps it: a failed run never
+        # takes away what an earlier one made. Only a line with none says why it has none.
         _write_requirements(
             env,
             {
@@ -836,6 +846,7 @@ def _classify_batch(
                     },
                 )
                 for unit in batch
+                if lines.disposition_of(unit) is None
             },
         )
         return 1
