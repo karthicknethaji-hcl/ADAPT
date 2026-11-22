@@ -46,6 +46,10 @@ const BANNERS: Record<BannerVariant, { title: string; body: string }> = {
     body: "The data folder could not be read. Retry once it is fixed.",
   },
   success: { title: "Saved", body: "The synthetic change was saved." },
+  upcoming: {
+    title: "Upcoming in a Future Release",
+    body: "Preview of a screen that is not built in this version. Nothing here is saved.",
+  },
 };
 
 const REVIEW_STATES: Record<ReviewState, true> = {

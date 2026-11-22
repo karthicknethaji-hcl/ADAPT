@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { InitiativesProvider } from "./initiatives/InitiativesProvider";
 import { CataloguePage } from "./screens/catalogue/CataloguePage";
+import { DecidePage } from "./screens/Decide/DecidePage";
+import { DeliverPage } from "./screens/Deliver/DeliverPage";
+import { DeliverablesPage } from "./screens/Deliverables/DeliverablesPage";
 import { DesignPage } from "./screens/Design/DesignPage";
 import { DiscoverPage } from "./screens/Discover/DiscoverPage";
 import { FramePage } from "./screens/Frame/FramePage";
@@ -9,9 +12,8 @@ import { HomeScreen } from "./screens/Home/HomeScreen";
 import { InitiativeIndex } from "./screens/Initiative/InitiativeIndex";
 import { InitiativeRoute } from "./screens/Initiative/InitiativeRoute";
 import { NewInitiativePage } from "./screens/Initiative/NewInitiativePage";
-import { PENDING_PAGES } from "./screens/Initiative/pages";
-import { PendingPage } from "./screens/Initiative/PendingPage";
 import { NotFound } from "./screens/NotFound/NotFound";
+import { OverviewPage } from "./screens/Overview/OverviewPage";
 import { ShellRoute } from "./shell";
 import { ToastProvider } from "./ui";
 
@@ -36,9 +38,10 @@ export function AppRoutes() {
           <Route path="frame" element={<FramePage />} />
           <Route path="discover" element={<DiscoverPage />} />
           <Route path="design" element={<DesignPage />} />
-          {PENDING_PAGES.map((page) => (
-            <Route key={page.segment} path={page.segment} element={<PendingPage page={page} />} />
-          ))}
+          <Route path="overview" element={<OverviewPage />} />
+          <Route path="decide" element={<DecidePage />} />
+          <Route path="deliver" element={<DeliverPage />} />
+          <Route path="deliverables" element={<DeliverablesPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
         <Route path="catalogue" element={<CataloguePage />} />

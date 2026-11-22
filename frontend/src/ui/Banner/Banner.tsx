@@ -3,7 +3,7 @@ import { cx } from "../cx";
 import { Icon, type IconName } from "../Icon/Icon";
 import styles from "./Banner.module.css";
 
-export type BannerVariant = "info" | "warning" | "error" | "success";
+export type BannerVariant = "info" | "warning" | "error" | "success" | "upcoming";
 
 /** default is the icon of the variant; none draws no icon; check is a teal tick. */
 type BannerIcon = "default" | "none" | "check";
@@ -13,6 +13,7 @@ const ICONS: Record<BannerVariant, IconName> = {
   warning: "warning",
   error: "error",
   success: "success",
+  upcoming: "info",
 };
 
 type BannerProps = {

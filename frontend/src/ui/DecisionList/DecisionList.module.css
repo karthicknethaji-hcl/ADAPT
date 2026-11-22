@@ -1,0 +1,54 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.button,
+.none {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: var(--size-control-min);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-deep-purple);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  text-align: left;
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-purple);
+  border-radius: var(--radius-md);
+}
+
+.button {
+  cursor: pointer;
+}
+
+.button:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+}
+
+/* Nothing waits: the same box, as plain text that does nothing. */
+.none {
+  display: flex;
+  align-items: center;
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}

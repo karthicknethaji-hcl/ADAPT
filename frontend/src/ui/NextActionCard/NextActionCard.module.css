@@ -1,0 +1,17 @@
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4);
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-chip) solid var(--color-purple);
+  border-radius: var(--radius-md);
+}
+
+/* The prototype holds the line to 56 characters (the nearest token is 52). */
+.text {
+  max-width: var(--size-measure);
+}

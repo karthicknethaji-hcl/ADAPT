@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import { AppProviders, AppRoutes } from "../App";
 import * as client from "../api/client";
 import type { InitiativesResponse } from "../api/client";
+import { stubDeliverables } from "./deliverablesFixtures";
 
 export const LOCAL_USER = { id: "local", name: "Local user", initials: "LU" };
 
@@ -15,6 +16,8 @@ export function stubBackend(
   initiatives: InitiativesResponse | (() => Promise<InitiativesResponse>),
 ) {
   vi.spyOn(client, "getActor").mockResolvedValue(LOCAL_USER);
+  // The Overview, Deliverables, Decide and Deliver reads answer a plain state unless a test says more.
+  stubDeliverables();
   const getInitiatives = vi
     .spyOn(client, "getInitiatives")
     .mockImplementation(

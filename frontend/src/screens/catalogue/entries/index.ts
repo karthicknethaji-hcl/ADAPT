@@ -1,6 +1,7 @@
 import type { CatalogueEntry } from "../types";
 import { CONTENT_ENTRIES } from "./content";
 import { CONTROL_ENTRIES } from "./controls";
+import { DELIVERABLES_ENTRIES } from "./deliverables";
 import { DESIGN_ENTRIES } from "./design";
 import { DETAIL_PART_ENTRIES } from "./detailParts";
 import { FINDINGS_ENTRIES } from "./findings";
@@ -21,4 +22,5 @@ export const CATALOGUE_ENTRIES: CatalogueEntry[] = [
   ...DETAIL_PART_ENTRIES,
   ...FINDINGS_ENTRIES,
   ...DESIGN_ENTRIES,
+  ...DELIVERABLES_ENTRIES,
 ];

@@ -16,6 +16,7 @@ import {
 } from "../../api/design";
 import { cancelRun } from "../../api/frame";
 import { DetailsContent, useSidePanel } from "../../shell";
+import { useInitialTab } from "../../shell/useInitialTab";
 import {
   Banner,
   Button,
@@ -78,7 +79,7 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
   const toast = useToast();
   const navigate = useNavigate();
   const side = useSidePanel();
-  const [tab, setTab] = useState<string>(TABS[0].id);
+  const [tab, setTab] = useState<string>(useInitialTab(TABS));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);

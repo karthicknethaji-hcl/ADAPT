@@ -16,6 +16,7 @@ import {
   TabList,
   TabPanel,
 } from "../../ui";
+import { useInitialTab } from "../../shell/useInitialTab";
 import { nextVersion } from "../Frame/frameModel";
 import { FINDINGS_TABS } from "./discoverModel";
 import { CoverageTab } from "./findings/CoverageTab";
@@ -53,7 +54,7 @@ export function FindingsScreen({
   approving = false,
 }: FindingsScreenProps) {
   const base = useId();
-  const [tab, setTab] = useState<string>(FINDINGS_TABS[0].id);
+  const [tab, setTab] = useState<string>(useInitialTab(FINDINGS_TABS));
   // The chosen step lives here: Refine's scope follows it, and it is still chosen when the person
   // comes back to the Process Map from another tab. Choosing a step narrows the scope again.
   const [selectedId, setSelectedId] = useState<string | null>(null);

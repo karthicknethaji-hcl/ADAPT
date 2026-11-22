@@ -1,0 +1,71 @@
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+}
+
+.table {
+  width: 100%;
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-lg);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.cell {
+  padding: var(--space-3);
+  color: var(--color-text);
+  text-align: left;
+  vertical-align: middle;
+  border-top: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+/* A column that takes only what its content needs (the Open and Download buttons). */
+.fit {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.cell:not(.fit) {
+  overflow-wrap: anywhere;
+}
+
+.header {
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+  background: var(--color-surface);
+  border-top: 0;
+}
+
+.table thead tr:first-child .header:first-child {
+  border-top-left-radius: var(--radius-lg);
+}
+
+.table thead tr:first-child .header:last-child {
+  border-top-right-radius: var(--radius-lg);
+}
+
+/* The band that names a group: the surface tone, the name bold and what it is beside it. */
+.band {
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  text-align: left;
+  background: var(--color-surface);
+  border-top: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.line {
+  margin-inline-start: var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+}
+
+.rowHeader {
+  font-weight: var(--font-weight-regular);
+}
+
+.end {
+  text-align: right;
+}

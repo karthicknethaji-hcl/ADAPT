@@ -1,4 +1,4 @@
-// The screens of an initiative that later milestones build (change request D6), and the shell around
+// The screens of an initiative (Overview, Decide, Deliver and Deliverables are M8), and the shell around
 // them: FND-01 and FND-02 (the breadcrumb and the rail name the open initiative), FND-07 (the badge
 // on every screen that shows an initiative), HOM-09 (opening), FND-17 (focus on a route change).
 import { screen, waitFor, within } from "@testing-library/react";
@@ -7,10 +7,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import { expectNoAxeViolations } from "../../test/axe";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
+import {
+  decideState,
+  deliverablesState,
+  deliverState,
+  overviewState,
+  stubDeliverables,
+} from "../../test/deliverablesFixtures";
 import { designState, stubDesign } from "../../test/designFixtures";
 import { frameState, stubFrame } from "../../test/frameFixtures";
 import { renderApp, stubBackend } from "../../test/renderApp";
-import { PENDING_PAGES } from "./pages";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -19,25 +25,41 @@ afterEach(() => {
 const REFERENCE_ID = "ini-00000001";
 
 describe("the screens of an initiative", () => {
-  it.each(PENDING_PAGES)(
-    "$title: it is a page of its own that names the initiative and the milestone that builds it",
+  const REFERENCE_SCREENS = [
+    { segment: "overview", title: "SWIFT PTW", tab: "Overview" },
+    { segment: "decide", title: "Decide", tab: "Decide" },
+    { segment: "deliver", title: "Deliver", tab: "Deliver" },
+    { segment: "deliverables", title: "Deliverables", tab: "Deliverables" },
+  ];
+
+  function stubReferenceScreens() {
+    stubDeliverables({
+      overview: overviewState({ name: "SWIFT PTW", badge: "reference" }),
+      deliverables: deliverablesState(undefined, { name: "SWIFT PTW", badge: "reference" }),
+      decide: decideState({ name: "SWIFT PTW", badge: "reference" }),
+      deliver: deliverState({ name: "SWIFT PTW", badge: "reference" }),
+    });
+  }
+
+  it.each(REFERENCE_SCREENS)(
+    "$tab: it is a page of its own, titled in the tab with the initiative's name",
     async (page) => {
       stubBackend(response([referenceEntry()]));
+      stubReferenceScreens();
       renderApp(`/initiatives/${REFERENCE_ID}/${page.segment}`);
       expect(
         await screen.findByRole("heading", { level: 1, name: page.title }),
       ).toBeInTheDocument();
-      expect(screen.getByText(`Built in milestone ${page.milestone}`)).toBeInTheDocument();
-      expect(within(screen.getByRole("main")).getByText("SWIFT PTW")).toBeInTheDocument();
       await waitFor(() =>
-        expect(document.title).toBe(`${page.title} - SWIFT PTW - Blueprint Studio`),
+        expect(document.title).toBe(`${page.tab} - SWIFT PTW - Blueprint Studio`),
       );
     },
   );
 
   it("FND-07: every one of them shows the Reference run badge for the reference initiative", async () => {
-    for (const page of PENDING_PAGES) {
+    for (const page of REFERENCE_SCREENS) {
       stubBackend(response([referenceEntry()]));
+      stubReferenceScreens();
       const { unmount } = renderApp(`/initiatives/${REFERENCE_ID}/${page.segment}`);
       await screen.findByRole("heading", { level: 1, name: page.title });
       // the badge sits in the screen's own header, not only somewhere on the page
@@ -55,13 +77,22 @@ describe("the screens of an initiative", () => {
         homeEntry({ id: "ini-00000009", name: "Made up", badge: "synthetic" }),
       ]),
     );
+    stubDeliverables({ overview: overviewState({ name: "Plain" }) });
     const first = renderApp("/initiatives/ini-00000002/overview");
-    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    await screen.findByRole("heading", { level: 1, name: "Plain" });
     expect(screen.queryByText("Reference run")).toBeNull();
     expect(screen.queryByText("Synthetic")).toBeNull();
     first.unmount();
+    vi.restoreAllMocks();
+    stubBackend(
+      response([
+        homeEntry(),
+        homeEntry({ id: "ini-00000009", name: "Made up", badge: "synthetic" }),
+      ]),
+    );
+    stubDeliverables({ overview: overviewState({ name: "Made up", badge: "synthetic" }) });
     renderApp("/initiatives/ini-00000009/overview");
-    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    await screen.findByRole("heading", { level: 1, name: "Made up" });
     expect(screen.getByText("Synthetic")).toBeInTheDocument();
     expect(screen.queryByText("Reference run")).toBeNull();
     expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull();
@@ -69,8 +100,9 @@ describe("the screens of an initiative", () => {
 
   it("FND-01, FND-02: the rail lists Home and the seven screens in order, and the breadcrumb names it", async () => {
     stubBackend(response([referenceEntry()]));
+    stubDeliverables({ overview: overviewState({ name: "SWIFT PTW" }) });
     renderApp(`/initiatives/${REFERENCE_ID}/overview`);
-    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" });
     const rail = screen.getByRole("navigation", { name: "Main" });
     const links = within(rail).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual([
@@ -93,8 +125,9 @@ describe("the screens of an initiative", () => {
   it("FND-17: opening a screen from the rail moves focus to its title", async () => {
     stubBackend(response([referenceEntry()]));
     stubDesign(designState({ initiative_id: REFERENCE_ID, name: "SWIFT PTW" }));
+    stubDeliverables({ overview: overviewState({ name: "SWIFT PTW" }) });
     renderApp(`/initiatives/${REFERENCE_ID}/overview`);
-    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" });
     await userEvent.setup().click(
       within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
         name: "Design and Validate",
@@ -123,8 +156,9 @@ describe("the screens of an initiative", () => {
 describe("HOM-09: /initiatives/<id> on its own", () => {
   it("goes to Overview when a map is stored", async () => {
     stubBackend(response([referenceEntry()]));
+    stubDeliverables({ overview: overviewState({ name: "SWIFT PTW" }) });
     renderApp(`/initiatives/${REFERENCE_ID}`);
-    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" })).toBeInTheDocument();
   });
 
   it("H4, HOM-09: goes to Frame, where the New Initiative form is, when none is stored", async () => {
@@ -182,10 +216,11 @@ describe("addresses that lead nowhere", () => {
       () => Promise.resolve(response([referenceEntry()])),
     ];
     stubBackend(() => (answers.shift() ?? answers[0] ?? (() => Promise.resolve(response([]))))());
+    stubDeliverables({ overview: overviewState({ name: "SWIFT PTW" }) });
     renderApp(`/initiatives/${REFERENCE_ID}/overview`);
     await userEvent.setup().click(await screen.findByRole("button", { name: "Retry" }));
     expect(screen.getByRole("main")).toHaveFocus();
-    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" })).toBeInTheDocument();
   });
 
   it("a screen that does not exist under an initiative is Page not found", async () => {
