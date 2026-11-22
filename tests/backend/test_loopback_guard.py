@@ -259,6 +259,7 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
         "/api/initiatives",
         "/api/initiatives/{initiative_id}/design",
         "/api/initiatives/{initiative_id}/design/lines/{req_id}",
+        "/api/initiatives/{initiative_id}/design/refine",
         "/api/initiatives/{initiative_id}/discover",
         "/api/initiatives/{initiative_id}/discover/coverage",
         "/api/initiatives/{initiative_id}/discover/coverage/{node_id}",
@@ -317,7 +318,8 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
     # proves it. The Design routes (M7) are listed by the same rule: the GETs read the screen and
     # one line, and every POST and PATCH changes stored data, needs the app's own Origin and is
     # proved by test_USR05_every_design_write_is_refused_without_the_apps_own_origin in
-    # test_design_a.py. The target is saved by POST, not PUT, so no new method is added.
+    # test_design_a.py (the Refine writes of M7c by test_USR05_every_refine_write_is_refused_... in
+    # test_design_c.py). The target is saved by POST, not PUT, so no new method is added.
     routes = _routes_by_method()
     assert routes["patch"] == [
         "/api/initiatives/{initiative_id}",
@@ -341,6 +343,10 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/initiatives/{initiative_id}/design/documents",
         "/api/initiatives/{initiative_id}/design/fitgap/run",
         "/api/initiatives/{initiative_id}/design/open-next-version",
+        "/api/initiatives/{initiative_id}/design/refine",
+        "/api/initiatives/{initiative_id}/design/refine/proposals/{proposal_id}/apply",
+        "/api/initiatives/{initiative_id}/design/refine/proposals/{proposal_id}/discard",
+        "/api/initiatives/{initiative_id}/design/refine/proposals/{proposal_id}/undo",
         "/api/initiatives/{initiative_id}/design/requirements/{req_id}/delete",
         "/api/initiatives/{initiative_id}/design/suggest",
         "/api/initiatives/{initiative_id}/design/target",

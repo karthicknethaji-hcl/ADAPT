@@ -32,6 +32,7 @@ from app.actor import Actor, local_actor
 from app.config import Settings, load_settings
 from app.loopback_guard import LoopbackGuard
 from app.routes.design import router as design_router
+from app.routes.design_refine import router as design_refine_router
 from app.routes.discover import router as discover_router
 from app.routes.discover_findings import router as discover_findings_router
 from app.routes.discover_findings_refine import router as discover_findings_refine_router
@@ -41,6 +42,8 @@ from app.routes.initiatives import router as initiatives_router
 from app.routes.runs import router as runs_router
 from app.services.initiatives import InitiativeService
 from app.synced_folder import warn_if_synced
+from design import refine as design_refine
+from design.refine import DesignRefine
 from design.runs import DesignRuns
 from design.service import DesignService
 from discover.findings_refine_service import FindingsRefineService
@@ -162,8 +165,16 @@ def create_app(
         suggest_starter=design_runs.start_suggest,
         suggestions_reader=design_runs.suggestions,
         model_refusal=design_runs.model_refusal,
+        refine_enabled=design_refine.ENABLED,
     )
     application.state.design = design_service
+    application.state.design_refine = DesignRefine(
+        repository,
+        runs,
+        library,
+        ensure_not_frozen=design_service.ensure_not_frozen,
+        start_recheck=design_runs.start_recheck,
+    )
     application.state.reference_status = status
     application.include_router(initiatives_router)
     application.include_router(runs_router)
@@ -173,6 +184,8 @@ def create_app(
     application.include_router(discover_findings_router)
     application.include_router(discover_findings_refine_router)
     application.include_router(design_router)
+    if design_refine.ENABLED:
+        application.include_router(design_refine_router)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[cfg.frontend_origin],
