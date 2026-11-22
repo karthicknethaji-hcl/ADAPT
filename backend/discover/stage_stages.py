@@ -26,8 +26,10 @@ from ai.verifiers.discover_stages import (
     stated_matches_source_wording,
 )
 from ai.verifiers.discover_units import temp_ids_unique
+from ai.verifiers.findings import REJECT
 from ai.verifiers.ran import VerifierRun
 from discover.asks import (
+    MAX_ASKS,
     AskFailed,
     FailedAsk,
     ReplyProblem,
@@ -50,7 +52,31 @@ def as_is_units(env: Environment, work: Work) -> list[Unit]:
     return usable_units(work.units, env.roles, as_is_only=True)
 
 
-def _reply_checks(reply: ParsedReply, rendered: RenderedPrompt, known: set[str]) -> StagesReply:
+def _lane_problem(page: StagesReply, unit_texts: Mapping[str, str]) -> ReplyProblem | None:
+    """A lane whose name is not in the quote of any unit it cites. The reply is asked again with
+    the same prompt and is never repaired; the last ask is kept as it is and the lane is rejected on
+    its own (`_verify`), so a stubborn lane never fails the run."""
+    lanes = [
+        LaneDraft(f"l-{n}", lane.name, tuple(lane.unit_ids))
+        for n, lane in enumerate(page.lanes, start=1)
+    ]
+    rejected = {
+        f.unit_ref
+        for f in lane_name_is_substring_of_a_cited_unit(lanes, unit_texts)
+        if f.action == REJECT
+    }
+    if not rejected:
+        return None
+    names = ", ".join(lane.name for lane in lanes if lane.temp_id in rejected)
+    return ReplyProblem(
+        "lane_name_is_substring_of_a_cited_unit",
+        f"{len(rejected)} lane(s) are not named in the units they cite ({names[:120]})",
+    )
+
+
+def _reply_checks(
+    reply: ParsedReply, rendered: RenderedPrompt, unit_texts: Mapping[str, str], asks: list[int]
+) -> StagesReply:
     page = parsed(StagesReply, reply)
     duplicates = temp_ids_unique([item.temp_id for item in page.stages]) or temp_ids_unique(
         [item.temp_id for item in page.lanes]
@@ -58,7 +84,10 @@ def _reply_checks(reply: ParsedReply, rendered: RenderedPrompt, known: set[str])
     if duplicates:
         raise ReplyProblem("temp_ids_unique", duplicates[0].reason)
     unknown = [
-        unit_id for dispute in page.disputes for unit_id in dispute.unit_ids if unit_id not in known
+        unit_id
+        for dispute in page.disputes
+        for unit_id in dispute.unit_ids
+        if unit_id not in unit_texts
     ]
     if unknown:
         raise ReplyProblem("id_resolves", "a dispute cites a unit that was not supplied")
@@ -70,6 +99,10 @@ def _reply_checks(reply: ParsedReply, rendered: RenderedPrompt, known: set[str])
     problem = excluded_terms_problem(texts, rendered.forbidden_terms)
     if problem is not None:
         raise problem
+    asks.append(1)
+    lane_problem = _lane_problem(page, unit_texts)
+    if lane_problem is not None and len(asks) < MAX_ASKS:
+        raise lane_problem
     return page
 
 
@@ -119,7 +152,8 @@ def propose_stages_and_lanes(ctx: RunContext, env: Environment, work: Work) -> N
     table = sources_table(env.sources, as_is_only=True)
     check_size("the stages and lanes", payload, table)
     rendered = ctx.render(PROMPT_STAGES, {"sources_table": table, "units_json": payload})
-    known = {unit.id for unit in units}
+    unit_texts = {unit.id: unit.excerpt for unit in units}
+    asks: list[int] = []
     failed: list[FailedAsk] = []
     try:
         _, page = ask(
@@ -127,7 +161,7 @@ def propose_stages_and_lanes(ctx: RunContext, env: Environment, work: Work) -> N
             rendered,
             max_tokens=MAX_TOKENS_STAGES,
             unit="stages-and-lanes",
-            check=lambda reply: _reply_checks(reply, rendered, known),
+            check=lambda reply: _reply_checks(reply, rendered, unit_texts, asks),
             items_key="stages",
             failed=failed,
         )

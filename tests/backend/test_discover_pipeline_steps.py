@@ -405,6 +405,43 @@ def test_D2_a_floated_step_with_an_order_is_rejected(tmp_path: Path) -> None:
     assert ("ST-04", "floated_has_no_order") in rejected_by(run)
 
 
+def test_D2_a_lane_not_named_in_its_units_is_asked_again_and_a_good_second_reply_is_used(
+    tmp_path: Path,
+) -> None:
+    bad = stages_reply(
+        [
+            stage_item(
+                "s-1", "Request and approval", [U_REQUEST], origin="HCLTech label", basis="Inferred"
+            )
+        ],
+        [lane_item("l-1", "borrower", [U_REQUEST]), lane_item("l-2", "warehouse clerk", [U_ISSUE])],
+    )
+    good = stages_reply(
+        [
+            stage_item(
+                "s-1", "Request and approval", [U_REQUEST], origin="HCLTech label", basis="Inferred"
+            )
+        ],
+        [lane_item("l-1", "borrower", [U_REQUEST]), lane_item("l-2", "store keeper", [U_ISSUE])],
+    )
+    steps = [
+        step_item(
+            "t-1",
+            "submits an equipment loan request",
+            [U_REQUEST],
+            lane="borrower",
+            stage="Request and approval",
+        )
+    ]
+    gateway = ScriptedGateway().script("p03.propose_stages_and_lanes", bad)
+    _, run, work = build(tmp_path, steps, stages=good, gateway=gateway)
+    assert run.status == "completed", run.error
+    assert len(gateway.calls("p03.propose_stages_and_lanes")) == 2
+    assert [f["rule"] for f in work.failed_asks] == ["lane_name_is_substring_of_a_cited_unit"]
+    assert [lane.name for lane in work.lane_records] == ["borrower", "store keeper"]
+    assert {lane.verification for lane in work.lane_records} == {"verified"}
+
+
 def test_D2_a_stage_or_lane_that_is_not_in_its_cited_units_is_rejected_and_never_offered(
     tmp_path: Path,
 ) -> None:
@@ -427,7 +464,12 @@ def test_D2_a_stage_or_lane_that_is_not_in_its_cited_units_is_rejected_and_never
             stage="Request and approval",
         )
     ]
-    _, run, work = build(tmp_path, steps, stages=stages)
+    # The lane that is not named in its units is asked about again, twice; the last ask is kept as
+    # it is (never repaired) and the lane is rejected on its own.
+    gateway = ScriptedGateway().script("p03.propose_stages_and_lanes", stages, stages)
+    _, run, work = build(tmp_path, steps, stages=stages, gateway=gateway)
+    assert len(gateway.calls("p03.propose_stages_and_lanes")) == 3
+    assert [f["rule"] for f in work.failed_asks] == ["lane_name_is_substring_of_a_cited_unit"] * 2
     assert [s.verification for s in work.stage_records] == ["verified", "rejected", "rejected"]
     assert [lane.verification for lane in work.lane_records] == ["verified", "rejected"]
     assert ("STG-02", "stage_source_wording_is_substring_of_a_cited_unit") in rejected_by(run)
@@ -439,7 +481,8 @@ def test_D2_a_stage_or_lane_that_is_not_in_its_cited_units_is_rejected_and_never
     assert names == {"Request and approval"}
     # A step in a lane that was rejected is itself rejected by the lane list.
     steps = [step_item("t-1", "checks the item", [U_ISSUE], lane="warehouse clerk")]
-    _, run2, _ = build(tmp_path / "again", steps, stages=stages)
+    again = ScriptedGateway().script("p03.propose_stages_and_lanes", stages, stages)
+    _, run2, _ = build(tmp_path / "again", steps, stages=stages, gateway=again)
     assert ("ST-01", "lane_in_list") in rejected_by(run2)
 
 
