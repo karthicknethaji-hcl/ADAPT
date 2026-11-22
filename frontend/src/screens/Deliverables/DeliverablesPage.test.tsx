@@ -215,4 +215,34 @@ describe("L1: the list of deliverables", () => {
     await userEvent.setup().click(button);
     expect(all).toHaveBeenCalledWith("ini-00000001");
   });
+
+  it("DLV-08: Open goes to the screen that shows the deliverable", async () => {
+    await open();
+    const row = bodyRows().find((r) => within(r).queryByText("Business Case") !== null);
+    await userEvent
+      .setup()
+      .click(within(row as HTMLElement).getByRole("button", { name: "Open Business Case" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Decide" })).toBeInTheDocument();
+  });
+
+  it("DLV-05: a download that takes longer than 400 ms says it is being prepared", async () => {
+    vi.spyOn(api, "downloadDeliverable").mockImplementation(
+      () => new Promise<void>((resolve) => setTimeout(resolve, 900)),
+    );
+    await open([
+      deliverableRow("requirements", {
+        exists: true,
+        ready: true,
+        reason: null,
+        formats: [{ id: "xlsx", label: "Excel Workbook (.xlsx)" }],
+      }),
+    ]);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Download" }));
+    await user.click(screen.getByRole("menuitem", { name: "Excel Workbook (.xlsx)" }));
+    expect(await screen.findByText("Preparing Requirements…")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Downloaded Requirements.", {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+  });
 });

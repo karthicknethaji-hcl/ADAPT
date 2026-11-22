@@ -2,6 +2,7 @@
 // the screen makes of it: the next action, the pipeline in words, a blank as "Not recorded", a decision
 // that leads to where it is made, and a time on every activity line. Synthetic data only.
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "../../test/axe";
 import { overviewState, stubDeliverables } from "../../test/deliverablesFixtures";
@@ -118,5 +119,37 @@ describe("O1: the Overview", () => {
   it("passes axe as a whole page", async () => {
     const { container } = await open({ badge: "reference" });
     await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("OVW-02, OVW-03, OVW-05: the next action, a pipeline tile and a decision each go where they say", async () => {
+    const user = userEvent.setup();
+    const next = await open({
+      next_action: {
+        title: "Open your deliverables",
+        body: "Everything recorded so far is listed with its status.",
+        button: "Open Deliverables",
+        path: "deliverables",
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Open Deliverables" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Deliverables" }),
+    ).toBeInTheDocument();
+    next.unmount();
+    vi.restoreAllMocks();
+    const tile = await open();
+    await user.click(
+      within(screen.getByRole("list", { name: "Pipeline of this initiative" })).getAllByRole(
+        "button",
+      )[3] as HTMLElement,
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "Decide" })).toBeInTheDocument();
+    tile.unmount();
+    vi.restoreAllMocks();
+    await open({ decisions: [{ text: "Look at the list", path: "deliverables" }] });
+    await user.click(screen.getByRole("button", { name: "Look at the list" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Deliverables" }),
+    ).toBeInTheDocument();
   });
 });

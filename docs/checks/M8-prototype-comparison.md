@@ -63,6 +63,10 @@ The prototype screenshots `07-overview`, `07-deliverables`, `07-deliverables-dow
 | 20 | The Deliver cards keep the "Illustrative" chip although they come from requirements | RDM-01 labels the page Illustrative; the roadmap holds no date or owner |
 | 21 | The Deliver columns are a grid of at least 300 px each, so a fourth column wraps to a second row | Library `Grid`; the three-column case is the same as the prototype's |
 | 22 | The header Download of Discover and Design is offered per tab and only when the deliverable can be downloaded | DLV-05 (formats that work only) |
+| 24 | The map's Contents read "Level 1: n, Level 2: n, Level 3: n, Level 4: n" (prototype: "5 groups, 15 capabilities"); the roles row reads "N rows, M roles" (prototype: "17 steps, 7 roles"); Decide's Capability Map line uses the level wording | The product's map has four levels and the RACI rows are permit-type rows, not steps; counts come from the stored data (FND-06, DLV-06) |
+| 25 | Workshop Questions has the status "Not recorded" (prototype: "Draft"); fit-gap and requirements read "Confirmed v0.1" (prototype: "Approved v0.1") | DLV-04 (status from the real state); decisions D-07 and D-25 |
+| 26 | The Capability Map and Hierarchy have Download off until the baseline is confirmed | The prototype's `ready` is the baseline; Frame's own Download (M4) appears only when confirmed; decision D-20 |
+| 27 | A download slower than 400 ms shows a "Preparing ..." toast | Spec 07 5.6, Loading |
 | 23 | The layer line "Internal working draft, not a client deliverable" under the list | Decision D-05 |
 
 ## Nielsen critique (read from the screens)

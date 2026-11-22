@@ -10,6 +10,9 @@ import {
 } from "../../api/deliverables";
 import { DownloadMenu, useToast } from "../../ui";
 
+/** How long a download may take before the screen says it is being prepared. */
+const SLOW_MS = 400;
+
 export interface Downloader {
   one: (row: Pick<DeliverableRow, "key" | "name">, format: string) => void;
   all: () => void;
@@ -26,21 +29,43 @@ export function useDownloader(initiativeId: string): Downloader {
       }),
     [toast],
   );
-  const one = useCallback(
-    (row: Pick<DeliverableRow, "key" | "name">, format: string) => {
-      downloadDeliverable(initiativeId, row.key, format).then(
-        () => toast.show({ message: `Downloaded ${row.name}.` }),
-        (error: unknown) => failed(error, row.name),
-      );
+  // A download that takes longer than 400 ms says it is being prepared (spec 07 5.6, Loading).
+  const preparing = useCallback(
+    (what: string, run: () => Promise<void>, done: string) => {
+      let shown: string | null = null;
+      const timer = window.setTimeout(() => {
+        shown = toast.show({ message: `Preparing ${what}…` });
+      }, SLOW_MS);
+      run()
+        .then(
+          () => toast.show({ message: done }),
+          (error: unknown) => failed(error, what),
+        )
+        .finally(() => {
+          window.clearTimeout(timer);
+          if (shown !== null) toast.dismiss(shown);
+        });
     },
-    [initiativeId, toast, failed],
+    [toast, failed],
   );
-  const all = useCallback(() => {
-    downloadAll(initiativeId).then(
-      () => toast.show({ message: "Downloaded every available deliverable as one zip." }),
-      (error: unknown) => failed(error, "The deliverables"),
-    );
-  }, [initiativeId, toast, failed]);
+  const one = useCallback(
+    (row: Pick<DeliverableRow, "key" | "name">, format: string) =>
+      preparing(
+        row.name,
+        () => downloadDeliverable(initiativeId, row.key, format),
+        `Downloaded ${row.name}.`,
+      ),
+    [initiativeId, preparing],
+  );
+  const all = useCallback(
+    () =>
+      preparing(
+        "every available deliverable",
+        () => downloadAll(initiativeId),
+        "Downloaded every available deliverable as one zip.",
+      ),
+    [initiativeId, preparing],
+  );
   return { one, all };
 }
 

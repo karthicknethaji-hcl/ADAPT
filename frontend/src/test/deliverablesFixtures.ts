@@ -98,6 +98,11 @@ const ROWS: [string, number, string, string, string][] = [
   ["roadmap", 4, "Roadmap and Features", "Document", "Not recorded"],
 ];
 const FIRST_ROW: (typeof ROWS)[number] = ["map", 0, "Capability Map", "Document", "Deterministic"];
+const OPEN_PATHS: Record<string, string> = {
+  roles: "discover?tab=roles",
+  business_case: "decide",
+  roadmap: "deliver",
+};
 const PHASES = ["Frame", "Discover", "Design and Validate", "Decide", "Deliver"];
 
 export function deliverableRow(
@@ -122,7 +127,7 @@ export function deliverableRow(
     reason: upcoming ? "No download format in this version" : "Needs: a thing",
     stale: "not_evaluated",
     formats: [],
-    open_path: key === "roles" ? "discover?tab=roles" : "frame",
+    open_path: OPEN_PATHS[key] ?? "frame",
     open_enabled: upcoming,
     ...overrides,
   };
