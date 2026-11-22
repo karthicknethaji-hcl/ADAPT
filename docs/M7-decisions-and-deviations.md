@@ -56,6 +56,16 @@ What they changed (and what they did not):
 | 28 | A requirement picked up after the run reads "Not recorded" until the next run; it does not make the fit-gap stale | spec 06 5.5 | Spec lists upstream baseline changes only | none |
 | 29 | Migration Blocker is a gap type in the enum, the edit select and the filter; it is listed as a deliberate difference from the prototype | Q1 | Nethaji's decision | Remove it from `design.models.GAP_TYPES` and the two selects |
 | 30 | The phase of the units the reading stores stays "discover" (M5's value); a question unit has phase "design" | FND-09 | M5's stage writes it | none |
+| 31 | Refine (M7c): seven operations as the prompt names them; a reword changes the Needed text (the drafting rules are the Needed text's rules); a proposal's unused fields must be null and a needed field present (rejected under `schema_valid`); the scope is the lines FG-001 ... or all; a proposal is rejected when it names a line outside the scope | AIS-18, AIS-19; DSV-14, DSV-21 | The M6c rules, applied to the fit-gap | Ship disabled: `design.refine.ENABLED = False` (routes absent, no dock) |
+| 32 | A recheck is applied by starting a one-line run of the same stages (reading and text skipped, the generation record left as it was); it is not an edit and is not undone; a line a person edited is not rechecked | G9 | A recheck makes a new classification; a restore would be a second, different change | Undo by restoring the line's earlier unit (needs a snapshot at Apply) |
+| 33 | Undo of a Refine apply is allowed only while the requirements (and the questions, when the change touched them) are exactly as the Apply left them | AIS-18 | The M6c rule: a later change ends Undo for the earlier one | none |
+| 34 | A failed second run never takes away what the first made: a line that already has a disposition keeps it when its batch fails; only a line with none says why it has none; the generation record stays the first run's until a run finishes | AIS-12; amendment F | Self-review finding F1 | none |
+| 35 | A Retry after a failed fresh run carries on with the same redo (`design_state.redo`), so it classifies again; the redo is cleared when the classification finishes | AIS-13 | Self-review finding F1 follow-up | none |
+| 36 | The gate's sentence shown in the foot has no "Nothing was changed." tail; the 409 a press gets keeps it | FND-13 | A hint read before pressing is not a refusal | `_shown` in `design.service` |
+| 37 | The Refine conversation is read again when the version is confirmed or opened again | FND-13, AIS-18 | Apply must be off the moment the version is frozen | The `watch` argument of `useDesignRefine` |
+| 38 | The shared `FilterBar` gained an optional `chips` slot and `FileDrop` draws nothing for an empty description; both are additive and their old states are in the catalogue | FND-20 | The two library parts needed them | Revert the two files; the two Design screens would then draw their own |
+| 39 | A stage's timeout is checked before each call and batch. Discover's two reading stages (which M5 owns) are not interrupted inside; Cancel is heard in them at their own checkpoints | amendment G | M5 code is untouched (rule 3) | none |
+| 40 | The frontend of M7 was built by a delegated agent from the visual contract, in this branch and (for the Refine dock) in a second worktree merged back (`m7c-dock`); every line of it was run through the gate and the browser pass here | rule 1 | Parallel work | none |
 
 ## 4. Deviations from the approved plan
 
@@ -114,6 +124,23 @@ Rule: where a prompt and its schema disagree, I build to the schema and reject n
 
 - **DSV-08, "A requirement can also be added by hand, or a step can be promoted to a requirement by the user with one click, with no model involved":** not built. Requirements come from rules only. No "Add Requirement" button, no "Send to Requirements" on a step, no change to the Process Map's step Details.
 
-## 10. Assumptions and open items
+## 10. Self-review log (the loop after each slice; two fix passes at most)
 
-Filled in the final report; see there.
+| # | Finding | What was done |
+|---|---|---|
+| F1 | A failed second run set every line back to "Not recorded" and lost the first run's result | Fixed (decision 34, 35); test `test_F_a_failed_second_run_keeps_what_the_first_made...` |
+| F2 | The foot read "... Nothing was changed." before any press | Fixed (decision 36) |
+| F3 | The reading stage said "No target document was added in Design" on the reference, which has recorded documents with units | Fixed: "The target units already exist, so nothing was read." |
+| F4 | After Confirm the Refine card still offered Apply | Fixed (decision 37) |
+| F5 | The recheck card read "pages.. This makes" (two full stops) | Fixed |
+| F6 | The table has no minimum width | Not fixed: no token; listed for the Designer (comparison, difference 10) |
+| F7 | The "Cite target unit" select lists every target unit | Not fixed: fine for 25 units; a search is needed at scale |
+| F8 | History shows which fields changed, not the old and new values | Not fixed: the values are in the unit's history (backend); the panel shows names. Listed |
+| F9 | Step 3 cannot be opened before a target exists and the fit-gap ran, so Requirements cannot be viewed early | Not fixed: a step rule of the agent's; listed |
+| F10 | A pick of a suggestion saves the target at once, so arrow keys through the cards save one target per press | Not fixed: the brief said a pick saves; listed |
+
+States walked in the browser and by test: see `docs/checks/M7-prototype-comparison.md`.
+
+## 11. Assumptions and open items
+
+Assumptions are the [P] rows of section 3. Open items are in the final report and in section 10 (F6 to F10).

@@ -56,6 +56,8 @@ interface FitGapRefineDockProps {
   onChanged: () => Promise<void>;
   /** Something did not work, in the backend's words (null clears it). */
   onProblem: (problem: { title: string; text: string } | null) => void;
+  /** Changes when the version is confirmed or opened again, so the conversation is read again. */
+  watch?: string;
 }
 
 export function FitGapRefineDock({
@@ -64,9 +66,10 @@ export function FitGapRefineDock({
   onWiden,
   onChanged,
   onProblem,
+  watch = "",
 }: FitGapRefineDockProps) {
   const toast = useToast();
-  const { state, loadError, refresh } = useDesignRefine(initiativeId, true);
+  const { state, loadError, refresh } = useDesignRefine(initiativeId, true, watch);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);

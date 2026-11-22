@@ -229,6 +229,7 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
               <FitGapRefineDock
                 key={initiativeId}
                 initiativeId={initiativeId}
+                watch={`${state.phase.version}:${state.phase.frozen ? "frozen" : "open"}`}
                 scopeId={
                   selected !== null && widenedFor !== selected.req_id ? selected.fg_id : null
                 }

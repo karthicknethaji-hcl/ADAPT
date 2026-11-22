@@ -16,7 +16,16 @@ export interface DesignRefineApi {
 
 const COULD_NOT_LOAD = "The Refine with AI panel could not be loaded.";
 
-export function useDesignRefine(initiativeId: string, enabled: boolean): DesignRefineApi {
+/**
+ * `watch` is a word that changes when what the conversation depends on changes outside it (the
+ * version was confirmed or opened again): the conversation is read again, so Apply is off the moment
+ * the version is frozen and on again when the next one is opened.
+ */
+export function useDesignRefine(
+  initiativeId: string,
+  enabled: boolean,
+  watch = "",
+): DesignRefineApi {
   const [state, setState] = useState<DesignRefineState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // A change made here while an answer was on its way makes that answer old: it is dropped.
@@ -55,7 +64,7 @@ export function useDesignRefine(initiativeId: string, enabled: boolean): DesignR
       },
     );
     return () => controller.abort();
-  }, [initiativeId, enabled]);
+  }, [initiativeId, enabled, watch]);
 
   const running = state?.pending != null;
   const [tick, setTick] = useState(0);

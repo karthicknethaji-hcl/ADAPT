@@ -537,7 +537,7 @@ def describe(snapshot: Snapshot, proposal: StoredProposal) -> tuple[str, str]:
         case "request_recheck":
             return (
                 f"Classify {line} again",
-                f"Hint: {fields.get('recheck_hint')}. "
+                f"Hint: {str(fields.get('recheck_hint') or '').strip().rstrip('.')}. "
                 "This makes a new classification; it is not undone.",
             )
     return proposal.op, ""
