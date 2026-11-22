@@ -14,7 +14,8 @@ AVAILABLE: Final[dict[str, tuple[str, ...]]] = {
     "coverage": ("xlsx",),
     "items": ("xlsx",),
     "roles": ("xlsx", "csv"),
-    "questions": ("xlsx",),
+    "questions": ("docx", "xlsx"),
+    "target": ("docx",),
     "fitgap": ("xlsx",),
-    "requirements": ("xlsx",),
+    "requirements": ("xlsx", "docx"),
 }

@@ -121,3 +121,20 @@ def test_L2_a_real_file_has_no_empty_cell_and_the_unit_columns_are_filled_from_t
     assert all(cell not in (None, "") for row in rows for cell in row)
     source = header.index("Source ID")
     assert all(row[source] != "Not recorded" for row in rows)
+
+
+def test_L2_the_questions_document_holds_the_register_count(client: TestClient) -> None:
+    import io
+
+    from docx import Document
+
+    expected = Manifest().expected
+    response = client.get(
+        f"/api/initiatives/{INITIATIVE_ID}/deliverables/questions/download",
+        params={"format": "docx"},
+    )
+    assert response.status_code == 200, response.text
+    tables = Document(io.BytesIO(response.content)).tables
+    cover = {row.cells[0].text: row.cells[1].text for row in tables[0].rows}
+    assert cover["Questions"] == str(expected["clarifications"])
+    assert len(tables[1].rows) - 1 == expected["clarifications"]

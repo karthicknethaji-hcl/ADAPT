@@ -13,6 +13,7 @@ from typing import Final
 from deliverables import datasets
 from deliverables.archive import ArchiveItem, build_archive
 from deliverables.datasets import Built, Cover, Sheet
+from deliverables.docx_out import build_docx
 from deliverables.facts import ArtefactFacts, read_facts
 from deliverables.files import build_csv_zip, build_xlsx
 from deliverables.names import file_name
@@ -110,6 +111,8 @@ class DownloadService:
         if fmt == "csv":
             stem = name.removesuffix(".zip")
             return Download(build_csv_zip(built, stem), name, MEDIA_TYPES["csv"])
+        if fmt == "docx":
+            return Download(build_docx(built), name, MEDIA_TYPES["docx"])
         raise NotDownloadable(
             f"{row.name} has no {fmt} download in this version. Nothing was made."
         )
