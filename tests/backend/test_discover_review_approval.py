@@ -81,7 +81,7 @@ def test_R6_the_record_is_built_from_the_stages_that_really_completed() -> None:
     assert approve.FROZEN[4] not in frozen
     assert f"{approve.FROZEN[4]}: not built in this version" in not_built
     assert f"{approve.OPEN_ITEMS_PART}: not built in this version" in not_built
-    assert not_built[:4] == list(approve.NOT_BUILT)
+    assert not_built[:3] == list(approve.NOT_BUILT)
     assert approve.FROZEN[3] in frozen
     # Nothing built at all: only what needs no stage is frozen.
     only, _ = approve.frozen_and_not_built([])
@@ -105,6 +105,6 @@ def test_R6_build_record_uses_the_completed_stages_and_the_default_is_the_full_r
     }
     partial = approve.build_record(VersionsFile(), completed=["assembled"], **common)  # type: ignore[arg-type]
     assert approve.FROZEN[4] not in partial.frozen
-    assert any(text.endswith("not built in this version") for text in partial.not_built[4:])
+    assert any(text.endswith("not built in this version") for text in partial.not_built[3:])
     full = approve.build_record(VersionsFile(), **common)  # type: ignore[arg-type]
     assert full.frozen == list(approve.FROZEN)

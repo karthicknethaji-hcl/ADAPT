@@ -91,7 +91,6 @@ def test_DIS37_approving_answers_with_the_state_and_its_approval_object(api: Api
         "Roles and RACI",
         "Map vs Evidence",
         "Gaps and Questions",
-        "Solution Options",
     ]
     assert set(state["approval_blockers"]) == {"unchecked_image_steps", "other", "footer"}
     assert state["can_approve"] is False

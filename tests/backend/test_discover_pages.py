@@ -200,12 +200,13 @@ def picture_page(doc: Any, text: str | None, *, picture: float, background: bool
     """A page with an optional full-page background image, a picture covering `picture` of the page
     and a little text."""
     page = doc.new_page()
-    png = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 40, 40), False).tobytes("png")
+    pixmap = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 40, 40), False)  # type: ignore[no-untyped-call]
+    png = pixmap.tobytes("png")  # type: ignore[no-untyped-call]
     if background:
         page.insert_image(page.rect, stream=png)
     if picture > 0:
         side = (picture * abs(page.rect)) ** 0.5
-        page.insert_image(pymupdf.Rect(40, 120, 40 + side, 120 + side), stream=png)
+        page.insert_image(pymupdf.Rect(40, 120, 40 + side, 120 + side), stream=png)  # type: ignore[no-untyped-call]
     words = (text or "").split()
     for line in range(0, len(words), 8):  # a line that is too long would run off the page
         page.insert_text((72, 100 + 14 * (line // 8)), " ".join(words[line : line + 8]))

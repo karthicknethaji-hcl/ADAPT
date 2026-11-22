@@ -248,15 +248,24 @@ def test_USR05_the_only_get_routes_are_the_read_only_ones() -> None:
     # state read changes nothing (test_S_F7 in test_discover_service.py). The third Discover GET
     # (M5b) reads the Details of one step from the stored units: it writes nothing. The fourth
     # (M5b, Refine on the Process Map) reads the stored conversation, the pills and the state of
-    # the latest refine run: it writes nothing.
+    # the latest refine run: it writes nothing. The six findings GETs (M6a) read the roles, RACI
+    # rows and rules, the capability coverage, the open items and the workshop questions, and the
+    # Details of a role, a capability and an open item, all computed from the stored units: none
+    # writes.
     assert _routes_by_method()["get"] == [
         "/api/actor",
         "/api/frame/import-template.xlsx",
         "/api/health",
         "/api/initiatives",
         "/api/initiatives/{initiative_id}/discover",
+        "/api/initiatives/{initiative_id}/discover/coverage",
+        "/api/initiatives/{initiative_id}/discover/coverage/{node_id}",
+        "/api/initiatives/{initiative_id}/discover/gaps",
+        "/api/initiatives/{initiative_id}/discover/gaps/items/{item_id}",
         "/api/initiatives/{initiative_id}/discover/pages/{source_id}/{page}.png",
         "/api/initiatives/{initiative_id}/discover/refine",
+        "/api/initiatives/{initiative_id}/discover/roles",
+        "/api/initiatives/{initiative_id}/discover/roles/{role_id}",
         "/api/initiatives/{initiative_id}/discover/steps/{step_id}",
         "/api/initiatives/{initiative_id}/frame",
         "/api/initiatives/{initiative_id}/frame/export.pdf",
@@ -295,16 +304,27 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
     # the R1 text when real pages may not be sent), the other three Apply, Discard or Undo one
     # stored proposal; Apply and Undo change the stored steps and flows through the edit rules and
     # are refused while the baseline is frozen. The same Origin check covers them, and
-    # test_USR05_every_refine_write_is_refused_without_the_apps_own_origin proves it.
+    # test_USR05_every_refine_write_is_refused_without_the_apps_own_origin proves it. The findings
+    # routes (M6a) change stored data, each with a plain refusal and a history entry where a unit
+    # changes: review, edit or comment on a RACI cell, mark a row reviewed, send a rule to the
+    # requirements as a stub, tick an open item into a workshop question, add all High items, add,
+    # edit, move and remove a question. The same Origin check covers them, and
+    # test_USR05_every_write_is_refused_without_the_apps_own_origin in test_findings_api.py
+    # proves it.
     routes = _routes_by_method()
     assert routes["patch"] == [
         "/api/initiatives/{initiative_id}",
+        "/api/initiatives/{initiative_id}/discover/gaps/questions/{question_id}",
         "/api/initiatives/{initiative_id}/discover/items/{item_id}",
+        "/api/initiatives/{initiative_id}/discover/raci/{row_id}/{role_id}",
         "/api/initiatives/{initiative_id}/discover/sources/{source_id}",
         "/api/initiatives/{initiative_id}/discover/steps/{step_id}",
         "/api/initiatives/{initiative_id}/frame/nodes/{node_id}",
     ]
-    assert routes["delete"] == ["/api/initiatives/{initiative_id}"]
+    assert routes["delete"] == [
+        "/api/initiatives/{initiative_id}",
+        "/api/initiatives/{initiative_id}/discover/gaps/questions/{question_id}",
+    ]
     assert routes["post"] == [
         "/api/frame/import/check",
         "/api/initiatives",
@@ -315,11 +335,19 @@ def test_USR05_the_only_routes_that_change_anything_are_the_listed_ones() -> Non
         "/api/initiatives/{initiative_id}/discover/approve",
         "/api/initiatives/{initiative_id}/discover/flows",
         "/api/initiatives/{initiative_id}/discover/flows/remove",
+        "/api/initiatives/{initiative_id}/discover/gaps/high-priority",
+        "/api/initiatives/{initiative_id}/discover/gaps/items/{item_id}/question",
+        "/api/initiatives/{initiative_id}/discover/gaps/questions",
+        "/api/initiatives/{initiative_id}/discover/gaps/questions/{question_id}/move",
         "/api/initiatives/{initiative_id}/discover/pages/{source_id}/{page}/check",
+        "/api/initiatives/{initiative_id}/discover/raci/{row_id}/reviewed",
+        "/api/initiatives/{initiative_id}/discover/raci/{row_id}/{role_id}/comments",
+        "/api/initiatives/{initiative_id}/discover/raci/{row_id}/{role_id}/review",
         "/api/initiatives/{initiative_id}/discover/refine",
         "/api/initiatives/{initiative_id}/discover/refine/proposals/{proposal_id}/apply",
         "/api/initiatives/{initiative_id}/discover/refine/proposals/{proposal_id}/discard",
         "/api/initiatives/{initiative_id}/discover/refine/proposals/{proposal_id}/undo",
+        "/api/initiatives/{initiative_id}/discover/rules/{rule_id}/requirement",
         "/api/initiatives/{initiative_id}/discover/sources",
         "/api/initiatives/{initiative_id}/discover/steps",
         "/api/initiatives/{initiative_id}/discover/steps/{step_id}/comments",

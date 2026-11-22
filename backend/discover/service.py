@@ -119,6 +119,7 @@ from discover.stores import (
     DiscoverState as StoredState,
 )
 from discover.views import (
+    ComputedItem,
     ComputedOpenItems,
     ControlPointView,
     DiscoverView,
@@ -952,6 +953,29 @@ class DiscoverService:
         if "assembled" not in stored.completed:
             return None
         return self._live_findings(initiative_id, stored)[0].open_counts.total
+
+    def computed_items(self, initiative_id: str) -> list[ComputedItem]:
+        """The computed open items (Not Read, Outside the Map) of an analysed live initiative, for
+        the Gaps tab (M6a). Empty for the reference initiative and for one not analysed: nothing was
+        computed for it. Reads only."""
+        record = self._repository.get_initiative(initiative_id)
+        if record.reference:
+            return []
+        stored = self._store.read_state(initiative_id)
+        if "assembled" not in stored.completed:
+            return []
+        findings = self._live_findings(initiative_id, stored)[0]
+        return [
+            ComputedItem(
+                kind=item.kind,
+                id=item.id,
+                source_id=item.source_id,
+                page=item.page,
+                step_id=item.step_id,
+                reason=item.reason,
+            )
+            for item in findings.open_items
+        ]
 
     def stored_open_item_count(self, initiative_id: str) -> int | None:
         """The stored Not Supplied and Difference items of an analysed live initiative, for the

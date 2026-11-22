@@ -3,8 +3,10 @@ pattern). Pure: the gate, the wording and the version record are built here from
 reads; nothing here reads a file, asks a clock or writes.
 
 What approval means. The Process Map baseline is frozen as a version with a version record. It is
-NOT the end of Discover: Roles and RACI, Map vs Evidence, Gaps and Questions and Solution Options
-are not built in this version and the record says so (R6). The words "Discover is approved" are
+NOT the end of Discover: Roles and RACI, Map vs Evidence and Gaps and Questions are not frozen in
+this version and the record says so (R6). Solution Options is not part of Discover (Nethaji, 22
+Nov 2026): it belongs to Design, so this record never mentions it. The words "Discover is approved"
+are
 never written by this code, because they would say more than was approved.
 
 Rules, each tested:
@@ -64,9 +66,12 @@ FROZEN: Final = (
     "Capability links (with the map version used)",
     "Handovers and control points, computed from the above",
 )
-#: Not built in this version (R6): the screen shows each as "not built in this version".
-NOT_BUILT: Final = ("Roles and RACI", "Map vs Evidence", "Gaps and Questions", "Solution Options")
-NOT_BUILT_TEXT: Final = "not built in this version"
+#: Built, but not frozen in this version (R6): the screen shows each as "not frozen in this
+#: version".
+NOT_BUILT: Final = ("Roles and RACI", "Map vs Evidence", "Gaps and Questions")
+NOT_BUILT_TEXT: Final = "not frozen in this version"
+#: A part the analysis did not finish: it was never built for this version.
+ABSENT_TEXT: Final = "not built in this version"
 
 #: What each stored stage of a live analysis makes, in words for the refusal and the record.
 STAGE_WORDS: Final = {
@@ -278,7 +283,7 @@ def frozen_and_not_built(completed: Collection[str] | None) -> tuple[list[str], 
     absent = [part for part, needs in _FROZEN_NEEDS if needs is not None and needs not in completed]
     if "items" not in completed:
         absent.append(OPEN_ITEMS_PART)
-    return frozen, [*NOT_BUILT, *(f"{part}: {NOT_BUILT_TEXT}" for part in absent)]
+    return frozen, [*NOT_BUILT, *(f"{part}: {ABSENT_TEXT}" for part in absent)]
 
 
 def count_value(value: int | None) -> Count:
@@ -330,6 +335,7 @@ __all__ = [
     "FIRST_VERSION",
     "FROZEN",
     "NOT_BUILT",
+    "ABSENT_TEXT",
     "NOT_BUILT_TEXT",
     "ApprovalRefused",
     "Blockers",

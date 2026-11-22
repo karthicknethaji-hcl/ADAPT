@@ -33,7 +33,7 @@ FROZEN_LIST = [
     "Capability links (with the map version used)",
     "Handovers and control points, computed from the above",
 ]
-NOT_BUILT_LIST = ["Roles and RACI", "Map vs Evidence", "Gaps and Questions", "Solution Options"]
+NOT_BUILT_LIST = ["Roles and RACI", "Map vs Evidence", "Gaps and Questions"]
 
 
 @pytest.fixture
@@ -264,7 +264,7 @@ def test_R6_the_state_after_approval_has_the_wording_and_the_approval_object(
     assert approval.approved is True and approval.draft is False and approval.version == "0.1"
     assert approval.date is not None and approval.date == approval.versions[0].date
     assert approval.frozen == FROZEN_LIST and approval.not_built == NOT_BUILT_LIST
-    assert approval.not_built_text == "not built in this version"
+    assert approval.not_built_text == "not frozen in this version"
     assert approval.footer == "Process Map baseline approved. Version 0.1 is frozen."
     assert state.can_approve is False
     assert state.approval_blockers.unchecked_image_steps == 0

@@ -32,12 +32,14 @@ from app.actor import Actor, local_actor
 from app.config import Settings, load_settings
 from app.loopback_guard import LoopbackGuard
 from app.routes.discover import router as discover_router
+from app.routes.discover_findings import router as discover_findings_router
 from app.routes.discover_refine import router as discover_refine_router
 from app.routes.frame import router as frame_router
 from app.routes.initiatives import router as initiatives_router
 from app.routes.runs import router as runs_router
 from app.services.initiatives import InitiativeService
 from app.synced_folder import warn_if_synced
+from discover.findings_service import FindingsService
 from discover.refine_service import DiscoverRefineService
 from discover.service import DiscoverService
 from frame.pipeline import PROMPT_ID as FRAME_PROMPT_ID
@@ -123,6 +125,11 @@ def create_app(
         repository, runs, review_bounds=frame_bounds, library=library
     )
     application.state.discover = discover
+    application.state.findings = FindingsService(
+        repository,
+        ensure_editable=discover.ensure_editable,
+        open_items_computed=discover.computed_items,
+    )
     application.state.discover_refine = DiscoverRefineService(
         repository,
         runs,
@@ -136,6 +143,7 @@ def create_app(
     application.include_router(frame_router)
     application.include_router(discover_router)
     application.include_router(discover_refine_router)
+    application.include_router(discover_findings_router)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[cfg.frontend_origin],
