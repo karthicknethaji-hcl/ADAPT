@@ -6,8 +6,10 @@ Rules:
   by the `%PDF-` marker at the start of the bytes, never by a file name), is encrypted, has no
   pages, or is over the size or page bound. Nothing is kept for a refused file.
 - Every page gets a record. A page whose text has fewer than NO_TEXT_LAYER_MIN_CHARS non-whitespace
-  characters is "no_text" (queued for vision). A page PyMuPDF cannot load or draw is "unreadable"
-  and is listed, never skipped.
+  characters is "no_text" (queued for vision), and so is a page with fewer than
+  SPARSE_TEXT_MAX_CHARS characters and pictures beyond the slide background covering at least
+  PICTURE_MIN_SHARE of the page: its process is a picture. A page PyMuPDF cannot load or draw is
+  "unreadable" and is listed, never skipped.
 - A page wider or taller than MAX_PAGE_SIDE_POINTS is "unreadable" (listed, never skipped) and is
   not drawn; a page image has at most MAX_RENDER_PIXELS pixels, drawn at a lower resolution when
   needed.
@@ -16,7 +18,7 @@ Rules:
 """
 
 import math
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 import pymupdf
 
@@ -26,7 +28,9 @@ from discover.config import (
     MAX_RENDER_PIXELS,
     MAX_UPLOAD_BYTES,
     NO_TEXT_LAYER_MIN_CHARS,
+    PICTURE_MIN_SHARE,
     RENDER_DPI,
+    SPARSE_TEXT_MAX_CHARS,
 )
 from discover.errors import PageNotRendered, SourceRefused
 from discover.models import PageRecord
@@ -111,6 +115,32 @@ def _largest_image_share(page: Any) -> tuple[int, float]:
     return len(images), share
 
 
+def _picture_share(page: Any) -> float:
+    """The area of the pictures placed on the page beyond the largest one, over the page area. The
+    largest is taken to be the slide background, so what is left is a diagram or a form drawn as an
+    image. Each placement counts, inside the page only. A figure; the rule is in `_kind_of`."""
+    page_area = abs(page.rect)
+    if page_area <= 0:
+        return 0.0
+    shares: list[float] = sorted(
+        (
+            float(abs(pymupdf.Rect(info["bbox"]) & page.rect)) / page_area  # type: ignore[no-untyped-call]
+            for info in page.get_image_info()
+        ),
+        reverse=True,
+    )
+    return round(float(sum(shares[1:])), 4)
+
+
+def _kind_of(text_chars: int, picture_share: float) -> Literal["text", "no_text"]:
+    """No usable text layer, or a short one with a large picture: read from the image."""
+    if text_chars < NO_TEXT_LAYER_MIN_CHARS:
+        return "no_text"
+    if text_chars < SPARSE_TEXT_MAX_CHARS and picture_share >= PICTURE_MIN_SHARE:
+        return "no_text"
+    return "text"
+
+
 def _inspect(doc: Any, page_no: int) -> PageRecord:
     try:
         page = _load_page(doc, page_no - 1)
@@ -125,18 +155,19 @@ def _inspect(doc: Any, page_no: int) -> PageRecord:
         text: str = page.get_text("text")
         text_chars = len("".join(text.split()))
         image_count, share = _largest_image_share(page)
+        picture_share = _picture_share(page)
         page.get_pixmap(dpi=CHECK_DPI, alpha=False)
     except _PYMUPDF_FAILURES:
         return PageRecord(
             page_no=page_no, text_chars=0, kind="unreadable", image_count=0, largest_image_share=0.0
         )
-    kind = "text" if text_chars >= NO_TEXT_LAYER_MIN_CHARS else "no_text"
     return PageRecord(
         page_no=page_no,
         text_chars=text_chars,
-        kind=kind,
+        kind=_kind_of(text_chars, picture_share),
         image_count=image_count,
         largest_image_share=share,
+        picture_share=picture_share,
     )
 
 

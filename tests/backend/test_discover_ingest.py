@@ -324,7 +324,14 @@ def test_D1_the_stored_records_hold_counts_and_page_facts_but_no_page_text(rig: 
     assert isinstance(sources, dict) and sources["last_number"] == 1
     assert isinstance(pages, dict) and sorted(pages["pages"]) == ["S1"]
     first: Any = pages["pages"]["S1"][0]
-    assert set(first) == {"page_no", "text_chars", "kind", "image_count", "largest_image_share"}
+    assert set(first) == {
+        "page_no",
+        "text_chars",
+        "kind",
+        "image_count",
+        "largest_image_share",
+        "picture_share",
+    }
     stored_text = json.dumps([sources, pages])
     assert "borrower" not in stored_text and "store keeper" not in stored_text
 

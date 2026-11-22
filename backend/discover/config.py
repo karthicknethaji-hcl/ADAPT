@@ -11,6 +11,16 @@ from typing import Final
 # BEFORE any comparison with the recorded coverage of the 1A deck and is never tuned to the result.
 NO_TEXT_LAYER_MIN_CHARS: Final = 20
 
+# The sparse-text picture rule (22 Nov 2026, Nethaji's instruction; it extends R4). A page whose
+# text layer is short AND that carries a picture beyond the slide background is a diagram or a
+# form drawn as an image: its text layer is only a banner and a title, and the process is in the
+# picture. It is read from its image. Both values come from the 1A training deck (103 slides): the
+# process-flow slide has 103 characters of text and a picture over 0.69 of the page; the other
+# picture slides have 77 to 308 characters and 0.53 to 0.9; a text slide with a screenshot has 400
+# or more characters. Operational [P], fixed from that one deck, not measured on others [U].
+SPARSE_TEXT_MAX_CHARS: Final = 350
+PICTURE_MIN_SHARE: Final = 0.4
+
 # Splitting the pages of one source into P-03 calls (M5 plan section 3b). A call carries consecutive
 # pages of one source, never splits a page and never mixes sources; whichever limit binds first ends
 # the call, and a page over the character limit is a call alone and is never cut.

@@ -191,3 +191,54 @@ def test_AIS17_a_page_outside_the_file_or_one_that_cannot_be_drawn_is_named() ->
 def test_AIS17_a_file_refused_whole_cannot_be_rendered() -> None:
     with pytest.raises(SourceRefused):
         render_page_png(b"not a pdf", 1)
+
+
+# --- a short text layer with a large picture (22 Nov 2026) ---------------------------------------
+
+
+def picture_page(doc: Any, text: str | None, *, picture: float, background: bool = True) -> None:
+    """A page with an optional full-page background image, a picture covering `picture` of the page
+    and a little text."""
+    page = doc.new_page()
+    png = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 40, 40), False).tobytes("png")
+    if background:
+        page.insert_image(page.rect, stream=png)
+    if picture > 0:
+        side = (picture * abs(page.rect)) ** 0.5
+        page.insert_image(pymupdf.Rect(40, 120, 40 + side, 120 + side), stream=png)
+    words = (text or "").split()
+    for line in range(0, len(words), 8):  # a line that is too long would run off the page
+        page.insert_text((72, 100 + 14 * (line // 8)), " ".join(words[line : line + 8]))
+
+
+def test_D1_a_short_text_layer_with_a_large_picture_is_read_from_the_image() -> None:
+    doc = _new_document()
+    banner = "A banner and a title of a slide whose process is drawn."
+    picture_page(doc, banner, picture=0.6)
+    picture_page(doc, banner, picture=0.3)
+    picture_page(doc, banner, picture=0.0)
+    picture_page(doc, "word " * 120, picture=0.6)
+    picture_page(doc, banner, picture=0.6, background=False)
+    data: bytes = doc.tobytes()
+    doc.close()
+    records = inventory_pages(data)
+    assert kinds(records) == ["no_text", "text", "text", "text", "text"]
+    assert records[0].text_chars < discover_config.SPARSE_TEXT_MAX_CHARS
+    assert records[0].picture_share >= discover_config.PICTURE_MIN_SHARE
+    # The largest picture is the background, so the one picture on the fifth page is not beyond it.
+    assert records[4].picture_share == 0.0
+    assert discover_config.SPARSE_TEXT_MAX_CHARS == 350
+    assert discover_config.PICTURE_MIN_SHARE == 0.4
+
+
+def test_D1_a_page_record_stored_before_the_picture_share_existed_still_reads() -> None:
+    record = PageRecord.model_validate(
+        {
+            "page_no": 3,
+            "text_chars": 400,
+            "kind": "text",
+            "image_count": 1,
+            "largest_image_share": 1.0,
+        }
+    )
+    assert record.picture_share == 0.0

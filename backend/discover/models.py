@@ -21,15 +21,19 @@ class PageRecord(_Frozen):
     """One page of a source. `page_no` is the physical page, 1-based (never the printed label).
 
     kind: "text" has a usable text layer; "no_text" has fewer than NO_TEXT_LAYER_MIN_CHARS
-    non-whitespace characters and goes to vision; "unreadable" could not be loaded or drawn.
+    non-whitespace characters, or a short text layer with a large picture, and goes to vision;
+    "unreadable" could not be loaded or drawn.
     `largest_image_share` is the largest embedded image's area over the page area, a figure only
-    (the V9 data): no value of it decides anything."""
+    (the V9 data). `picture_share` is the area of the images beyond the largest one (the slide
+    background) over the page area; with a short text layer it sends the page to vision
+    (SPARSE_TEXT_MAX_CHARS, PICTURE_MIN_SHARE). A page stored before it existed reads 0."""
 
     page_no: int = Field(ge=1)
     text_chars: int = Field(ge=0)
     kind: PageKind
     image_count: int = Field(ge=0)
     largest_image_share: float = Field(ge=0)
+    picture_share: float = Field(default=0.0, ge=0)
 
 
 class SourceRecord(_Frozen):
