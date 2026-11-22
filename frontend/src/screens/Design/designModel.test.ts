@@ -11,7 +11,6 @@ import {
   profile,
   suggestions,
   tenLines,
-  timing,
 } from "../../test/designFixtures";
 import {
   choiceOf,
@@ -29,7 +28,6 @@ import {
   requirementsSummary,
   sampleText,
   stageKey,
-  timingWords,
 } from "./designModel";
 
 describe("defaultStep", () => {
@@ -174,13 +172,5 @@ describe("stages", () => {
     });
     expect(stageKey(named, 0)).toBe("classifying");
     expect(stageKey(designRun({ stages: [{ name: "Suggesting", status: "done" }] }), 0)).toBeNull();
-  });
-
-  it("V3: the time of a stage is measured seconds, and Not recorded when it was not measured", () => {
-    const run = designRun();
-    const timings = [timing("reading", 12.34), timing("drafting", 3, "failed")];
-    expect(timingWords(run, 0, timings)).toBe("12.3 s");
-    expect(timingWords(run, 1, timings)).toBe("3.0 s, failed");
-    expect(timingWords(run, 2, timings)).toBe("Not recorded");
   });
 });

@@ -2,7 +2,8 @@
 // `06-fitgap`, `06-requirements`, `06-fitgap-detail`): the phase header over a tab strip that stays put
 // while the card scrolls, the card of the chosen tab (the table is the one thing in the main panel),
 // and the foot with the gate and, on a frozen version, Open Version. A line opens its Details in the right-hand panel. While a run goes on the card
-// of the run is shown instead; a run that ended without a result is shown above the lines it kept.
+// of the run is shown instead; a run that ended without a result is shown above the lines it kept; a
+// run that finished but lost proposals says so in a toast.
 // Nothing is counted here: the counts, the gate and the Stale reasons are the backend's.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
@@ -20,6 +21,7 @@ import {
   Button,
   Cluster,
   Dock,
+  Heading,
   ScreenFrame,
   Stack,
   TabList,
@@ -57,6 +59,9 @@ interface FitGapStepProps {
   apply: (state: DesignState) => void;
   refresh: () => Promise<DesignState | null>;
 }
+
+/** The runs whose lost proposals were already shown as a toast in this page load. */
+const ANNOUNCED_RUNS = new Set<string>();
 
 interface Problem {
   title: string;
@@ -180,6 +185,31 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
     }
   };
 
+  // --- what the checks did not keep ----------------------------------------------------------
+  // A finished run that lost proposals says so once, as a warning toast: it goes away by itself after
+  // ten seconds and can be dismissed, so it never stands between the person and the table. A run is
+  // announced once per page load, however often the screen is left and opened again.
+  useEffect(() => {
+    if (run === null || run.status !== "completed") return;
+    if (run.warnings.length === 0 && run.rejections.length === 0) return;
+    if (ANNOUNCED_RUNS.has(run.run_id)) return;
+    ANNOUNCED_RUNS.add(run.run_id);
+    toast.show({
+      kind: "warning",
+      message: (
+        <Stack gap="2">
+          <Heading level={3} small>
+            Some proposals were not kept
+          </Heading>
+          {run.warnings.map((warning) => (
+            <Text key={warning}>{warning}</Text>
+          ))}
+          <RejectionList run={run} />
+        </Stack>
+      ),
+    });
+  }, [run, toast]);
+
   // --- a run that is going on ----------------------------------------------------------------
 
   if (run !== null && isRunning(state)) {
@@ -188,7 +218,6 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
         <DesignRunCard
           kind="fitgap"
           run={run}
-          timings={state.timings}
           canRetry={false}
           onCancel={() => void cancel()}
           onRetry={() => void start()}
@@ -292,22 +321,12 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
           <DesignRunCard
             kind="fitgap"
             run={run}
-            timings={state.timings}
             canRetry={state.can_retry}
             busy={busy}
             onCancel={() => void cancel()}
             onRetry={() => void start()}
             onRetryFrom={(key) => void start(key)}
           />
-        ) : run !== null && (run.warnings.length > 0 || run.rejections.length > 0) ? (
-          <Banner variant="warning" title="Some proposals were not kept">
-            <Stack gap="2">
-              {run.warnings.map((warning) => (
-                <span key={warning}>{warning}</span>
-              ))}
-              <RejectionList run={run} />
-            </Stack>
-          </Banner>
         ) : null}
         {state.search_partial ? (
           <Banner variant="warning" icon="none">

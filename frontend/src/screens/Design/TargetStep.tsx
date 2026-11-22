@@ -362,7 +362,6 @@ function Suggestions({
       <DesignRunCard
         kind="suggest"
         run={run}
-        timings={state.timings}
         canRetry={false}
         onCancel={onCancel}
         onRetry={onSuggest}
@@ -377,7 +376,6 @@ function Suggestions({
           <DesignRunCard
             kind="suggest"
             run={run}
-            timings={state.timings}
             canRetry={state.cannot_suggest_reason === null}
             busy={busy}
             onCancel={onCancel}

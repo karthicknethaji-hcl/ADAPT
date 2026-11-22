@@ -1,15 +1,13 @@
 // A run of Design and validate on screen (spec 06 section 5.5: Loading, Partial, Error, Rejected; spec
 // 02 AIS-11 to AIS-13): the staged card with the stages the backend names, the counts the verifiers
 // made, Cancel while it goes on, and when it did not finish what failed, what was kept and Retry. For
-// the fit-gap each stage also says how long it took (measured, or "Not recorded") and a failed stage
-// offers Retry from this stage. What the verifiers rejected is listed with the rule and the reason;
+// the fit-gap a failed stage offers Retry from this stage. What the verifiers rejected is listed with the rule and the reason;
 // no document text is shown. The prototype draws one running state of its own; the rest are proposed.
-import type { DesignRun, DesignRunKind, StageKey, StageTiming } from "../../api/design";
+import type { DesignRun, DesignRunKind, StageKey } from "../../api/design";
 import {
   Button,
   CheckList,
   Cluster,
-  DetailList,
   Heading,
   RunCard,
   Stack,
@@ -24,13 +22,11 @@ import {
   stageKey,
   SUGGEST_RUN_DETAIL,
   SUGGEST_RUN_TITLE,
-  timingWords,
 } from "./designModel";
 
 interface DesignRunCardProps {
   kind: DesignRunKind;
   run: DesignRun;
-  timings: readonly StageTiming[];
   /** The backend says a repeat can be started now. */
   canRetry: boolean;
   /** A request is on its way: the buttons wait. */
@@ -71,7 +67,6 @@ export function RejectionList({ run }: { run: DesignRun }) {
 export function DesignRunCard({
   kind,
   run,
-  timings,
   canRetry,
   busy = false,
   onCancel,
@@ -118,20 +113,6 @@ export function DesignRunCard({
               </Cluster>
             );
           })}
-        </Stack>
-      ) : null}
-      {kind === "fitgap" ? (
-        <Stack gap="2">
-          <Heading level={3} small>
-            Time taken by each stage
-          </Heading>
-          <DetailList
-            items={run.stages.map((stage, index) => ({
-              label: stage.name,
-              value: timingWords(run, index, timings),
-            }))}
-            wide
-          />
         </Stack>
       ) : null}
       {ended ? <RejectionList run={run} /> : null}

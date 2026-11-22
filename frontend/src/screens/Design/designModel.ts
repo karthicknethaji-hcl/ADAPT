@@ -4,14 +4,7 @@
 // which step is open, what the filters show, how a stage is told to the person and the wording of
 // the foot. A blank is null and reads "Not recorded" (non-negotiable 1).
 import { ApiError } from "../../api/client";
-import type {
-  DesignLine,
-  DesignRun,
-  DesignState,
-  StageKey,
-  StageTiming,
-  TargetProfile,
-} from "../../api/design";
+import type { DesignLine, DesignRun, DesignState, StageKey, TargetProfile } from "../../api/design";
 import { NOT_RECORDED, type ChipVariant } from "../../ui";
 import type { StepNavStep } from "../../ui";
 
@@ -312,24 +305,6 @@ export function stageKey(run: DesignRun, index: number): StageKey | null {
   const named = STAGE_KEYS.find((key) => stage.name.trim().toLowerCase() === key);
   if (named !== undefined) return named;
   return run.stages.length === STAGE_KEYS.length ? (STAGE_KEYS[index] ?? null) : null;
-}
-
-/** The measured time of a stage, "12.3 s", or "Not recorded" when it was not measured. */
-export function timingWords(
-  run: DesignRun,
-  index: number,
-  timings: readonly StageTiming[],
-): string {
-  const stage = run.stages[index];
-  const key = stageKey(run, index);
-  const found = timings.find((timing) => {
-    const name = timing.stage.trim().toLowerCase();
-    return name === key || (stage !== undefined && name === stage.name.trim().toLowerCase());
-  });
-  if (found === undefined) return NOT_RECORDED;
-  const time = `${found.seconds.toFixed(1)} s`;
-  if (found.status === "skipped") return found.reason ? `Skipped: ${found.reason}` : "Skipped";
-  return found.status === "done" ? time : `${time}, ${found.status}`;
 }
 
 export const reasonOf = (error: unknown, fallback: string): string => {

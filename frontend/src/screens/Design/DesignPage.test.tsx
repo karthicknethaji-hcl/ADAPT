@@ -3,7 +3,7 @@
 // the backend sends is the screen: the target choice, the target documents, the fit-gap. Nothing is
 // counted on this side. A spy that is reached is always given an answer: a spy with none would call
 // the real function and reach for the network. Test data is synthetic.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
@@ -20,7 +20,6 @@ import {
   stubDesign,
   suggestions,
   tenLines,
-  timing,
 } from "../../test/designFixtures";
 import { expectNoAxeViolations } from "../../test/axe";
 import { homeEntry, referenceEntry, response } from "../../test/fixtures";
@@ -569,12 +568,11 @@ describe("V2, DSV-05 to DSV-07: Add Documents for the target", () => {
 // --- V3: the run ------------------------------------------------------------------------------
 
 describe("V3, A3, DSV-09, DSV-10: the fit-gap run", () => {
-  it("shows the stages the backend names, the counts and the time of each stage, with Not recorded for what is not known", async () => {
+  it("shows the stages the backend names and the counts, with Not recorded for what is not known", async () => {
     const { user, cancelRun } = open(
       designState({
         run_kind: "fitgap",
         run: designRun({ counts: { proposed: 12, verified: null, rejected: null } }),
-        timings: [timing("reading", 12.34)],
       }),
     );
     cancelRun.mockResolvedValue(designRun({ status: "cancelling" }));
@@ -593,10 +591,7 @@ describe("V3, A3, DSV-09, DSV-10: the fit-gap run", () => {
     expect(screen.getByText(/Proposed:/)).toHaveTextContent("Proposed: 12");
     expect(screen.getByText(/Verified:/)).toHaveTextContent("Verified: Not recorded");
     expect(screen.getByText(/Rejected:/)).toHaveTextContent("Rejected: Not recorded");
-    const times = screen.getByRole("heading", { name: "Time taken by each stage" })
-      .parentElement as HTMLElement;
-    expect(times).toHaveTextContent("Reading the target documents12.3 s");
-    expect(times).toHaveTextContent("Drafting requirement textNot recorded");
+    expect(screen.queryByText("Time taken by each stage")).toBeNull();
     expect(screen.queryByRole("tablist")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(cancelRun).toHaveBeenCalledWith(ID, "run-0003");
@@ -671,14 +666,10 @@ describe("V3, A3, DSV-09, DSV-10: the fit-gap run", () => {
             kept: "Nothing was kept.",
           },
         }),
-        timings: [timing("reading", 5), timing("drafting", 3, "failed")],
       }),
     );
     runFitgap.mockResolvedValue(designState({ run_kind: "fitgap", run: designRun() }));
     await ready();
-    expect(
-      screen.getByText("Drafting requirement text", { selector: "dt" }).nextElementSibling,
-    ).toHaveTextContent("3.0 s, failed");
     const group = screen.getByRole("group", { name: "Drafting requirement text" });
     await user.click(within(group).getByRole("button", { name: "Retry from this stage" }));
     expect(runFitgap).toHaveBeenCalledWith(ID, "drafting");
@@ -716,11 +707,12 @@ describe("V3, A3, DSV-09, DSV-10: the fit-gap run", () => {
     expect(screen.getAllByRole("button", { name: "Retry" }).length).toBeGreaterThan(0);
   });
 
-  it("a completed run with proposals the checks did not keep lists them under the lines", async () => {
-    open(
+  it("a completed run with proposals the checks did not keep says so in a toast, not above the table", async () => {
+    const { user } = open(
       designState({
         run_kind: "fitgap",
         run: designRun({
+          run_id: "run-toast-1",
           status: "completed",
           rejections: [
             {
@@ -733,10 +725,40 @@ describe("V3, A3, DSV-09, DSV-10: the fit-gap run", () => {
       }),
     );
     await ready();
-    expect(screen.getByText("Some proposals were not kept")).toBeInTheDocument();
+    const region = toasts();
+    expect(await within(region).findByText("Some proposals were not kept")).toBeInTheDocument();
     expect(
-      screen.getByText(/REQ-005: trigger_words_in_unit: The words are not in the unit\./),
+      within(region).getByText(/REQ-005: trigger_words_in_unit: The words are not in the unit\./),
     ).toBeInTheDocument();
+    // nothing of it stands above the table, which is there at once
+    expect(within(main()).queryByText("Some proposals were not kept")).toBeNull();
+    expect(screen.getByRole("table", { name: "Fit-gap lines" })).toBeInTheDocument();
+    await user.click(within(region).getByRole("button", { name: "Dismiss" }));
+    expect(within(region).queryByText("Some proposals were not kept")).toBeNull();
+  });
+
+  it("the toast about proposals not kept goes away by itself after ten seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      open(
+        designState({
+          run_kind: "fitgap",
+          run: designRun({
+            run_id: "run-toast-2",
+            status: "completed",
+            rejections: [{ unit: "REQ-006", verifier: "scope_scan", reason: "Out of scope." }],
+          }),
+        }),
+      );
+      await ready();
+      expect(await within(toasts()).findByText("Some proposals were not kept")).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_500);
+      });
+      expect(within(toasts()).queryByText("Some proposals were not kept")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("A3: a run of the reference replay says Reference run on its card", async () => {
@@ -748,9 +770,7 @@ describe("V3, A3, DSV-09, DSV-10: the fit-gap run", () => {
   });
 
   it("FND-17: a run on screen passes axe", async () => {
-    const { container } = open(
-      designState({ run_kind: "fitgap", run: designRun(), timings: [timing("reading", 2)] }),
-    );
+    const { container } = open(designState({ run_kind: "fitgap", run: designRun() }));
     await screen.findByRole("heading", { name: "Running the Fit-Gap" });
     await expectNoAxeViolations(container, { wholePage: true });
   });

@@ -13,4 +13,7 @@
 .toast {
   pointer-events: auto;
   box-shadow: var(--shadow-raised);
+  /* A long list never runs past the bottom of the screen: it scrolls inside the message. */
+  max-height: calc(100vh - var(--size-topbar) - var(--space-5) * 2);
+  overflow-y: auto;
 }
