@@ -407,7 +407,9 @@ def measure(rig: Rig, run: RunRecord) -> Measured:
 
 
 def active_version(root: Path, prompt_id: str) -> int:
-    registry = json.loads((root / "prompts" / "registry.json").read_text(encoding="utf-8"))
+    # The prompts folder is PROMPT_DIR (a test points it at a pinned copy); `root` is the
+    # repository, for the template, the backend modules and the shared fixtures.
+    registry = json.loads((PROMPT_DIR / "registry.json").read_text(encoding="utf-8"))
     return int(registry["active"][prompt_id])
 
 
@@ -415,7 +417,7 @@ def evaluate_prompts(root: Path, m: Measured) -> list[PromptEvaluation]:
     evaluations = []
     for prompt_id in EVALUATED_PROMPTS:
         version = active_version(root, prompt_id)
-        folder = root / "prompts" / prompt_id / f"v{version}"
+        folder = PROMPT_DIR / prompt_id / f"v{version}"
         document = json.loads((folder / "tests" / "cases.json").read_text(encoding="utf-8"))
         faults = evaluate_faults(root, prompt_id, folder)
         evaluations.append(

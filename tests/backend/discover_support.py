@@ -30,11 +30,12 @@ from frame.store import MapStore
 from repository.json_store import JsonFileRepository
 from tests.backend.frame_support import synthetic_nodes
 from tests.backend.helpers import sequential_ids, ticking_clock
+from tests.backend.legacy_prompts import LEGACY_PROMPT_DIR
 from tests.backend.runs_support import result
 from tests.backend.test_discover_guard import FIXTURES
 from tests.backend.test_discover_pages import fixture_bytes
 
-PROMPT_DIR = Path(__file__).resolve().parents[2] / "prompts"
+PROMPT_DIR = LEGACY_PROMPT_DIR  # the real folder, extraction prompts as before 23 Nov 2026
 S1_PDF = "synthetic_s1_equipment_loan_procedure.pdf"
 S2_PDF = "synthetic_s2_equipment_loan_quick_guide.pdf"
 S3_PDF = "synthetic_s3_loan_tool_manual.pdf"

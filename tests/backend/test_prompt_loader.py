@@ -390,6 +390,8 @@ def test_A6_a_real_prompt_renders_with_synthetic_inputs_and_keeps_its_data_block
             "units_json": json_input([{"id": "EU-1", "quote": attack}]),
             "stages_json": "[]",
             "lanes_json": "[]",
+            "exercise": "{}",
+            "kind_of_work": '{"name":null}',
         },
     )
     assert attack in rendered.text

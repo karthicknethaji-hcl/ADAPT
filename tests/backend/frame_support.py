@@ -16,9 +16,12 @@ from frame.service import FrameService
 from repository.json_store import JsonFileRepository
 from repository.models import InitiativeRecord
 from tests.backend.helpers import sequential_ids, ticking_clock
+from tests.backend.legacy_prompts import LEGACY_PROMPT_DIR
 from tests.backend.runs_support import FakeGateway, result
 
-PROMPT_DIR = Path(__file__).resolve().parents[2] / "prompts"
+# The prompts the tests run with: the real folder, with the extraction prompts at the versions
+# that were active before 23 Nov 2026 (see legacy_prompts.py).
+PROMPT_DIR = LEGACY_PROMPT_DIR
 
 INPUTS = FrameInputs(
     exercise_about="Understand how equipment loans are requested and returned.",

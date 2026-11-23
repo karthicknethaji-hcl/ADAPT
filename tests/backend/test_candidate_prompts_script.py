@@ -72,4 +72,4 @@ def test_A6_a_folder_that_is_not_empty_or_a_version_that_does_not_exist_is_refus
         script.make_candidate_prompts(REPO / "prompts" / "copy")
     assert not (REPO / "prompts" / "copy").exists()
     registry = json.loads((REPO / "prompts" / "registry.json").read_text(encoding="utf-8"))
-    assert registry["active"]["p03.extract_steps"] == 2
+    assert registry["active"]["p03.extract_steps"] == 3
