@@ -72,6 +72,7 @@ DISCOVER_CHECKS = {
     "control_unit_cites_control_word",
     "low_if_only_unchecked_vision",
     "order_has_no_cycle",
+    "steps_account_for_units",
     "units_accounted",
     "l4_requires_l3",
     "two_distinct_units",

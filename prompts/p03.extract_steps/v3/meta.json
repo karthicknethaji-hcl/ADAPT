@@ -1,0 +1,57 @@
+{
+  "id": "p03.extract_steps",
+  "version": 3,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "extract",
+  "pipeline": "P-03",
+  "pattern": "Augmented LLM workflow",
+  "model_task": "ANTHROPIC_MODEL_EXTRACT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "units_json",
+    "stages_json",
+    "lanes_json",
+    "exercise",
+    "kind_of_work"
+  ],
+  "derived_by_code": [
+    "handovers (edges where the lane changes)",
+    "control-point view (is_control)",
+    "step to capability link (from the placements of its units)",
+    "counts"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "label_is_substring_of_cited_unit",
+    "id_resolves",
+    "units_are_as_is_sources_only",
+    "lane_in_list",
+    "stage_in_list",
+    "floated_has_no_order",
+    "order_source_present",
+    "cut_keeps_negation",
+    "steps_account_for_units"
+  ],
+  "golden_reference": "The approved BASF process steps (read from engagements\\ at test time) are a comparison. Report overlap honestly; do not target a count.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    },
+    {
+      "version": 2,
+      "note": "22 Nov 2026, on Nethaji's instruction (the first live run on the 1A deck gave 44 steps and 1 flow). Order may now be Inferred from reading order: steps on one page follow one another down the page, and the first step of a stage follows the last step of the previous stage, within one source and one variant. Each order entry carries order_basis (Stated or Inferred); an Inferred order cites the later step's own unit. Every step unit must rest in a step or be named in notes. Untested."
+    },
+    {
+      "version": 3,
+      "note": "23 Nov 2026, Nethaji's approval of the extraction-quality plan. (1) The call is made once for each kind of work (kind_of_work), so each kind gets a full map. (2) Every unit of kind step and every arrow line must be used by a step or listed in `unplaced` with a coded reason; the model may no longer leave units out in a free-text note. (3) The lane of a step is the subject of its unit (the lane header of a swimlane box); lane names and aliases are given. (4) The order is Stated from arrow units, with the printed label (Yes, No) and a flag for an arrow that goes back to an earlier step; Inferred order stays only as a last resort. (5) A question box of a diagram becomes a decision step. (6) The units carry mode and verification, and the rule that a step on unchecked image units is Low is stated with those field names. (7) Worked example added. Reason: in a live run one call over 903 units gave 16 steps from one slide and listed the rest as not placed; every order was Inferred in unit-id order; 11 of 16 steps were rejected for a confidence the model could not know."
+    }
+  ]
+}

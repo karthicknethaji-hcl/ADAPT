@@ -68,7 +68,12 @@ def usable_units(
 
 
 def unit_payload(
-    unit: Unit, *, with_variant: bool, with_reading: bool = False
+    unit: Unit,
+    *,
+    with_variant: bool,
+    with_reading: bool = False,
+    variant: str | None = None,
+    replace_variant: bool = False,
 ) -> dict[str, JsonValue]:
     """`with_reading` adds how the unit was read (`mode`: text or vision) and its verification, so a
     prompt that must rate an unchecked image-read unit Low can tell which units those are (the step
@@ -82,16 +87,33 @@ def unit_payload(
         "subject": extra_text(unit, "subject"),
     }
     if with_variant:
-        data["variant"] = extra_text(unit, "variant")
+        data["variant"] = variant if replace_variant else extra_text(unit, "variant")
     if with_reading:
         data["mode"] = extra_text(unit, "mode") or "text"
         data["verification"] = unit.verification
     return data
 
 
-def units_json(units: Sequence[Unit], *, with_variant: bool, with_reading: bool = False) -> str:
+def units_json(
+    units: Sequence[Unit],
+    *,
+    with_variant: bool,
+    with_reading: bool = False,
+    shown_variants: Mapping[str, str | None] | None = None,
+) -> str:
+    """The units as a prompt input. `shown_variants` (unit id to the variant to show) replaces the
+    variant text the model wrote with the canonical kind of work, for the step prompt."""
     return json_input(
-        [unit_payload(unit, with_variant=with_variant, with_reading=with_reading) for unit in units]
+        [
+            unit_payload(
+                unit,
+                with_variant=with_variant,
+                with_reading=with_reading,
+                variant=None if shown_variants is None else shown_variants.get(unit.id),
+                replace_variant=shown_variants is not None,
+            )
+            for unit in units
+        ]
     )
 
 
@@ -110,6 +132,17 @@ def exercise_input(about: str, extra: str) -> str:
             "anything_else": extra.strip() or NOT_PROVIDED,
         }
     )
+
+
+def with_declared(
+    ctx: RunContext, prompt_id: str, inputs: Mapping[str, str], **optional: str
+) -> dict[str, str]:
+    """The inputs, plus each optional input the active version of the prompt places."""
+    given = dict(inputs)
+    for name, value in optional.items():
+        if ctx.declares_input(prompt_id, name):
+            given[name] = value
+    return given
 
 
 def with_exercise(
@@ -147,5 +180,6 @@ __all__ = [
     "unit_payload",
     "units_json",
     "usable_units",
+    "with_declared",
     "with_exercise",
 ]

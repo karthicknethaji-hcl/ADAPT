@@ -28,6 +28,16 @@ Decisions taken here, each [P] (a proposal, not agreed):
 - [P] `order_has_no_cycle`: the steps and their stated orders form no loop. Each loop is one finding
   that names its first step by id; the order between steps is not otherwise judged (the stage
   check is `flow_runs_left_to_right`, for proposals).
+- [P] (23 Nov 2026, p03.extract_steps version 3) An order the source draws BACK to an earlier
+  step (a loop: "No" returns to a step, a renewal returns to the work) is given as a return and
+  is left out of the loop search; the other orders must still form no loop. A return that
+  closes no loop (no path of the other orders leads from the step back to the one it follows)
+  is flagged for review, not rejected.
+- [P] `steps_account_for_units`: every unit that is a step, and every unit that is an arrow
+  line, is cited by a step (as evidence or as the unit that states an order) or is listed as
+  not placed with a coded reason. Nothing is dropped silently. A miss is for review; the
+  caller may ask again. A unit that is both cited and listed, and a listed unit that was
+  not supplied, are for review too.
 """
 
 import re
@@ -310,9 +320,57 @@ def _components(graph: Mapping[str, Sequence[str]]) -> list[list[str]]:
     return components
 
 
-def order_has_no_cycle(edges: Sequence[OrderEdge]) -> list[Finding]:
+def order_has_no_cycle(
+    edges: Sequence[OrderEdge], returns: Collection[tuple[str, str]] = ()
+) -> list[Finding]:
     """The orders between steps form no loop: no step comes, through the stated orders, before
-    itself. Each loop is one finding that names its first step."""
+    itself. Each loop is one finding that names its first step. `returns` are the (step,
+    follows) pairs the source draws back to an earlier step: they are not searched, and one
+    that closes no loop is flagged for review."""
+    forward = [e for e in edges if (e.step_id, e.follows_step_id) not in returns]
+    found = _loops(forward)
+    found.extend(_returns_without_a_loop(forward, edges, returns))
+    return found
+
+
+def _returns_without_a_loop(
+    forward: Sequence[OrderEdge], edges: Sequence[OrderEdge], returns: Collection[tuple[str, str]]
+) -> list[Finding]:
+    ahead: dict[str, list[str]] = defaultdict(list)
+    for edge in forward:
+        ahead[edge.follows_step_id].append(edge.step_id)
+    found: list[Finding] = []
+    for edge in edges:
+        if (edge.step_id, edge.follows_step_id) not in returns:
+            continue
+        if not _reaches(ahead, edge.step_id, edge.follows_step_id):
+            found.append(
+                Finding(
+                    "order_has_no_cycle",
+                    "an order marked as a return closes no loop: no path of the other orders "
+                    "leads from this step to the one it follows",
+                    _id(edge.step_id),
+                    REVIEW,
+                )
+            )
+    return found
+
+
+def _reaches(ahead: Mapping[str, Sequence[str]], start: str, goal: str) -> bool:
+    seen = {start}
+    todo = [start]
+    while todo:
+        node = todo.pop()
+        if node == goal:
+            return True
+        for nxt in ahead.get(node, ()):
+            if nxt not in seen:
+                seen.add(nxt)
+                todo.append(nxt)
+    return False
+
+
+def _loops(edges: Sequence[OrderEdge]) -> list[Finding]:
     graph: dict[str, list[str]] = defaultdict(list)
     for edge in edges:
         graph[edge.follows_step_id].append(edge.step_id)
@@ -331,5 +389,66 @@ def order_has_no_cycle(edges: Sequence[OrderEdge]) -> list[Finding]:
         elif component[0] in self_loops:
             found.append(
                 Finding("order_has_no_cycle", "the step follows itself", _id(component[0]))
+            )
+    return found
+
+
+#: The coded reasons a step or arrow unit may be left unplaced (p03.extract_steps version 3).
+UNPLACED_REASONS: Final = (
+    "duplicate",
+    "not_an_action",
+    "form_tick_box",
+    "rule_only",
+    "other_kind_of_work",
+    "outside_this_process",
+    "arrow_not_used",
+)
+STEPS_ACCOUNT_RULE: Final = "steps_account_for_units"
+
+
+def steps_account_for_units(
+    required: Collection[str],
+    cited: Collection[str],
+    unplaced: Sequence[tuple[str, str]],
+    supplied: Collection[str],
+) -> list[Finding]:
+    """Every required unit (a unit of kind step, or an arrow line) is cited by a step or listed as
+    not placed with one of the coded reasons. Nothing is dropped silently, all for review."""
+    listed = {unit_id for unit_id, _ in unplaced}
+    known = set(supplied)
+    found = [
+        Finding(
+            STEPS_ACCOUNT_RULE,
+            "the unit is a step or an arrow, no step cites it, and it is not listed as not placed",
+            shown(unit_id, MAX_ID_SHOWN),
+            REVIEW,
+        )
+        for unit_id in sorted(set(required) - set(cited) - listed)
+    ]
+    for unit_id, reason in unplaced:
+        ref = shown(unit_id, MAX_ID_SHOWN)
+        if unit_id not in known:
+            found.append(
+                Finding(
+                    STEPS_ACCOUNT_RULE, "a unit listed as not placed was not supplied", ref, REVIEW
+                )
+            )
+        elif unit_id in set(cited):
+            found.append(
+                Finding(
+                    STEPS_ACCOUNT_RULE,
+                    "the unit is cited by a step and also listed as not placed",
+                    ref,
+                    REVIEW,
+                )
+            )
+        if reason not in UNPLACED_REASONS:
+            found.append(
+                Finding(
+                    STEPS_ACCOUNT_RULE,
+                    "a unit is listed as not placed with an unknown reason",
+                    ref,
+                    REVIEW,
+                )
             )
     return found

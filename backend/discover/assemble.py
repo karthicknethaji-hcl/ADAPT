@@ -332,6 +332,7 @@ def build_step_unit(
     findings: Sequence[Finding],
     run_id: str,
     created_by: str,
+    is_decision: bool = False,
 ) -> Unit:
     """A process step. Its source, location and excerpt are those of the first unit it cites (the
     units behind it are in `unit_ids`). `lane` is the lane's name or "Not stated in source", and
@@ -363,6 +364,7 @@ def build_step_unit(
             "is_control": is_control,
             "control_unit_id": control_unit_id,
             "question_hint": question_hint,
+            "is_decision": is_decision,
             "temp_id": temp_id,
             "run_id": run_id,
         },
@@ -380,6 +382,8 @@ def build_flow_unit(
     run_id: str,
     created_by: str,
     basis: Literal["Stated", "Inferred"] = "Stated",
+    label: str | None = None,
+    is_return: bool = False,
 ) -> Unit:
     """A live flow (plan R8): the source and location of the order unit, its quote as the excerpt,
     basis Stated, or Inferred when the order was read from reading order and no unit states it
@@ -403,6 +407,9 @@ def build_flow_unit(
             "order_unit_id": order_unit.id,
             "flow_kind": "stated",
             "variant": variant,
+            # Not "label": that name is the unit's own label ("ST-01 -> ST-02").
+            "arrow_label": label,
+            "is_return": is_return,
             "confidence_source": RULE,
             "run_id": run_id,
         },

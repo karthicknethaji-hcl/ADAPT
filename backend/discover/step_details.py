@@ -169,6 +169,10 @@ CHECK_WORDS: dict[str, tuple[str, str]] = {
         "The line cited for the order has no sequence word, numbering or connector, so it may "
         "not state an order. Check that the step really comes after the step before it.",
     ),
+    "steps_account_for_units": (
+        "A source step or arrow was left out without a reason.",
+        "A source step or arrow was neither used nor listed as not placed. Check the steps.",
+    ),
     "order_has_no_cycle": (
         "The steps follow each other in a loop.",
         "Some steps follow each other in a loop. Check the order.",

@@ -180,6 +180,25 @@ def test_D3_a_live_initiative_with_no_variant_is_one_group_numbered_from_one() -
     assert [(h.variant, h.id) for h in result.handovers] == [(None, "H1")]
 
 
+def test_D3_steps_of_two_kinds_of_work_share_lanes_that_name_no_variant_and_number_apart() -> None:
+    """The live pipeline records one set of lanes (no variant) and gives each kind of work its own
+    steps (23 Nov 2026): the handovers are numbered per kind, ordered by the shared lane list."""
+    lanes = (LaneView("RA", "Role A", None), LaneView("PB", "Role B", None))
+    steps = [
+        step("A1", "RA", variant="V1"),
+        step("B1", "PB", variant="V1"),
+        step("B2", "PB", variant="V2"),
+        step("A2", "RA", variant="V2"),
+    ]
+    flows = [flow("A1", "B1"), flow("B2", "A2")]
+    result = compute_handovers(steps, flows, STAGES, lanes)
+    assert [(h.variant, h.id, h.from_lane, h.to_lane) for h in result.handovers] == [
+        ("V1", "H1", "RA", "PB"),
+        ("V2", "H1", "PB", "RA"),
+    ]
+    assert result.unresolved_flow_count == 0
+
+
 def test_D3_a_backward_edge_still_counts_and_is_listed_separately() -> None:
     steps = [step("A", "RA", "S2"), step("B", "PB", "S1"), step("C", "RA", "S1")]
     flows = [flow("A", "B"), flow("A", "C")]  # both go back to S1; only A to B changes lane

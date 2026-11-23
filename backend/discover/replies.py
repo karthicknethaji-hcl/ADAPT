@@ -148,6 +148,10 @@ class OrderFrom(_Reply):
     order_unit_id: str
     # Version 2 of the prompt says how the order is known. Version 1 replies carry none: Stated.
     order_basis: Literal["Stated", "Inferred"] = "Stated"
+    # Version 3 of the prompt adds the label printed on the arrow (Yes, No) and whether the
+    # arrow goes back to an earlier step (a loop). Older versions carry neither.
+    label: str | None = None
+    is_return: bool = False
 
 
 class StepItem(_Reply):
@@ -165,10 +169,27 @@ class StepItem(_Reply):
     is_control: bool
     control_unit_id: str | None
     question_hint: str | None
+    # Version 3: a question box of a diagram (its exits are the arrows leaving it).
+    is_decision: bool = False
+
+
+class UnplacedItem(_Reply):
+    unit_id: str
+    reason: Literal[
+        "duplicate",
+        "not_an_action",
+        "form_tick_box",
+        "rule_only",
+        "other_kind_of_work",
+        "outside_this_process",
+        "arrow_not_used",
+    ]
 
 
 class StepsReply(_Reply):
     steps: list[StepItem]
+    # Version 3: every step or arrow unit not used by a step, with a coded reason.
+    unplaced: list[UnplacedItem] = Field(default_factory=list)
     notes: list[str]
     flags: list[Flag]
 
@@ -252,5 +273,6 @@ __all__ = [
     "StagesReply",
     "StepItem",
     "StepsReply",
+    "UnplacedItem",
     "VariantItem",
 ]

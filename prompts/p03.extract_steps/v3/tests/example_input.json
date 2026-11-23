@@ -1,0 +1,144 @@
+{
+ "kind_of_work": "SHORT LOAN",
+ "stages": [
+  "Loan flow",
+  "Close"
+ ],
+ "lanes": [
+  {
+   "name": "Borrower"
+  },
+  {
+   "name": "Store keeper",
+   "aliases": [
+    "Issuer"
+   ]
+  },
+  {
+   "name": "Department head"
+  }
+ ],
+ "units": [
+  {
+   "id": "EU-S9-001-01",
+   "source_id": "S9",
+   "location": "p. 1",
+   "kind": "step",
+   "subject": "Borrower",
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "verification": "vision_spot_check_pending",
+   "quote": "Request an item"
+  },
+  {
+   "id": "EU-S9-001-02",
+   "source_id": "S9",
+   "location": "p. 1",
+   "kind": "step",
+   "subject": "Store keeper / Issuer",
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "verification": "vision_spot_check_pending",
+   "quote": "Check stock level"
+  },
+  {
+   "id": "EU-S9-001-03",
+   "source_id": "S9",
+   "location": "p. 1",
+   "kind": "condition",
+   "subject": "Store keeper / Issuer",
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "verification": "vision_spot_check_pending",
+   "quote": "Item in stock?"
+  },
+  {
+   "id": "EU-S9-001-04",
+   "source_id": "S9",
+   "location": "p. 1",
+   "kind": "step",
+   "subject": "Department head",
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "verification": "vision_spot_check_pending",
+   "quote": "Approve loan"
+  },
+  {
+   "id": "EU-S9-001-05",
+   "source_id": "S9",
+   "location": "p. 1",
+   "kind": "other",
+   "subject": null,
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "verification": "vision_spot_check_pending",
+   "quote": "Request an item \u2192 Check stock level"
+  },
+  {
+   "id": "EU-S9-001-06",
+   "source_id": "S9",
+   "location": "p. 1",
+   "kind": "other",
+   "subject": null,
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "verification": "vision_spot_check_pending",
+   "quote": "Check stock level \u2192 Item in stock?"
+  },
+  {
+   "id": "EU-S9-001-07",
+   "source_id": "S9",
+   "location": "p. 1",
+   "kind": "other",
+   "subject": null,
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "verification": "vision_spot_check_pending",
+   "quote": "Item in stock? \u2192 Approve loan (Yes)"
+  },
+  {
+   "id": "EU-S9-001-08",
+   "source_id": "S9",
+   "location": "p. 1",
+   "kind": "other",
+   "subject": null,
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "verification": "vision_spot_check_pending",
+   "quote": "Item in stock? \u2192 Request an item (No)"
+  },
+  {
+   "id": "EU-S9-001-09",
+   "source_id": "S9",
+   "location": "p. 1",
+   "kind": "field",
+   "subject": null,
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "verification": "vision_spot_check_pending",
+   "quote": "Tick here if the item is fragile"
+  },
+  {
+   "id": "EU-S9-002-01",
+   "source_id": "S9",
+   "location": "p. 2",
+   "kind": "step",
+   "subject": "Borrower",
+   "variant": null,
+   "mode": "text",
+   "verification": "verified",
+   "quote": "Sign the loan register"
+  },
+  {
+   "id": "EU-S9-002-02",
+   "source_id": "S9",
+   "location": "p. 2",
+   "kind": "obligation",
+   "subject": null,
+   "variant": null,
+   "mode": "text",
+   "verification": "verified",
+   "quote": "Loans must be returned within 7 days"
+  }
+ ]
+}

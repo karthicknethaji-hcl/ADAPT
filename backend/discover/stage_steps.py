@@ -1,22 +1,36 @@
 """Stage 2c of "Extracting steps and roles": the process steps and the flows between them (M5
 plan sections 2 R8, R11 and 3c; spec 05 DIS-10, DIS-41; prompt p03.extract_steps).
 
-One call carries all the As-Is evidence units, the stages and the lanes that passed their
-checks. The reply is checked as a whole (schema, a temporary id used twice, an excluded term) and
-thrown away and asked again, up to three asks in all. Then every step is checked on its own and
-judged on its own checks: one that fails is rejected, listed, and stored as rejected. Steps get
-ST-01, ST-02 ... from the order returned, by code.
+One call carries the As-Is evidence units, the stages and the lanes that passed their checks. The
+reply is checked as a whole (schema, a temporary id used twice, an excluded term) and thrown away
+and asked again, up to three asks in all. Then every step is checked on its own and judged on its
+own checks: one that fails is rejected, listed, and stored as rejected. Steps get ST-01, ST-02 ...
+from the order returned, by code.
+
+Kinds of work (23 Nov 2026, prompt version 3). When the stages call found kinds of work (permit
+types) and the active prompt takes `kind_of_work`, the steps are asked for ONCE PER KIND: the units
+of that kind and the units that apply to every kind go in, and a full map for that kind comes back,
+so the shared spine is repeated in each kind (as in the validated process maps). The kind is set on
+every step by code, never taken from the reply. Step numbers run on across the kinds. With no kinds,
+or a prompt that does not take the input, there is one call, as before.
+
+Nothing is dropped silently (prompt version 3): every unit of kind step, and every arrow line, must
+be cited by a step or listed as not placed with a coded reason. A reply that leaves some out is
+asked again; the last ask is kept and what is still missing is listed for review.
 
 An order edge ("this step follows that one, and this unit says so") that names a step that does not
 exist, a unit that was not supplied, or the step itself is rejected AS A FLOW ONLY: the step is
 judged on its own checks. Each other edge is a flow `FL-<from>-<to>`; its confidence is High if
 `order_source_present` passed it and Medium if it flagged it for review (rule-derived, plan R8).
-Handovers and control points are not stored: they are derived on read.
+An edge the source draws back to an earlier step is a return: it is kept, marked, and left out of
+the loop check. Handovers and control points are not stored: they are derived on read.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
+
+from pydantic import JsonValue
 
 from ai.prompt_loader import RenderedPrompt, json_input
 from ai.runs import RunContext
@@ -37,11 +51,14 @@ from ai.verifiers.discover_steps import (
     low_if_only_unchecked_vision,
     order_has_no_cycle,
     stage_in_list,
+    steps_account_for_units,
 )
 from ai.verifiers.discover_units import UnitStatus, temp_ids_unique
+from ai.verifiers.discover_variants import variant_key
 from ai.verifiers.findings import REJECT, REVIEW, Finding
 from ai.verifiers.ran import VerifierRun
 from discover.asks import (
+    MAX_ASKS,
     AskFailed,
     FailedAsk,
     ReplyProblem,
@@ -56,15 +73,22 @@ from discover.prompt_inputs import (
     check_size,
     extra_text,
     sources_table,
+    statement_kind,
     units_json,
+    with_declared,
     with_exercise,
 )
 from discover.replies import StepItem, StepsReply
+from discover.serialise import ARROW
 from discover.stage_read import record_failures
 from discover.stage_stages import as_is_units
 from discover.stores import LaneRecord, StageRecord
 from discover.work import MAX_TOKENS_CEILING, MAX_TOKENS_STEPS, PROMPT_STEPS, Environment, Work
 from repository.models import Unit
+
+#: The name of the optional input that says which kind of work this call is for.
+KIND_OF_WORK_INPUT = "kind_of_work"
+ACCOUNT_RULE = "steps_account_for_units"
 
 
 @dataclass(frozen=True)
@@ -75,17 +99,43 @@ class _Edge:
     step: str
     order_unit_id: str
     basis: Literal["Stated", "Inferred"] = "Stated"
+    label: str | None = None
+    is_return: bool = False
 
     @property
     def ref(self) -> str:
         return flow_id(self.follows, self.step)
 
 
+@dataclass
+class _Batch:
+    """What one call (one kind of work, or the whole set) made."""
+
+    steps: list[Unit] = field(default_factory=list)
+    flows: list[Unit] = field(default_factory=list)
+    counts: dict[str, int] = field(default_factory=dict)
+    flows_dropped: list[str] = field(default_factory=list)
+    unplaced: dict[str, str] = field(default_factory=dict)
+
+
 def _tidy(text: str) -> str:
     return " ".join(text.split())
 
 
-def _reply_checks(reply: ParsedReply, rendered: RenderedPrompt) -> StepsReply:
+def _required_units(units: Sequence[Unit]) -> set[str]:
+    """The units no step may leave out silently: a unit of kind step, and an arrow line."""
+    return {u.id for u in units if statement_kind(u) == "step" or ARROW in u.excerpt}
+
+
+def _cited_by(page: StepsReply) -> set[str]:
+    cited = {uid for step in page.steps for uid in step.unit_ids}
+    cited.update(entry.order_unit_id for step in page.steps for entry in step.order_from)
+    return cited
+
+
+def _reply_checks(
+    reply: ParsedReply, rendered: RenderedPrompt, required: set[str], asks: list[int]
+) -> StepsReply:
     page = parsed(StepsReply, reply)
     duplicates = temp_ids_unique([step.temp_id for step in page.steps])
     if duplicates:
@@ -99,6 +149,18 @@ def _reply_checks(reply: ParsedReply, rendered: RenderedPrompt) -> StepsReply:
     problem = excluded_terms_problem(texts, rendered.forbidden_terms)
     if problem is not None:
         raise problem
+    if ACCOUNT_RULE in rendered.verifiers:
+        asks.append(1)
+        listed = {item.unit_id for item in page.unplaced}
+        left = required - _cited_by(page) - listed
+        if left and len(asks) < MAX_ASKS:
+            # Asked again with the same prompt, never repaired; the last ask is kept and what is
+            # still missing is listed for review (`steps_account_for_units`).
+            raise ReplyProblem(
+                ACCOUNT_RULE,
+                f"{len(left)} step or arrow unit(s) are neither cited by a step nor listed as "
+                "not placed",
+            )
     return page
 
 
@@ -144,7 +206,12 @@ def _edges(
                 )
             elif (follows, sid) not in seen:
                 seen.add((follows, sid))
-                valid.append(_Edge(follows, sid, entry.order_unit_id, entry.order_basis))
+                label = _tidy(entry.label) if entry.label and entry.label.strip() else None
+                valid.append(
+                    _Edge(
+                        follows, sid, entry.order_unit_id, entry.order_basis, label, entry.is_return
+                    )
+                )
     return valid, refused
 
 
@@ -156,6 +223,10 @@ def _verify(
     roles: Mapping[str, str],
     lanes: Sequence[LaneRecord],
     stages: Sequence[StageRecord],
+    *,
+    page: StepsReply,
+    required: set[str],
+    rendered: RenderedPrompt,
 ) -> tuple[VerifierRun, set[str]]:
     """Every check the prompt names and the plan adds; also the flows flagged for review."""
     texts = {unit.id: unit.excerpt for unit in units}
@@ -206,9 +277,18 @@ def _verify(
     run.run(
         order_has_no_cycle,
         [OrderEdge(e.step, e.follows, e.order_unit_id) for e in edges],
+        {(e.step, e.follows) for e in edges if e.is_return},
     )
     run.run(control_unit_cites_control_word, drafts, texts)
     run.run(low_if_only_unchecked_vision, drafts, status)
+    if ACCOUNT_RULE in rendered.verifiers:
+        run.run(
+            steps_account_for_units,
+            required,
+            _cited_by(page),
+            [(item.unit_id, item.reason) for item in page.unplaced],
+            known,
+        )
     return run, flagged
 
 
@@ -218,12 +298,54 @@ def _by_name[R: (StageRecord, LaneRecord)](records: Sequence[R], name: str | Non
     return next((record for record in records if _tidy(record.name) == _tidy(name)), None)
 
 
-def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
-    """Fills `work.steps` and `work.flows`. Nothing is stored yet: stage 3 stores them."""
-    units = as_is_units(env, work)
+def _lane_names_for_aliases(
+    lanes: Sequence[LaneRecord], items: Sequence[StepItem]
+) -> list[StepItem]:
+    """A step that names a lane by one of its aliases is given the lane's own name, by code, before
+    `lane_in_list` looks at it (the lanes list shows the model both)."""
+    by_alias = {variant_key(alias): lane.name for lane in lanes for alias in lane.aliases}
+    names = {_tidy(lane.name) for lane in lanes}
+    fixed: list[StepItem] = []
+    for item in items:
+        own = by_alias.get(variant_key(item.lane))
+        if own is not None and _tidy(item.lane) not in names:
+            item = item.model_copy(update={"lane": own})
+        fixed.append(item)
+    return fixed
+
+
+def _kinds_of_work(ctx: RunContext, work: Work) -> list[str | None]:
+    """The kinds of work the steps are asked for one by one, or [None] for one call over all."""
+    if work.variants and ctx.declares_input(PROMPT_STEPS, KIND_OF_WORK_INPUT):
+        return list(work.variants)
+    return [None]
+
+
+def _shown_variants(units: Sequence[Unit], work: Work) -> dict[str, str | None]:
+    """The kind of work each unit is shown with: its canonical name, or None when the unit's own
+    variant text is not one of the kinds (a section or a form), so it applies to every kind."""
+    names = {
+        variant_key(w): name for name, aliases in work.variants.items() for w in (name, *aliases)
+    }
+    shown: dict[str, str | None] = {}
+    for unit in units:
+        raw = extra_text(unit, "variant")
+        shown[unit.id] = names.get(variant_key(raw)) if raw else None
+    return shown
+
+
+def _one_call(
+    ctx: RunContext,
+    env: Environment,
+    work: Work,
+    units: Sequence[Unit],
+    kind: str | None,
+    first_number: int,
+    shown: Mapping[str, str | None] | None,
+) -> _Batch:
     stages = [s for s in work.stage_records if s.verification == "verified"]
     lanes = [lane for lane in work.lane_records if lane.verification == "verified"]
-    payload = units_json(units, with_variant=True, with_reading=True)
+    payload = units_json(units, with_variant=True, with_reading=True, shown_variants=shown)
     table = sources_table(env.sources, as_is_only=True)
     stages_json = json_input(
         [
@@ -231,11 +353,17 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
             for s in stages
         ]
     )
-    lanes_json = json_input([{"name": lane.name} for lane in lanes])
+    lanes_json = json_input(
+        [
+            {"name": lane.name, "aliases": [*lane.aliases]} if lane.aliases else {"name": lane.name}
+            for lane in lanes
+        ]
+    )
     check_size("the steps", payload, table, stages_json, lanes_json)
-    rendered = ctx.render(
+    inputs = with_exercise(
+        ctx,
         PROMPT_STEPS,
-        with_exercise(
+        with_declared(
             ctx,
             PROMPT_STEPS,
             {
@@ -244,9 +372,13 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
                 "stages_json": stages_json,
                 "lanes_json": lanes_json,
             },
-            env.exercise,
+            kind_of_work=json_input({"name": kind}),
         ),
+        env.exercise,
     )
+    rendered = ctx.render(PROMPT_STEPS, inputs)
+    required = _required_units(units) if ACCOUNT_RULE in rendered.verifiers else set()
+    asks: list[int] = []
     failed: list[FailedAsk] = []
     try:
         _, page = ask(
@@ -254,8 +386,8 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
             rendered,
             max_tokens=MAX_TOKENS_STEPS,
             max_tokens_ceiling=MAX_TOKENS_CEILING,
-            unit="steps",
-            check=lambda reply: _reply_checks(reply, rendered),
+            unit="steps" if kind is None else f"steps ({kind})",
+            check=lambda reply: _reply_checks(reply, rendered, required, asks),
             items_key="steps",
             failed=failed,
         )
@@ -263,15 +395,32 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
         record_failures(work, failed)
         raise run_failure(PROMPT_STEPS, error) from None
     record_failures(work, failed)
-    ids = [step_id(n) for n in range(1, len(page.steps) + 1)]
+    items = _lane_names_for_aliases(lanes, page.steps)
+    page = page.model_copy(update={"steps": items})
+    ids = [step_id(first_number + n) for n in range(len(page.steps))]
     by_id = {unit.id: unit for unit in units}
     edges, refused = _edges(ids, page.steps, set(by_id))
-    run, flagged = _verify(ids, page.steps, edges, units, env.roles, lanes, stages)
+    run, flagged = _verify(
+        ids,
+        page.steps,
+        edges,
+        units,
+        env.roles,
+        lanes,
+        stages,
+        page=page,
+        required=required,
+        rendered=rendered,
+    )
     findings = [*run.findings, *refused]
     proposed = [*ids, *(edge.ref for edge in edges), *(f.unit_ref or "" for f in refused)]
     verified = set(ctx.account(rendered, proposed, findings, ran=run.names))
     made = creator(PROMPT_STEPS, rendered.version)
-    variants = {sid: step.variant for sid, step in zip(ids, page.steps, strict=True)}
+    # The kind of work is set by code on every step of a call made for one kind.
+    variants = {
+        sid: (kind if kind is not None else step.variant)
+        for sid, step in zip(ids, page.steps, strict=True)
+    }
     steps: list[Unit] = []
     for sid, item in zip(ids, page.steps, strict=True):
         cited_units = [by_id[uid] for uid in item.unit_ids if uid in by_id]
@@ -293,7 +442,7 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
                 lane_id=None if lane is None else lane.id,
                 stage_name=item.stage if stage is None else stage.name,
                 stage_id=None if stage is None else stage.id,
-                variant=item.variant,
+                variant=variants[sid],
                 position=item.position,
                 dispute_note=item.dispute_note,
                 is_control=item.is_control,
@@ -303,6 +452,7 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
                 findings=mine,
                 run_id=ctx.run_id,
                 created_by=made,
+                is_decision=item.is_decision,
             )
         )
     stored_steps = {step.id for step in steps}
@@ -318,21 +468,64 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
             variant=variants.get(edge.follows),
             run_id=ctx.run_id,
             created_by=made,
+            label=edge.label,
+            is_return=edge.is_return,
         )
         for edge in edges
         if edge.ref not in dropped
     ]
+    return _Batch(
+        steps=steps,
+        flows=flows,
+        counts={
+            "proposed": len(proposed),
+            "verified": len(verified),
+            "rejected": len(set(proposed)) - len(verified),
+            "flows_rejected": len(refused),
+        },
+        flows_dropped=list(dropped),
+        unplaced={item.unit_id: item.reason for item in page.unplaced},
+    )
+
+
+def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
+    """Fills `work.steps` and `work.flows`. Nothing is stored yet: stage 3 stores them."""
+    units = as_is_units(env, work)
+    kinds = _kinds_of_work(ctx, work)
+    shown = None if kinds == [None] else _shown_variants(units, work)
+    batches: list[_Batch] = []
+    steps: list[Unit] = []
+    for kind in kinds:
+        ctx.checkpoint()
+        chosen = (
+            units
+            if kind is None or shown is None
+            else [u for u in units if shown.get(u.id) in (None, kind)]
+        )
+        batch = _one_call(ctx, env, work, chosen, kind, len(steps) + 1, shown)
+        batches.append(batch)
+        steps.extend(batch.steps)
+    flows = [flow for batch in batches for flow in batch.flows]
     work.steps, work.flows = steps, flows
-    work.sections["steps"] = {
-        "proposed": len(proposed),
-        "verified": len(verified),
-        "rejected": len(set(proposed)) - len(verified),
+    section: dict[str, JsonValue] = {
+        "proposed": sum(b.counts["proposed"] for b in batches),
+        "verified": sum(b.counts["verified"] for b in batches),
+        "rejected": sum(b.counts["rejected"] for b in batches),
         "stored_steps": len(steps),
         "stored_flows": len(flows),
-        "flows_rejected": len(refused),
+        "flows_rejected": sum(b.counts["flows_rejected"] for b in batches),
         # A flow whose end is not a stored step is not stored; it is listed here (finding 7).
-        "flows_dropped": list(dropped),
+        "flows_dropped": [ref for b in batches for ref in b.flows_dropped],
     }
+    if kinds != [None]:
+        section["kinds_of_work"] = [k for k in kinds if k is not None]
+        section["steps_by_kind"] = {
+            str(kind): len(batch.steps) for kind, batch in zip(kinds, batches, strict=True)
+        }
+    unplaced = {uid: why for b in batches for uid, why in b.unplaced.items()}
+    if unplaced:
+        section["unplaced_units"] = dict(sorted(unplaced.items()))
+    work.sections["steps"] = section
 
 
-__all__ = ["extract_steps"]
+__all__ = ["KIND_OF_WORK_INPUT", "extract_steps"]
