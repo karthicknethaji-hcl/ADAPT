@@ -1,6 +1,7 @@
-"""Stories: S-F6 and U3 (FND-14, USR-05), M9 rehearsal on a copy. DATA_DIR_OVERRIDE points the app
-at another data folder and nothing in `.env` can undo it, which DATA_DIR in the environment
-cannot do (the environment file is read first). The call log moves with the data. Synthetic settings only."""
+"""Stories: S-F6 and U3 (FND-14, USR-05), M9 rehearsal on a copy. DATA_DIR_OVERRIDE points the
+app at another data folder and nothing in `.env` can undo it, which DATA_DIR in the environment
+cannot do (the environment file is read first). The call log moves with the data. Synthetic
+settings only."""
 
 from pathlib import Path
 
