@@ -65,10 +65,11 @@
   font-weight: var(--font-weight-bold);
 }
 
-/* Compact: the chips stay on one line (the row wraps as a whole, not inside the group) with 8 px at
-   the sides of the words and 4 px between chips. */
+/* Compact: the chips sit on one line where there is room for them (as at 1280 px and wider, M7), with
+   8 px at the sides of the words and 4 px between chips. At 200% zoom the line is longer than the
+   screen, so the chips wrap instead of running past its edge (M9, FND-17). */
 .compactGroup {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--space-1);
 }
 

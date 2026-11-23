@@ -49,12 +49,19 @@ export function ScreenFrame({
       setScrollOnly(scrolls && node.querySelector(FOCUSABLE) === null);
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    if (node.firstElementChild) observer.observe(node.firstElementChild);
-    return () => observer.disconnect();
-  }, [children]);
+    // Set up once: the sizes are watched, and so is what the body holds, so a screen that loads
+    // its content later is measured again. (Depending on `children` rebuilt the observers on every
+    // render.)
+    const resizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    resizes?.observe(node);
+    if (node.firstElementChild) resizes?.observe(node.firstElementChild);
+    const changes = typeof MutationObserver === "undefined" ? null : new MutationObserver(measure);
+    changes?.observe(node, { childList: true, subtree: true });
+    return () => {
+      resizes?.disconnect();
+      changes?.disconnect();
+    };
+  }, []);
   return (
     <div className={styles.frame}>
       {header ? <div className={styles.header}>{header}</div> : null}

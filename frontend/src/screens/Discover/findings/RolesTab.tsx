@@ -592,6 +592,7 @@ function RolesBody({
                   cellWords(roleName(roleId), rowId, cellAt(rowId, roleId), statedOnly)
                 }
                 reveal={reveal}
+                onRevealed={() => setReveal(null)}
               />
             )}
           </>

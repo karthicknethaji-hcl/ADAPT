@@ -62,6 +62,9 @@ interface RaciMatrixProps {
   cellLabel: (rowId: string, roleId: string) => string;
   /** Bring a row into view and put focus on its first cell (Review Next). */
   reveal?: { rowId: string } | null;
+  /** Called once the matrix has acted on `reveal`, so the screen can clear it: a matrix that is
+   * mounted again later must not move the focus to a row asked for long ago. */
+  onRevealed?: () => void;
 }
 
 /** A place in the grid. Row -1 is the role header row, rows 0 and up are the steps; column 0 is the
@@ -125,6 +128,25 @@ function moveFrom(
   }
 }
 
+/** After the browser has brought a button into view, move the box on if the fixed header or the
+ * fixed Step column is on top of it. The header is as tall as its longest role name wraps, so the
+ * height is read from the page, not assumed (a fixed scroll padding left a cell under a 149 px
+ * header, seen in the browser). Does nothing for the header row or the Step column themselves. */
+function keepClearOfFixedCells(box: HTMLElement, button: HTMLElement, position: GridPosition) {
+  const view = box.getBoundingClientRect();
+  const at = button.getBoundingClientRect();
+  if (position.row >= 0) {
+    const head = box.querySelector("thead th")?.getBoundingClientRect().height ?? 0;
+    const hidden = view.top + head - at.top;
+    if (hidden > 0) box.scrollTop -= hidden;
+  }
+  if (position.col >= 1) {
+    const step = box.querySelector("tbody th")?.getBoundingClientRect().width ?? 0;
+    const hidden = view.left + step - at.left;
+    if (hidden > 0) box.scrollLeft -= hidden;
+  }
+}
+
 export function RaciMatrix({
   caption,
   roles,
@@ -138,8 +160,10 @@ export function RaciMatrix({
   cellContent,
   cellLabel,
   reveal = null,
+  onRevealed,
 }: RaciMatrixProps) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const scrollBox = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<GridPosition>({ row: 0, col: 0 });
   const lastRow = rows.length - 1;
   const lastCol = roles.length;
@@ -150,6 +174,7 @@ export function RaciMatrix({
     if (!button) return;
     setActive(position);
     button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    if (scrollBox.current) keepClearOfFixedCells(scrollBox.current, button, position);
     button.focus({ preventScroll: true });
   }, []);
 
@@ -158,6 +183,7 @@ export function RaciMatrix({
     const index = rows.findIndex((row) => row.id === reveal.rowId);
     if (index < 0) return;
     focusAt({ row: index, col: 0 });
+    onRevealed?.();
     // `rows` is read for the index only: a new list of rows must not pull the focus again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal]);
@@ -170,6 +196,8 @@ export function RaciMatrix({
   const onKeyDown = (event: KeyboardEvent<HTMLTableElement>) => {
     const from = positionOf(event.target);
     if (!from || event.altKey || event.metaKey) return;
+    // Ctrl with a Page key is the browser's tab switch; only Ctrl+Home and Ctrl+End are the grid's.
+    if (event.ctrlKey && event.key !== "Home" && event.key !== "End") return;
     const to = moveFrom(from, event.key, event.ctrlKey, lastRow, lastCol);
     if (to === null) return;
     event.preventDefault();
@@ -188,7 +216,7 @@ export function RaciMatrix({
   });
 
   return (
-    <div className={styles.scroll} role="group" aria-label={caption}>
+    <div className={styles.scroll} role="group" aria-label={caption} ref={scrollBox}>
       <table
         className={styles.table}
         role="grid"

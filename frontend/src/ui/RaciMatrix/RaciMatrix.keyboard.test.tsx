@@ -34,6 +34,7 @@ interface HarnessProps {
   rowCount?: number;
   showPermit?: boolean;
   reveal?: { rowId: string } | null;
+  onRevealed?: () => void;
   onCell?: (rowId: string, roleId: string) => void;
   onRow?: (rowId: string) => void;
   onRole?: (roleId: string) => void;
@@ -43,6 +44,7 @@ function Harness({
   rowCount = 12,
   showPermit = false,
   reveal = null,
+  onRevealed,
   onCell,
   onRow,
   onRole,
@@ -67,6 +69,7 @@ function Harness({
         cellContent={() => null}
         cellLabel={(rowId, roleId) => `${roleId}, ${rowId}`}
         reveal={reveal}
+        onRevealed={onRevealed}
       />
       <button type="button">After</button>
     </div>
@@ -245,5 +248,59 @@ describe("RaciMatrix as a data grid", () => {
   it("FND-17: it passes axe", async () => {
     const { container } = render(<Harness />);
     await expectNoAxeViolations(container);
+  });
+
+  it("FND-17: Ctrl+Page Down and Ctrl+Page Up are the browser's and are not taken by the grid", async () => {
+    const user = userEvent.setup();
+    render(<Harness rowCount={25} />);
+    step("ST-01").focus();
+    await user.keyboard("{Control>}{PageDown}{/Control}");
+    expect(step("ST-01")).toHaveFocus();
+    await user.keyboard("{PageDown}");
+    expect(step("ST-11")).toHaveFocus();
+    await user.keyboard("{Control>}{PageUp}{/Control}");
+    expect(step("ST-11")).toHaveFocus();
+  });
+
+  it("DIS-31: the matrix tells the screen once it has acted on a reveal", () => {
+    const onRevealed = vi.fn();
+    const { rerender } = render(<Harness reveal={null} onRevealed={onRevealed} />);
+    expect(onRevealed).not.toHaveBeenCalled();
+    rerender(<Harness reveal={{ rowId: "ST-04" }} onRevealed={onRevealed} />);
+    expect(onRevealed).toHaveBeenCalledOnce();
+  });
+
+  it("DIS-31: a matrix mounted again with the reveal cleared does not move the focus", () => {
+    const first = render(<Harness reveal={{ rowId: "ST-09" }} />);
+    expect(step("ST-09")).toHaveFocus();
+    first.unmount();
+    const before = document.body;
+    render(<Harness reveal={null} />);
+    expect(document.activeElement === before || document.activeElement === null).toBe(true);
+  });
+
+  it("FND-17: a cell the keyboard reaches is moved out from under a tall fixed header and the Step column", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const box = grid().parentElement as HTMLElement;
+    const rect = (top: number, left: number, width: number, height: number) =>
+      ({ top, left, width, height, right: left + width, bottom: top + height }) as DOMRect;
+    // the box starts at 0, the header is 149 tall, the Step column 280 wide; the cell is under both
+    vi.spyOn(box, "getBoundingClientRect").mockReturnValue(rect(0, 0, 900, 500));
+    vi.spyOn(
+      grid().querySelector("thead th") as HTMLElement,
+      "getBoundingClientRect",
+    ).mockReturnValue(rect(0, 0, 280, 149));
+    vi.spyOn(
+      grid().querySelector("tbody th") as HTMLElement,
+      "getBoundingClientRect",
+    ).mockReturnValue(rect(60, 0, 280, 79));
+    cell("ST-03", "R-01").getBoundingClientRect = () => rect(100, 200, 96, 78);
+    step("ST-03").focus();
+    box.scrollTop = 500;
+    box.scrollLeft = 500;
+    await user.keyboard("{ArrowRight}");
+    expect(box.scrollTop).toBe(500 - (149 - 100));
+    expect(box.scrollLeft).toBe(500 - (280 - 200));
   });
 });
