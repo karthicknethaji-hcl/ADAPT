@@ -146,6 +146,10 @@ class Settings(BaseSettings):
     # performance-implementation-plan.md). The API limits of the key were read on 23 Nov
     # 2026 (2,000,000 output tokens a minute), so they do not bound this number.
     discover_concurrency: int = Field(default=1, ge=1, le=16)
+    # How many batches of the fit-gap (the requirement text, the classification) and the reading
+    # of the target documents may be asked at once. 1 asks them one after another. The rate
+    # limits of the key (23 Nov 2026: 2,000,000 output tokens a minute) do not bound it.
+    design_concurrency: int = Field(default=1, ge=1, le=16)
 
     @classmethod
     def settings_customise_sources(

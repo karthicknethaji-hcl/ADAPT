@@ -142,3 +142,66 @@ def test_P1_a_kind_whose_reply_keeps_failing_its_checks_fails_the_run_with_retry
     run, _ = run_with(tmp_path, second_kind_is_not_json, workers, "bad")
     assert run.status == "failed" and run.error is not None
     assert run.error.retryable is True and run.error.kind == "reply_rejected"
+
+
+# --- the whole analysis: stages 4 and 5 ask early when several calls are allowed -------------
+
+
+def _whole_analysis(tmp_path: Path, workers: int, name: str) -> tuple[Any, Any]:
+    from tests.backend.discover_support import S1_PDF, S2_PDF, S3_PDF, steps_reply
+    from tests.backend.discover_support import ScriptedGateway as Gateway
+    from tests.backend.test_discover_concurrency import pages_in
+    from tests.backend.test_discover_pipeline_full import good_items, good_link
+    from tests.backend.test_discover_pipeline_steps import S1_UNITS, STAGES, good_steps
+    from tests.backend.test_discover_pipeline_units import S2_REPLY, S3_REPLY
+
+    def units(request: GatewayRequest) -> str:
+        return {"S1": S1_UNITS, "S2": S2_REPLY, "S3": S3_REPLY}[pages_in(request)[0]]
+
+    def stages(_request: GatewayRequest) -> str:
+        time.sleep(0.3)  # the stages call is slow, so the early calls have time to start
+        return STAGES
+
+    gateway = Gateway(strict=False)
+    gateway.script("p03.extract_evidence_units", units)
+    gateway.script("p03.propose_stages_and_lanes", stages)
+    gateway.script("p03.extract_steps", steps_reply(good_steps()))
+    gateway.script("p06.map_units_to_capabilities", good_link())
+    gateway.script("p07.derive_open_items", good_items())
+    rig = DiscoverRig(tmp_path / name, gateway)
+    rig.confirm_baseline()
+    rig.add(S1_PDF)
+    rig.add(S2_PDF)
+    rig.add(S3_PDF, role="Target")
+    rig.analysis._concurrency = workers  # as DISCOVER_CONCURRENCY sets it in the product
+    return rig, rig.analyse()
+
+
+def _stored(rig: DiscoverRig) -> dict[str, Any]:
+    return {
+        "units": [
+            (u.id, (u.model_extra or {}).get("placement"), u.verification) for u in rig.units()
+        ],
+        "steps": [(s.id, s.label) for s in rig.units("process_step")],
+        "items": sorted(i.id for i in rig.store.read_open_items(rig.id).items),
+        "completed": sorted(rig.store.read_state(rig.id).completed),
+    }
+
+
+def test_P1_the_link_and_open_items_calls_start_early_and_the_stored_result_is_the_same(
+    tmp_path: Path,
+) -> None:
+    serial_rig, serial = _whole_analysis(tmp_path, 1, "one")
+    rig, run = _whole_analysis(tmp_path, 4, "many")
+    assert serial.status == "completed" and run.status == "completed", run.error
+    assert [s.status for s in run.stages] == ["done"] * 5
+    assert _stored(rig) == _stored(serial_rig)
+    assert (run.counts.proposed, run.counts.verified) == (
+        serial.counts.proposed,
+        serial.counts.verified,
+    )
+    one = [r.prompt_id for r in serial_rig.gateway.requests]
+    many = [r.prompt_id for r in rig.gateway.requests]
+    assert one.index("p03.extract_steps") < one.index("p06.map_units_to_capabilities")
+    assert many.index("p06.map_units_to_capabilities") < many.index("p03.extract_steps")
+    assert many.index("p07.derive_open_items") < many.index("p03.extract_steps")

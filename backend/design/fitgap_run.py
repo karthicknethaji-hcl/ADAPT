@@ -31,7 +31,7 @@ Small decisions taken here, each [P]:
 - [P] A person's edit is never overwritten by a run: a line a person edited keeps its disposition.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -83,12 +83,14 @@ from design.target_store import TargetStore
 from design.timing import STAGES, StageClockHandle, timed_stage
 from discover.asks import (
     AskFailed,
+    FailedAsk,
     ReplyProblem,
     ask,
     excluded_terms_problem,
     parsed,
     run_failure,
 )
+from discover.batching import BatchEngine, Task
 from discover.locks import initiative_lock
 from discover.prompt_inputs import check_size, unit_payload, units_json
 from discover.stage_read import read_documents
@@ -186,6 +188,9 @@ class FitGapEnv:
     #: A recheck (M7c): classify only these requirements, and leave the generation record alone.
     only: frozenset[str] | None = None
     hint: str | None = None
+    #: How many batches of the text and the classification are asked at the same time
+    #: (DESIGN_CONCURRENCY). 1 asks them one after another.
+    concurrency: int = 1
 
     @property
     def target_store(self) -> TargetStore:
@@ -282,6 +287,7 @@ def reading_stage(ctx: RunContext, env: FitGapEnv, work: FitGapWork) -> None:
             baseline=Baseline("0.0", ()),
             non_synthetic_sources=0,
             switch_on=True,
+            concurrency=env.concurrency,
         )
         m5 = Work()
         read_documents(ctx, m5_env, m5)
@@ -291,6 +297,59 @@ def reading_stage(ctx: RunContext, env: FitGapEnv, work: FitGapWork) -> None:
         work.reading_result = m5.result()
         work.keep(ctx)
         _mark_done(env, "reading")
+
+
+# --- batches asked at the same time, applied in order ---------------------------------------------
+
+
+@dataclass(frozen=True)
+class _AskFailedResult:
+    """A batch whose reply failed its checks in every ask. Its asks that were thrown away travel
+    with it, so this thread notes them in order."""
+
+    error: AskFailed
+    failed: list[FailedAsk]
+
+
+def _run_batches(
+    ctx: RunContext,
+    env: FitGapEnv,
+    handle: StageClockHandle,
+    count: int,
+    ask_one: Callable[[int], object],
+    apply: Callable[[int, object | None, str | None], None],
+) -> None:
+    """Ask the `count` batches `env.concurrency` at a time. `ask_one(index)` runs on a worker and
+    only asks and checks. `apply(index, result, reason)` runs on this thread, in the order of the
+    batches whichever finished first, so the question ids (FQ-001 ...) and what is stored do not
+    depend on the timing; `reason` is set (and `result` is None) for a batch the engine gave up on
+    after the API's pushback. The stage limit is looked at before each batch is applied."""
+    ready: dict[int, tuple[object | None, str | None]] = {}
+    state = {"next": 0}
+
+    def deliver(index: int, result: object | None, reason: str | None) -> None:
+        ready[index] = (result, reason)
+        while state["next"] in ready:
+            handle.check()
+            outcome, why = ready.pop(state["next"])
+            apply(state["next"], outcome, why)
+            state["next"] += 1
+
+    def run_one(index: int) -> object:
+        handle.check()  # the limit of the stage is looked at before a batch is asked, as before
+        return ask_one(index)
+
+    def task(index: int) -> Task:
+        return Task(
+            f"batch {index + 1}",
+            1,
+            lambda: run_one(index),
+            lambda result: deliver(index, result, None),
+            lambda: None,
+            lambda reason: deliver(index, None, reason),
+        )
+
+    BatchEngine(ctx, concurrency=env.concurrency).run([task(index) for index in range(count)])
 
 
 # --- stage 2: the requirement text --------------------------------------------------------------
@@ -416,15 +475,31 @@ def drafting_stage(ctx: RunContext, env: FitGapEnv, work: FitGapWork) -> None:
             return
         evidence = _evidence(env)
         names = _role_names(env)
-        done = 0
-        failed_batches = 0
-        for start in range(0, len(todo), DRAFT_BATCH):
-            ctx.checkpoint()
-            handle.check()
-            batch = todo[start : start + DRAFT_BATCH]
-            kept, failed = _draft_batch(ctx, env, work, batch, evidence, names)
-            done += kept
-            failed_batches += int(failed)
+        batches = [todo[start : start + DRAFT_BATCH] for start in range(0, len(todo), DRAFT_BATCH)]
+        totals = {"done": 0, "failed": 0}
+
+        def apply_draft(index: int, outcome: object | None, why: str | None) -> None:
+            if outcome is None:
+                work.notes.append(
+                    f"Part {index + 1} of the requirement text could not be asked after retries "
+                    f"({(why or '').rsplit(': ', 1)[-1]}). Retry from this stage asks again."
+                )
+                totals["failed"] += 1
+                return
+            assert isinstance(outcome, (_DraftAsked, _AskFailedResult))
+            kept, failed = _commit_draft(ctx, env, work, batches[index], names, outcome)
+            totals["done"] += kept
+            totals["failed"] += int(failed)
+
+        _run_batches(
+            ctx,
+            env,
+            handle,
+            len(batches),
+            lambda index: _ask_draft(ctx, batches[index], evidence, names),
+            apply_draft,
+        )
+        done, failed_batches = totals["done"], totals["failed"]
         work.sections["drafting"] = {"requirements": len(todo), "texts_kept": done}
         work.keep(ctx)
         if failed_batches:
@@ -438,14 +513,22 @@ def drafting_stage(ctx: RunContext, env: FitGapEnv, work: FitGapWork) -> None:
         _mark_done(env, "drafting")
 
 
-def _draft_batch(
+@dataclass(frozen=True)
+class _DraftAsked:
+    rendered: RenderedPrompt
+    page: DraftReply
+    rule_ids: set[str]
+    cited_ids: list[str]
+    failed: list[FailedAsk]
+
+
+def _ask_draft(
     ctx: RunContext,
-    env: FitGapEnv,
-    work: FitGapWork,
     batch: Sequence[tuple[Unit, Unit]],
     evidence: Mapping[str, Unit],
     names: Mapping[str, str],
-) -> tuple[int, bool]:
+) -> _DraftAsked | _AskFailedResult:
+    """Worker part of one batch of the text: build the prompt, ask, check the reply as a whole."""
     rules = [rule for _, rule in batch]
     rule_ids = {rule.id for rule in rules}
     by_rule_entries = {rule.id: _rule_evidence(rule, evidence) for rule in rules}
@@ -458,7 +541,7 @@ def _draft_batch(
     rendered = ctx.render(
         PROMPT_DRAFT, {"sources_table": table, "rules_json": rules_json, "units_json": units}
     )
-    failed: list = []  # type: ignore[type-arg]
+    failed: list[FailedAsk] = []
     try:
         _, page = ask(
             ctx,
@@ -471,11 +554,34 @@ def _draft_batch(
             failed=failed,
         )
     except AskFailed as error:
-        work.note_failures(failed)
-        work.notes.append(run_failure(PROMPT_DRAFT, error).message)
+        return _AskFailedResult(error, failed)
+    return _DraftAsked(rendered, page, rule_ids, cited_ids, failed)
+
+
+def _commit_draft(
+    ctx: RunContext,
+    env: FitGapEnv,
+    work: FitGapWork,
+    batch: Sequence[tuple[Unit, Unit]],
+    names: Mapping[str, str],
+    outcome: _DraftAsked | _AskFailedResult,
+) -> tuple[int, bool]:
+    """The part of one batch that is made on this thread, in the order of the batches."""
+    work.note_failures(outcome.failed)
+    if isinstance(outcome, _AskFailedResult):
+        work.notes.append(run_failure(PROMPT_DRAFT, outcome.error).message)
         return 0, True
-    work.note_failures(failed)
-    kept = _apply_draft(ctx, env, work, rendered, page, batch, rule_ids, cited_ids, names)
+    kept = _apply_draft(
+        ctx,
+        env,
+        work,
+        outcome.rendered,
+        outcome.page,
+        batch,
+        outcome.rule_ids,
+        outcome.cited_ids,
+        names,
+    )
     return kept, False
 
 
@@ -705,13 +811,30 @@ def classifying_stage(ctx: RunContext, env: FitGapEnv, work: FitGapWork) -> None
             }
         )
         rules = _rule_units(env)
-        failures = 0
-        for start in range(0, len(todo), CLASSIFY_BATCH):
-            ctx.checkpoint()
-            handle.check()
-            failures += _classify_batch(
-                ctx, env, work, todo[start : start + CLASSIFY_BATCH], units, rules, coverage
+        target_json = units_json(units, with_variant=False)  # the same text in every batch
+        table = _sources_for_units(units)
+        batches = [
+            todo[start : start + CLASSIFY_BATCH] for start in range(0, len(todo), CLASSIFY_BATCH)
+        ]
+        failures_in = {"count": 0}
+
+        def apply_classify(index: int, outcome: object | None, why: str | None) -> None:
+            if outcome is None:
+                outcome = why or "the API did not answer"
+            assert isinstance(outcome, (_ClassAsked, _AskFailedResult, str))
+            failures_in["count"] += _commit_classify(
+                ctx, env, work, batches[index], units, coverage, outcome
             )
+
+        _run_batches(
+            ctx,
+            env,
+            handle,
+            len(batches),
+            lambda index: _ask_classify(ctx, batches[index], rules, target_json, table, coverage),
+            apply_classify,
+        )
+        failures = failures_in["count"]
         work.keep(ctx)
         if failures:
             raise RunFailed(
@@ -792,19 +915,24 @@ def _finish(
     )
 
 
-def _classify_batch(
+@dataclass(frozen=True)
+class _ClassAsked:
+    rendered: RenderedPrompt
+    page: ClassifyReply
+    failed: list[FailedAsk]
+
+
+def _ask_classify(
     ctx: RunContext,
-    env: FitGapEnv,
-    work: FitGapWork,
     batch: Sequence[Unit],
-    units: Sequence[Unit],
     rules: Mapping[str, Unit],
+    target_json: str,
+    table: str,
     coverage: SearchCoverage,
-) -> int:
+) -> _ClassAsked | _AskFailedResult:
+    """Worker part of one batch of the classification: build the prompt, ask, check the reply."""
     requirement_ids = [unit.id for unit in batch]
     requirements_json = json_input([_classify_payload(unit, rules) for unit in batch])
-    target_json = units_json(units, with_variant=False)
-    table = _sources_for_units(units)
     check_size("the classification", requirements_json, target_json, table)
     rendered = ctx.render(
         PROMPT_CLASSIFY,
@@ -815,8 +943,7 @@ def _classify_batch(
             "search_coverage": coverage,
         },
     )
-    failed: list = []  # type: ignore[type-arg]
-    now = env.clock()
+    failed: list[FailedAsk] = []
     try:
         _, page = ask(
             ctx,
@@ -829,10 +956,36 @@ def _classify_batch(
             failed=failed,
         )
     except AskFailed as error:
-        work.note_failures(failed)
-        text = run_failure(PROMPT_CLASSIFY, error).message
-        work.notes.append(text)
-        why = f"Not classified: the model's reply failed its checks ({error.rule})."
+        return _AskFailedResult(error, failed)
+    return _ClassAsked(rendered, page, failed)
+
+
+def _commit_classify(
+    ctx: RunContext,
+    env: FitGapEnv,
+    work: FitGapWork,
+    batch: Sequence[Unit],
+    units: Sequence[Unit],
+    coverage: SearchCoverage,
+    outcome: _ClassAsked | _AskFailedResult | str,
+) -> int:
+    """The part of one batch that is made on this thread, in the order of the batches: the checks of
+    every line, the requirements, the questions. A string is the reason the engine gave up on the
+    batch after the API's pushback. Returns 1 for a batch that gave no classification."""
+    requirement_ids = [unit.id for unit in batch]
+    now = env.clock()
+    if not isinstance(outcome, _ClassAsked):
+        if isinstance(outcome, _AskFailedResult):
+            work.note_failures(outcome.failed)
+            work.notes.append(run_failure(PROMPT_CLASSIFY, outcome.error).message)
+            why = f"Not classified: the model's reply failed its checks ({outcome.error.rule})."
+        else:
+            cause = outcome.rsplit(": ", 1)[-1]
+            work.notes.append(
+                f"Part of the fit-gap could not be asked after retries ({cause}). "
+                "Retry from this stage asks again."
+            )
+            why = "Not classified: the model could not be reached after retries."
         # A line that already has a disposition from an earlier run keeps it: a failed run never
         # takes away what an earlier one made. Only a line with none says why it has none.
         _write_requirements(
@@ -852,7 +1005,8 @@ def _classify_batch(
             },
         )
         return 1
-    work.note_failures(failed)
+    rendered, page = outcome.rendered, outcome.page
+    work.note_failures(outcome.failed)
     claims = [
         FitGapClaim(
             ref=item.req_id,
@@ -973,6 +1127,7 @@ def build_env(
     discover_version: str | None,
     only: frozenset[str] | None = None,
     hint: str | None = None,
+    concurrency: int = 1,
 ) -> FitGapEnv:
     store = DesignStore(repository)
     profile = store.read_target(initiative_id).profile
@@ -993,6 +1148,7 @@ def build_env(
         target_name=None if profile is None else target_label(profile),
         only=only,
         hint=hint,
+        concurrency=max(1, concurrency),
     )
 
 

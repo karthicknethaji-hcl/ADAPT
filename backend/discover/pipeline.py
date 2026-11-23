@@ -27,6 +27,7 @@ map was built. A start after a failed or cancelled run is a Retry: it runs again
 failed or were cancelled.
 """
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -35,9 +36,10 @@ from discover.assemble import build_dispute
 from discover.errors import AllowListUnreadable
 from discover.guard import DEFAULT_ALLOW_LIST_PATH, live_ai_decision
 from discover.ingest import DiscoverIngest
+from discover.prefetch import Prefetch
 from discover.prompt_inputs import exercise_input
-from discover.stage_items import find_open_items
-from discover.stage_link import link_units
+from discover.stage_items import ItemsAsked, ask_items, find_open_items
+from discover.stage_link import LinkAsked, ask_link, link_units
 from discover.stage_read import read_documents
 from discover.stage_stages import propose_stages_and_lanes
 from discover.stage_steps import extract_steps
@@ -210,14 +212,37 @@ def extracting_stage(ctx: RunContext, env: Environment, work: Work) -> None:
     """Stage 2: the units, then the stages and lanes, then the steps. When the process map was
     already built by an earlier run, only the units still missing are extracted."""
     extract_units(ctx, env, work)
-    if "assembled" in env.store.read_state(env.initiative_id).completed:
+    _start_early_calls(ctx, env, work)
+    try:
+        if "assembled" in env.store.read_state(env.initiative_id).completed:
+            return
+        ctx.checkpoint()
+        propose_stages_and_lanes(ctx, env, work)
+        work.keep(ctx)
+        ctx.checkpoint()
+        extract_steps(ctx, env, work)
+        work.keep(ctx)
+    except BaseException:
+        if work.prefetch is not None:
+            work.prefetch.close()  # a failed or cancelled stage does not wait for them
+        raise
+
+
+def _start_early_calls(ctx: RunContext, env: Environment, work: Work) -> None:
+    """With more than one call allowed at a time, the calls of stages 4 and 5 start now: they read
+    only the evidence units, which are final, so they run beside the stages and steps calls (see
+    discover/prefetch.py). Nothing is stored until their own stage takes the reply."""
+    if env.concurrency < 2:
         return
-    ctx.checkpoint()
-    propose_stages_and_lanes(ctx, env, work)
-    work.keep(ctx)
-    ctx.checkpoint()
-    extract_steps(ctx, env, work)
-    work.keep(ctx)
+    completed = env.store.read_state(env.initiative_id).completed
+    units = list(work.units)
+    jobs: dict[str, Callable[[], object]] = {}
+    if "linked" not in completed:
+        jobs["link"] = lambda: ask_link(ctx, env, work, units)
+    if "items" not in completed:
+        jobs["items"] = lambda: ask_items(ctx, env, work, units)
+    if jobs:
+        work.prefetch = Prefetch(jobs)
 
 
 def building_stage(ctx: RunContext, env: Environment, work: Work) -> None:
@@ -263,7 +288,8 @@ def linking_stage(ctx: RunContext, env: Environment, work: Work) -> None:
     ctx.checkpoint()
     if "linked" in env.store.read_state(env.initiative_id).completed:
         return
-    link_units(ctx, env, work)
+    early = work.prefetch.take(ctx, "link") if work.prefetch is not None else None
+    link_units(ctx, env, work, early if isinstance(early, LinkAsked) else None)
 
 
 def finding_stage(ctx: RunContext, env: Environment, work: Work) -> None:
@@ -271,7 +297,12 @@ def finding_stage(ctx: RunContext, env: Environment, work: Work) -> None:
     ctx.checkpoint()
     if "items" in env.store.read_state(env.initiative_id).completed:
         return
-    find_open_items(ctx, env, work)
+    early = work.prefetch.take(ctx, "items") if work.prefetch is not None else None
+    try:
+        find_open_items(ctx, env, work, early if isinstance(early, ItemsAsked) else None)
+    finally:
+        if work.prefetch is not None:
+            work.prefetch.close()
 
 
 def build_pipeline(env: Environment) -> PipelineDef:

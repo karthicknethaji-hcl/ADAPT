@@ -42,8 +42,10 @@ class DesignRuns:
         live_ai_enabled: bool,
         live_ai_on_reference_data: bool,
         clock: Clock = utc_now,
+        concurrency: int = 1,
     ) -> None:
         self._repository = repository
+        self._concurrency = max(1, concurrency)
         self._runs = runs
         self._live = live_ai_enabled
         self._live_on_reference = live_ai_on_reference_data
@@ -95,6 +97,7 @@ class DesignRuns:
             self._clock,
             redo=frozenset(redo),
             discover_version=self._discover_version(initiative_id),
+            concurrency=self._concurrency,
         )
         wanted = [key for key in STAGES if key in redo]
         self._store.update_state(

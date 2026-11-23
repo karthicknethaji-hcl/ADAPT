@@ -17,6 +17,7 @@ OI-DF-01 in the order proposed; they are never reused. [P]
 
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from pydantic import JsonValue
 
@@ -112,9 +113,23 @@ def _next(items: Sequence[OpenItemRecord], prefix: str) -> int:
     return highest + 1
 
 
-def find_open_items(ctx: RunContext, env: Environment, work: Work) -> None:
-    """Stores the Not Supplied and Difference items that passed their checks."""
-    units = usable_units(work.units, env.roles, as_is_only=False)
+@dataclass(frozen=True)
+class ItemsAsked:
+    """The model's reply about open items, checked as a whole, with what it was asked about."""
+
+    units: list[Unit]
+    by_id: dict[str, Unit]
+    stored: list[OpenItemRecord]
+    rendered: RenderedPrompt
+    page: ItemsReply
+
+
+def ask_items(
+    ctx: RunContext, env: Environment, work: Work, all_units: Sequence[Unit]
+) -> ItemsAsked:
+    """Ask for the open items. It reads only the units it is given, the sources and the items
+    stored before, so it can run beside the stages that make the steps (discover/prefetch.py)."""
+    units = usable_units(all_units, env.roles, as_is_only=False)
     by_id: dict[str, Unit] = {unit.id: unit for unit in units}
     stored = env.store.read_open_items(env.initiative_id).items
     payload = units_json(units, with_variant=False)
@@ -141,7 +156,23 @@ def find_open_items(ctx: RunContext, env: Environment, work: Work) -> None:
         record_failures(work, failed)
         raise run_failure(PROMPT_ITEMS, error) from None
     record_failures(work, failed)
+    return ItemsAsked(units, by_id, stored, rendered, page)
 
+
+def find_open_items(
+    ctx: RunContext, env: Environment, work: Work, asked: ItemsAsked | None = None
+) -> None:
+    """Stores the Not Supplied and Difference items that passed their checks. `asked` is the reply
+    of a call made earlier; without it the call is made here."""
+    if asked is None:
+        asked = ask_items(ctx, env, work, list(work.units))
+    units, by_id, stored, rendered, page = (
+        asked.units,
+        asked.by_id,
+        asked.stored,
+        asked.rendered,
+        asked.page,
+    )
     ns_refs = [f"NS-{n}" for n in range(1, len(page.not_supplied) + 1)]
     df_refs = [f"DF-{n}" for n in range(1, len(page.differences) + 1)]
     claims = [
