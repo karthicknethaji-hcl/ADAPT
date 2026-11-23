@@ -45,8 +45,11 @@ def extract_rules_and_raci(ctx: RunContext, env: Environment, work: ExtractWork)
             ctx, env, work, progress, size=CAREFUL_RACI_STEPS if careful else RACI_BATCH_STEPS
         )
     )
+    # The RACI calls come first in the pool (23 Nov 2026): each takes the longest to answer and
+    # there are few of them, so they run beside the rules and not in a tail after all of them.
+    # Nothing depends on the order: rule ids come from where a batch starts, cells from the step.
     tasks: list[Task] = []
-    for job in (rules, raci):
+    for job in (raci, rules):
         if job is not None:
             job.start_clean()
             tasks.extend(job.tasks())

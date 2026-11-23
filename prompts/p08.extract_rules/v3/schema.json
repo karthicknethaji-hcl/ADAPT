@@ -1,0 +1,170 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p08.extract_rules output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rules",
+    "not_a_rule",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "temp_id",
+          "statement",
+          "unit_ids",
+          "type",
+          "actors",
+          "condition",
+          "variant",
+          "split_group",
+          "must_have"
+        ],
+        "properties": {
+          "temp_id": {
+            "type": "string",
+            "pattern": "^br-[0-9]+$"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "type": {
+            "type": "string"
+          },
+          "actors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "split_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "must_have": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "criteria",
+              "trigger_words",
+              "reason"
+            ],
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "Yes",
+                  "Unsure",
+                  "No"
+                ]
+              },
+              "criteria": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "safety_critical",
+                    "check_or_approval",
+                    "legal_regulatory_compliance",
+                    "financial_regulation",
+                    "explicitly_mandated",
+                    "blocks_other_work"
+                  ]
+                }
+              },
+              "trigger_words": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "not_a_rule": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit_id",
+          "reason"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

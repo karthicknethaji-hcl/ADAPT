@@ -96,19 +96,23 @@ class MustHaveItem(_Reply):
 
 
 class RuleItem(_Reply):
+    """One rule. v2 of the prompt asks for all of it; v3 (23 Nov 2026) leaves out the four fields
+    below that the code derives or no screen reads, so they default to None and the code fills in
+    the two flags from the cited units (`stage_rules.py`)."""
+
     temp_id: str
     statement: str
     unit_ids: list[str]
     type: str
-    other_reason: str | None
+    other_reason: str | None = None
     actors: list[str]
     condition: str | None
     variant: str | None
     split_group: str | None
-    legal_reference: bool
-    verify_externally: bool
+    legal_reference: bool | None = None
+    verify_externally: bool | None = None
     must_have: MustHaveItem
-    question_hint: str | None
+    question_hint: str | None = None
 
 
 class NotARuleItem(_Reply):

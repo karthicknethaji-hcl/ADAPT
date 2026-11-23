@@ -580,6 +580,32 @@ def test_D4_the_same_work_run_one_call_at_a_time_gives_the_same_result(
         assert [u.id for u in together.units(kind)] == [u.id for u in one_by_one.units(kind)]
 
 
+def test_AIS_12_the_raci_calls_are_asked_before_the_rules_so_they_are_not_a_tail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """23 Nov 2026: the RACI calls took the longest and came last, after every rules call. At one
+    call at a time the order the engine takes is the order of the pool, so it shows the pool."""
+    _quick(monkeypatch)
+    rig = _rig(tmp_path, smart_rules, smart_raci, concurrency=1)
+    run = rig.go()
+    assert run.status == "completed", run.error
+    asked = [
+        r.prompt_id
+        for r in rig.gateway.requests
+        if r.prompt_id in ("p08.extract_rules", "p08.assign_raci")
+    ]
+    assert asked[:2] == ["p08.assign_raci", "p08.assign_raci"]
+    assert asked.count("p08.extract_rules") == 3
+
+
+def test_AIS_12_the_roles_are_asked_in_parts_of_a_hundred_units() -> None:
+    """23 Nov 2026: parts of 200 gave replies of 9,000 to 16,000 tokens and two of 13 were cut
+    off; a hundred units is 5,000 to 8,000."""
+    from discover.extract_work import ROLES_BATCH_UNITS
+
+    assert ROLES_BATCH_UNITS == 100
+
+
 def test_A4_a_reply_that_is_cut_off_is_split_and_the_whole_part_is_not_asked_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

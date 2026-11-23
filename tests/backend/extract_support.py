@@ -285,12 +285,13 @@ class ExtractRig:
         raci: Sequence[str] | None = None,
         gateway: ScriptedGateway | None = None,
         concurrency: int = 1,
+        prompt_dir: Path | None = None,
     ) -> None:
         gateway = gateway or ScriptedGateway()
         gateway.script("p08.extract_roles", *(roles if roles is not None else [good_roles()]))
         gateway.script("p08.extract_rules", *(rules if rules is not None else [good_rules()]))
         gateway.script("p08.assign_raci", *(raci if raci is not None else [good_raci()]))
-        self.rig: DiscoverRig = scripted(tmp_path, gateway=gateway)
+        self.rig: DiscoverRig = scripted(tmp_path, gateway=gateway, prompt_dir=prompt_dir)
         self.gateway = gateway
         self.extract = DiscoverExtract(
             self.rig.repository,

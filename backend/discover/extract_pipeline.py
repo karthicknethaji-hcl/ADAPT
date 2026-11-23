@@ -1,13 +1,12 @@
 """The P-08 pipeline: Extract Roles, Rules and RACI (spec 05 DIS-20 to DIS-30; spec 02 AIS-11 to
 AIS-13; the M6 amendments of 22 Nov 2026).
 
-Three stages, named as the screen shows them, each a real step the product takes:
-1. "Finding the roles"        p08.extract_roles: roles, their responsibilities and authority
-                              statements, and the signature lines.
-2. "Extracting the rules"     p08.extract_rules: the rules the sources state, each with a proposed
-                              Must-Have.
-3. "Assigning RACI"           p08.assign_raci: one row for every step of the process map and the
-                              letters that are earned by a unit.
+Two stages on the screen, named as it shows them; each is a real step the product takes:
+1. "Finding the roles"            p08.extract_roles: roles, their responsibilities and authority
+                                  statements, and the signature lines (in parts of 100 units).
+2. "Extracting rules and RACI"    p08.extract_rules and p08.assign_raci: the rules the sources
+                                  state, each with a proposed Must-Have, and one RACI row for every
+                                  step of the process map. One pool of calls, the RACI calls first.
 
 It runs on its own, after the analysis, once the analysis has built the process map. It reads
 what the analysis stored and never changes it (stages 2 and 5 of P-03 are not touched). The model
