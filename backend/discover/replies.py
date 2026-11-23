@@ -47,6 +47,9 @@ class P02Block(_Reply):
     from_text: str | None = Field(alias="from")
     to_text: str | None = Field(alias="to")
     covered_or_illegible: bool
+    # Version 2 of the prompt adds both. A version 1 reply carries neither: None.
+    lane: str | None = None
+    label: str | None = None
 
 
 class P02Region(_Reply):
