@@ -35,7 +35,7 @@ Every visible difference from the prototype that these changes introduce, with i
 | Frame chip | "Map to Confirm", then "Baseline Version 0.1", beside the h2 "Capability Map" on the same row; header holds no chip |
 | Frame confirm toast | Present 1.5 s after the press, with Dismiss; gone after 10.5 s; no green box; foot says "Baseline version 0.1 is frozen." |
 | Discover tab strip | 45 px high (unchanged); chip "In Progress" at x 1337 to 1416, on the strip's line |
-| Roles matrix | Key button 86 x 44 px; strip 38 px before and 61 px after; table area 472 px before and 497 px after (+25 px); legend text gone |
+| Roles matrix | Key button 86 x 44 px in the toolbar row; strip 38 px (unchanged); table area 472 px before, 497 px with the Key in the strip, **520 px with the Key in the toolbar row (+48 px)**; legend text gone; tooltips on letters and flags present |
 | Key popover | 358 x 504 px, below the button, takes focus; lists the four letters, three looks, three flags and the evidence hint |
 | "BASF-confidential" text | Absent on Home, Overview, Deliverables, Decide, Deliver, Frame, Discover |
 
