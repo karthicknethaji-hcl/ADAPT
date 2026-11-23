@@ -63,6 +63,7 @@ import httpx2
 from anthropic.types import ImageBlockParam, OutputConfigParam, TextBlockParam
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
 
+from ai.admission import Admission
 from ai.call_log import (
     NOT_RECORDED,
     CallLog,
@@ -437,9 +438,12 @@ class Gateway:
         call_log: CallLog | None = None,
         transport: httpx2.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        admission: Admission | None = None,
     ) -> None:
         self._settings = settings
         self._sleep = sleep  # a test seam: no test waits for real
+        # One gate for every stage that calls through this gateway (performance work, 23 Nov 2026).
+        self._admission = admission if admission is not None else Admission(sleep=sleep)
         self._call_log = call_log if call_log is not None else CallLog(settings.llm_call_log)
         self._transport = transport  # a test seam: a fake transport. The client settings stay ours
         self._client: anthropic.Anthropic | None = None
@@ -470,8 +474,17 @@ class Gateway:
         if unwritable is not None:
             raise unwritable  # before anything is sent
         attempt = 0
+        own_pause = 0.0
         while True:
             attempt += 1
+            # A new request waits while the API has pushed back, for every worker (admission
+            # control). A pause this caller already waited out itself is not waited out twice.
+            if not self._admission.wait(should_stop, ignore_until=own_pause):
+                raise GatewayError(
+                    "cancelled",
+                    "Stopped before the call was sent. No further call was made.",
+                    attempts=attempt - 1,
+                )
             outcome = self._attempt(client, request, model, attempt, run_id)
             if isinstance(outcome, GatewayResult):
                 return outcome
@@ -479,6 +492,7 @@ class Gateway:
             wait = self._retry_wait(outcome, attempt)
             if wait is None:
                 raise outcome  # raised here, outside every except block: see _attempt
+            own_pause = self._admission.pause(wait)
             stopped = self._wait(wait, should_stop)
             if stopped is not None:
                 stopped.attempts = attempt
@@ -511,6 +525,8 @@ class Gateway:
         # An SDK exception holds the request headers, including the key, and must never end up as
         # __context__ of what we raise: _send and _read have already turned it into a GatewayError,
         # and the caller raises that outside every except block.
+        # The headers say how much of each budget is left; a nearly empty one slows every worker.
+        self._admission.note_headers(self._rate_limit_of(reply, failure))
         log_status = self._record(request, model, reply, failure, attempt, run_id, latency_ms)
         if failure is not None:
             failure.log_status = log_status

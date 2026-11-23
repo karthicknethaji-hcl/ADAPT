@@ -106,7 +106,15 @@ def test_L5_only_the_entry_points_name_the_real_env_file() -> None:
         if _names_the_env_file(path)
     ]
     # app/preflight.py is the third entry point (a command run before a demo), like smoke.
-    assert named_in == ["ai/smoke.py", "app/config.py", "app/main.py", "app/preflight.py"]
+    # ai/contract_check.py is the fourth (23 Nov 2026: the live API contract check of the
+    # performance work, run by scripts/contract-check.ps1, outside the gate like smoke).
+    assert named_in == [
+        "ai/contract_check.py",
+        "ai/smoke.py",
+        "app/config.py",
+        "app/main.py",
+        "app/preflight.py",
+    ]
 
 
 def test_A1_only_the_gateway_imports_the_sdk() -> None:
