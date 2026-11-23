@@ -16,6 +16,7 @@ A proposed new level 4 capability is counted on the run and is not stored: it ha
 
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from ai.prompt_loader import RenderedPrompt, json_input
 from ai.runs import RunContext
@@ -45,6 +46,7 @@ from discover.work import (
     Environment,
     Work,
 )
+from repository.models import Unit
 
 
 def _nodes_json(baseline: Baseline) -> str:
@@ -111,9 +113,19 @@ def _verify(page: LinkReply, unit_ids: Sequence[str], baseline: Baseline) -> Ver
     return run
 
 
-def link_units(ctx: RunContext, env: Environment, work: Work) -> None:
-    """Fills each verified unit's placement and stores the units again, in one write."""
-    units = usable_units(work.units, env.roles, as_is_only=True)
+@dataclass(frozen=True)
+class LinkAsked:
+    """The model's reply about the placements, checked as a whole. Nothing is stored yet."""
+
+    ids: list[str]
+    rendered: RenderedPrompt
+    page: LinkReply
+
+
+def ask_link(ctx: RunContext, env: Environment, work: Work, all_units: Sequence[Unit]) -> LinkAsked:
+    """Ask for the placements of the units. It reads only the units it is given and the baseline,
+    so it can run beside the stages that make the steps (see discover/prefetch.py)."""
+    units = usable_units(all_units, env.roles, as_is_only=True)
     ids = [unit.id for unit in units]
     payload = units_json(units, with_variant=False)
     nodes = _nodes_json(env.baseline)
@@ -136,6 +148,17 @@ def link_units(ctx: RunContext, env: Environment, work: Work) -> None:
         record_failures(work, failed)
         raise run_failure(PROMPT_LINK, error) from None
     record_failures(work, failed)
+    return LinkAsked(ids, rendered, page)
+
+
+def link_units(
+    ctx: RunContext, env: Environment, work: Work, asked: LinkAsked | None = None
+) -> None:
+    """Fills each verified unit's placement and stores the units again, in one write. `asked` is
+    the reply of a call made earlier; without it the call is made here."""
+    if asked is None:
+        asked = ask_link(ctx, env, work, list(work.units))
+    ids, rendered, page = asked.ids, asked.rendered, asked.page
     run = _verify(page, ids, env.baseline)
     verified = set(ctx.account(rendered, ids, run.findings, ran=run.names))
     counts = Counter(item.unit_id for item in page.placements)

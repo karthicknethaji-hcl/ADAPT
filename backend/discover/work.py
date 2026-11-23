@@ -28,6 +28,7 @@ from discover import approve
 from discover.assemble import creator
 from discover.locks import initiative_lock
 from discover.models import PageRecord, SourceRecord
+from discover.prefetch import Prefetch
 from discover.stores import DiscoverStore, LaneRecord, StageRecord
 from frame.models import CapabilityNode
 from frame.store import MapStore
@@ -151,6 +152,8 @@ class Work:
     #: What the runs before this one kept, when this run carries on from them (a Retry). Counted
     #: in `kept` so the total stays the total; set by the Discover reading stage from the record.
     kept_before: int = 0
+    #: Model calls started early (discover/prefetch.py); None when nothing was started early.
+    prefetch: Prefetch | None = None
     #: Every evidence unit stored so far, including rejected ones, in stored order.
     units: list[Unit] = field(default_factory=list)
     stage_records: list[StageRecord] = field(default_factory=list)

@@ -106,6 +106,25 @@ Expected: the stage takes about as long as its longest call (about 3 minutes) in
 
 Not changed: the link and open-items stages (4 and 5) still run after the steps, one call each; prompt caching (Phase 2) is not built.
 
+## Early link and open-items calls; fit-gap batches at the same time (23 Nov 2026, approved by Nethaji)
+
+1. **Stages 4 and 5 ask early** (`discover/prefetch.py`). The link (p06) and open-items (p07) calls read only the evidence units, which are
+   final when stage 2a ends, so with `DISCOVER_CONCURRENCY` above 1 they start then, beside the stages-and-lanes call and the steps calls;
+   stages 4 and 5 take the replies and check and store them exactly as before. The five stages and their checks are unchanged, but the model
+   calls of stages 4 and 5 are made during stage 2 (the call log and `request.json` name stage 2 for them). Stages-and-lanes itself is one
+   call and still precedes the steps, which need its result. Expected saving: the link and open-items calls (about 2 minutes) leave the
+   critical path.
+2. **Fit-gap batches** (`design/fitgap_run.py`, `DESIGN_CONCURRENCY`, default 1). The batches of 30 rules (text) and 20 requirements
+   (classification) are asked by workers and applied one after another in the order of the batches (`_run_batches`), so the question ids
+   (FQ-001 ...) and what is stored do not depend on which batch finishes first. The stage limit is checked before each batch is asked and
+   before each is applied. A batch the engine gives up on after the API's pushback counts as a failed batch (the line says why, Retry
+   asks again); a reply cut off at the ceiling is now a failed batch and not a failed run. The target documents read by the fit-gap use the
+   same number of calls at once. The target text and sources table of the classification are built once, not per batch (the same text in
+   every batch: this also prepares prompt caching).
+
+Checked: new tests (`test_discover_steps_concurrency.py` early-call test, `test_design_concurrency.py`): same result at 1, 2 and 4 workers and
+real overlap; 243 tests of the fit-gap, Discover pipeline, steps, config and run files pass. NOT run: the full suite, the frontend gate, a live run.
+
 ## Not done yet
 
 - Phase 1b: fit-gap drafting and classification on the engine (waits for the other thread's fit-gap work; `design/` is unchanged on master).

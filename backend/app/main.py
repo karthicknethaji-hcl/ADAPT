@@ -168,6 +168,7 @@ def create_app(
         runs,
         live_ai_enabled=cfg.live_ai_enabled,
         live_ai_on_reference_data=cfg.live_ai_on_reference_data,
+        concurrency=cfg.design_concurrency,
     )
     design_service = DesignService(
         repository,
