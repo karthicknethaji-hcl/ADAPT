@@ -83,13 +83,16 @@ export function MarkReviewed({
       const done = await reviewMany(initiativeId, kind, action, [...ids], false);
       await onChanged();
       onDone();
+      // Something may have moved since the dry run: with nothing changed there is nothing to undo.
       toast.show(
-        marking
-          ? {
-              message: `Marked ${count(done.changed)} as reviewed.`,
-              undo: { label: "Undo", onUndo: () => void undo(done.unit_ids) },
-            }
-          : { message: `Put back ${count(done.changed)} as not reviewed.` },
+        done.changed === 0
+          ? { message: "Nothing needed changing.", kind: "warning" }
+          : marking
+            ? {
+                message: `Marked ${count(done.changed)} as reviewed.`,
+                undo: { label: "Undo", onUndo: () => void undo(done.unit_ids) },
+              }
+            : { message: `Put back ${count(done.changed)} as not reviewed.` },
       );
     } catch (failure: unknown) {
       onProblem(reasonOf(failure, "Nothing was changed."));

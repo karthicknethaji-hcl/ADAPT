@@ -13,7 +13,8 @@ The rules, each tested:
   its stored verification says so AND at least one image-read unit it rests on still waits. A page
   a person has checked ("Mark This Page as Checked", DIS-15) lifts it, because roles, rules and
   letters keep the state they were given at extraction (found 23 Nov 2026, R1 of the change
-  request). A unit whose evidence cannot be found stays pending: nothing is assumed.
+  request). A unit with any cited evidence unit that cannot be found stays pending: nothing is
+  assumed.
 - A letter that is inferred with Low confidence is skipped (`skipped_low`): it is for a person to
   read (Review Next).
 - Reset puts back exactly the units asked for that a person accepted, and nothing else.
@@ -25,6 +26,7 @@ from typing import Final
 
 from app.services import review
 from discover import live_views
+from discover.edit_errors import EditConflict
 from repository.clock import Clock
 from repository.models import Unit
 
@@ -60,10 +62,10 @@ def still_waits_for_a_page_check(unit: Unit, evidence: Mapping[str, Unit]) -> bo
     """True when the unit was stored as waiting for an image spot-check and no check was done."""
     if unit.verification != review.PENDING_PAGE_CHECK:
         return False
-    rests_on = [evidence[unit_id] for unit_id in cited_ids(unit) if unit_id in evidence]
-    if not rests_on:
-        return True  # no evidence to read: stay as stored
-    return any(item.verification == review.PENDING_PAGE_CHECK for item in rests_on)
+    cited = cited_ids(unit)
+    if not cited or any(unit_id not in evidence for unit_id in cited):
+        return True  # a unit it rests on cannot be read, so it cannot count as checked
+    return any(evidence[unit_id].verification == review.PENDING_PAGE_CHECK for unit_id in cited)
 
 
 def is_low_inferred(unit: Unit) -> bool:
@@ -81,16 +83,21 @@ def accept_shown(
     changed: list[Unit] = []
     low = pending = other = already = 0
     for unit in sorted(units, key=lambda item: item.id):
-        if unit.review != "not_reviewed":
-            already += 1
-        elif unit.verification == "rejected":
-            other += 1
+        if unit.review == "rejected" or (
+            unit.review == "not_reviewed" and unit.verification == "rejected"
+        ):
+            other += 1  # rejected by a person or by a check
+        elif unit.review != "not_reviewed":
+            already += 1  # accepted or edited: left as it is
         elif still_waits_for_a_page_check(unit, evidence):
             pending += 1
         elif skip_low_inferred and is_low_inferred(unit):
             low += 1
         else:
-            changed.append(review.accept(unit, clock=clock))
+            try:
+                changed.append(review.accept(unit, clock=clock))
+            except review.ReviewRuleViolation as error:
+                raise EditConflict(str(error)) from None
     return BulkOutcome(tuple(changed), low, pending, other, already)
 
 
@@ -100,7 +107,10 @@ def reset_accepted(units: Sequence[Unit], clock: Clock) -> BulkOutcome:
     other = 0
     for unit in sorted(units, key=lambda item: item.id):
         if unit.review == "accepted":
-            changed.append(review.reset(unit, clock=clock))
+            try:
+                changed.append(review.reset(unit, clock=clock))
+            except review.ReviewRuleViolation as error:
+                raise EditConflict(str(error)) from None
         else:
             other += 1
     return BulkOutcome(tuple(changed), skipped_other=other)

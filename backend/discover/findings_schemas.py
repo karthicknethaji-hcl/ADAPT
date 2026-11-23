@@ -524,7 +524,7 @@ class BulkReviewResult(BaseModel):
     skipped_low: int
     #: Resting on an image page nobody has checked.
     skipped_pending: int
-    #: Rejected by a check or by a person, or not accepted so not put back.
+    #: Rejected by a check or by a person, or (for a reset) not accepted so not put back.
     skipped_other: int
     #: Already accepted or edited: left as they were.
     already: int

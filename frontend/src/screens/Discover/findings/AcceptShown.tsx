@@ -68,10 +68,15 @@ export function AcceptShown({
     try {
       const done = await acceptShown(initiativeId, [...rowIds], statedOnly, false);
       await onChanged();
-      toast.show({
-        message: `Accepted ${done.changed} ${done.changed === 1 ? "letter" : "letters"}.`,
-        undo: { label: "Undo", onUndo: () => void undo(done.unit_ids) },
-      });
+      // Something may have moved since the dry run: with nothing accepted there is nothing to undo.
+      toast.show(
+        done.changed === 0
+          ? { message: "Nothing needed accepting.", kind: "warning" }
+          : {
+              message: `Accepted ${done.changed} ${done.changed === 1 ? "letter" : "letters"}.`,
+              undo: { label: "Undo", onUndo: () => void undo(done.unit_ids) },
+            },
+      );
     } catch (failure: unknown) {
       onProblem(reasonOf(failure, "Nothing was changed."));
     } finally {

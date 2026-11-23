@@ -16,7 +16,7 @@ initiative (M6b), Refine on these tabs (M6c), Download (M8), the Requirements sc
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import Final
+from typing import Final, Literal
 
 from pydantic import JsonValue
 
@@ -74,10 +74,13 @@ class NoSuchFinding(DiscoverError):
 
 
 def _bulk_result(
-    action: str, dry_run: bool, outcome: bulk_review.BulkOutcome, flagged: int | None
+    action: Literal["accept", "reset"],
+    dry_run: bool,
+    outcome: bulk_review.BulkOutcome,
+    flagged: int | None,
 ) -> BulkReviewResult:
     return BulkReviewResult(
-        action="reset" if action == "reset" else "accept",
+        action=action,
         dry_run=dry_run,
         changed=len(outcome.changed),
         unit_ids=[unit.id for unit in outcome.changed],
@@ -178,6 +181,8 @@ class FindingsService:
         initiative_id: str,
         record: InitiativeRecord,
         made: Mapping[str, str] | None = None,
+        *,
+        with_evidence: bool = False,
     ) -> roles_read.RolesInputs:
         conflicts = self._units(initiative_id, roles_read.KIND_CONFLICT)
         return roles_read.RolesInputs(
@@ -194,7 +199,11 @@ class FindingsService:
             framed_names=self._framed(record),
             question_item_ids=frozenset(made or {}),
             conflict_items={unit.id: unit.id for unit in conflicts},
-            evidence={unit.id: unit for unit in self._units(initiative_id, KIND_EVIDENCE)},
+            evidence=(
+                {unit.id: unit for unit in self._units(initiative_id, KIND_EVIDENCE)}
+                if with_evidence
+                else {}
+            ),
         )
 
     # --- what Refine reads (M6c) ----------------------------------------------------------------
@@ -239,7 +248,7 @@ class FindingsService:
         """The Roles and RACI tab (DIS-20 to DIS-27). Reads only."""
         record = self._repository.get_initiative(initiative_id)
         made = gaps_read.question_item_ids(self._units(initiative_id, gaps_read.KIND_CLARIFICATION))
-        inputs = self._inputs(initiative_id, record, made)
+        inputs = self._inputs(initiative_id, record, made, with_evidence=True)
         extracted = isinstance(inputs.rows, list) and bool(inputs.roles)
         if not extracted:
             return RolesState(
@@ -402,7 +411,7 @@ class FindingsService:
         self,
         initiative_id: str,
         *,
-        action: str,
+        action: Literal["accept", "reset"],
         row_ids: Sequence[str],
         unit_ids: Sequence[str],
         stated_only: bool = False,
@@ -413,7 +422,7 @@ class FindingsService:
         with initiative_lock(initiative_id):
             self._ensure_editable(initiative_id)
             record = self._repository.get_initiative(initiative_id)
-            inputs = self._inputs(initiative_id, record)
+            inputs = self._inputs(initiative_id, record, with_evidence=True)
             cells = list(inputs.cells)
             if action == "reset":
                 if bulk_review.ids_missing(unit_ids, cells):
@@ -451,7 +460,7 @@ class FindingsService:
         initiative_id: str,
         *,
         kind: str,
-        action: str,
+        action: Literal["accept", "reset"],
         ids: Sequence[str],
         dry_run: bool,
     ) -> BulkReviewResult:
@@ -462,7 +471,7 @@ class FindingsService:
         with initiative_lock(initiative_id):
             self._ensure_editable(initiative_id)
             record = self._repository.get_initiative(initiative_id)
-            inputs = self._inputs(initiative_id, record)
+            inputs = self._inputs(initiative_id, record, with_evidence=True)
             stored = list(inputs.roles if kind == roles_read.KIND_ROLE else inputs.rules)
             if bulk_review.ids_missing(ids, stored):
                 raise NoSuchFinding("role" if kind == roles_read.KIND_ROLE else "rule")

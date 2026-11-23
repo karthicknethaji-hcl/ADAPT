@@ -49,11 +49,7 @@ def test_D4_a_dry_run_counts_what_a_real_accept_does_and_writes_nothing(tmp_path
     assert [(u.id, u.review) for u in _cells(rig)] == before
     real = _accept(rig)
     assert preview.dry_run is True and real.dry_run is False
-    assert (preview.changed, preview.skipped_low, preview.unit_ids) == (
-        real.changed,
-        real.skipped_low,
-        real.unit_ids,
-    )
+    assert preview.model_copy(update={"dry_run": False}) == real  # every count, not only some
     assert real.changed > 0 and all(
         u.review == "accepted" for u in _cells(rig) if u.id in real.unit_ids
     )
@@ -331,3 +327,65 @@ def test_D4_the_bulk_routes_answer_with_counts_and_plain_refusals(api: Api) -> N
     assert roles.status_code == 200 and roles.json()["changed"] == 2
     state = api.client.get(f"/api/initiatives/{_initiative(api)}/discover/roles").json()
     assert {r["id"]: r["review"] for r in state["roles"]}["R-01"] == "accepted"
+
+
+# --- the rules the reviewer asked to see tested -------------------------------------------------
+
+
+def test_BRV02_a_unit_resting_on_a_missing_evidence_unit_stays_waiting(tmp_path: Path) -> None:
+    """Two evidence units are cited; one is checked and one cannot be found. The unit is not
+    lifted: a unit that cannot be read cannot count as checked."""
+    rig = Rig(tmp_path)
+    base = rig.repository.get_unit(rig.id, "raci_cell", "RC-HW-01.R-03.R")
+    waiting = Unit.from_json(
+        {**base.to_json(), "verification": PENDING, "unit_ids": ["EV-1", "EV-GONE"]}
+    )
+    checked = Unit.from_json(
+        {
+            **base.to_json(),
+            "id": "EV-1",
+            "kind": "evidence_unit",
+            "verification": "verified_by_human",
+        }
+    )
+    assert bulk_review.still_waits_for_a_page_check(waiting, {"EV-1": checked}) is True
+    both = {"EV-1": checked, "EV-GONE": Unit.from_json({**checked.to_json(), "id": "EV-GONE"})}
+    assert bulk_review.still_waits_for_a_page_check(waiting, both) is False
+
+
+def test_D4_accept_skips_what_a_person_already_decided_and_counts_it(tmp_path: Path) -> None:
+    rig = Rig(tmp_path)
+    cells = {u.id: u for u in _cells(rig)}
+    rejected = rig.service.review_cell(rig.id, "RC-HW-01", "R-03", "reject", "not so")
+    assert rejected.review == "rejected"
+    rig.service.review_cell(rig.id, "RC-CW-01", "R-01", "accept", None)
+    result = _accept(rig)
+    assert result.skipped_other >= 1  # the letter a person rejected
+    assert result.already >= 1  # the letter a person accepted
+    assert not set(result.unit_ids) & {u for u, v in cells.items() if v.review != "not_reviewed"}
+
+
+def test_D4_reset_leaves_edited_and_rejected_units_alone(tmp_path: Path) -> None:
+    rig = Rig(tmp_path)
+    rig.service.review_cell(rig.id, "RC-HW-01", "R-03", "reject", "not so")
+    rig.service.review_cell(rig.id, "RC-CW-01", "R-01", "accept", None)
+    ids = [u.id for u in _cells(rig) if u.review in ("rejected", "accepted")]
+    out = bulk_review.reset_accepted([u for u in _cells(rig) if u.id in ids], ticking_clock())
+    assert {u.review for u in out.changed} == {"not_reviewed"} and out.skipped_other >= 1
+    kept = [u for u in _cells(rig) if u.review == "rejected"]
+    assert kept and all(u.id not in {c.id for c in out.changed} for u in kept)
+
+
+def test_FND10_a_role_or_rule_a_verifier_rejected_is_skipped(tmp_path: Path) -> None:
+    rig = Rig(tmp_path)
+    role = rig.repository.list_units(rig.id, "role")[0]
+    rule = rig.repository.list_units(rig.id, "rule")[0]
+    _put(rig, role, verification="rejected")
+    _put(rig, rule, verification="rejected")
+    one = rig.service.review_many(
+        rig.id, kind="role", action="accept", ids=[role.id], dry_run=False
+    )
+    two = rig.service.review_many(
+        rig.id, kind="rule", action="accept", ids=[rule.id], dry_run=False
+    )
+    assert (one.changed, one.skipped_other) == (0, 1) and (two.changed, two.skipped_other) == (0, 1)

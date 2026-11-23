@@ -10,7 +10,7 @@ const plural = (count: number, one: string, many: string): string =>
  * is not zero, in the order a person reads them: what happens, then what is left alone. */
 export function letterLines(result: BulkReviewResult): string[] {
   const lines = [
-    `Will accept ${plural(result.changed, "letter", "letters")} that passed every check.`,
+    `Will accept ${plural(result.changed, "letter", "letters")} that no check rejected.`,
   ];
   if (result.skipped_low > 0) {
     lines.push(

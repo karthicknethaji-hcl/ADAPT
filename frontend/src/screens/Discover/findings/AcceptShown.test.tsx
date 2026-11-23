@@ -78,7 +78,7 @@ describe("BRV-04: the dialog asks before anything is written", () => {
       .getAllByRole("listitem")
       .map((item) => item.textContent);
     expect(lines).toEqual([
-      "Will accept 3 letters that passed every check.",
+      "Will accept 3 letters that no check rejected.",
       "1 inferred letter with Low confidence will be skipped: read it with Review Next.",
       "3 rows flagged No A, Joint A or No Role stay flagged and open: this does not mark a row reviewed.",
     ]);
@@ -185,5 +185,20 @@ describe("BRV-01: what the filters show is what is acted on", () => {
     await waitFor(() => expect(stubs.acceptShown).toHaveBeenCalled());
     // every fixture row needs review, so all four are sent
     expect(stubs.acceptShown.mock.calls[0]?.[1]).toEqual(ALL_ROWS);
+  });
+});
+
+describe("BRV-05: nothing to undo", () => {
+  it("offers no Undo when the real run changed nothing because the data moved after the dry run", async () => {
+    const stubs = await open();
+    stubs.acceptShown
+      .mockResolvedValueOnce(bulkResult({ dry_run: true }))
+      .mockResolvedValueOnce(bulkResult({ changed: 0, unit_ids: [] }));
+    const user = userEvent.setup();
+    await user.click(button());
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Accept 3 letters" }));
+    expect(await screen.findByText("Nothing needed accepting.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 });
