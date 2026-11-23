@@ -154,6 +154,18 @@ class InitiativeService:
             self._write_index(fresh)
         return Listing(entries, unreadable)
 
+    def known_entry(self, initiative_id: str) -> HomeEntry:
+        """One initiative from the Home index when nothing of it has changed since the entry was
+        built (the same test the listing makes: updated_at and the change marker), else rebuilt and
+        remembered. For a screen that needs the entry beside other heavy reads (M9: the Overview
+        rebuilt it, and the open-item count with it, on every read). Raises as `entry` does."""
+        record = self._repository.get_initiative(initiative_id)
+        marker = self._repository.change_marker(initiative_id)
+        known = self._read_index().get(initiative_id)
+        if known is not None and (known.updated_at, known.marker) == (record.updated_at, marker):
+            return known.entry
+        return self.entry(initiative_id)
+
     def entry(self, initiative_id: str) -> HomeEntry:
         """One initiative, rebuilt from its files (never from the cache). Raises RecordNotFound or
         RecordUnreadable."""

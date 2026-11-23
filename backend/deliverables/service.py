@@ -186,7 +186,7 @@ class DeliverableService:
 
     def overview(self, initiative_id: str) -> OverviewState:
         record = self._repository.get_initiative(initiative_id)
-        entry: HomeEntry = self._initiatives.entry(initiative_id)
+        entry: HomeEntry = self._initiatives.known_entry(initiative_id)
         facts = read_facts(self._repository, record)
         failed: list[str] = []
         discover = self._discover_state(record, facts, failed)
@@ -222,7 +222,7 @@ class DeliverableService:
 
     def decide(self, initiative_id: str) -> DecideState:
         record = self._repository.get_initiative(initiative_id)
-        entry = self._initiatives.entry(initiative_id)
+        entry = self._initiatives.known_entry(initiative_id)
         facts = read_facts(self._repository, record)
         return previews.decide(
             record.id,

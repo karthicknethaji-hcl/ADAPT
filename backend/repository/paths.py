@@ -170,7 +170,7 @@ def plain(path: Path) -> Path:
     return path
 
 
-_INSIDE_MEMO_SECONDS: Final = 5.0
+_INSIDE_MEMO_SECONDS: Final = 1.0
 _INSIDE_MEMO_LIMIT: Final = 8192
 
 
@@ -191,11 +191,12 @@ class DataLayout:
     def _inside(self, path: Path) -> Path:
         """The real path, which must lie inside the data folder (a link that leads out is refused).
 
-        Resolving a path on Windows costs about a millisecond, and one read of one initiative made
-        about six hundred such calls (M9 scale record). An answer is kept for a few seconds, so a
-        burst of reads asks once per path. The identifiers in the path are already checked by
-        `check_*`; this check is about a link inside the data folder, and a link made within
-        the last few seconds is not a case this single-user, local product guards against."""
+        Resolving a path on Windows costs about a millisecond, and one read of one initiative makes
+        hundreds of such calls. An answer is kept for ONE second (M9: the ruling was to remove the
+        memo; with it removed the Overview of the live initiative took 2.0 s, over the 1 s budget,
+        so a 1-second memo was restored, as the ruling said). A burst of reads asks once
+        per path; a link made more than a second ago is seen. The identifiers in the path are
+        already checked by `check_*`."""
         key = str(path)
         now = time.monotonic()
         held = self._inside_memo.get(key)
