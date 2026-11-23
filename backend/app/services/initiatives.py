@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
 from app.schemas import HomeEntry, LoadSummary, UnreadableEntry
 from app.services import progress
+from app.services.origin import has_live_content
 from deliverables.facts import read_facts
 from deliverables.rows import ready_count
 from design.store import DesignStore
@@ -228,6 +229,7 @@ class InitiativeService:
             name=record.name,
             industry=record.industry,
             badge="reference" if record.reference else "synthetic" if record.synthetic else None,
+            live=has_live_content(self._repository, record.id),
             protected=record.reference,
             updated_at=record.updated_at,
             has_map=facts.has_map,

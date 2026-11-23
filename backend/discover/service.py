@@ -38,6 +38,7 @@ from ai.prompt_loader import PromptError
 from ai.runs import RunRecord, RunService
 from ai.runs.models import ACTIVE_STATUSES
 from app.services import review
+from app.services.origin import has_live_content
 from discover import (
     approve,
     derive,
@@ -1113,6 +1114,7 @@ class DiscoverService:
             screen=screen,
             phase=_phase(screen, versions),
             badge=None,
+            live=has_live_content(self._repository, initiative_id),
             reference=False,
             sources=items,
             totals=_totals(items),
@@ -1252,6 +1254,7 @@ class DiscoverService:
             screen=screen,
             phase=_phase(screen, versions),
             badge="reference",
+            live=has_live_content(self._repository, initiative_id),
             reference=True,
             sources=items,
             totals=Totals(

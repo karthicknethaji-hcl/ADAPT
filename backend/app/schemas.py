@@ -29,6 +29,8 @@ class HomeEntry(BaseModel):
     industry: str | None
     #: reference: replayed reference data. synthetic: made by the dev script. null: neither.
     badge: Literal["reference", "synthetic"] | None
+    #: True when model calls generated content of this initiative (FND-07): the Live badge.
+    live: bool = False
     #: True for the reference initiative: it cannot be renamed or deleted (HOM-12).
     protected: bool
     updated_at: str

@@ -52,6 +52,7 @@ class DeliverablesState(BaseModel):
     initiative_id: str
     name: str
     badge: Badge | None
+    live: bool = False
     rows: list[DeliverableRow]
     ready_count: int
     #: What the file covers say about the layer (decision D-05).
@@ -112,6 +113,7 @@ class OverviewState(BaseModel):
     initiative_id: str
     name: str
     badge: Badge | None
+    live: bool = False
     next_action: NextActionOut
     pipeline: list[PipelineOut]
     counts: list[CountLine]
@@ -142,6 +144,7 @@ class DecideState(BaseModel):
     initiative_id: str
     name: str
     badge: Badge | None
+    live: bool = False
     banner: str
     rows: list[TemplateRow]
     pulled: list[CountLine]
@@ -172,6 +175,7 @@ class DeliverState(BaseModel):
     initiative_id: str
     name: str
     badge: Badge | None
+    live: bool = False
     banner: str
     columns: list[RoadmapColumn]
     #: True when cards come from requirements with recorded dispositions.

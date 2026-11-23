@@ -64,6 +64,7 @@ def decide(
     badge: str | None,
     facts: ArtefactFacts,
     *,
+    live: bool = False,
     open_items: str | None,
 ) -> DecideState:
     has_map = facts.capability_map is not None
@@ -131,6 +132,7 @@ def decide(
         else "synthetic"
         if badge == "synthetic"
         else None,
+        live=live,
         banner=DECIDE_BANNER,
         rows=rows,
         pulled=pulled,
@@ -171,6 +173,8 @@ def deliver(
     name: str,
     badge: str | None,
     lines: Sequence[LineLike],
+    *,
+    live: bool = False,
 ) -> DeliverState:
     buckets: dict[str, list[RoadmapCard]] = {"now": [], "next": [], "later": [], "unplaced": []}
     for line in lines:
@@ -209,6 +213,7 @@ def deliver(
         else "synthetic"
         if badge == "synthetic"
         else None,
+        live=live,
         banner=DELIVER_BANNER,
         columns=columns,
         from_requirements=recorded,

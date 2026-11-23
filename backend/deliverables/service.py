@@ -8,6 +8,7 @@ from collections.abc import Callable
 from ai.runs import RunService
 from app.schemas import HomeEntry
 from app.services.initiatives import InitiativeService
+from app.services.origin import has_live_content
 from deliverables import activity, overview, previews
 from deliverables.facts import ArtefactFacts, read_facts
 from deliverables.rows import LAYER, Contents, Staleness, build_rows
@@ -125,6 +126,7 @@ class DeliverableService:
             initiative_id=record.id,
             name=record.name,
             badge="reference" if record.reference else "synthetic" if record.synthetic else None,
+            live=has_live_content(self._repository, record.id),
             rows=rows,
             ready_count=sum(1 for row in rows if row.ready),
             layer=LAYER,
@@ -207,6 +209,7 @@ class DeliverableService:
             initiative_id=record.id,
             name=record.name,
             badge="reference" if record.reference else "synthetic" if record.synthetic else None,
+            live=has_live_content(self._repository, record.id),
             next_action=overview.next_action(entry),
             pipeline=overview.pipeline(entry, facts),
             counts=overview.counts(entry, facts, steps),
@@ -226,6 +229,7 @@ class DeliverableService:
             record.name,
             _badge(record),
             facts,
+            live=has_live_content(self._repository, record.id),
             open_items=overview.open_items_text(entry.open_items),
         )
 
@@ -234,4 +238,10 @@ class DeliverableService:
         facts = read_facts(self._repository, record)
         design = self._design_state(record, facts)
         lines = design.lines if design is not None else []
-        return previews.deliver(record.id, record.name, _badge(record), lines)
+        return previews.deliver(
+            record.id,
+            record.name,
+            _badge(record),
+            lines,
+            live=has_live_content(self._repository, record.id),
+        )
