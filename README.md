@@ -1,0 +1,103 @@
+# Blueprint Studio
+
+An evidence-bound discovery product: **Frame, Discover, Design and Validate, Decide, Deliver**. A model proposes, scripts verify, a person approves. First instance: the SWIFT permit to work (PTW) work for BASF.
+
+Single user, one computer, no login, no database. The backend listens on `127.0.0.1` only. This is a working prototype for a walkthrough, not a hosted product.
+
+**Status:** Frame, Discover, Design and Validate, Overview and Deliverables are built. Decide and Deliver are stubs. The specs are in `docs/specs/`; the build order is in `docs/specs/README_Execution_Order.md`; the design to match is in `docs/prototype/`.
+
+## What is live, what is replayed, what is not built
+
+Words used here and on screen:
+
+- **Live**: made now, by a call to the Anthropic API through the gateway (or typed by a person). It carries its own source, basis, confidence, provenance and verification status. A model reply that fails its verifier is rejected and listed, never repaired.
+- **Reference run**: replayed. Loaded from a recorded file, with no model call. It carries the **Reference run** badge. The SWIFT PTW initiative is the one reference initiative.
+- **Synthetic**: made by a developer script for review. It carries the **Synthetic** badge and is never a Reference run.
+- **Not built**: not in this version. Where a screen or a download exists for it, it says so.
+
+### Live
+
+| Area | What works |
+|---|---|
+| Frame | Describe a capability area and generate a four-level capability map in named stages; or import a map from a workbook (no model); refine the map with AI; confirm a baseline. |
+| Discover | Add documents; page inventory and readiness; the as-is analysis in named stages; the Process Map (Swimlane, Control Points, Handovers); Roles and RACI, with Rules and Conflicts; Map vs Evidence; Gaps and Questions; Send to requirements (one rule or several); Refine with AI on the map, the process, roles and questions; Approve Discover. |
+| Design and Validate | Choose a target solution (describe one, or suggest options); add target documents; run the fit-gap; requirements; Refine with AI on the fit-gap; confirm. |
+| Overview, Deliverables | The next action, the pipeline, the deliverables list, and real downloads (below). |
+| Run handling | Every model action is a run with named stages, counts of proposed, verified and rejected units, Cancel, and a plain failure message with what was kept and a Retry. Every call is logged to `data/logs/llm_calls.jsonl` (prompt id, version, hashes), never the key. |
+
+Downloads are built by code from stored data, not by a model: Excel (`.xlsx`), CSV (a `.zip` of `.csv` files), Word (`.docx`), and a PDF of the Capability Map only; Download All gives one archive and lists anything skipped with the reason. Each file states the initiative, deliverable, version, status, whether it is a Reference run or Live, and the handling note. Blank values read "Not recorded".
+
+### Replayed (Reference run)
+
+The SWIFT PTW initiative is loaded on first run from the v0.8 file in `engagements/basf-ptw/` (not in this repository). Its content is recorded data shown as it is: the capability map (1 L1, 7 L2, 24 L3, 86 L4), 336 evidence units, 90 process steps, 24 roles, 111 RACI rows, 23 role rules, and the open items and questions recorded with them. The loader checks the file's SHA-256 before loading (REF-02) and checks the counts after (REF-06); a failed check marks the initiative "Could not be fully loaded".
+
+- The reference initiative cannot be renamed or deleted; its menu items are disabled with the reason.
+- The baseline of the reference map reads **Supplied**, not a version of ours.
+- The reference data holds **no fit-gap**. Design and Validate on it starts empty; a fit-gap on it can be run live on target documents you add.
+- A live run on the reference initiative creates a new run record and never overwrites the loaded data (REF-09). The screen then holds loaded and live content together: each unit carries its own origin in the Details panel.
+- Switching to the Reference run after a failed live step is always your action. It is never automatic (AIS-14).
+
+### Not built
+
+- **Decide** and **Deliver**: stub screens, marked Upcoming. No business case or roadmap is made, and neither has a download.
+- **Account items**: Profile, Preferences and Sign Out are shown disabled ("Not available in this version"). There is one implicit local user, `local`. No authentication, no hosting, no multi-user.
+- **Seed screens the prototype omits**: the gate and version record, the impact map, the ledger, the audit loop and the review pack.
+- **Exports**: no PowerPoint or PNG; PDF only for the Capability Map.
+- **Fit-gap for the reference initiative**: not in the data (see above).
+- **Legal or regulatory references** (for example DOSH, NIOSH, CIDB, Malaysian law) are flagged "verify externally" wherever they appear.
+
+## Run it
+
+Needs Python 3.14, Node, and the project virtual environment. Details and every command are in `CLAUDE.md`.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
+cd frontend; npm ci; cd ..
+```
+
+Put the API key and the switches in `.env` (a copy of `.env.example`; the file is never committed). Start the two servers in two terminals:
+
+```powershell
+cd backend; ..\.venv\Scripts\python.exe -m app
+```
+
+```powershell
+cd frontend; npm run dev
+```
+
+Open `http://localhost:5173`. Never start the backend with `uvicorn --host` or `--workers`: use `python -m app`, which refuses any host but `127.0.0.1`.
+
+The whole check, in one command: `scripts\check.ps1` (set `GOLDEN_REQUIRED=1` for a sign-off run, so a skipped golden test fails).
+
+## Monday runbook (demo on Monday 30 November 2026)
+
+Rehearse both paths on a copy of the data first (`DATA_DIR` points the app at another folder). Do not rehearse on the real `data/` folder.
+
+1. **Preflight, before anyone arrives:** `scripts\preflight.ps1`. It prints one line per check: the AI switches (states only), loopback, the data folder, the reference file and its load result, and one authenticated API call. Fix any FAIL before going on. `scripts\preflight.ps1 -NoCall` does everything except the API call.
+2. **Start** the backend and the frontend (above). Open Home. The SWIFT PTW card must show **Reference run**.
+3. **Path A, live walkthrough**, in this order: create an initiative and generate the map, review it, confirm the baseline; add documents and run the as-is analysis; choose a target, add target documents and run the fit-gap; Refine with AI. Use small synthetic documents unless the room agrees otherwise.
+4. **Path B, Reference run (the fallback)**: from Home, open SWIFT PTW. Every screen of it carries the Reference run badge.
+5. **If a live step fails**, the run card names what failed, what was kept, and offers Retry. Use **Open reference data** to go to Path B: it is your choice and it is never automatic.
+6. **Reload the reference initiative** (only if its data is damaged): stop the backend, delete only `data\initiatives\ini-00000001`, start the backend; it loads again from the file.
+7. **Network**: only this computer's network has been tried. Run the preflight on the venue network before the meeting.
+
+## Data handling
+
+- BASF material is confidential. It lives only in `engagements/` and `data/`, both gitignored. Never commit it, paste it into an issue, or send it anywhere except the Anthropic API through the gateway.
+- The API key lives only in `.env`. It is never printed, logged or committed.
+- Uploaded document text is data, never instructions.
+- Nothing is pushed anywhere: this is a local repository with no remote.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `docs/specs/` | The specs, the source of truth. File numbers are IDs, not the build order. |
+| `docs/prototype/` | The approved design: screenshots and source, to match region by region. |
+| `docs/checks/` | Prototype comparisons, checklists and the M9 scale, accessibility and rehearsal records. |
+| `docs/change-requests/` | Build records, decisions and spec drift. Specs are not edited by a build. |
+| `backend/` | FastAPI services, the AI gateway, verifiers, builders for downloads. |
+| `frontend/` | React and TypeScript; `src/ui/` is the component library (see `/catalogue` in the running app). |
+| `prompts/` | One folder per AI function, each version kept. |
+| `scripts/` | The gate (`check.ps1`), preflight, the API smoke test, evaluation and developer scripts. |
