@@ -114,6 +114,8 @@ class LaneItem(_Reply):
     name: str
     name_as_in_source: bool
     unit_ids: list[str]
+    # Version 3 of the prompt adds the other names the source gives the role. Older: none.
+    aliases: list[str] = Field(default_factory=list)
 
 
 class Dispute(_Reply):
@@ -121,9 +123,18 @@ class Dispute(_Reply):
     unit_ids: list[str]
 
 
+class VariantItem(_Reply):
+    temp_id: str
+    name: str
+    aliases: list[str]
+    unit_ids: list[str]
+
+
 class StagesReply(_Reply):
     stages: list[StageItem]
     lanes: list[LaneItem]
+    # Version 3 of the prompt adds the kinds of work (permit types). Older versions: none.
+    variants: list[VariantItem] = Field(default_factory=list)
     disputes: list[Dispute]
     notes: list[str]
     flags: list[Flag]
@@ -241,4 +252,5 @@ __all__ = [
     "StagesReply",
     "StepItem",
     "StepsReply",
+    "VariantItem",
 ]

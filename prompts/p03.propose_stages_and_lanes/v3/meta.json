@@ -1,0 +1,45 @@
+{
+  "id": "p03.propose_stages_and_lanes",
+  "version": 3,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "generate",
+  "pipeline": "P-03",
+  "pattern": "Augmented LLM workflow",
+  "model_task": "ANTHROPIC_MODEL_GENERATE",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "units_json",
+    "exercise"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "id_resolves",
+    "units_are_as_is_sources_only",
+    "stage_source_wording_is_substring_of_a_cited_unit",
+    "lane_name_is_substring_of_a_cited_unit",
+    "lane_aliases_are_in_cited_units",
+    "variant_names_are_unit_variants"
+  ],
+  "golden_reference": "none for stage names (HCLTech labels). The BASF run's stage list is a comparison only.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    },
+    {
+      "version": 2,
+      "note": "22 Nov 2026, on Nethaji's instruction (the first live run on the 1A deck kept 3 of 8 lanes: the check rejected 5 because the cited units did not contain the role's name, so 28 of 31 steps had no role). The lane name must appear in the quote of a cited unit; propose a lane for every role that does something; one lane is one name, not two joined by a slash; headings of a transcribed process-flow diagram name the stages. Untested."
+    },
+    {
+      "version": 3,
+      "note": "23 Nov 2026, Nethaji's approval of the extraction-quality plan. A lane is the accountable role that carries out or signs a step (a swimlane header, or a role a unit shows doing a step); a header or phrase with two names for one role is ONE lane with aliases; groups and people who only take part are not lanes. A lane name may also be found in the subject of a cited unit (the lane header of a swimlane box). New output: variants, the kinds of work (permit types) the units distinguish, each with aliases, so the steps can be extracted once per kind. The exercise text is given as context. Worked examples added. Reason: in a live run on the 1A deck and two forms the model proposed 32 lanes (workers, contractors and security among them, and one role twice under two names), where the validated map has 6, 8 and 8; and no permit type was ever named."
+    }
+  ]
+}

@@ -271,12 +271,14 @@ def build_lane_record(
     findings: Sequence[Finding],
     created_by: str,
     run_id: str,
+    aliases: Sequence[str] = (),
 ) -> LaneRecord:
     return LaneRecord(
         id=lane_id,
         temp_id=temp_id,
         name=name,
         unit_ids=list(unit_ids),
+        aliases=list(aliases),
         verification="rejected" if rejected(findings) else "verified",
         reasons=[f"{f.verifier}: {f.reason}" for f in findings if f.action == REJECT],
         created_by=created_by,

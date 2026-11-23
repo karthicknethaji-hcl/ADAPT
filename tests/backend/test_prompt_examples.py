@@ -120,3 +120,54 @@ def test_D2_the_example_follows_its_own_rules() -> None:
     assert len(arrows) == 2 and all(u["subject"] is None and u["kind"] == "other" for u in arrows)
     assert {u["variant"] for u in units} == {"SHORT LOAN"}
     assert not any(u["quote"] in {"Borrower", "Department head"} for u in units)
+
+
+# --- p03.propose_stages_and_lanes version 3 -------------------------------------------------------
+
+
+def test_D2_the_stages_example_fits_its_schema_and_is_the_text_the_prompt_shows() -> None:
+    reply = _example("p03.propose_stages_and_lanes", 3)
+    jsonschema.Draft7Validator(_schema("p03.propose_stages_and_lanes", 3)).validate(reply)
+    prompt = _prompt_text("p03.propose_stages_and_lanes", 3)
+    for item in [*reply["lanes"], *reply["variants"]]:
+        assert json.dumps(item, ensure_ascii=False, separators=(",", ":")) in prompt
+    path = PROMPTS / "p03.propose_stages_and_lanes" / "v3" / "tests" / "example_units.json"
+    for row in json.loads(path.read_text(encoding="utf-8"))["units"]:
+        assert json.dumps(row, ensure_ascii=False, separators=(",", ":")) in prompt
+
+
+def test_A2_the_stages_example_passes_the_lane_and_variant_checks_on_its_own_units() -> None:
+    from ai.verifiers.discover_stages import LaneDraft, lane_name_is_substring_of_a_cited_unit
+    from ai.verifiers.discover_variants import (
+        VariantDraft,
+        lane_aliases_are_in_cited_units,
+        variant_names_are_unit_variants,
+    )
+
+    reply = _example("p03.propose_stages_and_lanes", 3)
+    path = PROMPTS / "p03.propose_stages_and_lanes" / "v3" / "tests" / "example_units.json"
+    units = json.loads(path.read_text(encoding="utf-8"))["units"]
+    quotes = {u["id"]: u["quote"] for u in units}
+    subjects = {u["id"]: u["subject"] for u in units}
+    variants = {u["id"]: u["variant"] for u in units}
+    lanes = [
+        LaneDraft(x["temp_id"], x["name"], tuple(x["unit_ids"]), tuple(x["aliases"]))
+        for x in reply["lanes"]
+    ]
+    assert lane_name_is_substring_of_a_cited_unit(lanes, quotes, subjects) == []
+    assert lane_aliases_are_in_cited_units(lanes, quotes, subjects) == []
+    kinds = [
+        VariantDraft(x["temp_id"], x["name"], tuple(x["aliases"]), tuple(x["unit_ids"]))
+        for x in reply["variants"]
+    ]
+    assert variant_names_are_unit_variants(kinds, variants) == []
+
+
+def test_D2_the_stages_example_follows_its_own_rules() -> None:
+    reply = _example("p03.propose_stages_and_lanes", 3)
+    names = {lane["name"]: lane for lane in reply["lanes"]}
+    assert names["Store keeper"]["aliases"] == ["Issuer"]
+    assert "Issuer" not in names  # one role, one lane
+    assert not any("borrowers" in lane["name"].lower() for lane in reply["lanes"])  # a group
+    assert {v["name"] for v in reply["variants"]} == {"SHORT LOAN", "LONG LOAN"}
+    assert not any("slip" in v["name"].lower() for v in reply["variants"])  # a form, not a kind

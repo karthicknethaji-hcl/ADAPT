@@ -1,0 +1,60 @@
+{
+ "units": [
+  {
+   "id": "EU-S9-001-02",
+   "kind": "step",
+   "subject": "Store keeper / Issuer",
+   "variant": "SHORT LOAN",
+   "quote": "Check stock level"
+  },
+  {
+   "id": "EU-S9-001-03",
+   "kind": "step",
+   "subject": "Department head",
+   "variant": "SHORT LOAN",
+   "quote": "Approve loan"
+  },
+  {
+   "id": "EU-S9-002-01",
+   "kind": "role_statement",
+   "subject": "Store keeper",
+   "variant": null,
+   "quote": "The store keeper keeps the loan register"
+  },
+  {
+   "id": "EU-S9-003-01",
+   "kind": "step",
+   "subject": "Borrower",
+   "variant": "Long Loan Form",
+   "quote": "Sign the long loan agreement"
+  },
+  {
+   "id": "EU-S9-003-02",
+   "kind": "other",
+   "subject": null,
+   "variant": "Return slip",
+   "quote": "Write the date the item came back"
+  },
+  {
+   "id": "EU-S9-004-01",
+   "kind": "obligation",
+   "subject": "all borrowers",
+   "variant": null,
+   "quote": "All borrowers must keep the item clean"
+  },
+  {
+   "id": "EU-S9-005-01",
+   "kind": "step",
+   "subject": "Borrower",
+   "variant": "LONG LOAN",
+   "quote": "Collect the item from the desk"
+  },
+  {
+   "id": "EU-S9-006-01",
+   "kind": "step",
+   "subject": "Borrower",
+   "variant": "SHORT LOAN FORM",
+   "quote": "Hand the form to the desk"
+  }
+ ]
+}

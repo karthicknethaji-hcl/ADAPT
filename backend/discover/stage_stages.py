@@ -26,6 +26,12 @@ from ai.verifiers.discover_stages import (
     stated_matches_source_wording,
 )
 from ai.verifiers.discover_units import temp_ids_unique
+from ai.verifiers.discover_variants import (
+    VariantDraft,
+    lane_aliases_are_in_cited_units,
+    proven_aliases,
+    variant_names_are_unit_variants,
+)
 from ai.verifiers.findings import REJECT
 from ai.verifiers.ran import VerifierRun
 from discover.asks import (
@@ -42,12 +48,13 @@ from discover.assemble import build_lane_record, build_stage_record, creator
 from discover.ids import lane_id, stage_id
 from discover.prompt_inputs import (
     check_size,
+    extra_text,
     sources_table,
     units_json,
     usable_units,
     with_exercise,
 )
-from discover.replies import StagesReply
+from discover.replies import LaneItem, StagesReply
 from discover.stage_read import record_failures
 from discover.stores import LaneRecord, StageRecord
 from discover.work import MAX_TOKENS_CEILING, MAX_TOKENS_STAGES, PROMPT_STAGES, Environment, Work
@@ -58,7 +65,11 @@ def as_is_units(env: Environment, work: Work) -> list[Unit]:
     return usable_units(work.units, env.roles, as_is_only=True)
 
 
-def _lane_problem(page: StagesReply, unit_texts: Mapping[str, str]) -> ReplyProblem | None:
+def _lane_problem(
+    page: StagesReply,
+    unit_texts: Mapping[str, str],
+    unit_subjects: Mapping[str, str | None],
+) -> ReplyProblem | None:
     """A lane whose name is not in the quote of any unit it cites. The reply is asked again with
     the same prompt and is never repaired; the last ask is kept as it is and the lane is rejected on
     its own (`_verify`), so a stubborn lane never fails the run."""
@@ -68,7 +79,7 @@ def _lane_problem(page: StagesReply, unit_texts: Mapping[str, str]) -> ReplyProb
     ]
     rejected = {
         f.unit_ref
-        for f in lane_name_is_substring_of_a_cited_unit(lanes, unit_texts)
+        for f in lane_name_is_substring_of_a_cited_unit(lanes, unit_texts, unit_subjects)
         if f.action == REJECT
     }
     if not rejected:
@@ -81,7 +92,11 @@ def _lane_problem(page: StagesReply, unit_texts: Mapping[str, str]) -> ReplyProb
 
 
 def _reply_checks(
-    reply: ParsedReply, rendered: RenderedPrompt, unit_texts: Mapping[str, str], asks: list[int]
+    reply: ParsedReply,
+    rendered: RenderedPrompt,
+    unit_texts: Mapping[str, str],
+    unit_subjects: Mapping[str, str | None],
+    asks: list[int],
 ) -> StagesReply:
     page = parsed(StagesReply, reply)
     duplicates = temp_ids_unique([item.temp_id for item in page.stages]) or temp_ids_unique(
@@ -106,7 +121,7 @@ def _reply_checks(
     if problem is not None:
         raise problem
     asks.append(1)
-    lane_problem = _lane_problem(page, unit_texts)
+    lane_problem = _lane_problem(page, unit_texts, unit_subjects)
     if lane_problem is not None and len(asks) < MAX_ASKS:
         raise lane_problem
     return page
@@ -116,20 +131,26 @@ def _verify(
     page: StagesReply,
     stage_ids: Sequence[str],
     lane_ids: Sequence[str],
+    variant_ids: Sequence[str],
     units: Sequence[Unit],
     roles: Mapping[str, str],
+    rendered: RenderedPrompt,
 ) -> VerifierRun:
     texts = {unit.id: unit.excerpt for unit in units}
+    subjects = _subjects(units)
     known = set(texts)
     owners_s = list(zip(stage_ids, page.stages, strict=True))
     owners_l = list(zip(lane_ids, page.lanes, strict=True))
     stages = [
         StageDraft(sid, s.name, s.name_origin, s.basis, tuple(s.unit_ids)) for sid, s in owners_s
     ]
-    lanes = [LaneDraft(lid, lane.name, tuple(lane.unit_ids)) for lid, lane in owners_l]
-    cited = [(sid, uid) for sid, s in owners_s for uid in s.unit_ids] + [
-        (lid, uid) for lid, lane in owners_l for uid in lane.unit_ids
-    ]
+    lanes = [_lane_draft(lid, lane) for lid, lane in owners_l]
+    owners_v = list(zip(variant_ids, page.variants, strict=True))
+    cited = (
+        [(sid, uid) for sid, s in owners_s for uid in s.unit_ids]
+        + [(lid, uid) for lid, lane in owners_l for uid in lane.unit_ids]
+        + [(vid, uid) for vid, v in owners_v for uid in v.unit_ids]
+    )
     run = VerifierRun()
     run.run(id_resolves, cited, known, what="unit")
     run.run(
@@ -139,9 +160,30 @@ def _verify(
         roles,
     )
     run.run(stage_source_wording_is_substring_of_a_cited_unit, stages, texts)
-    run.run(lane_name_is_substring_of_a_cited_unit, lanes, texts)
+    run.run(lane_name_is_substring_of_a_cited_unit, lanes, texts, subjects)
     run.run(stated_matches_source_wording, stages)
+    # The checks of version 3 of the prompt run when the prompt names them (a prompt version
+    # that predates them is not asked for aliases or kinds of work).
+    if "lane_aliases_are_in_cited_units" in rendered.verifiers:
+        run.run(lane_aliases_are_in_cited_units, lanes, texts, subjects)
+    if "variant_names_are_unit_variants" in rendered.verifiers:
+        drafts = [
+            VariantDraft(vid, v.name, tuple(v.aliases), tuple(v.unit_ids)) for vid, v in owners_v
+        ]
+        run.run(variant_names_are_unit_variants, drafts, _unit_variants(units))
     return run
+
+
+def _subjects(units: Sequence[Unit]) -> dict[str, str | None]:
+    return {unit.id: extra_text(unit, "subject") for unit in units}
+
+
+def _unit_variants(units: Sequence[Unit]) -> dict[str, str | None]:
+    return {unit.id: extra_text(unit, "variant") for unit in units}
+
+
+def _lane_draft(lane_ref: str, lane: LaneItem) -> LaneDraft:
+    return LaneDraft(lane_ref, lane.name, tuple(lane.unit_ids), tuple(lane.aliases))
 
 
 def propose_stages_and_lanes(ctx: RunContext, env: Environment, work: Work) -> None:
@@ -157,6 +199,7 @@ def propose_stages_and_lanes(ctx: RunContext, env: Environment, work: Work) -> N
     payload = units_json(units, with_variant=True)
     table = sources_table(env.sources, as_is_only=True)
     check_size("the stages and lanes", payload, table)
+    subjects = _subjects(units)
     rendered = ctx.render(
         PROMPT_STAGES,
         with_exercise(
@@ -173,7 +216,7 @@ def propose_stages_and_lanes(ctx: RunContext, env: Environment, work: Work) -> N
             max_tokens=MAX_TOKENS_STAGES,
             max_tokens_ceiling=MAX_TOKENS_CEILING,
             unit="stages-and-lanes",
-            check=lambda reply: _reply_checks(reply, rendered, unit_texts, asks),
+            check=lambda reply: _reply_checks(reply, rendered, unit_texts, subjects, asks),
             items_key="stages",
             failed=failed,
         )
@@ -183,8 +226,16 @@ def propose_stages_and_lanes(ctx: RunContext, env: Environment, work: Work) -> N
     record_failures(work, failed)
     stage_ids = [stage_id(n) for n in range(1, len(page.stages) + 1)]
     lane_ids = [lane_id(n) for n in range(1, len(page.lanes) + 1)]
-    run = _verify(page, stage_ids, lane_ids, units, env.roles)
-    verified = set(ctx.account(rendered, [*stage_ids, *lane_ids], run.findings, ran=run.names))
+    variant_ids = [f"VAR-{n:02d}" for n in range(1, len(page.variants) + 1)]
+    run = _verify(page, stage_ids, lane_ids, variant_ids, units, env.roles, rendered)
+    verified = set(
+        ctx.account(rendered, [*stage_ids, *lane_ids, *variant_ids], run.findings, ran=run.names)
+    )
+    aliases = proven_aliases(
+        [_lane_draft(lid, lane) for lid, lane in zip(lane_ids, page.lanes, strict=True)],
+        unit_texts,
+        subjects,
+    )
     made = creator(PROMPT_STAGES, rendered.version)
     stages: list[StageRecord] = []
     lanes: list[LaneRecord] = []
@@ -216,14 +267,21 @@ def propose_stages_and_lanes(ctx: RunContext, env: Environment, work: Work) -> N
                 findings=found,
                 created_by=made,
                 run_id=ctx.run_id,
+                aliases=aliases.get(lid, ()),
             )
         )
     work.stage_records, work.lane_records = stages, lanes
+    work.variants = {
+        v.name: tuple(v.aliases)
+        for vid, v in zip(variant_ids, page.variants, strict=True)
+        if vid in verified
+    }
     work.disputes = [(d.topic, list(d.unit_ids)) for d in page.disputes]
     work.sections["stages_and_lanes"] = {
-        "proposed": len(stage_ids) + len(lane_ids),
+        "proposed": len(stage_ids) + len(lane_ids) + len(variant_ids),
         "verified": len(verified),
-        "rejected": len(stage_ids) + len(lane_ids) - len(verified),
+        "rejected": len(stage_ids) + len(lane_ids) + len(variant_ids) - len(verified),
+        "variants": [*sorted(work.variants)],
     }
 
 

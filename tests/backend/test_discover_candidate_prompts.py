@@ -16,8 +16,12 @@ from tests.backend.discover_support import (
     DiscoverRig,
     ScriptedGateway,
     block,
+    lane_item,
     p02_reply,
     p03_reply,
+    stage_item,
+    step_item,
+    steps_reply,
     unit,
 )
 
@@ -65,10 +69,11 @@ SWIMLANE = p02_reply(
 )
 
 
-def rig_with_candidates(tmp_path: Path, gateway: ScriptedGateway) -> DiscoverRig:
-    folder = candidate_prompts(
-        tmp_path, {"p02.transcribe_page": 2, "p03.extract_evidence_units": 2}
-    )
+def rig_with_candidates(
+    tmp_path: Path, gateway: ScriptedGateway, extra: dict[str, int] | None = None
+) -> DiscoverRig:
+    versions = {"p02.transcribe_page": 2, "p03.extract_evidence_units": 2, **(extra or {})}
+    folder = candidate_prompts(tmp_path, versions)
     rig = DiscoverRig(tmp_path, gateway, prompt_dir=folder)
     rig.confirm_baseline()
     rig.add(MIXED_PDF)
@@ -184,3 +189,142 @@ def test_D2_a_prompt_version_written_before_the_input_is_not_given_the_exercise(
     assert run.status == "completed", run.error
     (request,) = gateway.calls("p03.extract_evidence_units")
     assert "SECRET-ABOUT" not in request.user_text
+
+
+# --- p03.propose_stages_and_lanes version 3 -------------------------------------------------------
+
+U_BORROWER, U_STORE, U_ARROW = "EU-S1-002-01", "EU-S1-002-02", "EU-S1-002-03"
+ARROW = "Request an item → Check stock level (Yes)"
+
+
+def swimlane_units() -> str:
+    return p03_reply(
+        [
+            unit(
+                "u-1",
+                "S1",
+                2,
+                "Request an item",
+                subject=LANE_BORROWER,
+                mode="vision",
+                variant="Equipment loan",
+            ),
+            unit(
+                "u-2",
+                "S1",
+                2,
+                "Check stock level",
+                subject=LANE_STORE,
+                mode="vision",
+                variant="Equipment loan",
+            ),
+            unit("u-3", "S1", 2, ARROW, kind="other", mode="vision", variant="Equipment loan flow"),
+        ],
+        no_content=[("S1", 1, "title page")],
+    )
+
+
+def stages_v3(lanes: list[dict[str, Any]], variants: list[dict[str, Any]]) -> str:
+    return json.dumps(
+        {
+            "stages": [
+                stage_item(
+                    "s-1", "Loan flow", [U_BORROWER], origin="HCLTech label", basis="Inferred"
+                )
+            ],
+            "lanes": lanes,
+            "variants": variants,
+            "disputes": [],
+            "notes": [],
+            "flags": [],
+        }
+    )
+
+
+def lane_v3(temp: str, name: str, units: list[str], aliases: list[str]) -> dict[str, Any]:
+    return {**lane_item(temp, name, units), "aliases": aliases}
+
+
+def one_step() -> str:
+    return steps_reply(
+        [
+            step_item(
+                "t-1",
+                "Request an item",
+                [U_BORROWER],
+                lane=LANE_BORROWER,
+                stage="Loan flow",
+                confidence="Low",
+            )
+        ]
+    )
+
+
+def run_stages(tmp_path: Path, stages: str) -> tuple[DiscoverRig, Any, Any]:
+    gateway = (
+        ScriptedGateway()
+        .script("p02.transcribe_page", SWIMLANE)
+        .script("p03.extract_evidence_units", swimlane_units())
+        .script("p03.propose_stages_and_lanes", stages)
+        .script("p03.extract_steps", one_step())
+    )
+    rig = rig_with_candidates(tmp_path, gateway, {"p03.propose_stages_and_lanes": 3})
+    run, work = rig.go(2)
+    return rig, run, work
+
+
+def test_D2_stages_v3_names_a_lane_from_a_swimlane_subject_and_keeps_its_alias(
+    tmp_path: Path,
+) -> None:
+    stages = stages_v3(
+        [
+            lane_v3("l-1", LANE_BORROWER, [U_BORROWER], []),
+            lane_v3("l-2", "Store keeper", [U_STORE], ["Issuer"]),
+        ],
+        [],
+    )
+    rig, run, work = run_stages(tmp_path, stages)
+    assert run.status == "completed", run.error
+    assert [(lane.name, lane.verification) for lane in work.lane_records] == [
+        ("Borrower", "verified"),
+        ("Store keeper", "verified"),
+    ]
+    assert [lane.aliases for lane in work.lane_records] == [[], ["Issuer"]]
+    assert work.variants == {}
+    (request,) = rig.gateway.calls("p03.propose_stages_and_lanes")
+    assert "<exercise>" in request.user_text
+
+
+def test_D2_stages_v3_lists_the_kind_of_work_with_its_other_writing_for_the_steps(
+    tmp_path: Path,
+) -> None:
+    stages = stages_v3(
+        [lane_v3("l-1", LANE_BORROWER, [U_BORROWER], [])],
+        [
+            {
+                "temp_id": "v-1",
+                "name": "Equipment loan",
+                "aliases": ["Equipment loan flow"],
+                "unit_ids": [U_BORROWER, U_ARROW],
+            }
+        ],
+    )
+    _, run, work = run_stages(tmp_path, stages)
+    assert run.status == "completed", run.error
+    assert work.variants == {"Equipment loan": ("Equipment loan flow",)}
+    assert work.sections["stages_and_lanes"]["variants"] == ["Equipment loan"]
+
+
+def test_A2_an_alias_nobody_writes_is_dropped_and_a_made_up_kind_of_work_is_rejected(
+    tmp_path: Path,
+) -> None:
+    stages = stages_v3(
+        [lane_v3("l-1", "Store keeper", [U_STORE], ["Issuer", "Clerk"])],
+        [{"temp_id": "v-1", "name": "Overnight loan", "aliases": [], "unit_ids": [U_BORROWER]}],
+    )
+    _, run, work = run_stages(tmp_path, stages)
+    assert run.status == "completed", run.error
+    (lane,) = work.lane_records
+    assert lane.verification == "verified" and lane.aliases == ["Issuer"]
+    assert work.variants == {}
+    assert any(r.verifier == "variant_names_are_unit_variants" for r in run.rejections)

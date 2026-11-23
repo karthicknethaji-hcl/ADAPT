@@ -52,6 +52,8 @@ BUILT: Final = frozenset(
         "subject_appears_in_page_text",
         # Stages and lanes (p03.propose_stages_and_lanes):
         "lane_name_is_substring_of_a_cited_unit",
+        "lane_aliases_are_in_cited_units",
+        "variant_names_are_unit_variants",
         "stage_source_wording_is_substring_of_a_cited_unit",
         "stated_matches_source_wording",
         # Steps (p03.extract_steps, p12.refine_process):

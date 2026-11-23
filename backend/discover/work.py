@@ -152,6 +152,10 @@ class Work:
     stage_records: list[StageRecord] = field(default_factory=list)
     lane_records: list[LaneRecord] = field(default_factory=list)
     disputes: list[tuple[str, list[str]]] = field(default_factory=list)
+    #: The kinds of work (permit types) the units distinguish, as proposed and checked by the
+    #: stages and lanes call: canonical name to the other ways the units write it. Empty when
+    #: the documents name none, or the prompt version does not ask.
+    variants: dict[str, tuple[str, ...]] = field(default_factory=dict)
     steps: list[Unit] = field(default_factory=list)
     flows: list[Unit] = field(default_factory=list)
     #: The parts of result.json, kept as plain values.

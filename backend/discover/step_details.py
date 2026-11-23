@@ -220,6 +220,16 @@ CHECK_WORDS: dict[str, tuple[str, str]] = {
         "The role name is not written in the source lines cited for it.",
         "The role name is not written in the source lines cited for it. Check the role.",
     ),
+    "lane_aliases_are_in_cited_units": (
+        "A second name given for a role is not written in the source lines cited.",
+        "A second name given for a role is not written in the source lines cited for "
+        "it, or already belongs to another role. Check the role.",
+    ),
+    "variant_names_are_unit_variants": (
+        "A kind of work named for the items is not written in the lines cited for it.",
+        "A kind of work named for the items is not written in the lines cited for it, "
+        "or its wording already belongs to another kind. Check the kind.",
+    ),
     "stage_source_wording_is_substring_of_a_cited_unit": (
         "The stage name, said to be the source's own wording, is not written in the lines cited.",
         "The stage name is said to be the source's own wording but is not written in the lines "
