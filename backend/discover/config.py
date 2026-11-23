@@ -28,7 +28,9 @@ PICTURE_MIN_SHARE: Final = 0.4
 # came from no recorded file and is [U]. For a comparison only: the recorded reference holds 336
 # units over eight sources, 239 of them from the 103-page 1A deck, about 2.3 a page for that deck.
 # The comparison does not show that a run would fit.
-P03_MAX_PAGES_PER_CALL: Final = 5
+# 3, not 5, since 23 Nov 2026: a dense document (about 14 units a page) filled the 16,000-token
+# reply of a 5-page call in 6 of 35 calls, and every one of those was thrown away and asked again.
+P03_MAX_PAGES_PER_CALL: Final = 3
 P03_MAX_INPUT_CHARS: Final = 24000
 
 # Resolution, in dots per inch, of the page images sent to vision and shown in the Details panel

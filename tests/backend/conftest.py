@@ -18,3 +18,13 @@ def empty_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(config, "ENV_FILE", tmp_path / "no-such-env-file")
     monkeypatch.setenv(config.FORBID_REAL_ENV_VARIABLE, "1")
+
+
+@pytest.fixture(autouse=True)
+def five_pages_per_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The product asks about 3 pages in one extraction call (23 Nov 2026, was 5). Most Discover
+    tests were written with the 5-page shape of their scripted replies, so they keep it here; the
+    tests of the real limit set it back (tests/backend/test_discover_dense_page.py)."""
+    from discover import stage_units
+
+    monkeypatch.setattr(stage_units, "P03_MAX_PAGES_PER_CALL", 5)

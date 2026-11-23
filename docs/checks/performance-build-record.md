@@ -61,6 +61,24 @@ Started 23 Nov 2026 from master 714b28f (the other thread's extraction-quality m
   so it is small next to it. This measures our code, not the API.
 - Not run: the frontend gate (nothing in `frontend/` changed), the golden tests with `GOLDEN_REQUIRED=1`, a live ramp test.
 
+## Fixes after the first live Discover run (23 Nov 2026, same day)
+
+The first live run (107 pages, 1,556 units, Sonnet) failed on one dense page: S3 page 1 needed more than 99 units and more than 16,000
+output tokens, so both limits failed it, and a Retry failed the same way. Changes, approved by Nethaji:
+
+1. A single-page extraction call whose reply is cut off is asked again with twice the room (up to 32,000 tokens; the 300 s timeout holds).
+   A call of several pages is still split in two.
+2. A page can hold up to 999 units. The sequence in an id is two digits up to 99 and three from 100 (`EU-S3-001-100`), so no existing id
+   changes. Sorting of the run's own units uses the number, so 100 follows 99. Spec 05 DIS-39 wording of the id form to be updated.
+3. An extraction call asks about 3 pages (was 5). Many older tests keep the 5-page shape through an autouse fixture in `conftest.py`;
+   `test_discover_dense_page.py` pins the real value 3.
+4. A Retry carries on from the failed run: `PipelineDef.carries_on` (set for the Discover analysis) seeds the new run's counts and kept
+   total from the run before it, with a line saying so; `Work.kept_before` keeps the total a total. The old frontend test that
+   a Retry does not show the earlier run's counts describes the old behaviour of the screen with fixed data; the screen itself is unchanged.
+
+Sanity run: 1,388 tests of the Discover, Design, run, extraction, verifier, prompt, batching, admission and config files passed. The full
+suite and the frontend gate were not re-run for these four changes.
+
 ## Not done yet
 
 - Phase 1b: fit-gap drafting and classification on the engine (waits for the other thread's fit-gap work; `design/` is unchanged on master).

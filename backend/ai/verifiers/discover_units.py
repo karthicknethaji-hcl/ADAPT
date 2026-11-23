@@ -49,7 +49,7 @@ VISION_SPOT_CHECK_PENDING: Final = "vision_spot_check_pending"
 #: Verification states code never overwrites with the spot-check state.
 _KEEP_VERIFICATION: Final = frozenset({"rejected", "verified_by_human"})
 
-_UNIT_ID: Final = re.compile(r"EU-(?P<source>.+)-(?P<page>[0-9]{3})-(?P<sequence>[0-9]{2})")
+_UNIT_ID: Final = re.compile(r"EU-(?P<source>.+)-(?P<page>[0-9]{3})-(?P<sequence>[0-9]{2,3})")
 _LOCATION: Final = re.compile(r"p\. ?(?P<page>[0-9]+)")
 _WORD: Final = re.compile(r"[^\W_]+")
 
@@ -167,7 +167,8 @@ def unit_id_page_matches_location(units: Sequence[UnitLocation]) -> list[Finding
             found.append(
                 Finding(
                     "unit_id_page_matches_location",
-                    "the unit id is not of the form EU-<source>-<page, 3 digits>-<n, 2 digits>",
+                    "the unit id is not of the form "
+                    "EU-<source>-<page, 3 digits>-<n, 2 or 3 digits>",
                     unit.unit_id,
                 )
             )
