@@ -36,7 +36,7 @@ Mark each row Pass, Fail (say what) or Not applicable. A Fail is a finding for t
 
 | # | Check | Result |
 |---|---|---|
-| 2.1 | The SWIFT PTW card carries the **Reference run** badge, the line "BASF-confidential working data; not hosted.", Industry Manufacturing, Phase Discover, Open items 49, and "Next: Confirm the baseline". | |
+| 2.1 | The SWIFT PTW card carries the **Reference run** badge and no handling line (removed 23 Nov 2026, REF-10, UIR-13), Industry Manufacturing, Phase Discover, Open items 49, and "Next: Confirm the baseline". | |
 | 2.2 | Its progress strip shows Frame as a **hollow segment with a solid teal edge**, Discover as the taller purple segment, and the other three hollow with a dashed edge. Hover or screen reader: "Frame: Supplied (imported), not confirmed". | |
 | 2.3 | It is listed in Needs Your Attention, naming "Confirm the baseline". | |
 | 2.4 | Its menu: Rename and Delete are greyed, and each says "The reference initiative cannot be renamed or deleted." Arrow keys still reach them; Enter does nothing. | |

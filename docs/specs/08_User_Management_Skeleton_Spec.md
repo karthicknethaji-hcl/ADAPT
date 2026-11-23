@@ -11,7 +11,7 @@
 ## 0. Sources and gaps
 
 **Sources used**
-- Chat decisions: no authentication, single user, local; Profile, Preferences and Sign Out visible but not actionable; "Restart Prototype" removed [F]
+- Chat decisions: no authentication, single user, local; Profile, Settings (was Preferences) and Sign Out visible but not actionable; "Restart Prototype" removed [F]
 - Prototype: avatar menu with Profile, Preferences, Restart Prototype, Sign Out; stub screens for Profile and Preferences and a "You've Signed Out" screen [F]
 - Seed doc 09 section 1: engagement roles Author, Reviewer, Approver, Auditor [F]; doc 10 section 4: commercial and IP notes [F]
 - Spec 01: FND-01 (account menu), FND-14 (local, no auth) [F]
@@ -32,7 +32,7 @@
 
 | Item | Status | Decider |
 |---|---|---|
-| Profile, Preferences, Sign Out visible, not actionable | Fixed [F: chat] | Nethaji |
+| Profile, Settings, Sign Out visible, not actionable | Fixed [F: chat] | Nethaji |
 | No login, no user table, no hosting in v1 | Fixed [F: chat] | Nethaji |
 | Owner and actor fields reserved on every record | **Proposed** [P] | Engineer |
 | Future roles and permissions | **Open** | Nethaji |
@@ -40,8 +40,8 @@
 
 ## 3. Requirements (v1)
 
-- **USR-01** The avatar menu shows the single local user's initials and name, and the items Profile, Preferences and Sign Out as disabled, each saying "Not available in this version". No other account control appears [F: chat; spec 01 FND-01].
-- **USR-02** There is no Sign Out screen, no Profile screen, no Preferences screen and no "Restart Prototype". The prototype's stub screens are not built [F: chat].
+- **USR-01** The account menu is the user card at the foot of the left rail. It shows the single local user's initials, name and role (dummy display values: "KN", "Karthick Nethaji", "Discovery consultant"; a blank role says "Not recorded"), and opens a menu above it with Profile, Settings and Sign Out as disabled, each saying "Not available in this version". No other account control appears, and none is in the top bar [F: chat; spec 01 FND-01; changed 23 Nov 2026, UIR-09 to UIR-11].
+- **USR-02** There is no Sign Out screen, no Profile screen, no Settings screen and no "Restart Prototype". The prototype's stub screens are not built [F: chat].
 - **USR-03** The app has one implicit local user with a fixed ID, `local`. Every change records this actor in `created_by`, `reviewed_by` and `approved_by` where the record has them [F: chat; P: field names, spec 01 section 6].
 - **USR-04** Every initiative carries an `owner` field set to `local` [P].
 - **USR-05** The backend listens on 127.0.0.1 only. If it is configured to listen elsewhere, it refuses to start and says that no authentication exists [F: spec 01 FND-14; P: refusal].
@@ -54,7 +54,7 @@
 Given the app is open
 When I open the account menu
 Then I see my initials and name
-And Profile, Preferences and Sign Out are disabled
+And Profile, Settings and Sign Out are disabled
 And each says "Not available in this version"
 
 Given I click Sign Out
@@ -103,11 +103,11 @@ The product stakeholders (PM, Designer, Engineer) are not users of the tool [F: 
 No option is recommended here; the choice needs a decision about whether the product ever leaves the laptop.
 
 ### 5.3 What a later build would touch
-Replace `local` with a real identity in `created_by`, `reviewed_by`, `approved_by`, `owner`; add a user store and permissions; make the Approver role enforce the gate freeze; build Profile, Preferences and Sign Out screens; add session handling; move the data layer to a database behind the existing repository interface [F: solution doc; spec 01 FND-14].
+Replace `local` with a real identity in `created_by`, `reviewed_by`, `approved_by`, `owner`; add a user store and permissions; make the Approver role enforce the gate freeze; build Profile, Settings and Sign Out screens; add session handling; move the data layer to a database behind the existing repository interface [F: solution doc; spec 01 FND-14].
 
 ## 6. Non-goals
 - Any login, session, password, token or user table in v1.
-- Profile, Preferences and Sign Out behaviour.
+- Profile, Settings and Sign Out behaviour.
 - Roles or permissions enforcement.
 - Hosting or multi-user use.
 

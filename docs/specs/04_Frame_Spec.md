@@ -152,7 +152,7 @@ And Undo removes it
 ```
 Given a map I have reviewed
 When I choose Confirm baseline
-Then the screen says "Baseline confirmed. Version 0.1 is frozen."
+Then a toast says "Baseline confirmed. Version 0.1 is frozen." and closes itself after ten seconds or when it is dismissed, and the chip beside the Capability Map heading says "Baseline Version 0.1" (changed 23 Nov 2026, UIR-01, UIR-04: no box stays on the page)
 And a version record is written
 
 Given the baseline is confirmed

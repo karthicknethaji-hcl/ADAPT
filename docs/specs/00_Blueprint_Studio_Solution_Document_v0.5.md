@@ -135,7 +135,7 @@ All baselines are [U]. The app records these itself from day one. None is to be 
 | Refine with AI (scoped, apply, discard, undo) | Real LLM, proposal only, nothing changes until applied | None |
 | Downloads (xlsx, docx, pdf) | xlsx via openpyxl, docx via python-docx. **PDF export library untested [U]** | Library choice |
 | Decide, Deliver | Static, labelled Upcoming and Illustrative. Costs, dates and owners render "Not recorded" | None |
-| **Profile, Preferences, Sign Out** | **Visible, not actionable** [F: your decision]. Rendered as disabled controls that explain "Not available in this version". No Sign Out screen | None |
+| **Profile, Settings, Sign Out** | **Visible, not actionable** [F: your decision]. Rendered as disabled controls that explain "Not available in this version". No Sign Out screen | None |
 | **Restart Prototype** | **Removed** [F: your decision] | None |
 | "Prototype only" sample-data buttons | Removed. The demo path is the reference initiative | Confirm |
 
@@ -292,7 +292,7 @@ You said the main idea is a live walkthrough: run each step in front of the BASF
 | 05 | Discover | Includes its stage contract |
 | 06 | Design and validate | Includes its stage contract |
 | 07 | Deliverables, Decide and Deliver | One spec, stubs |
-| 08 | User management skeleton | Not implemented. Profile, Preferences, Sign Out are visible but not actionable |
+| 08 | User management skeleton | Not implemented. Profile, Settings, Sign Out are visible but not actionable |
 | 09 | Traceability matrix and build plan | Input to the Claude Code planning session |
 | **10** | **Reference run data: SWIFT PTW [P, new]** | Mapping from the seed registers to the product's data model, counts to reproduce, gaps and conflicts, data-handling rules |
 

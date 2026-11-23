@@ -1,6 +1,6 @@
 # UI refinements, 23 Nov 2026: consolidated change spec ("spec of specs")
 
-**Status:** requirements agreed with Nethaji in chat on 23 Nov 2026. **Nothing is built.** Build starts only when Nethaji says "approved". Branch for the build: `m9-hardening` (three untracked test files already there are left alone).
+**Status:** requirements agreed with Nethaji in chat on 23 Nov 2026, and **built on 23 Nov 2026 on the branch `m9-ui-refinements`** (worktree `Blueprint Studio M9 UI`, from `master`; nothing merged, nothing pushed). Section 11 is the build record: what differs from the plan above, with the reason, and what is still open. The plan text above is kept as agreed; where the build differs, section 11 says so.
 **Purpose:** one place that says what is to be implemented, why, where, and how it is verified. If this file and a chat message disagree, ask.
 **Labels:** [F] fact stated by Nethaji in chat | [P] proposal by Claude that Nethaji accepted | [A] assumption, listed in section 9 for confirmation.
 **Requirement IDs:** `UIR-nn` are new and local to this file. Commits name the UIR ID and the spec ID it changes.
@@ -23,7 +23,7 @@
 - A toast with an **Undo** button stays until used or dismissed (WCAG 2.2.1). This is deliberate and unchanged.
 - Changes that follow from the rule [P, accepted]:
   - Frame's amber note over a confirmed map loses its opening "Baseline confirmed." (`frameModel.ts`, `noteFor`). The hypothesis caution and the framework line stay, and the note stays closable.
-  - Frame's "Model added." green box on the import form (`DescribeForm.tsx`) becomes a toast. [A-4]
+  - Frame's "Model added." green box on the import form (`DescribeForm.tsx`) was proposed as a toast [A-4]; **kept as an in-panel result** at build (section 11, B1).
 - Discover ("Process Map baseline approved. Version 0.1 is frozen.") and Design ("Fit-gap confirmed. Version 0.1 is frozen.") already raise toasts. No persistent confirmation box exists there. Verified by audit on 23 Nov.
 
 **UIR-03 Toast behaviour is tested the same way on all three phases.** [P]
@@ -32,8 +32,8 @@
 **UIR-04 The status chip leaves the phase header and sits beside the artefact it describes.** [F, answers 1 and 2; P: placement in Discover and Design]
 - Header (`PhaseBar`): title, steps, Stale chip, Reference run badge and Download only. The `status` chip is no longer drawn there, in any phase.
 - Frame: the chip comes after the "Capability Map" heading, before the counts line: `Capability Map [chip] 7 groups, 22 capabilities, 55 sub-capabilities`. It carries every state the header carried: "Map to Confirm", "Version 0.2, Draft", "Baseline Version 0.1". It is shown only once a map exists, so the Describe and Generate screens ("In Progress") have no chip; the steps already show progress. [A-3]
-- Discover: the chip ("In Progress" or "Process Map approved, Version 0.1") sits next to the Process Map title, on the Process Map tab only. [A-5]
-- Design and Validate: the chip ("In Progress" or "Confirmed, Version 0.1", green when confirmed) sits next to the fit-gap title, on the fit-gap step only. [A-5]
+- Discover: the chip ("In Progress" or "Process Map approved, Version 0.1") sits at the right end of the tab strip of the findings screen, on the line the tabs already take, on all four tabs (they are versioned and approved together). [A-5, resolved in section 11]
+- Design and Validate: the chip ("In Progress" or "Confirmed, Version 0.1", green when confirmed) sits at the right end of the tab strip of the fit-gap step, on both tabs (Fit-Gap and Requirements). [A-5, resolved in section 11]
 - Chip colour meaning is unchanged (purple in progress, green approved).
 - The component is the existing `Chip`. No new library component. The catalogue entries for the phase bar change.
 
@@ -82,8 +82,8 @@
 - Spec 10 REF-10 and the "Handling" list in spec 00 are **already updated** (23 Nov) to say so.
 
 **UIR-14 RACI legend becomes a Key button with a popover (option A).** [F]
-- Remove the two legend lines under the matrix (`rolesModel.ts` `LEGEND`, `RolesTab.tsx` where it renders). The matrix gets the space: about 55 px, roughly half a row more at 1440 x 960.
-- Add a **Key** button (info icon and the word) at the right end of the "Accountable Role Coverage" strip. It adds no height to the strip. Minimum control height 44 px.
+- Remove the two legend lines under the matrix (`rolesModel.ts` `LEGEND`, `RolesTab.tsx` where it renders). The matrix gets the legend's room back, less what the Key button adds to the strip. The plan said about 55 px; measured, it is +25 px (section 11).
+- Add a **Key** button (info icon and the word) at the right end of the "Accountable Role Coverage" strip. Minimum control height 44 px, which makes the strip 23 px taller (section 11, O-5).
 - It opens a popover "How to read this matrix" with: the four letters (R Responsible, A Accountable, C Consulted, I Informed); how a letter looks (solid: stated in the source, dashed: inferred, ringed: added by you), drawn with the real chips so they are recognised, not recalled; the three flags (No Role, No A, Joint A) with their meanings taken from the existing flag texts in `rolesModel.ts`; and the line "Select a step or a cell for its evidence."
 - Behaviour: opens on click or Enter, closes on Escape, outside click and a second press; focus returns to the button; the popover has a name and is announced. Shown on the Matrix view only, as the legend is today.
 - A new library component is added only if `Menu` or `Popover` in `src/ui` cannot hold this content. If so it gets a catalogue entry in every state. [A-6]
@@ -227,3 +227,40 @@ Each is a deliberate difference from the prototype. Reason: Nethaji's instructio
 5. Spec edits listed "At build", the comparison document, the catalogue entries, then the checks in section 7.
 
 Nothing starts before Nethaji's explicit "approved".
+
+---
+
+## 11. Build record (23 Nov 2026)
+
+Branch `m9-ui-refinements`, five commits after the docs commit: chip and toasts (UIR-01 to 04), PDF (UIR-05), rail and account (UIR-06 to 12), handling line and RACI key (UIR-13, 14), and this record with the spec edits. Decisions below were taken in autopilot on Nethaji's instruction ("decide as a digital twin of me and product strategy lead"). Each can be reversed.
+
+**Decisions where the build differs from the plan above**
+
+| # | Decision | Reason |
+|---|---|---|
+| B1 | A-4 resolved: "Model added." on the import form **stays** an in-panel result, not a toast. | It is the check result of the chosen file (counts matched against the declared totals) and gates the Import button, a standing condition under the rule in UIR-02. The prototype draws it. A toast would lose the counts before the person decides. |
+| B2 | A-5 resolved: the Discover and Design chip is at the **right end of the tab strip**, on all tabs of the screen, not beside a heading on one tab. | Nethaji's 22 Nov rule: nothing above the Process Map card so the map has room. A strip item adds no height. The tabs of each screen are versioned and approved together, so the chip describes all of them. The tab list gets a `trailing` slot outside the tablist element. |
+| B3 | The status chip is drawn by a new library component, `ArtefactTitle`, only on Frame (heading, chip, counts). Discover and Design use `Chip` in the new tab-strip slot. | Third use of the pattern is Frame, Discover, Design: one component for the heading form, the strip slot for the other two. Both have catalogue entries. |
+| B4 | The Key popover is a new library component, `Popover` (a disclosure, not a menu), with a catalogue entry and a width token `popover-width`. | `Menu` has the menu role and arrow-key items; the Key holds words and symbols, so a menu would announce the wrong thing. |
+| B5 | The user card is a library component, `AccountCard`, in `src/ui`. `Menu` gained `side="beside"` and `fill`. | The lint rule bans bare `button` outside `src/ui`; the collapsed menu opens beside the circle (UIR-12). |
+| B6 | The PDF "State" line replaces the band: Baseline says "Frozen on <date>." plus the origin sentence; a Draft says "Draft. Version M is the frozen baseline." plus the origin sentence; Hypothesis and Supplied are unchanged words. | A-1. The version is in the title block and the footer. The not-validated caution and the frozen date are kept; only the box and the repeated version are gone. |
+| B7 | `Preferences` is `Settings` everywhere in specs 00, 01 and 08. Spec 09 (the plan) and the history lines in spec 00 section on decisions are left as they were written. | D7. Those lines record what was decided on 20 Nov. |
+| B8 | The local user is constants in `backend/app/actor.py` (name, initials, role), with a docstring that says they are dummy display values. | O-3. The repository is local with no remote; `.env` would add machinery for a display string. |
+
+**Measured, not estimated (Edge-sized pane at 1440 x 960, the reference initiative)**
+
+| What | Before | After |
+|---|---|---|
+| Roles matrix: legend under the matrix | 36 px of text, 13 px below the table | gone |
+| Roles matrix: coverage strip | 38 px | 61 px (the Key is a 44 px control, the project minimum) |
+| Roles matrix: table area (the scrolling group) | 472 px | 497 px (**+25 px**, about a fifth of a row) |
+
+The plan said "about 55 px" and "adds no height to the strip". Both were wrong: a 44 px Key button makes the strip 23 px taller, which takes back part of the gain. **Open item for Nethaji (O-5):** the toolbar row above the strip has about 200 px free at 1440 and already holds 44 px controls. Putting the Key there instead would leave the strip at 38 px and give the table the whole 49 px (+49 instead of +25). The build keeps the placement Nethaji approved on the mock-up. Moving it is a one-line change in `RolesTab.tsx`.
+
+**Open items**
+
+- O-5 above: Key placement in the strip (approved, +25 px) or in the toolbar (+49 px).
+- The Design fit-gap step could not be opened in the browser: it needs a target and a fit-gap run, which needs live AI or a stored state the reference initiative does not have. The chip at the right end of its tab strip is checked by `DesignPage.test.tsx` and the catalogue, not by a screenshot. The Designer should look at it once a Design state exists.
+- O-1 (tooltips on matrix chips and flags) and O-2 (the Key opening by itself on a first visit) were not answered, so neither is built.
+- The Frame, Discover, Home, rail, collapsed rail, narrow rail and the Key were opened and measured; see `docs/checks/M9-ui-refinements-prototype-comparison.md`.
+- When this branch is merged with `m9-hardening`: that branch has a Deliverables badge test and other tests that may still expect the handling line on a screen. They are to be updated to expect its absence (UIR-13). Not checked, because that branch was not read.
