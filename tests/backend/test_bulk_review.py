@@ -72,6 +72,21 @@ def test_D4_a_low_confidence_inferred_letter_is_skipped_and_left_for_review_next
     ).needs_review  # still asks for Review Next
 
 
+def test_D4_with_stated_only_on_the_inferred_letters_are_not_shown_so_not_accepted(
+    tmp_path: Path,
+) -> None:
+    rig = Rig(tmp_path)
+    everything = _accept(rig, dry_run=True)
+    stated = rig.service.review_shown(
+        rig.id, action="accept", row_ids=ALL_ROWS, unit_ids=[], stated_only=True, dry_run=False
+    )
+    inferred = {u.id for u in _cells(rig) if u.basis == "Inferred"}
+    assert inferred and not inferred & set(stated.unit_ids)
+    assert stated.skipped_low == 0  # a Low inferred letter is not shown, so it is not counted
+    assert stated.changed < everything.changed + 1 and stated.changed > 0
+    assert all(u.review == "not_reviewed" for u in _cells(rig) if u.id in inferred)
+
+
 def test_D4_accept_all_shown_never_marks_a_row_reviewed_or_lifts_its_flag(tmp_path: Path) -> None:
     rig = Rig(tmp_path)
     result = _accept(rig)

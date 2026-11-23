@@ -487,6 +487,8 @@ class ShownReviewBody(BaseModel):
     row_ids: list[str] = Field(default_factory=list, max_length=MAX_BULK_ROWS)
     #: The letters an earlier accept made, for reset (Undo).
     unit_ids: list[str] = Field(default_factory=list, max_length=MAX_BULK_UNITS)
+    #: With Stated Only on, the inferred letters are not shown, so they are not accepted.
+    stated_only: bool = False
     dry_run: bool = False
 
     @model_validator(mode="after")

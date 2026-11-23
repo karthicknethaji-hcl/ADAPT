@@ -105,6 +105,7 @@ def review_shown(initiative_id: str, body: ShownReviewBody, request: Request) ->
             action=body.action,
             row_ids=body.row_ids,
             unit_ids=body.unit_ids,
+            stated_only=body.stated_only,
             dry_run=body.dry_run,
         )
     except (RepositoryError, DiscoverError) as error:

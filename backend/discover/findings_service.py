@@ -405,6 +405,7 @@ class FindingsService:
         action: str,
         row_ids: Sequence[str],
         unit_ids: Sequence[str],
+        stated_only: bool = False,
         dry_run: bool,
     ) -> BulkReviewResult:
         """Accept the letters of the rows the person sees, or put back the letters an earlier
@@ -432,6 +433,7 @@ class FindingsService:
                         unit
                         for unit in cells
                         if live_views.text(live_views.extra_of(unit), "row_id") in shown
+                        and not (stated_only and unit.basis == "Inferred")
                     ],
                     inputs.evidence,
                     self._clock,

@@ -41,6 +41,7 @@ import {
   type StepBadgeSpec,
 } from "../../../ui";
 import { frozenReason } from "../processMapModel";
+import { AcceptShown } from "./AcceptShown";
 import { ExtractPanel } from "./ExtractPanel";
 import type { RefineScopeChoice } from "./FindingsRefineDock";
 import styles from "./Findings.module.css";
@@ -310,6 +311,12 @@ function RolesBody({
   // --- the matrix -----------------------------------------------------------------------------
 
   const shownRows = useMemo(() => rowsShown(roles.rows, query), [roles.rows, query]);
+  // Accept All Shown acts on the rows the person sees: the search is applied, and with Needs Review
+  // on only the rows that need review (the others are dimmed).
+  const acceptRowIds = useMemo(
+    () => shownRows.filter((row) => !onlyReview || row.needs_review).map((row) => row.id),
+    [shownRows, onlyReview],
+  );
   const matrixRows: MatrixRowSpec[] = shownRows.map((row) => {
     const badges: StepBadgeSpec[] = row.flags.map((flag) =>
       flag === "No A"
@@ -535,6 +542,14 @@ function RolesBody({
               <Button variant="secondary" disabled={order.length === 0} onClick={reviewNext}>
                 Review Next
               </Button>
+              <AcceptShown
+                initiativeId={initiativeId}
+                rowIds={acceptRowIds}
+                statedOnly={statedOnly}
+                locked={locked}
+                onChanged={changed}
+                onProblem={setProblem}
+              />
               {/* UIR-14: the Key ends the toolbar row, where there is room; in the coverage strip it
                   made the strip 23 px taller and took table room back. */}
               <RaciKey />
