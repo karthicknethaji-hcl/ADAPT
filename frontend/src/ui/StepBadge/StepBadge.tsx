@@ -49,6 +49,13 @@ export function badgeWords(badge: StepBadgeSpec): string {
   }
 }
 
+/** What a RACI flag means, shown as a tooltip on hover (UIR-14). The same words as the Key. */
+const FLAG_MEANING: Partial<Record<StepBadgeSpec["kind"], string>> = {
+  "no-a": "No Accountable role is stated for this step.",
+  "joint-a": "Two roles are Accountable.",
+  "no-role": "No role is stated for this step.",
+};
+
 interface StepBadgeProps {
   badge: StepBadgeSpec;
   /** On a dimmed card: muted text, neutral border, surface fill. */
@@ -64,7 +71,10 @@ export function StepBadge({ badge, dimmed = false }: StepBadgeProps) {
         ? ["Handover ", badge.label]
         : ["", badgeWords(badge)];
   return (
-    <span className={cx(styles.badge, dimmed ? styles.dimmed : styles[badge.kind])}>
+    <span
+      className={cx(styles.badge, dimmed ? styles.dimmed : styles[badge.kind])}
+      title={FLAG_MEANING[badge.kind]}
+    >
       {prefix ? <span className="visually-hidden">{prefix}</span> : null}
       {shown}
     </span>

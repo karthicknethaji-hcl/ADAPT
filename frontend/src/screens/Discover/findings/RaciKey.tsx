@@ -1,5 +1,5 @@
 // The key to the RACI matrix (UIR-14, spec 05 DIS-21). It was two lines of text under the matrix that
-// took room from the table on every visit. It is a Key button at the right end of the coverage strip
+// took room from the table on every visit. It is a Key button at the end of the toolbar row
 // that opens a popover: the four letters, how a letter looks (solid, dashed, ringed), the three row
 // flags with what each means, and how to see a step's evidence. The letters and flags are drawn with
 // the real components, so a person recognises them in the matrix instead of reading about them.

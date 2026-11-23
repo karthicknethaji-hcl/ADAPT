@@ -81,7 +81,28 @@ describe("D4, DIS-20 to DIS-24: the matrix", () => {
     expect(within(table).getByText("No Role")).toBeInTheDocument();
   });
 
-  it("UIR-14, DIS-21: the legend text is gone from under the matrix; a Key button in the coverage strip holds it", async () => {
+  it("UIR-14: letters and flags in the matrix explain themselves on hover", async () => {
+    await open("Roles and RACI");
+    const table = await matrix();
+    expect(within(table).getByText("No A")).toHaveAttribute(
+      "title",
+      "No Accountable role is stated for this step.",
+    );
+    expect(within(table).getByText("Joint A")).toHaveAttribute(
+      "title",
+      "Two roles are Accountable.",
+    );
+    expect(within(table).getByText("No Role")).toHaveAttribute(
+      "title",
+      "No role is stated for this step.",
+    );
+    const letters = within(table).getAllByRole("img");
+    expect(letters.length).toBeGreaterThan(0);
+    for (const item of letters)
+      expect(item.getAttribute("title")).toBe(item.getAttribute("aria-label"));
+  });
+
+  it("UIR-14, DIS-21: the legend text is gone from under the matrix; a Key button in the toolbar row holds it", async () => {
     await open("Roles and RACI");
     await matrix();
     expect(screen.queryByText(/A solid letter is stated in the source/)).toBeNull();
@@ -89,9 +110,15 @@ describe("D4, DIS-20 to DIS-24: the matrix", () => {
     const key = screen.getByRole("button", { name: "Key" });
     expect(key).toHaveAttribute("aria-expanded", "false");
     expect(key).toHaveAttribute("aria-haspopup", "dialog");
-    // in the coverage strip, after its sentence, not under the table
-    const strip = key.closest("div")?.parentElement;
-    expect(strip).toHaveTextContent("Accountable Role Coverage");
+    // in the toolbar row, after Review Next (not in the coverage strip, which stays 38 px), not under the table
+    const bar = key.closest("div")?.parentElement;
+    expect(bar).toContainElement(screen.getByRole("button", { name: "Review Next" }));
+    expect(bar).not.toHaveTextContent("Accountable Role Coverage");
+    expect(
+      Array.from(bar?.querySelectorAll("button") ?? [])
+        .map((b) => b.textContent?.trim())
+        .at(-1),
+    ).toBe("Key");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

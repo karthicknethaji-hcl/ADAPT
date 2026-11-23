@@ -516,36 +516,32 @@ function RolesBody({
               <Button variant="secondary" disabled={order.length === 0} onClick={reviewNext}>
                 Review Next
               </Button>
+              {/* UIR-14: the Key ends the toolbar row, where there is room; in the coverage strip it
+                  made the strip 23 px taller and took table room back. */}
+              <RaciKey />
             </>
           ) : null}
         </div>
 
         {view === "matrix" ? (
           <>
-            {/* UIR-14: the coverage strip holds the Key at its right end, where the two legend lines
-                under the matrix used to take the table's room. It is drawn even when there is no
-                coverage to show, so the key is always at hand on the matrix. */}
-            <div className={styles.summary}>
-              {roles.coverage ? (
-                <>
-                  <strong>Accountable Role Coverage</strong>
-                  <AccountableBar
-                    numbers={{
-                      one: roles.coverage.one,
-                      joint: roles.coverage.joint,
-                      no_a: roles.coverage.no_a,
-                      no_role: roles.coverage.no_role,
-                    }}
-                    sentence={roles.coverage.sentence}
-                  />
-                  <Text as="span" small>
-                    {roles.coverage.sentence}
-                  </Text>
-                </>
-              ) : null}
-              <span className={styles.spacer} />
-              <RaciKey />
-            </div>
+            {roles.coverage ? (
+              <div className={styles.summary}>
+                <strong>Accountable Role Coverage</strong>
+                <AccountableBar
+                  numbers={{
+                    one: roles.coverage.one,
+                    joint: roles.coverage.joint,
+                    no_a: roles.coverage.no_a,
+                    no_role: roles.coverage.no_role,
+                  }}
+                  sentence={roles.coverage.sentence}
+                />
+                <Text as="span" small>
+                  {roles.coverage.sentence}
+                </Text>
+              </div>
+            ) : null}
             {matrixRows.length === 0 ? (
               <div className={styles.note}>
                 <Text>{noMatch("step")}</Text>

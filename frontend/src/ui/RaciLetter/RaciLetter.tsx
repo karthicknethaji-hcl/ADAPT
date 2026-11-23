@@ -40,6 +40,7 @@ export function RaciLetter({ letter, kind, rejected = false }: RaciLetterProps) 
     <span
       role="img"
       aria-label={letterWords(letter, kind, rejected)}
+      title={letterWords(letter, kind, rejected)}
       className={cx(
         styles.letter,
         styles[letter],
