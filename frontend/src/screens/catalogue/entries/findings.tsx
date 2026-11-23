@@ -269,7 +269,7 @@ export const FINDINGS_ENTRIES: CatalogueEntry[] = [
     title: "RaciMatrix",
     covers: ["RaciMatrix"],
     description:
-      "The RACI matrix: steps as rows and roles as columns in a real table, the header and the Step column fixed. A row, a role and a cell are each a button. An empty cell shows a plus when pointed at or focused. The permit type is a plain column, shown only when the rows have more than one.",
+      "The RACI matrix: steps as rows and roles as columns in a real grid, the header and the Step column fixed. A row, a role and a cell are each a button, and the grid has one tab stop that moves with the arrow keys (Home, End, Ctrl+Home, Ctrl+End, Page Up and Page Down too), so a keyboard user does not press Tab through every cell. An empty cell shows a plus when pointed at or focused. The permit type is a plain column, shown only when the rows have more than one.",
     states: [
       { name: "With the Permit Type column", render: () => <Matrix showPermit /> },
       { name: "Without the Permit Type column", render: () => <Matrix showPermit={false} /> },
