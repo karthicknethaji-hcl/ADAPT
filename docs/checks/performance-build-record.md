@@ -79,6 +79,21 @@ output tokens, so both limits failed it, and a Retry failed the same way. Change
 Sanity run: 1,388 tests of the Discover, Design, run, extraction, verifier, prompt, batching, admission and config files passed. The full
 suite and the frontend gate were not re-run for these four changes.
 
+## Streaming (23 Nov 2026, approved by Nethaji)
+
+Why: in `run-0004` the steps call failed twice with a server error after about 183 seconds each, then succeeded in 163 s. The calls in
+`run-0005` reached 140 s and 178 s (21,800 and 27,900 output tokens). That fits the path to the API ending a long silent call at about
+3 minutes (a hypothesis; not proven). A stream keeps data moving and the read timeout then applies between events.
+
+What: `Gateway._send` uses `client.messages.stream(...)`; the reply is used only once it is complete and has passed every check. The
+request id and the rate-limit headers come from the stream. A Cancel is heard between events and closes the stream (the model stops
+writing; the partial reply is never used). An error event inside an open stream (overloaded, rate limit, api error) arrives with status
+200 and is now mapped to its retryable kind. `tests/backend/sse_support.py` turns the JSON replies of the gateway tests into events.
+
+Checked: 7 new tests (`test_gateway_stream.py`), the gateway, smoke, run, admission, structure and engine tests (284 passed), and a live
+run of the contract check through the streaming path with structured output (6 calls, headers, usage fields and speed as before).
+NOT checked: a live call that really lasts longer than 3 minutes (that is the case streaming is for); the full suite.
+
 ## Not done yet
 
 - Phase 1b: fit-gap drafting and classification on the engine (waits for the other thread's fit-gap work; `design/` is unchanged on master).
