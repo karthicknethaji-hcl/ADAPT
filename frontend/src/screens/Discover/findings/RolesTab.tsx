@@ -9,6 +9,7 @@ import {
   getRoles,
   sendRulesToRequirements,
   setItemQuestion,
+  type CellOut,
   type RoleOut,
   type RolesState,
 } from "../../../api/discoverFindings";
@@ -55,7 +56,6 @@ import {
   ALL_MUST_HAVE,
   ALL_TYPES,
   cellWords,
-  findCell,
   hasMoreThanOnePermitType,
   LEGEND,
   nextRow,
@@ -180,7 +180,26 @@ function RolesBody({
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const roleName = (id: string): string => roles.roles.find((role) => role.id === id)?.name ?? id;
+  // Looked up by id from maps built once per read. The matrix asks for each of its ~2,700 cells by
+  // row and role; a search through the rows and the roles for each one made a select take a second
+  // at the size of the reference data (M9 scale record). The words and the cells are unchanged.
+  const roleNames = useMemo(
+    () => new Map(roles.roles.map((role) => [role.id, role.name] as const)),
+    [roles.roles],
+  );
+  const roleName = (id: string): string => roleNames.get(id) ?? id;
+  const cellAt = useMemo(() => {
+    const byKey = new Map<string, CellOut>();
+    for (const row of roles.rows) {
+      for (const cell of row.cells) byKey.set(`${row.id}|${cell.role_id}`, cell);
+    }
+    return (rowId: string, roleId: string): CellOut | null =>
+      byKey.get(`${rowId}|${roleId}`) ?? null;
+  }, [roles.rows]);
+  const matrixRoles = useMemo(
+    () => roles.roles.map((role) => ({ id: role.id, name: role.name, tier: role.tier })),
+    [roles.roles],
+  );
   const order = useMemo(() => reviewOrder(roles.rows), [roles.rows]);
   // Refine's scope follows the selection: a row (or a cell of it), a role, a rule; else everything.
   const scopeChoice = useMemo((): RefineScopeChoice | null => {
@@ -546,11 +565,7 @@ function RolesBody({
             ) : (
               <RaciMatrix
                 caption="RACI matrix: steps by roles"
-                roles={roles.roles.map((role) => ({
-                  id: role.id,
-                  name: role.name,
-                  tier: role.tier,
-                }))}
+                roles={matrixRoles}
                 rows={matrixRows}
                 showPermit={hasMoreThanOnePermitType(roles.rows)}
                 selectedRowId={chosenRow}
@@ -559,7 +574,7 @@ function RolesBody({
                 onSelectRole={(id) => choose({ kind: "role", id })}
                 onSelectCell={(rowId, roleId) => choose({ kind: "cell", rowId, roleId })}
                 cellContent={(rowId, roleId) => {
-                  const letters = (findCell(roles.rows, rowId, roleId)?.letters ?? []).filter(
+                  const letters = (cellAt(rowId, roleId)?.letters ?? []).filter(
                     (item) => !(statedOnly && item.kind === "inferred"),
                   );
                   return letters.length === 0
@@ -574,12 +589,7 @@ function RolesBody({
                       ));
                 }}
                 cellLabel={(rowId, roleId) =>
-                  cellWords(
-                    roleName(roleId),
-                    rowId,
-                    findCell(roles.rows, rowId, roleId),
-                    statedOnly,
-                  )
+                  cellWords(roleName(roleId), rowId, cellAt(rowId, roleId), statedOnly)
                 }
                 reveal={reveal}
               />

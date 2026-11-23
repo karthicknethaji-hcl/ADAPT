@@ -57,3 +57,10 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+
+/* The body is a tab stop only when it scrolls and holds nothing to focus (M9, FND-17). It fills its
+   column, so a ring outside it is cut off by the frame: draw it inside, at the same width and colour
+   as every other focus ring. */
+.body:focus-visible {
+  outline-offset: calc(-1 * var(--size-focus-offset));
+}
