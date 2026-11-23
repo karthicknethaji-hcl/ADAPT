@@ -10,7 +10,16 @@ import {
   useSidePanel,
 } from "../../../shell";
 import type { ActorState } from "../../../shell/useActor";
-import { Button, Chip, DetailList, SectionLabel, Stack, Text, type StepNavStep } from "../../../ui";
+import {
+  ArtefactTitle,
+  Button,
+  Chip,
+  DetailList,
+  SectionLabel,
+  Stack,
+  Text,
+  type StepNavStep,
+} from "../../../ui";
 import type { CatalogueEntry } from "../types";
 
 const READY: ActorState = {
@@ -226,15 +235,13 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
     title: "PhaseBar",
     covers: ["PhaseBar"],
     description:
-      "The phase header, one row: the phase title, a status chip, the Reference run or Live badge where the content has one, the phase's steps, and at the right whatever the screen offers, such as Download. An imported map has neither badge.",
+      "The phase header, one row: the phase title, the Reference run badge where the content has one, the phase's steps, and at the right whatever the screen offers, such as Download. It carries no status chip: that sits beside the heading of the artefact it describes (see ArtefactTitle, and the Tabs entry for the chip at the right end of a tab strip). An imported map has no badge.",
     states: [
       {
-        name: "In Progress, Describe current",
+        name: "Describe current",
         render: () => (
           <PhaseBar
             title="Frame"
-            status="In Progress"
-            statusVariant="purple"
             steps={steps(0)}
             stepsLabel="Steps in Frame, Describe current"
             badge="live"
@@ -242,12 +249,10 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
-        name: "Map to Confirm, Review and Confirm current",
+        name: "Review and Confirm current",
         render: () => (
           <PhaseBar
             title="Frame"
-            status="Map to Confirm"
-            statusVariant="purple"
             steps={steps(2)}
             stepsLabel="Steps in Frame, Review and Confirm current"
             badge="live"
@@ -255,12 +260,10 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
-        name: "Baseline Version 0.1, all done, with Download",
+        name: "All done, with Download",
         render: () => (
           <PhaseBar
             title="Frame"
-            status="Baseline Version 0.1"
-            statusVariant="purple"
             steps={steps(3)}
             stepsLabel="Steps in Frame, all done"
             badge="live"
@@ -277,8 +280,6 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
         render: () => (
           <PhaseBar
             title="Frame"
-            status="In Progress"
-            statusVariant="purple"
             steps={steps(1)}
             stepsLabel="Steps in Frame, with the Live badge"
             badge="live"
@@ -290,8 +291,6 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
         render: () => (
           <PhaseBar
             title="Frame"
-            status="Map to Confirm"
-            statusVariant="purple"
             steps={steps(2)}
             stepsLabel="Steps in Frame, with the Reference run badge"
             badge="reference"
@@ -301,14 +300,55 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
       {
         name: "Without a badge",
         render: () => (
-          <PhaseBar
-            title="Frame"
-            status="Map to Confirm"
-            statusVariant="purple"
-            steps={steps(2)}
-            stepsLabel="Steps in Frame, with no badge"
+          <PhaseBar title="Frame" steps={steps(2)} stepsLabel="Steps in Frame, with no badge" />
+        ),
+      },
+    ],
+  },
+  {
+    id: "artefacttitle",
+    title: "ArtefactTitle",
+    covers: ["ArtefactTitle"],
+    description:
+      "The title of what a phase produces, with its status chip beside it, and an optional line after the chip, such as the counts of the Capability Map. The chip says what state the artefact is in (UIR-04), so it is here and not in the phase header. With no status (a map not yet made) it is the title alone. Purple is in progress, green is approved.",
+    states: [
+      {
+        name: "Baseline confirmed, with the counts",
+        render: () => (
+          <ArtefactTitle title="Capability Map" status="Baseline Version 0.1">
+            7 groups, 22 capabilities, 55 sub-capabilities
+          </ArtefactTitle>
+        ),
+      },
+      {
+        name: "Map to Confirm",
+        render: () => (
+          <ArtefactTitle title="Capability Map" status="Map to Confirm">
+            7 groups, 22 capabilities, 55 sub-capabilities
+          </ArtefactTitle>
+        ),
+      },
+      {
+        name: "A draft of the next version",
+        render: () => (
+          <ArtefactTitle title="Capability Map" status="Version 0.2, Draft">
+            7 groups, 23 capabilities, 55 sub-capabilities
+          </ArtefactTitle>
+        ),
+      },
+      {
+        name: "Approved, in green",
+        render: () => (
+          <ArtefactTitle
+            title="Process Map"
+            status="Process Map approved, Version 0.1"
+            statusVariant="green"
           />
         ),
+      },
+      {
+        name: "No status",
+        render: () => <ArtefactTitle title="Capability Map" />,
       },
     ],
   },

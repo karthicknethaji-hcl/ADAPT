@@ -420,8 +420,8 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
       {
         name: "Run-in note, teal, no icon",
         render: () => (
-          <Banner variant="success" lead="Baseline confirmed. Version 0.1 is frozen.">
-            A later change creates version 0.2 and marks what depends on it as stale.
+          <Banner variant="success" lead="Changes saved.">
+            The change is logged and the original is kept.
           </Banner>
         ),
       },

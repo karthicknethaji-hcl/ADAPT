@@ -20,6 +20,7 @@ import { useInitialTab } from "../../shell/useInitialTab";
 import {
   Banner,
   Button,
+  Chip,
   Cluster,
   Dock,
   Heading,
@@ -41,6 +42,7 @@ import {
   SAMPLE_NOTE,
   sampleText,
   staleText,
+  statusWords,
 } from "./designModel";
 import { FitGapRefineDock } from "./FitGapRefineDock";
 import { FitGapTab } from "./FitGapTab";
@@ -244,6 +246,11 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
           <TabList
             look="underline"
             label="Fit-gap and requirements"
+            // UIR-04: the state of the fit-gap (both tabs are versioned and confirmed together)
+            // sits at the right of the strip, on the line the tabs already take.
+            trailing={
+              <Chip variant={state.phase.approved ? "green" : "purple"}>{statusWords(state)}</Chip>
+            }
             tabs={TABS}
             value={tab}
             onChange={setTab}

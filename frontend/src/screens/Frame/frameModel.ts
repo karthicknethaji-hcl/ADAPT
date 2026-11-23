@@ -166,7 +166,7 @@ function steps(current: 0 | 1 | 2 | 3): PhaseHeaderModel["steps"] {
   }));
 }
 
-/** The phase header's chip word and steps (the prototype's `mkStrip`, chip words as drawn). */
+/** The chip word (drawn beside the Capability Map heading, UIR-04) and the phase header's steps. */
 export function phaseHeader(state: FrameState): PhaseHeaderModel {
   const map = state.map;
   switch (state.stage) {
@@ -209,8 +209,10 @@ export function noteFor(map: MapView, refineAvailable: boolean): NoteModel {
               map.framework.why.trim() === "" ? "" : ` ${map.framework.why.trim()}`
             }`;
     if (confirmed) {
+      // UIR-02: "Baseline confirmed." is said once, in a toast, and by the chip. What stays is the
+      // standing caution that the map is a hypothesis.
       return {
-        lead: "Baseline confirmed.",
+        lead: "This map is a hypothesis.",
         text: "It comes from industry knowledge, not from evidence. Discover tests it against your documents.",
         framework,
         tone: "warning",
@@ -227,8 +229,8 @@ export function noteFor(map: MapView, refineAvailable: boolean): NoteModel {
   }
   if (confirmed) {
     return {
-      lead: "Baseline confirmed.",
-      text: "Supplied model, imported as given.",
+      lead: "Supplied model, imported as given.",
+      text: "Discover tests it against your documents.",
       framework: null,
       tone: "warning",
     };

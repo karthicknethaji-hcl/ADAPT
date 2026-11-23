@@ -91,7 +91,7 @@ describe("D1, DIS-01: Collect Evidence, nothing added yet", () => {
     expect(start()).toBeDisabled();
   });
 
-  it("FND-03: the header is Discover, In Progress, three steps with Assess current and no Collect Evidence step", async () => {
+  it("FND-03: the header is Discover with three steps, Assess current, no Collect Evidence step and no status chip", async () => {
     open(discoverState());
     await ready();
     const steps = within(screen.getByRole("navigation", { name: "Steps in Discover" }));
@@ -100,7 +100,8 @@ describe("D1, DIS-01: Collect Evidence, nothing added yet", () => {
     for (const name of ["Validate Findings", "Approve Baseline"]) {
       expect(steps.getByText(name)).toBeInTheDocument();
     }
-    expect(within(main()).getByText("In Progress")).toBeInTheDocument();
+    // UIR-04: the status chip is not in the header, and the Assess step has no artefact heading
+    expect(within(main()).queryByText("In Progress")).toBeNull();
   });
 
   it("FND-07: a live initiative shows no Live chip and no Reference run badge, anywhere", async () => {

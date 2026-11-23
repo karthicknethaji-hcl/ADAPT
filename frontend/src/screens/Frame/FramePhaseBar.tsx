@@ -1,5 +1,6 @@
-// The Frame phase header (FND-03): "Frame", its status chip, the three steps and, once the baseline
-// is confirmed, Download. Describe goes back to the form when the screen allows it.
+// The Frame phase header (FND-03): "Frame", the three steps and, once the baseline is confirmed,
+// Download. Describe goes back to the form when the screen allows it. The status chip is beside the
+// Capability Map heading, not here (UIR-04).
 import type { ReactNode } from "react";
 import { PhaseBar } from "../../shell";
 import type { PhaseHeaderModel } from "./frameModel";
@@ -25,8 +26,6 @@ export function FramePhaseBar({
   return (
     <PhaseBar
       title="Frame"
-      status={model.status}
-      statusVariant="purple"
       stepsLabel="Steps in Frame"
       badge={badge ?? undefined}
       actions={actions}

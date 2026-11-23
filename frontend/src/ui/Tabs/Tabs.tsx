@@ -26,9 +26,21 @@ interface TabListProps {
   /** Ties each tab to its panel; give the same value to the TabPanel of each tab. */
   idBase: string;
   look?: TabLook;
+  /** Drawn at the right end of the strip, on the same line as the tabs and adding no height: the
+   * status chip of what the tabs are about (UIR-04). It is not a tab, so it stays outside the
+   * tablist element. Only for the underline look. */
+  trailing?: ReactNode;
 }
 
-export function TabList({ label, tabs, value, onChange, idBase, look = "boxed" }: TabListProps) {
+export function TabList({
+  label,
+  tabs,
+  value,
+  onChange,
+  idBase,
+  look = "boxed",
+  trailing,
+}: TabListProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
   function select(index: number) {
@@ -52,11 +64,15 @@ export function TabList({ label, tabs, value, onChange, idBase, look = "boxed" }
     select(next);
   }
 
-  return (
+  const list = (
     <div
       role="tablist"
       aria-label={label}
-      className={cx(styles.list, look === "underline" && styles.underlineList)}
+      className={cx(
+        styles.list,
+        look === "underline" && styles.underlineList,
+        trailing !== undefined && styles.listWithTrailing,
+      )}
     >
       {tabs.map((tab, index) => {
         const active = tab.id === value;
@@ -83,6 +99,13 @@ export function TabList({ label, tabs, value, onChange, idBase, look = "boxed" }
           </button>
         );
       })}
+    </div>
+  );
+  if (trailing === undefined) return list;
+  return (
+    <div className={styles.strip}>
+      {list}
+      <div className={styles.trailing}>{trailing}</div>
     </div>
   );
 }
@@ -133,9 +156,19 @@ interface TabsProps {
   value?: string;
   onChange?: (id: string) => void;
   look?: TabLook;
+  /** See TabList: an item at the right end of the strip, such as a status chip. */
+  trailing?: ReactNode;
 }
 
-export function Tabs({ label, tabs, initial, value, onChange, look = "boxed" }: TabsProps) {
+export function Tabs({
+  label,
+  tabs,
+  initial,
+  value,
+  onChange,
+  look = "boxed",
+  trailing,
+}: TabsProps) {
   const base = useId();
   const [internal, setInternal] = useState(initial ?? tabs[0]?.id ?? "");
   // A selected id that matches no tab (a stale value) falls back to the first, so the tab list
@@ -151,6 +184,7 @@ export function Tabs({ label, tabs, initial, value, onChange, look = "boxed" }: 
         value={selected}
         idBase={base}
         look={look}
+        trailing={trailing}
         onChange={(id) => {
           setInternal(id);
           onChange?.(id);

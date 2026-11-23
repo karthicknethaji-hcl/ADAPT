@@ -28,6 +28,27 @@
   padding: var(--space-4) 0;
 }
 
+/* A strip with something at its right end (UIR-04): the same white band and hairline as the plain
+   list, the tabs taking the room and the trailing item held at the right edge on the same line. */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-right: var(--space-5);
+  color: var(--color-text);
+  background: var(--color-white);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-panel);
+}
+
+.listWithTrailing {
+  flex: 1 1 auto;
+  border-bottom: 0;
+}
+
+.trailing {
+  flex: 0 0 auto;
+}
+
 /* The prototype's `utab` strip (the Discover findings screen): a white band the width of the screen
    with a hairline under it and 24 px at the sides, plain words, and a 3 px bar under the chosen tab
    that is purple, with the words bold and deep purple. The tabs are 44 px high. */

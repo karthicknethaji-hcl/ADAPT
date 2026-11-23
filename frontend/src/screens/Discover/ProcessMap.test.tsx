@@ -2,7 +2,7 @@
 // S-F4, S-F8, FND-17) through the real routes, with the backend and the Discover API stubbed. The
 // state the backend sends is the screen. A call that is reached is always given an answer. Test data
 // is synthetic.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type DiscoverState } from "../../api/discover";
@@ -673,6 +673,57 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
     expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull();
   });
 
+  it("UIR-01, UIR-03: the approval toast closes by itself after ten seconds and the screen keeps no box about it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let approved = false;
+      const base = findingsState({
+        approval_blockers: { unchecked_image_steps: 0, other: null, footer: null },
+        can_approve: true,
+      });
+      const { approveBaseline } = open(() => Promise.resolve(approved ? approvedState() : base));
+      approveBaseline.mockImplementation(() => {
+        approved = true;
+        return Promise.resolve(approvedState());
+      });
+      await ready();
+      const approve = screen.getByRole("button", { name: "Approve Baseline" });
+      approve.click();
+      const dialog = await screen.findByRole("alertdialog");
+      within(dialog).getByRole("button", { name: "Approve" }).click();
+      const message = "Process Map baseline approved. Version 0.1 is frozen.";
+      expect(await within(toasts()).findByText(message)).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_500);
+      });
+      expect(within(toasts()).queryByText(message)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("UIR-01, UIR-03: the approval toast has a Dismiss button that closes it", async () => {
+    let approved = false;
+    const base = findingsState({
+      approval_blockers: { unchecked_image_steps: 0, other: null, footer: null },
+      can_approve: true,
+    });
+    const { user, approveBaseline } = open(() =>
+      Promise.resolve(approved ? approvedState() : base),
+    );
+    approveBaseline.mockImplementation(() => {
+      approved = true;
+      return Promise.resolve(approvedState());
+    });
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Approve Baseline" }));
+    await confirmApprove(user);
+    const message = "Process Map baseline approved. Version 0.1 is frozen.";
+    await within(toasts()).findByText(message);
+    await user.click(within(toasts()).getByRole("button", { name: "Dismiss" }));
+    expect(within(toasts()).queryByText(message)).toBeNull();
+  });
+
   it("DIS-37, O6: Approve asks first, in a few words, and Cancel changes nothing", async () => {
     const { user, approveBaseline } = open(
       findingsState({
@@ -733,7 +784,24 @@ describe("DIS-37, R6: the foot and the approval of the baseline", () => {
 });
 
 describe("DIS-37, R6: the approved baseline", () => {
-  it("the header chip and the steps; no box above the map says what is frozen, so the card has the room", async () => {
+  it("UIR-04: the chip sits at the right end of the tab strip, not in the phase header", async () => {
+    open(approvedState());
+    await ready();
+    const chip = screen.getByText("Process Map approved, Version 0.1");
+    const tablist = screen.getByRole("tablist", { name: "Discover findings" });
+    // beside the tabs on the same strip, outside the tablist element, and after it
+    expect(tablist.nextElementSibling).toContainElement(chip);
+    const phaseHeader = screen
+      .getByRole("heading", { level: 1, name: "Discover" })
+      .closest("header");
+    if (phaseHeader === null) throw new Error("The phase header was not found.");
+    expect(within(phaseHeader).queryByText("Process Map approved, Version 0.1")).toBeNull();
+    // it stays on every tab: all four are versioned and approved together
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Roles and RACI" }));
+    expect(screen.getByText("Process Map approved, Version 0.1")).toBeInTheDocument();
+  });
+
+  it("the chip and the steps; no box above the map says what is frozen, so the card has the room", async () => {
     open(approvedState());
     await ready();
     const main = screen.getByRole("main");

@@ -4,6 +4,7 @@ import {
   ActionRow,
   Button,
   Checkbox,
+  Chip,
   ConfirmDialog,
   Field,
   FileButton,
@@ -690,6 +691,21 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
           <Tabs
             look="underline"
             label="Discover findings"
+            tabs={[
+              { id: "process", label: "Process Map", panel: <Text>The process map panel.</Text> },
+              { id: "roles", label: "Roles and RACI", panel: <Text>The roles panel.</Text> },
+              { id: "cov", label: "Map vs Evidence", panel: <Text>The coverage panel.</Text> },
+            ]}
+          />
+        ),
+      },
+      {
+        name: "Underline look, with a status chip at the right end of the strip",
+        render: () => (
+          <Tabs
+            look="underline"
+            label="Discover findings, with a status chip"
+            trailing={<Chip variant="purple">Version 0.4, Draft</Chip>}
             tabs={[
               { id: "process", label: "Process Map", panel: <Text>The process map panel.</Text> },
               { id: "roles", label: "Roles and RACI", panel: <Text>The roles panel.</Text> },

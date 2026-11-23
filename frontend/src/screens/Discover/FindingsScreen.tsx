@@ -8,6 +8,7 @@ import type { DiscoverState } from "../../api/discover";
 import {
   Banner,
   Button,
+  Chip,
   Cluster,
   ConfirmDialog,
   Dock,
@@ -188,6 +189,13 @@ export function FindingsScreen({
           <TabList
             look="underline"
             label="Discover findings"
+            // UIR-04: the state of the findings (all four tabs are versioned and approved together)
+            // sits at the right of the strip, on the line the tabs already take.
+            trailing={
+              state.phase.chip ? (
+                <Chip variant={state.phase.approved ? "green" : "purple"}>{state.phase.chip}</Chip>
+              ) : null
+            }
             tabs={FINDINGS_TABS}
             value={tab}
             onChange={(next) => {

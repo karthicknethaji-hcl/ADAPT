@@ -1,5 +1,6 @@
 // The Design and Validate phase header (FND-03; spec 06 DSV-01, DSV-05, DSV-12): "Design and Validate",
-// its status chip, the Reference run badge on the reference initiative only (there is no Live chip),
+// the Reference run badge on the reference initiative only (there is no Live chip; the status chip is
+// beside the fit-gap heading, UIR-04),
 // the three steps and, when what the fit-gap rests on has changed, an amber "Stale" chip. There is no
 // Download only on the fit-gap step: the menu of the open tab's deliverable comes in `download` (M8b).
 // A finished step is a button back to its screen.
@@ -7,7 +8,7 @@ import type { DesignState } from "../../api/design";
 import { PhaseBar } from "../../shell";
 import type { ReactNode } from "react";
 import { Chip } from "../../ui";
-import { phaseSteps, staleText, statusWords, type DesignStep } from "./designModel";
+import { phaseSteps, staleText, type DesignStep } from "./designModel";
 
 interface DesignPhaseBarProps {
   state: DesignState;
@@ -23,8 +24,6 @@ export function DesignPhaseBar({ state, step, onOpen, locked, download }: Design
   return (
     <PhaseBar
       title="Design and Validate"
-      status={statusWords(state)}
-      statusVariant={state.phase.approved ? "green" : "purple"}
       stepsLabel="Steps in Design and Validate"
       badge={state.badge ?? undefined}
       actions={

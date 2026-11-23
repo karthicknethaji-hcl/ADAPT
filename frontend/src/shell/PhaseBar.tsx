@@ -1,18 +1,15 @@
-// The phase header (spec 01 FND-03): one row with the phase title, a status chip, the Reference run
-// or Live badge where the content has one (FND-07, placed here per spec 01 S-F3), the phase's steps,
-// and at the right whatever the screen offers, such as Download (the prototype's `.phasebar`). The
-// status words are the prototype's ("In Progress", "Map to Confirm", "Baseline Version 0.1"). How
-// stored state maps to one is for the screen (spec 04), so this takes the word and its colour, not
-// the state. The progress strip of M1 is gone: the steps are the StepNav of the prototype.
+// The phase header (spec 01 FND-03, changed by UIR-04): one row with the phase title, the Reference
+// run or Live badge where the content has one (FND-07, placed here per spec 01 S-F3), the phase's
+// steps, and at the right whatever the screen offers, such as Download (the prototype's `.phasebar`).
+// The status chip is not here any more: it sits beside the heading of the artefact it describes (the
+// Capability Map, the Process Map, the fit-gap), because that is what is in progress or baselined,
+// not the phase. The progress strip of M1 is gone: the steps are the StepNav of the prototype.
 import type { ReactNode } from "react";
-import { Badge, Chip, Heading, StepNav, type ChipVariant, type StepNavStep } from "../ui";
+import { Badge, Heading, StepNav, type StepNavStep } from "../ui";
 import styles from "./PhaseBar.module.css";
 
 interface PhaseBarProps {
   title: string;
-  /** The status in words, for example "Map to Confirm". */
-  status: string;
-  statusVariant: ChipVariant;
   /** The steps of this phase, in order, each done, current or not reached yet. */
   steps: readonly StepNavStep[];
   /** Names the steps for a screen reader, for example "Steps in Frame". */
@@ -29,8 +26,6 @@ interface PhaseBarProps {
 
 export function PhaseBar({
   title,
-  status,
-  statusVariant,
   steps,
   stepsLabel,
   badge,
@@ -43,7 +38,6 @@ export function PhaseBar({
         <Heading level={titleLevel} title>
           {title}
         </Heading>
-        <Chip variant={statusVariant}>{status}</Chip>
         {badge === "reference" ? <Badge kind="reference" /> : null}
       </div>
       <StepNav label={stepsLabel} steps={steps} />

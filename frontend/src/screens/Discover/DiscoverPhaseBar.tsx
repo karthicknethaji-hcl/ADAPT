@@ -1,5 +1,6 @@
-// The Discover phase header (FND-03; M5 plan section 4): "Discover", its status chip, the Reference
-// run badge on the reference initiative only (there is no Live chip, M4 decision 49), the four steps
+// The Discover phase header (FND-03; M5 plan section 4): "Discover", the Reference run badge on the
+// reference initiative only (there is no Live chip, M4 decision 49; the status chip is beside the
+// Process Map heading, UIR-04), the four steps
 // and, when Frame has moved on since the links were made, an amber "Stale" chip with its text (R9).
 // The Download menu of the open tab's deliverable is in `actions` (M8b). A finished step is a button
 // back to its screen.
@@ -21,8 +22,6 @@ export function DiscoverPhaseBar({ state, onOpen, download }: DiscoverPhaseBarPr
   return (
     <PhaseBar
       title="Discover"
-      status={state.phase.chip}
-      statusVariant={state.phase.approved ? "green" : "purple"}
       stepsLabel="Steps in Discover"
       badge={state.badge ?? undefined}
       actions={

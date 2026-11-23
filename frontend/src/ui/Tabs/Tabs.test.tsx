@@ -22,6 +22,35 @@ describe("Tabs", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("UIR-04: a trailing item sits after the tab list, outside it, and the tabs still work and pass axe", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <Tabs
+        look="underline"
+        label="With a chip"
+        tabs={TABS}
+        trailing={<span>Version 0.4, Draft</span>}
+      />,
+    );
+    const list = screen.getByRole("tablist", { name: "With a chip" });
+    // not a child of the tablist (a tablist holds tabs only), but next to it
+    expect(list).not.toContainElement(screen.getByText("Version 0.4, Draft"));
+    expect(list.nextElementSibling).toContainElement(screen.getByText("Version 0.4, Draft"));
+    await user.click(screen.getByRole("tab", { name: "Requirements" }));
+    expect(screen.getByRole("tab", { name: "Requirements" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("UIR-04: an empty trailing slot keeps the same structure, so the tab list is not remounted", () => {
+    const { rerender } = render(<Tabs look="underline" label="x" tabs={TABS} trailing={null} />);
+    const before = screen.getByRole("tablist", { name: "x" });
+    rerender(<Tabs look="underline" label="x" tabs={TABS} trailing={<span>Chip</span>} />);
+    expect(screen.getByRole("tablist", { name: "x" })).toBe(before);
+  });
+
   it("has one tab stop: only the selected tab can be reached with Tab", () => {
     render(<Tabs label="x" tabs={TABS} />);
     expect(screen.getByRole("tab", { name: "Fit-Gap" })).toHaveAttribute("tabindex", "0");

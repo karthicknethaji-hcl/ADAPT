@@ -3,7 +3,7 @@
 // stage the stored state calls for is the screen: the form, the staged card, the failure, the map
 // to review and the frozen baseline. A spy that is reached is always given an answer: a spy with
 // none would call the real function and reach for the network. Test data is synthetic.
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as frameApi from "../../api/frame";
@@ -171,11 +171,11 @@ describe("H4, F1 The Frame page of an initiative with no map", () => {
     expect(screen.getByLabelText("Initiative Name (required)")).toHaveValue("Synthetic discovery");
   });
 
-  it("F1: the phase header says Frame, In Progress, with Describe as the current step", async () => {
+  it("F1: the phase header says Frame, with no status chip and Describe as the current step", async () => {
     open(frameState());
     await screen.findByRole("heading", { level: 1, name: "New Initiative" });
     expect(screen.getByRole("heading", { level: 2, name: "Frame" })).toBeInTheDocument();
-    expect(screen.getByText("In Progress")).toBeInTheDocument();
+    expect(screen.queryByText("In Progress")).toBeNull(); // UIR-04
     const steps = within(screen.getByRole("navigation", { name: "Steps in Frame" }));
     expect(steps.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Describe: current",
@@ -310,7 +310,7 @@ describe("F2, A3 Generating", () => {
     ]);
     // while it runs, Describe is not a way back
     expect(steps.queryByRole("button")).toBeNull();
-    expect(screen.getByText("In Progress")).toBeInTheDocument();
+    expect(screen.queryByText("In Progress")).toBeNull(); // UIR-04: no map yet, so no status chip
     expect(screen.queryByRole("list", { name: "Capability map" })).toBeNull();
     expect(screen.queryByText("This map is a hypothesis.")).toBeNull();
   });
@@ -861,26 +861,70 @@ describe("F5 Confirm the baseline", () => {
   });
 
   describe("the frozen baseline", () => {
-    it("F5, FRM-18: the chip says Baseline Version 0.1 and the two notes say it is frozen, with version 0.2 named", async () => {
+    it("F5, FRM-18, UIR-01, UIR-04: the chip says Baseline Version 0.1 beside the Capability Map heading, not in the header, and no green box stays on the screen", async () => {
       open(confirmedState());
-      expect(await screen.findByText("Baseline Version 0.1")).toBeInTheDocument();
-      const green = screen
-        .getByText("Baseline confirmed. Version 0.1 is frozen.")
-        .closest('[role="status"]');
-      expect(green).toHaveTextContent(
-        "A later change creates version 0.2 and lists what depends on it as stale.",
-      );
-      // the amber note stays: a generated map is still a hypothesis until Discover tests it
-      expect(screen.getByText("Baseline confirmed.")).toBeInTheDocument();
+      const chip = await screen.findByText("Baseline Version 0.1");
+      const heading = screen.getByRole("heading", { level: 2, name: "Capability Map" });
+      // the same row, the heading first
+      expect(chip.parentElement).toBe(heading.parentElement);
+      expect(heading.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // not in the phase header
+      const phaseHeader = screen
+        .getByRole("heading", { level: 1, name: "Frame" })
+        .closest("header");
+      if (phaseHeader === null) throw new Error("The phase header was not found.");
+      expect(within(phaseHeader).queryByText("Baseline Version 0.1")).toBeNull();
+      // the confirmation is a toast and nothing else: no green box on a later visit
+      expect(screen.queryByText("Baseline confirmed. Version 0.1 is frozen.")).toBeNull();
+      expect(screen.queryByText(/A later change creates version/)).toBeNull();
+      // the amber note stays as the standing caution: a generated map is still a hypothesis until
+      // Discover tests it, and it no longer opens with "Baseline confirmed."
+      expect(screen.getByText("This map is a hypothesis.")).toBeInTheDocument();
+      expect(screen.queryByText("Baseline confirmed.")).toBeNull();
       expect(
         screen.getByText(
           /It comes from industry knowledge, not from evidence\. Discover tests it against your documents\./,
         ),
       ).toBeInTheDocument();
       expect(screen.queryByText(/Review it/)).toBeNull();
-      expect(screen.queryByText("This map is a hypothesis.")).toBeNull();
     });
 
+    it("F5, UIR-01, UIR-03: the confirm toast closes by itself after ten seconds", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const { box, read } = stateful(reviewState());
+        const { confirmBaseline } = open(read);
+        confirmBaseline.mockImplementation(async () => {
+          box.current = confirmedState();
+          return mapOf(box.current);
+        });
+        fireEvent.click(await screen.findByRole("button", { name: "Confirm as Baseline" }));
+        expect(
+          await within(toasts()).findByText("Baseline confirmed. Version 0.1 is frozen."),
+        ).toBeInTheDocument();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(10_500);
+        });
+        expect(
+          within(toasts()).queryByText("Baseline confirmed. Version 0.1 is frozen."),
+        ).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("F5, UIR-01, UIR-03: the confirm toast has a Dismiss button that closes it", async () => {
+      const { box, read } = stateful(reviewState());
+      const { user, confirmBaseline } = open(read);
+      confirmBaseline.mockImplementation(async () => {
+        box.current = confirmedState();
+        return mapOf(box.current);
+      });
+      await user.click(await screen.findByRole("button", { name: "Confirm as Baseline" }));
+      await within(toasts()).findByText("Baseline confirmed. Version 0.1 is frozen.");
+      await user.click(within(toasts()).getByRole("button", { name: "Dismiss" }));
+      expect(within(toasts()).queryByText("Baseline confirmed. Version 0.1 is frozen.")).toBeNull();
+    });
     it("F5, FRM-18: the phase header has all three steps done and no Refine bar is drawn", async () => {
       open(confirmedState());
       await screen.findByText("Baseline Version 0.1");
@@ -2233,13 +2277,15 @@ describe("The amber note can be closed (user request)", () => {
     window.localStorage.clear();
   });
 
-  it("FND-13: a different note, such as the one after the baseline is confirmed, shows again", async () => {
+  it("FND-13, UIR-02: the same caution stays closed after the baseline is confirmed, because the confirmation is a toast and not a new note", async () => {
     window.localStorage.clear();
     const first = open(reviewState());
     await first.user.click(await screen.findByRole("button", { name: "Dismiss" }));
     first.unmount();
     open(confirmedState());
-    expect(await screen.findByText("Baseline confirmed.")).toBeInTheDocument();
+    await screen.findByText("Baseline Version 0.1");
+    expect(screen.queryByText("This map is a hypothesis.")).toBeNull();
+    expect(screen.queryByText("Baseline confirmed.")).toBeNull();
     window.localStorage.clear();
   });
 

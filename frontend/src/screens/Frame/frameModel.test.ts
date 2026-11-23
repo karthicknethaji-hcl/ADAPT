@@ -206,7 +206,7 @@ describe("the counts and the tree", () => {
 });
 
 describe("the phase header", () => {
-  it("F1: Describe is current at the start, with the prototype's chip word", () => {
+  it("F1: Describe is current at the start", () => {
     const header = phaseHeader(frame({ stage: "describe", map: null }));
     expect(header.status).toBe("In Progress");
     expect(header.steps.map((s) => s.state)).toEqual(["current", "upcoming", "upcoming"]);
@@ -272,7 +272,9 @@ describe("the note over the map", () => {
 
   it("F5: a confirmed map no longer tells the person to review and confirm it", () => {
     const note = noteFor(view({ state: "confirmed", version: "0.1" }), true);
-    expect(note.lead).toBe("Baseline confirmed.");
+    // UIR-02: "Baseline confirmed." is said in a toast and by the chip; the note keeps the caution
+    expect(note.lead).toBe("This map is a hypothesis.");
+    expect(`${note.lead} ${note.text}`).not.toContain("Baseline confirmed");
     expect(note.text).not.toContain("Review it");
     expect(note.text).not.toContain("confirm it as the baseline");
     expect(footHint(view({ state: "confirmed", version: "0.1" }), true)).toBe(

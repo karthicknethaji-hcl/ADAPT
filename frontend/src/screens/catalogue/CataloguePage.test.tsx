@@ -52,7 +52,19 @@ const REQUIRED_STATES: Record<string, string[]> = {
     "With a link under the row",
   ],
   actionrow: ["Hint and a disabled action", "Hint and the action ready", "No hint"],
-  tabs: ["Three tabs", "Underline look, as the Discover findings strip", "The second tab selected"],
+  tabs: [
+    "Three tabs",
+    "Underline look, as the Discover findings strip",
+    "Underline look, with a status chip at the right end of the strip",
+    "The second tab selected",
+  ],
+  artefacttitle: [
+    "Baseline confirmed, with the counts",
+    "Map to Confirm",
+    "A draft of the next version",
+    "Approved, in green",
+    "No status",
+  ],
   checkbox: ["Not ticked", "Ticked", "Disabled, with the reason"],
   coveragebar: [
     "All read as text",
@@ -133,9 +145,9 @@ const REQUIRED_STATES: Record<string, string[]> = {
     "Details, without a chip",
   ],
   phasebar: [
-    "In Progress, Describe current",
-    "Map to Confirm, Review and Confirm current",
-    "Baseline Version 0.1, all done, with Download",
+    "Describe current",
+    "Review and Confirm current",
+    "All done, with Download",
     "With the Live badge",
     "With the Reference run badge",
     "Without a badge",

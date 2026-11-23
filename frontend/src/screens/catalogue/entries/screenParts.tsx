@@ -292,13 +292,7 @@ export const SCREEN_PART_ENTRIES: CatalogueEntry[] = [
           <PreviewStage>
             <ScreenFrame
               header={
-                <PhaseBar
-                  title="Frame"
-                  status="Map to Confirm"
-                  statusVariant="purple"
-                  steps={steps(2)}
-                  stepsLabel="Steps in the framed preview"
-                />
+                <PhaseBar title="Frame" steps={steps(2)} stepsLabel="Steps in the framed preview" />
               }
               dock={
                 <Dock
@@ -323,8 +317,6 @@ export const SCREEN_PART_ENTRIES: CatalogueEntry[] = [
               header={
                 <PhaseBar
                   title="Frame"
-                  status="In Progress"
-                  statusVariant="purple"
                   badge="live"
                   steps={steps(1)}
                   stepsLabel="Steps in the centred preview"
@@ -346,8 +338,6 @@ export const SCREEN_PART_ENTRIES: CatalogueEntry[] = [
               header={
                 <PhaseBar
                   title="Frame"
-                  status="In Progress"
-                  statusVariant="purple"
                   steps={steps(0)}
                   stepsLabel="Steps in the preview with no dock"
                 />

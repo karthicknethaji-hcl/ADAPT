@@ -4,6 +4,7 @@
 export { cx } from "./cx";
 export { AccountableBar, type AccountableNumbers } from "./AccountableBar/AccountableBar";
 export { ActionRow } from "./ActionRow/ActionRow";
+export { ArtefactTitle } from "./ArtefactTitle/ArtefactTitle";
 export { ActivityList, type ActivityItem } from "./ActivityList/ActivityList";
 export { Badge, type BadgeKind } from "./Badge/Badge";
 export { Banner, type BannerVariant } from "./Banner/Banner";

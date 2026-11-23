@@ -21,6 +21,7 @@ import {
 import { DetailsContent, useSidePanel } from "../../shell";
 import { focusPageTitle } from "../../shell/focusPageTitle";
 import {
+  ArtefactTitle,
   Banner,
   Button,
   CapabilityTree,
@@ -28,11 +29,9 @@ import {
   Cluster,
   Dock,
   DownloadMenu,
-  Heading,
   RefineDock,
   ScreenFrame,
   Stack,
-  Text,
   useToast,
   type ChatMessage,
   type TreeNode,
@@ -43,7 +42,6 @@ import {
   countsLine,
   expandableIds,
   footHint,
-  nextVersion,
   noteFor,
   phaseHeader,
   type TreeItem,
@@ -370,12 +368,9 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
             </Banner>
           ) : null}
           <Cluster justify="between" gap="3">
-            <Cluster gap="3" align="baseline">
-              <Heading level={2} navy>
-                Capability Map
-              </Heading>
-              <Text as="span">{countsLine(map.counts)}</Text>
-            </Cluster>
+            <ArtefactTitle title="Capability Map" status={header.status}>
+              {countsLine(map.counts)}
+            </ArtefactTitle>
             <Cluster gap="2">
               <Button
                 variant="secondary"
@@ -388,15 +383,6 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
               </Button>
             </Cluster>
           </Cluster>
-          {confirmed ? (
-            <Banner
-              variant="success"
-              lead={`Baseline confirmed. Version ${map.version ?? ""} is frozen.`}
-            >
-              A later change creates version {nextVersion(map.version)} and lists what depends on it
-              as stale.
-            </Banner>
-          ) : null}
           <div ref={treeArea}>
             <CapabilityTree
               label="Capability map"

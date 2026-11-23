@@ -91,10 +91,11 @@ describe("FND-13: loading and error", () => {
 // --- the header -------------------------------------------------------------------------------
 
 describe("FND-03, FND-07: the phase header", () => {
-  it("is Design and Validate, In Progress, the three steps, no Download and no Live chip", async () => {
+  it("is Design and Validate, the three steps, no status chip, no Download and no Live chip", async () => {
     open(noTargetState());
     await ready();
-    expect(within(main()).getByText("In Progress")).toBeInTheDocument();
+    // UIR-04: the Target step has no artefact heading, so no status chip is drawn at all
+    expect(within(main()).queryByText("In Progress")).toBeNull();
     const steps = within(screen.getByRole("navigation", { name: "Steps in Design and Validate" }));
     expect(steps.getByText("Target Solution").closest("li")).toHaveAttribute(
       "aria-current",
@@ -1393,6 +1394,54 @@ describe("V6, DSV-19, DSV-23: the foot and the gate", () => {
     expect(
       screen.getByText("Fit-gap confirmed. Version 0.1 is frozen.", { selector: "span" }),
     ).toBeInTheDocument();
+  });
+
+  it("UIR-01, UIR-03: the confirm toast closes by itself after ten seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { confirmFitgap } = open(
+        designState({ gate: { can_confirm: true, blocker: null, must_have_open: [] } }),
+      );
+      confirmFitgap.mockResolvedValue(confirmedState());
+      await ready();
+      screen.getByRole("button", { name: "Confirm Fit-Gap" }).click();
+      await waitFor(() =>
+        expect(toasts()).toHaveTextContent("Fit-gap confirmed. Version 0.1 is frozen."),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_500);
+      });
+      expect(toasts()).not.toHaveTextContent("Fit-gap confirmed. Version 0.1 is frozen.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("UIR-01, UIR-03: the confirm toast has a Dismiss button that closes it", async () => {
+    const { user, confirmFitgap } = open(
+      designState({ gate: { can_confirm: true, blocker: null, must_have_open: [] } }),
+    );
+    confirmFitgap.mockResolvedValue(confirmedState());
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Confirm Fit-Gap" }));
+    await waitFor(() =>
+      expect(toasts()).toHaveTextContent("Fit-gap confirmed. Version 0.1 is frozen."),
+    );
+    await user.click(within(toasts()).getByRole("button", { name: "Dismiss" }));
+    expect(toasts()).not.toHaveTextContent("Fit-gap confirmed. Version 0.1 is frozen.");
+  });
+
+  it("UIR-04: the chip sits at the right end of the tab strip, not in the phase header", async () => {
+    open(confirmedState());
+    await ready();
+    const chip = within(main()).getByText("Confirmed, Version 0.1");
+    const tablist = screen.getByRole("tablist", { name: "Fit-gap and requirements" });
+    expect(tablist.nextElementSibling).toContainElement(chip);
+    const phaseHeader = screen
+      .getByRole("heading", { level: 1, name: "Design and Validate" })
+      .closest("header");
+    if (phaseHeader === null) throw new Error("The phase header was not found.");
+    expect(within(phaseHeader).queryByText("Confirmed, Version 0.1")).toBeNull();
   });
 
   it("a refusal to confirm is shown with the backend's reason", async () => {
