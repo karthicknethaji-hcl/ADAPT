@@ -15,6 +15,7 @@ import {
   Menu,
   Panel,
   PickOrType,
+  Popover,
   SegmentedControl,
   Select,
   Stack,
@@ -25,6 +26,7 @@ import {
   useToast,
   Text,
 } from "../../../ui";
+import { RaciKey } from "../../Discover/findings/RaciKey";
 import type { CatalogueEntry } from "../types";
 
 function ViewSwitch() {
@@ -726,6 +728,28 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
             ]}
           />
         ),
+      },
+    ],
+  },
+  {
+    id: "popover",
+    title: "Popover",
+    covers: ["Popover"],
+    description:
+      "A button that opens a floating panel of read-only explanation (UIR-14: the Key to the RACI matrix). It is a disclosure, not a menu: the panel holds words and symbols and no actions. The button says whether it is open. Opening moves focus into the panel; Escape, Tab, a press outside, a second press of the button and Close each close it and return focus to the button. It is drawn on the page layer, under the button or above it when there is no room.",
+    states: [
+      {
+        name: "Closed",
+        render: () => (
+          <Popover label="Key" icon="info" title="How to read this table">
+            <Text>Synthetic explanation.</Text>
+          </Popover>
+        ),
+      },
+      {
+        name: "Open, with the RACI key",
+        tall: true,
+        render: () => <RaciKey initiallyOpen />,
       },
     ],
   },

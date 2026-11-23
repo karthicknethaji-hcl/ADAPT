@@ -73,6 +73,7 @@ export { RoadmapColumn, type RoadmapCardItem } from "./RoadmapColumn/RoadmapColu
 export { TemplateList, type TemplateItem } from "./TemplateList/TemplateList";
 export { PageHeader } from "./PageHeader/PageHeader";
 export { Panel } from "./Panel/Panel";
+export { Popover } from "./Popover/Popover";
 export { QuestionCard, type QuestionPriority } from "./QuestionCard/QuestionCard";
 export {
   RaciLetter,

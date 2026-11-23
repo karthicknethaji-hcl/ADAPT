@@ -64,7 +64,8 @@ describe("the screens of an initiative", () => {
       await screen.findByRole("heading", { level: 1, name: page.title });
       // the badge sits in the screen's own header, not only somewhere on the page
       expect(within(screen.getByRole("main")).getByText("Reference run")).toBeInTheDocument();
-      expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
+      // UIR-13, REF-10 (changed 23 Nov 2026): no screen shows the handling line
+      expect(screen.queryByText(/BASF-confidential/)).toBeNull();
       unmount();
       vi.restoreAllMocks();
     }

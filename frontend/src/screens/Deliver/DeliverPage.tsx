@@ -8,7 +8,6 @@ import type { HomeEntry } from "../../api/client";
 import { getDeliver, type DeliverState } from "../../api/deliverables";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
 import { useHelp } from "../../shell/useHelp";
-import { REFERENCE_HANDLING_NOTE } from "../Home/EntryNotice";
 import { LoadGate } from "../Initiative/LoadGate";
 import { useLoaded } from "../Initiative/useLoaded";
 import {
@@ -84,9 +83,6 @@ function DeliverScreen({ deliver }: { deliver: DeliverState }) {
             </>
           }
         />
-        {deliver.badge === "reference" ? (
-          <Banner variant="info">{REFERENCE_HANDLING_NOTE}</Banner>
-        ) : null}
         <Banner variant="upcoming" icon="none">
           {deliver.banner}
         </Banner>

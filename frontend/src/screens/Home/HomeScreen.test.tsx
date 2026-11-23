@@ -558,7 +558,7 @@ describe("HOM-14 Focus never falls to the page body", () => {
 });
 
 describe("H6 Reference initiative", () => {
-  it("HOM-06, HOM-12: it shows the Reference run badge, its handling note and the values derived from its data", async () => {
+  it("HOM-06, HOM-12, UIR-13: it shows the Reference run badge and the values derived from its data, and no handling line", async () => {
     stubBackend(response([referenceEntry(), bravo]));
     renderApp();
     const list = await screen.findByRole("list", { name: "Initiatives" });
@@ -566,7 +566,8 @@ describe("H6 Reference initiative", () => {
     expect(article).not.toBeNull();
     const card = within(article as HTMLElement);
     expect(card.getByText("Reference run")).toBeInTheDocument();
-    expect(card.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
+    // UIR-13, REF-10 (changed 23 Nov 2026): the handling line is not shown on the card
+    expect(card.queryByText(/BASF-confidential/)).toBeNull();
     expect(card.getByText("Manufacturing")).toBeInTheDocument();
     expect(card.getByText("Phase 2 of 5, Discover")).toBeInTheDocument();
     expect(card.getByText("Open Items", { selector: "dt" }).nextElementSibling).toHaveTextContent(
@@ -599,7 +600,7 @@ describe("H6 Reference initiative", () => {
     expect(spies.deleteInitiative).not.toHaveBeenCalled();
   });
 
-  it("H6: opening it shows the Reference run badge on the screen, the handling note, and names it in the rail", async () => {
+  it("H6: opening it shows the Reference run badge on the screen, no handling line, and names it in the rail", async () => {
     stubBackend(response([referenceEntry()]));
     stubDeliverables({ overview: overviewState({ name: "SWIFT PTW", badge: "reference" }) });
     renderApp();
@@ -607,7 +608,7 @@ describe("H6 Reference initiative", () => {
     await userEvent.setup().click(within(cards()).getByRole("button", { name: "SWIFT PTW" }));
     expect(await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" })).toBeInTheDocument();
     expect(screen.getAllByText("Reference run").length).toBeGreaterThan(0);
-    expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
+    expect(screen.queryByText(/BASF-confidential/)).toBeNull(); // UIR-13
     // UIR-07: the rail has no caption; the initiative is in the navigation's name
     expect(screen.getByRole("navigation", { name: "Main, SWIFT PTW" })).not.toHaveTextContent(
       "Initiative:",

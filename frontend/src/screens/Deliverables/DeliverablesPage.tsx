@@ -13,12 +13,10 @@ import {
 } from "../../api/deliverables";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
 import { useHelp } from "../../shell/useHelp";
-import { REFERENCE_HANDLING_NOTE } from "../Home/EntryNotice";
 import { LoadGate } from "../Initiative/LoadGate";
 import { useLoaded } from "../Initiative/useLoaded";
 import {
   Badge,
-  Banner,
   Button,
   EmptyState,
   FilterBar,
@@ -105,9 +103,6 @@ function DeliverablesScreen({ deliverables }: { deliverables: DeliverablesState 
           </Button>
         }
       />
-      {deliverables.badge === "reference" ? (
-        <Banner variant="info">{REFERENCE_HANDLING_NOTE}</Banner>
-      ) : null}
       <Stack gap="2">
         <FilterBar
           search={{ label: "Search deliverables", value: search, onChange: setSearch }}

@@ -58,6 +58,7 @@ const REQUIRED_STATES: Record<string, string[]> = {
     "Underline look, with a status chip at the right end of the strip",
     "The second tab selected",
   ],
+  popover: ["Closed", "Open, with the RACI key"],
   artefacttitle: [
     "Baseline confirmed, with the counts",
     "Map to Confirm",

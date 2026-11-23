@@ -1,0 +1,34 @@
+.root {
+  position: relative;
+  display: inline-block;
+}
+
+/* Placed by Floating: fixed to the window at the position measured from the button. */
+.panel {
+  width: var(--size-popover-width);
+  max-width: calc(100vw - 2 * var(--space-2));
+  color: var(--color-text);
+  background: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-panel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.dialog:focus-visible {
+  outline: var(--border-width-focus) solid var(--color-purple);
+  outline-offset: calc(-1 * var(--border-width-focus));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

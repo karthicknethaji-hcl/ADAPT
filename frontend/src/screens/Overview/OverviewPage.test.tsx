@@ -100,10 +100,10 @@ describe("O1: the Overview", () => {
     ).toBeInTheDocument();
   });
 
-  it("FND-07: the reference initiative carries the Reference run badge and its handling note", async () => {
+  it("FND-07, UIR-13: the reference initiative carries the Reference run badge and no handling line", async () => {
     await open({ badge: "reference" });
     expect(screen.getByText("Reference run")).toBeInTheDocument();
-    expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
+    expect(screen.queryByText(/BASF-confidential/)).toBeNull();
   });
 
   it("a state that cannot be loaded says so and offers Retry", async () => {

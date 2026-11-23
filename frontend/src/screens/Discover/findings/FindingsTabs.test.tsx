@@ -81,6 +81,85 @@ describe("D4, DIS-20 to DIS-24: the matrix", () => {
     expect(within(table).getByText("No Role")).toBeInTheDocument();
   });
 
+  it("UIR-14, DIS-21: the legend text is gone from under the matrix; a Key button in the coverage strip holds it", async () => {
+    await open("Roles and RACI");
+    await matrix();
+    expect(screen.queryByText(/A solid letter is stated in the source/)).toBeNull();
+    expect(screen.queryByText(/Select a step or a cell for its evidence/)).toBeNull();
+    const key = screen.getByRole("button", { name: "Key" });
+    expect(key).toHaveAttribute("aria-expanded", "false");
+    expect(key).toHaveAttribute("aria-haspopup", "dialog");
+    // in the coverage strip, after its sentence, not under the table
+    const strip = key.closest("div")?.parentElement;
+    expect(strip).toHaveTextContent("Accountable Role Coverage");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("UIR-14: the Key opens a popover with the letters, how a letter looks, the three flags and the evidence hint", async () => {
+    const { user, container } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Key" }));
+    const dialog = screen.getByRole("dialog", { name: "How to read this matrix" });
+    expect(screen.getByRole("button", { name: "Key" })).toHaveAttribute("aria-expanded", "true");
+    expect(dialog).toHaveFocus();
+    for (const word of ["Responsible", "Accountable", "Consulted", "Informed"]) {
+      expect(within(dialog).getByText(word)).toBeInTheDocument();
+    }
+    expect(within(dialog).getByText("Solid: stated in the source")).toBeInTheDocument();
+    expect(within(dialog).getByText("Dashed: inferred")).toBeInTheDocument();
+    expect(within(dialog).getByText("Ringed: added by you")).toBeInTheDocument();
+    // the real letters, in the three looks, named in words
+    expect(
+      within(dialog).getByRole("img", { name: "A, Accountable, inferred" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("img", { name: "A, Accountable, added by you" }),
+    ).toBeInTheDocument();
+    for (const flag of ["No Role", "No A", "Joint A"]) {
+      expect(within(dialog).getByText(flag)).toBeInTheDocument();
+    }
+    expect(within(dialog).getByText("Two roles are Accountable.")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Select a step or a cell for its evidence."),
+    ).toBeInTheDocument();
+    await expectNoAxeViolations(container, { wholePage: true });
+  });
+
+  it("UIR-14: Escape, a second press of Key and Close each close the popover and return focus to the Key button", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    const key = screen.getByRole("button", { name: "Key" });
+    await user.click(key);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(key).toHaveFocus();
+    await user.click(key);
+    await user.click(key);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(key);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(key).toHaveFocus();
+  });
+
+  it("UIR-14: a press outside the popover closes it", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    await user.click(screen.getByRole("button", { name: "Key" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Stated Only" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("UIR-14: the Key belongs to the matrix view only, as the legend did", async () => {
+    const { user } = await open("Roles and RACI");
+    await matrix();
+    expect(screen.getByRole("button", { name: "Key" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Roles" }));
+    await screen.findByRole("table", { name: "Roles" });
+    expect(screen.queryByRole("button", { name: "Key" })).toBeNull();
+  });
+
   it("DIS-21: a stated, an inferred and an added letter are told apart by words, not by colour", async () => {
     const added = letter({
       unit_id: "RC-02.R-02.A",

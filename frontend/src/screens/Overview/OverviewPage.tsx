@@ -9,13 +9,11 @@ import { getOverview, type OverviewState } from "../../api/deliverables";
 import { useDocumentTitle } from "../../shell/useDocumentTitle";
 import { useHelp } from "../../shell/useHelp";
 import { whenText } from "../Discover/details/detailsModel";
-import { REFERENCE_HANDLING_NOTE } from "../Home/EntryNotice";
 import { LoadGate } from "../Initiative/LoadGate";
 import { useLoaded } from "../Initiative/useLoaded";
 import {
   ActivityList,
   Badge,
-  Banner,
   Button,
   Columns,
   DecisionList,
@@ -74,9 +72,6 @@ function OverviewScreen({ overview }: { overview: OverviewState }) {
               description="Everything for this discovery initiative lives here."
               badges={overview.badge ? <Badge kind={overview.badge} /> : undefined}
             />
-            {overview.badge === "reference" ? (
-              <Banner variant="info">{REFERENCE_HANDLING_NOTE}</Banner>
-            ) : null}
             <NextActionCard
               title={overview.next_action.title}
               body={overview.next_action.body}

@@ -2,7 +2,7 @@
 // the order Review Next walks, the words of a cell and of a flag. Nothing here computes a count or a
 // flag: those are the backend's (spec 02 4.2, "computed, not asked"). Pure, so it is tested alone.
 import type { CellOut, RoleOut, RowFlag, RowOut, RuleOut } from "../../../api/discoverFindings";
-import { letterWords } from "../../../ui";
+import { letterWords, type RaciLetterKind, type RaciLetterName } from "../../../ui";
 
 export type RolesView = "matrix" | "roles" | "rules";
 
@@ -91,7 +91,23 @@ export const FLAG_WORDS: Record<RowFlag, string> = {
 
 export const RULE_MUST_HAVE_NOTE = "Must-Have is proposed until the client defines it.";
 
-export const LEGEND =
-  "R Responsible, A Accountable, C Consulted, I Informed. A solid letter is stated in the source, a dashed letter is inferred, and a ringed letter was added by you. “No A”: no Accountable role is stated. “Joint A”: two roles are Accountable. Select a step or a cell for its evidence.";
+// The key to the matrix (UIR-14). It used to be one run of text under the matrix; it is now the content
+// of the Key popover, in parts, so each can be drawn with the real letter or flag.
+export const KEY_TITLE = "How to read this matrix";
+
+export const KEY_LETTER_WORDS: readonly { letter: RaciLetterName; word: string }[] = [
+  { letter: "R", word: "Responsible" },
+  { letter: "A", word: "Accountable" },
+  { letter: "C", word: "Consulted" },
+  { letter: "I", word: "Informed" },
+];
+
+export const KEY_KIND_WORDS: readonly { kind: RaciLetterKind; words: string }[] = [
+  { kind: "stated", words: "Solid: stated in the source" },
+  { kind: "inferred", words: "Dashed: inferred" },
+  { kind: "added", words: "Ringed: added by you" },
+];
+
+export const KEY_EVIDENCE_HINT = "Select a step or a cell for its evidence.";
 
 export const noMatch = (what: string): string => `No ${what} matches your search.`;
