@@ -98,7 +98,6 @@ class DeliverableService:
         coverage = (
             _safe(lambda: self._findings.coverage(record.id)) if facts.evidence_units else None
         )
-        gaps = _safe(lambda: self._findings.gaps(record.id)) if facts.evidence_units else None
         findings = discover.findings if discover is not None else None
         contents = Contents(
             pages=discover.totals.pages if discover is not None else None,
@@ -112,7 +111,7 @@ class DeliverableService:
             capabilities_checked=(
                 sum(group.total for group in coverage.groups) if coverage is not None else None
             ),
-            open_items=len(gaps.items) if gaps is not None else None,
+            open_items=_safe(lambda: self._findings.open_item_total(record.id)),
             raci_rows=len(roles.rows) if roles is not None else None,
             roles=len(roles.roles) if roles is not None else None,
             fit_gap_lines=len(design.lines) if design is not None else None,
@@ -227,7 +226,7 @@ class DeliverableService:
             record.name,
             _badge(record),
             facts,
-            open_items=overview.open_items_text(entry.open_items, entry.computed_open_items),
+            open_items=overview.open_items_text(entry.open_items),
         )
 
     def deliver(self, initiative_id: str) -> DeliverState:

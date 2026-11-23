@@ -554,17 +554,24 @@ def test_USR05_the_two_run_routes_are_refused_without_the_apps_own_origin(tmp_pa
     assert gateway.requests == [] and api.state(initiative_id)["run"] is None
 
 
-def test_H6_the_home_entry_shows_the_computed_count_beside_the_recorded_one_after_the_run(
+def test_H6_home_overview_and_the_gaps_tab_show_one_open_item_count_after_the_run(
     tmp_path: Path,
 ) -> None:
+    """M9: one count function. The Home entry, the Overview and the Gaps and Questions tab all
+    give the number of items the tab lists, computed items included (spec 05 D4)."""
     api, _, initiative_id = scripted_api(tmp_path)
 
     def entry() -> dict[str, Any]:
         entries = api.client.get("/api/initiatives").json()["initiatives"]
         return next(e for e in entries if e["id"] == initiative_id)
 
-    assert entry()["computed_open_items"] is None  # nothing analysed: Not recorded
+    assert entry()["open_items"] is None  # nothing analysed: Not recorded, not 0
+    assert entry()["computed_open_items"] is None
     started = api.client.post(api.url(initiative_id, "/analyse"), headers=ORIGIN).json()
     assert finish(api, initiative_id, started["run_id"])["status"] == "completed"
-    total = api.state(initiative_id)["findings"]["open_counts"]["total"]
-    assert total is not None and entry()["computed_open_items"] == total
+    listed = len(api.client.get(api.url(initiative_id, "/gaps")).json()["items"])
+    assert entry()["open_items"] == listed
+    assert entry()["computed_open_items"] is None  # never a second count beside it
+    overview = api.client.get(f"/api/initiatives/{initiative_id}/overview").json()
+    text = next(c["value"] for c in overview["counts"] if c["label"] == "Open Items")
+    assert text == ("No open items" if listed == 0 else f"{listed} open item{'s' * (listed != 1)}")
