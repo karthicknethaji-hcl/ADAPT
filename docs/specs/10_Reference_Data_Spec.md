@@ -55,7 +55,7 @@
 - **REF-07** SWIFT or 1C content is never counted as as-is evidence. The 25 units from 1C stay in the target set [F: seed doc 02; v0.8 record rule 1].
 - **REF-08** Source files are placed under the initiative's uploads folder with their source IDs. Pages the product renders itself come from these files. The 71 slide images embedded in the v0.8 file are used for those pages and the remaining pages render from the PDFs [F: image counts; spec 02 AIS-17].
 - **REF-09** Live AI is allowed on the reference initiative [F: chat]. A live run on it creates a new run record; it never overwrites the loaded data. The user can reload the loaded data by deleting the initiative's data folder and restarting [P].
-- **REF-10** A banner on the reference initiative's Home card and screens reads: "BASF-confidential working data; not hosted" [P: seed doc 11 section 5].
+- **REF-10** (changed 23 Nov 2026 on Nethaji's instruction, UIR-13) The line "BASF-confidential working data; not hosted" is **not shown on any screen**: not on the Home card or list, and not on Overview, Deliverables, Decide, Deliver, Frame or Discover. The handling marking stays in the headers and footers of the downloads (workbook and PDF) of the reference initiative, so anything that leaves the app is still marked. The "Could not be fully loaded" notice (REF-06) is a separate item and stays [F: chat, 23 Nov 2026; was P: seed doc 11 section 5].
 
 ## 4. Mapping from the v0.8 file to the product
 

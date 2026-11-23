@@ -243,7 +243,7 @@ The deck reports aggregates only. It has no unit-level quotes or page locations,
 - Scale: 336 units, 90 steps, 119 nodes and 111 RACI rows are an order of magnitude beyond the prototype's sample. Filtering, virtual scrolling and swimlane readability at that size are untested [U].
 
 **Handling [F: seed doc 10 R1, R3, doc 11 section 6]**
-- Banner on screen: "BASF-confidential working data; not hosted; model use limited per BASF answer 28" [P].
+- Banner on screen: "BASF-confidential working data; not hosted; model use limited per BASF answer 28" [P]. **Superseded 23 Nov 2026:** no such line is shown on screen; the marking stays in the downloads (spec 10 REF-10).
 - Live AI on the reference initiative is allowed [F: chat]. D1 stays recorded as your statement. The API key is managed and governed by the HCLTech network and security team, and is not used for training [F: chat statement; no written evidence in the files].
 - Language guard: "model-proposed, script-verified, human-approved", not "AI generated" and not "validated" [F: seed doc 11].
 
