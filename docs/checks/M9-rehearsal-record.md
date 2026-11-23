@@ -56,3 +56,21 @@ The pass wrote 14 calls to the rehearsal call log; with the preflight call and t
 ## Not rehearsed
 
 The venue network; a second computer; the live path on BASF documents (not in this pass by choice: the M5 and M6 records hold that evidence); a screen reader; Path A through the browser's own forms for the steps after Frame (they were driven by the same routes in process, so the screens were not watched during the live steps).
+
+## After the rulings of 23 Nov
+
+**Path B once more, on the production preview with the final code.** A clean data folder (the reference only, loaded from the file), the built page on port 5173 (the origin the backend allows), 1440 x 960. Every screen opened (Home; Overview, Frame, Design, Deliverables, Decide, Deliver; Discover: Swimlane, Control Points, Handovers, Matrix, Roles, Rules and Conflicts, Map vs Evidence, Gaps and Questions): the **Reference run** badge appears once on each, **Live** on none, no "0%", no bare dash. **One open-item count:** Home "Open Items 65", Overview "65 open items", the Gaps and Questions tab "Open Items (65)" (before: 49, 49 and 65). Overview "Level 1: 1, Level 2: 7, Level 3: 24, Level 4: 86", "8 sources", "90 steps"; matrix "52 of 111 rows have one Accountable role, 3 have two, 49 have none, and 7 name no role"; "23 of 23 rules"; 1 tab stop of 2,799 buttons; Download All 147,211 bytes (the same as before the changes).
+
+**The Live badge, seen.** On the synthetic copy that holds the live pass: the Home card shows **Live** beside no other badge, and the reference card shows **Reference run** alone; the Live badge appears once on each of the seven screens (Overview, Frame, Discover, Design, Deliverables, Decide, Deliver). The Home tiles add the one count (65 + 18 = 83).
+
+**REF-09 and R4, one extra capped live run on a reference copy (3 calls).** Refine with AI on the capability map of the reference copy:
+
+| Call | Request | Result |
+|---|---|---|
+| 1 | "Add one new level 4 capability ... under C1.2", scope C1.2 | completed, **no proposal, one question asked** |
+| 2 | the same, worded differently | completed, no proposal, one question asked |
+| 3 | "Add one new level 4 capability named ... under the **level 3** capability C1.1.1, because ...", scope C1.1.1 | completed: 1 proposal (add), 1 verified, 0 rejected; **applied**: 119 nodes; the new node is level 4, origin generated, provenance Edited, verified |
+
+Calls 1 and 2 were my mistake, not the prompt's: C1.2 is a level 2 group, and a level 4 item cannot sit under it, so the question was the right answer (the map levels are 1, 7, 24 and 86 nodes: level 3 ids look like C1.1.1, level 4 like C1.1.1.1). No prompt was changed. The working phrasing is in the README runbook. After the apply: the reference's load record and its stored `capability_nodes` record are **byte-identical** to before (the edit and the Refine chat are stored beside the loaded data, in files the load did not write, not in it); both badges are on (Reference run and Live). Then only that initiative's folder in the copy was deleted and the app started again: loaded, 0 problems, **118 nodes, no live flag, no chat messages**, and the ledger equals spec 10. The call log (outside the initiative's folder) kept its 3 lines. **22 live calls in all in M9** (preflight 1, smoke 4, the pass 14, this check 3).
+
+**Confidentiality scan of the branch** (`scripts/eval/leak_scan.py`; counts and paths only): see the build record, section 7.

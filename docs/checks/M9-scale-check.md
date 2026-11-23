@@ -69,3 +69,18 @@ The Process Map of the reference: 90 steps, 24 lanes. The scrolling canvas is 1,
 - Another computer, the venue network, or a cold start of the backend with a large data folder.
 - A synthetic initiative opened in the browser at three times the size: the generator writes the stored units and records the read routes need, but not a finished Discover analysis, so the Discover screens do not open on it. The browser numbers above are the real initiatives at their real size, and the 568-rule count is the live initiative's own.
 - Two things earlier records listed for M9 and left alone because no budget failed: the chat file keeps a copy of every unit of the kind on each Apply; Home re-reads each initiative's facts per Home build. Home with 202 initiatives read in 241 ms.
+
+## 8. After the review fixes and the rulings (final code, 23 Nov)
+
+Changes since the measurements above: the read cache evicts the oldest entry and hands out copies (a unit's lists and dicts were shared between readers; review finding), the 5 s path memo was **removed as ruled**, which pushed the live Overview to 2.0 s (over the 1 s budget), so a **1 s memo was restored as ruled**; the Overview and Decide read the Home index entry instead of rebuilding it; Home, Overview and Deliverables use one open-item count function (the Overview now also builds it). Final numbers, in-process on a copy of the real data, three reads each (ms):
+
+| Screen read | Reference | Live initiative |
+|---|---|---|
+| Overview | 302 to 553 | 719 to 763 |
+| Deliverables | 410 to 465 | 673 to 728 |
+| Decide | 41 to 52 | 56 to 64 |
+| Deliver | 79 to 151 | 93 to 108 |
+
+All under the 1 s budget [P]. Copies on each read cost about 20 ms for the 908 evidence units; pydantic's own deep copy was 1.7 s of one Overview read (profiled), so the containers are copied by hand.
+
+**Path B on the production preview with the final code** (a clean folder holding only the reference initiative, `vite preview --port 5173`, 1440 x 960): Roles and RACI first render 502 ms (includes the read); select a cell 98 to 182 ms (the first of four includes warming up); reads over HTTP: Overview 396, Deliverables 503, roles 348 ms on a cold folder; 1 tab stop of 2,799 buttons. Fit-gap chips: one row (44 px) at 1440 and at 1280, two rows at 720 (200% zoom), the right-most chip inside the screen.
