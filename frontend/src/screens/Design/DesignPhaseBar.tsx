@@ -1,5 +1,5 @@
 // The Design and Validate phase header (FND-03; spec 06 DSV-01, DSV-05, DSV-12): "Design and Validate",
-// its status chip, the Reference run badge on the reference initiative only (there is no Live chip),
+// its status chip, the Reference run badge on the reference initiative and the Live badge where model calls made content,
 // the three steps and, when what the fit-gap rests on has changed, an amber "Stale" chip. There is no
 // Download only on the fit-gap step: the menu of the open tab's deliverable comes in `download` (M8b).
 // A finished step is a button back to its screen.
@@ -27,6 +27,7 @@ export function DesignPhaseBar({ state, step, onOpen, locked, download }: Design
       statusVariant={state.phase.approved ? "green" : "purple"}
       stepsLabel="Steps in Design and Validate"
       badge={state.badge ?? undefined}
+      live={state.live}
       actions={
         state.stale.stale || download ? (
           <>

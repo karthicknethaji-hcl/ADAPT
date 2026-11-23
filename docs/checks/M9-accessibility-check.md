@@ -43,5 +43,5 @@
 - **No screen reader** (see the top).
 - **A keyboard-only walk of every screen** was not done by hand. It is covered by the tests that drive each screen with the keyboard (menus, dialogs that trap and restore focus, the grid), by axe, and by the real Tab and arrow checks on the busiest screen (Roles and RACI). A person should do the other screens once.
 - **Reduced motion:** `ui/global.css` switches off animation, transition and smooth scrolling under `prefers-reduced-motion: reduce` for every element. I could not switch the preference on in the built-in browser, so this is read from the CSS, not observed.
-- **Focus ring at a true 100%:** the built-in pane scales the page in screenshots, so the ring was not judged by eye (the M5 record says the same). The token (3 px) is checked by the style check.
+- **Focus ring at a true 100%:** the built-in pane scales the page in screenshots, so the ring was not judged by eye (the M5 record says the same). The token (2 px, `--border-width-focus`) is checked by the style check.
 - **A hidden pane:** the built-in browser's pane was hidden during this work, so frame timing is throttled; all measures use timers and DOM observers, not animation frames.

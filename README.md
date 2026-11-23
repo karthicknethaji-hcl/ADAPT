@@ -34,7 +34,7 @@ The SWIFT PTW initiative is loaded on first run from the v0.8 file in `engagemen
 - The reference initiative cannot be renamed or deleted; its menu items are disabled with the reason.
 - The baseline of the reference map reads **Supplied**, not a version of ours.
 - The reference data holds **no fit-gap**. Design and Validate on it starts empty; a fit-gap on it can be run live on target documents you add.
-- A live run on the reference initiative creates a new run record and never overwrites the loaded data (REF-09). The screen then holds loaded and live content together: each unit carries its own origin in the Details panel.
+- A live run on the reference initiative creates a new run record and never overwrites the loaded data (REF-09). The stored units carry an `origin` field (live, manual or reference import), but no screen shows it yet, and the data holds no such mixed content so far.
 - Switching to the Reference run after a failed live step is always your action. It is never automatic (AIS-14).
 
 ### Not built
@@ -80,7 +80,7 @@ The whole check, in one command: `scripts\check.ps1` (set `GOLDEN_REQUIRED=1` fo
 
 ## Monday runbook (demo on Monday 30 November 2026)
 
-Rehearse both paths on a copy of the data first (`DATA_DIR` points the app at another folder). Do not rehearse on the real `data/` folder.
+Rehearse both paths on a copy of the data first (`DATA_DIR_OVERRIDE` points the app at another folder; `DATA_DIR` does not, see above). Do not rehearse on the real `data/` folder.
 
 1. **Preflight, before anyone arrives:** `scripts\preflight.ps1`. It prints one line per check: the AI switches (states only), loopback, the data folder, the reference file and its load result, and one authenticated API call. Fix any FAIL before going on. `scripts\preflight.ps1 -NoCall` does everything except the API call.
 2. **Start** the backend and the frontend (above). Open Home. The SWIFT PTW card must show **Reference run**.

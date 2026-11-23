@@ -72,7 +72,14 @@ function OverviewScreen({ overview }: { overview: OverviewState }) {
             <PageHeader
               title={overview.name}
               description="Everything for this discovery initiative lives here."
-              badges={overview.badge ? <Badge kind={overview.badge} /> : undefined}
+              badges={
+                overview.badge || overview.live ? (
+                  <>
+                    {overview.badge ? <Badge kind={overview.badge} /> : null}
+                    {overview.live ? <Badge kind="live" /> : null}
+                  </>
+                ) : undefined
+              }
             />
             {overview.badge === "reference" ? (
               <Banner variant="info">{REFERENCE_HANDLING_NOTE}</Banner>

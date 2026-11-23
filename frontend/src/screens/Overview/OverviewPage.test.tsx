@@ -106,6 +106,24 @@ describe("O1: the Overview", () => {
     expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
   });
 
+  it("S-F3, FND-07 (M9): an initiative with live content carries the Live badge, once, and no handling note", async () => {
+    await open({ badge: null, live: true });
+    expect(screen.getAllByText("Live")).toHaveLength(1);
+    expect(screen.queryByText("Reference run")).toBeNull();
+    expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull();
+  });
+
+  it("S-F3, REF-09: the reference initiative with live runs carries both badges", async () => {
+    await open({ badge: "reference", live: true });
+    expect(screen.getAllByText("Reference run")).toHaveLength(1);
+    expect(screen.getAllByText("Live")).toHaveLength(1);
+  });
+
+  it("S-F3: an initiative with no live content carries no Live badge", async () => {
+    await open({ badge: null, live: false });
+    expect(screen.queryByText("Live")).toBeNull();
+  });
+
   it("a state that cannot be loaded says so and offers Retry", async () => {
     stubBackend(response([referenceEntry()]));
     stubDeliverables({

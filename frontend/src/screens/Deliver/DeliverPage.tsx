@@ -81,6 +81,7 @@ function DeliverScreen({ deliver }: { deliver: DeliverState }) {
             <>
               <Chip variant="purple">Upcoming in a Future Release</Chip>
               {deliver.badge ? <Badge kind={deliver.badge} /> : null}
+              {deliver.live ? <Badge kind="live" /> : null}
             </>
           }
         />

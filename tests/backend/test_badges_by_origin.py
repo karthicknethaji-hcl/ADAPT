@@ -1,14 +1,11 @@
 """Stories: S-F3, H6 and R1 (FND-07, REF-05, spec 09 section 4.1: the Reference run and Live
 badges are right on every screen), M9 badge audit by content origin.
 
-What the built product does, tested as it is [F: the code]: every screen read carries a
-`badge` field. The reference initiative's reads say "reference" on every screen; a live
-initiative's reads never say "reference"; a Live badge is never put on replayed content.
-There is no screen-level Live chip on Discover, Design or the M8 screens (M4 decision 49 and
-the M5 to M8 comparisons, rule RD-5), so a live initiative's reads carry no badge there; where
-Frame can say "live" it does so only for a map a model made. This is drift from FND-07's "Live
-carries a Live badge on every screen" and is listed in the M9 spec-drift change request;
-nothing here redesigns it. Everything is synthetic."""
+Every screen read carries a `badge` field: "reference" for the reference initiative, "synthetic"
+for a developer-made one, none for a live one. The Live badge is the separate `live` flag
+(`test_live_badge.py`, M9 ruling: it reverses the removal of the Live chip). Here: the reference
+initiative's reads say "reference" on every screen; a live initiative's reads never say
+"reference"; a replayed initiative's `badge` is never "live". Everything is synthetic."""
 
 from pathlib import Path
 from typing import Any

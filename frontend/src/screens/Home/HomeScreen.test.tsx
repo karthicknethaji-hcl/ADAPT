@@ -107,6 +107,25 @@ describe("H2 See where everything stands", () => {
     expect(screen.getByText("3 in progress")).toBeInTheDocument();
   });
 
+  it("S-F3, H6 (M9): a card shows Live for an initiative with live content, beside Reference run where both apply", async () => {
+    stubBackend(
+      response([
+        homeEntry({ id: "ini-0000000c", name: "Gamma", badge: null, live: true }),
+        referenceEntry({ live: true }),
+        alpha,
+      ]),
+    );
+    renderApp();
+    const list = await screen.findByRole("list", { name: "Initiatives" });
+    const card = (name: string) =>
+      within(list).getByRole("button", { name }).closest("article") as HTMLElement;
+    expect(within(card("Gamma")).getByText("Live")).toBeInTheDocument();
+    expect(within(card("Gamma")).queryByText("Reference run")).toBeNull();
+    expect(within(card("SWIFT PTW")).getByText("Reference run")).toBeInTheDocument();
+    expect(within(card("SWIFT PTW")).getByText("Live")).toBeInTheDocument();
+    expect(within(card("Alpha")).queryByText("Live")).toBeNull();
+  });
+
   it("H2: an initiative with no recorded open items shows Not recorded, not 0; a recorded zero shows 0", async () => {
     stubBackend(response([alpha, bravo]));
     renderApp();

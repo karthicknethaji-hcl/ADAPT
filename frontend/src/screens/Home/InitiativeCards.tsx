@@ -43,6 +43,7 @@ export function InitiativeCards({
               name={entry.name}
               industry={entry.industry}
               badge={entry.badge}
+              live={entry.live}
               phases={phaseStates(entry)}
               updated={updatedText(entry.updated_at, now)}
               capabilities={entry.capabilities}

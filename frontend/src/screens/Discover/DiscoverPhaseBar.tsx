@@ -25,6 +25,7 @@ export function DiscoverPhaseBar({ state, onOpen, download }: DiscoverPhaseBarPr
       statusVariant={state.phase.approved ? "green" : "purple"}
       stepsLabel="Steps in Discover"
       badge={state.badge ?? undefined}
+      live={state.live}
       actions={
         state.stale.stale || download ? (
           <>
