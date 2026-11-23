@@ -35,6 +35,7 @@ from pydantic import JsonValue
 from ai.prompt_loader import RenderedPrompt, json_input
 from ai.runs import RunContext
 from ai.runs.context import ParsedReply
+from ai.runs.models import RunFailed
 from ai.verifiers import (
     OrderEdge,
     id_resolves,
@@ -68,6 +69,7 @@ from discover.asks import (
     run_failure,
 )
 from discover.assemble import build_flow_unit, build_step_unit, creator, step_verification
+from discover.batching import SPLIT_KINDS, BatchEngine, Task
 from discover.ids import flow_id, step_id
 from discover.prompt_inputs import (
     check_size,
@@ -334,15 +336,30 @@ def _shown_variants(units: Sequence[Unit], work: Work) -> dict[str, str | None]:
     return shown
 
 
-def _one_call(
+@dataclass(frozen=True)
+class _Asked:
+    """What a worker brings back for one kind of work: the prompt and the reply that passed its
+    own checks. Nothing is numbered, verified or stored yet."""
+
+    kind: str | None
+    units: Sequence[Unit]
+    rendered: RenderedPrompt
+    page: StepsReply
+    required: set[str]
+    stages: Sequence[StageRecord]
+    lanes: Sequence[LaneRecord]
+
+
+def _ask_kind(
     ctx: RunContext,
     env: Environment,
     work: Work,
     units: Sequence[Unit],
     kind: str | None,
-    first_number: int,
     shown: Mapping[str, str | None] | None,
-) -> _Batch:
+) -> _Asked:
+    """Worker part of one call: build the prompt, ask the model, check the reply as a whole. It
+    only reads `work`, so the calls of the kinds of work can be asked at the same time."""
     stages = [s for s in work.stage_records if s.verification == "verified"]
     lanes = [lane for lane in work.lane_records if lane.verification == "verified"]
     payload = units_json(units, with_variant=True, with_reading=True, shown_variants=shown)
@@ -395,6 +412,14 @@ def _one_call(
         record_failures(work, failed)
         raise run_failure(PROMPT_STEPS, error) from None
     record_failures(work, failed)
+    return _Asked(kind, units, rendered, page, required, stages, lanes)
+
+
+def _build_batch(ctx: RunContext, env: Environment, asked: _Asked, first_number: int) -> _Batch:
+    """Coordinator part of one call: the step ids (they run on from the kinds before), the checks of
+    every step and flow, the counts, the units. Called in the order of the kinds of work."""
+    kind, units, rendered, required = asked.kind, asked.units, asked.rendered, asked.required
+    stages, lanes, page = asked.stages, asked.lanes, asked.page
     items = _lane_names_for_aliases(lanes, page.steps)
     page = page.model_copy(update={"steps": items})
     ids = [step_id(first_number + n) for n in range(len(page.steps))]
@@ -488,21 +513,75 @@ def _one_call(
     )
 
 
+def _ask_all(
+    ctx: RunContext,
+    env: Environment,
+    work: Work,
+    kinds: Sequence[str | None],
+    chosen_for: Sequence[Sequence[Unit]],
+    shown: Mapping[str, str | None] | None,
+) -> list[_Asked]:
+    """Ask for every kind of work, `env.concurrency` at a time (23 Nov 2026). The calls do not
+    depend on each other: each is given its own units and the same stages and lanes. A reply that
+    keeps failing its checks ends the run with the same error as before, naming the first kind (in
+    the order of the kinds) that failed; pushback from the API is waited out by the engine."""
+    results: dict[int, _Asked | RunFailed] = {}
+
+    def task(index: int, kind: str | None) -> Task:
+        label = "steps" if kind is None else f"steps ({kind})"
+
+        def run() -> object:
+            try:
+                return _ask_kind(ctx, env, work, chosen_for[index], kind, shown)
+            except RunFailed as error:
+                if error.kind in SPLIT_KINDS:
+                    return (
+                        error  # the call's own failure: kept, and raised in the order of the kinds
+                    )
+                raise
+
+        def commit(result: object) -> None:
+            assert isinstance(result, (_Asked, RunFailed))
+            results[index] = result
+
+        def give_up(reason: str) -> None:
+            why = reason.rsplit(": ", 1)[-1]
+            raise RunFailed(
+                "steps_failed",
+                f"The call for {label} could not be made after retries ({why}). "
+                "Nothing from this stage was kept. Retry asks again.",
+                retryable=True,
+            )
+
+        return Task(label, 1, run, commit, lambda: None, give_up)
+
+    BatchEngine(ctx, concurrency=env.concurrency).run(
+        [task(index, kind) for index, kind in enumerate(kinds)]
+    )
+    ordered = [results[index] for index in range(len(kinds))]
+    for result in ordered:
+        if isinstance(result, RunFailed):
+            raise result
+    return [result for result in ordered if isinstance(result, _Asked)]
+
+
 def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
     """Fills `work.steps` and `work.flows`. Nothing is stored yet: stage 3 stores them."""
     units = as_is_units(env, work)
     kinds = _kinds_of_work(ctx, work)
     shown = None if kinds == [None] else _shown_variants(units, work)
+    chosen_for = [
+        units
+        if kind is None or shown is None
+        else [u for u in units if shown.get(u.id) in (None, kind)]
+        for kind in kinds
+    ]
+    asked = _ask_all(ctx, env, work, kinds, chosen_for, shown)
     batches: list[_Batch] = []
     steps: list[Unit] = []
-    for kind in kinds:
+    for result in asked:  # the order of the kinds, so the ids do not depend on who finished first
         ctx.checkpoint()
-        chosen = (
-            units
-            if kind is None or shown is None
-            else [u for u in units if shown.get(u.id) in (None, kind)]
-        )
-        batch = _one_call(ctx, env, work, chosen, kind, len(steps) + 1, shown)
+        batch = _build_batch(ctx, env, result, len(steps) + 1)
         batches.append(batch)
         steps.extend(batch.steps)
     flows = [flow for batch in batches for flow in batch.flows]

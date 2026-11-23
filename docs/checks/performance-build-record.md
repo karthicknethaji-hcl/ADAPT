@@ -94,6 +94,18 @@ Checked: 7 new tests (`test_gateway_stream.py`), the gateway, smoke, run, admiss
 run of the contract check through the streaming path with structured output (6 calls, headers, usage fields and speed as before).
 NOT checked: a live call that really lasts longer than 3 minutes (that is the case streaming is for); the full suite.
 
+## Steps asked for every permit type at the same time (23 Nov 2026, approved by Nethaji)
+
+The steps stage makes one call per kind of work (Cold Work, Hot Work, Confined Space Entry ...), each 140 to 180 s on a large document, one after
+another. Now `_ask_all` asks them with the batch engine, `DISCOVER_CONCURRENCY` at a time. Each call is split in two parts: a worker builds
+the prompt, asks and checks the reply as a whole (`_ask_kind`, it only reads `work`); then, in the order of the kinds, this thread numbers the
+steps (ST-01 runs on from kind to kind), verifies, counts and builds the units (`_build_batch`). So the ids and the result do not depend on which
+call finishes first (tests: same steps, ids and flows at 1, 2 and 4 workers; the two kinds really overlap; a kind whose reply keeps failing its
+checks fails the run with the same error and Retry, named for the first failing kind in the order of the kinds). Pushback is waited out by the engine.
+Expected: the stage takes about as long as its longest call (about 3 minutes) instead of the sum (about 9 for three kinds); not yet measured live.
+
+Not changed: the link and open-items stages (4 and 5) still run after the steps, one call each; prompt caching (Phase 2) is not built.
+
 ## Not done yet
 
 - Phase 1b: fit-gap drafting and classification on the engine (waits for the other thread's fit-gap work; `design/` is unchanged on master).
