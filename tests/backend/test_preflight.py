@@ -124,3 +124,11 @@ def test_main_exit_code_is_1_when_a_check_fails(monkeypatch: pytest.MonkeyPatch)
         preflight, "run_all", lambda settings, no_call=False: [Check("x", "SKIP", "later")]
     )
     assert preflight.main(["--no-call"]) == 0
+
+
+def test_S_F6_the_preflight_says_when_the_data_folder_is_set_by_the_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert "DATA_DIR_OVERRIDE" not in preflight.check_data_folder(tmp_path / "a").detail
+    monkeypatch.setenv("DATA_DIR_OVERRIDE", str(tmp_path / "b"))
+    assert "DATA_DIR_OVERRIDE" in preflight.check_data_folder(tmp_path / "b").detail

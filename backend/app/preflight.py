@@ -31,7 +31,13 @@ from pathlib import Path
 from typing import Literal
 
 from app import config
-from app.config import ConfigError, Settings, describe_key_source, load_settings
+from app.config import (
+    DATA_DIR_OVERRIDE_VARIABLE,
+    ConfigError,
+    Settings,
+    describe_key_source,
+    load_settings,
+)
 from app.synced_folder import synced_folder_hint
 from loaders.reference_manifest import Manifest
 
@@ -135,8 +141,15 @@ def check_data_folder(data_dir: Path) -> Check:
     hint = synced_folder_hint(data_dir, os.environ)
     if hint is not None:
         return Check("Data folder", "WARN", f"{data_dir.name}: writable, but {hint} (FND-15)")
+    note = (
+        f"; the folder is set by {DATA_DIR_OVERRIDE_VARIABLE}, not by the settings"
+        if os.environ.get(DATA_DIR_OVERRIDE_VARIABLE, "").strip()
+        else ""
+    )
     return Check(
-        "Data folder", "PASS", f"{data_dir.name}: writable, {len(folders)} initiative folder(s)"
+        "Data folder",
+        "PASS",
+        f"{data_dir.name}: writable, {len(folders)} initiative folder(s){note}",
     )
 
 
