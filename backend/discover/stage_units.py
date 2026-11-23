@@ -23,7 +23,8 @@ next call boundary and keeps the verified units. When every call has been tried 
 Retry offered, if any call failed: a Retry runs again only the calls that failed or were cancelled.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 
 from pydantic import JsonValue
 
@@ -59,6 +60,7 @@ from discover.asks import (
     parsed,
 )
 from discover.assemble import build_evidence_unit, creator
+from discover.batching import PRESSURE_KINDS, BatchEngine, Task
 from discover.config import P03_MAX_INPUT_CHARS, P03_MAX_PAGE_CHARS, P03_MAX_PAGES_PER_CALL
 from discover.ids import UnitIdAllocator, capacity_findings, line_index_of, relation_from_arrow
 from discover.page_text import page_location, page_number
@@ -303,27 +305,51 @@ def _unit_findings(
     return run
 
 
-def _run_call(
-    ctx: RunContext, env: Environment, work: Work, call: CallPlan, allocator: UnitIdAllocator
-) -> CallRecord:
+# --- one call, in two parts -----------------------------------------------------------------------
+# A worker thread only ASKS: it reads the pages, builds the prompt, asks the model and checks the
+# reply, and writes nothing to the store. The coordinator thread (the caller of the batch engine)
+# then verifies, gives out the ids, stores and records, one call at a time, so what is stored is
+# written by one thread and the ids do not depend on which call finished first (performance work,
+# 23 Nov 2026; the ids are per (source, page) and no page is in two calls, discover/ids.py).
+
+
+@dataclass(frozen=True)
+class _Asked:
+    """What a worker brings back: the pages it saw, the prompt and the checked reply."""
+
+    call: CallPlan
+    pages: Mapping[int, StoredPage]
+    rendered: RenderedPrompt
+    page: P03UnitsReply
+
+
+@dataclass(frozen=True)
+class _Failed:
+    """A call that gives no units. Its pages are listed Not Read for `mark_reason`."""
+
+    call: CallPlan
+    reason: str
+    mark_reason: str
+    warning: str | None
+
+
+def _ask_call(
+    ctx: RunContext, env: Environment, work: Work, call: CallPlan, taken: Sequence[str]
+) -> _Asked | _Failed:
+    """Worker part of one call. Raises RunFailed for what the batch engine decides: a reply cut off
+    on several pages (it splits the call), or pushback from the API (it waits and asks again)."""
     stored = env.store.read_page_text(env.initiative_id)
     pages = {number: _page(stored, call.source_id, number) for number in call.pages}
     too_long = [n for n in call.pages if len(pages[n].text) > P03_MAX_PAGE_CHARS]
     if too_long:
         # One page is sent whole and never cut, so a page over the limit cannot be asked about: the
         # call fails without a model call and the page is listed Not Read with that reason.
-        ctx.warn(
+        return _Failed(
+            call,
+            f"{REASON_TOO_LONG} (limit {P03_MAX_PAGE_CHARS} characters)",
+            REASON_TOO_LONG,
             f"The call {call.call_id} was not made: a page is longer than {P03_MAX_PAGE_CHARS} "
-            "characters. It is listed Not Read."
-        )
-        _mark_pages(env, call, ctx.run_id, read=False, pages=pages, reason=REASON_TOO_LONG)
-        return CallRecord(
-            call_id=call.call_id,
-            source_id=call.source_id,
-            pages=list(call.pages),
-            status="failed",
-            reason=f"{REASON_TOO_LONG} (limit {P03_MAX_PAGE_CHARS} characters)",
-            run_id=ctx.run_id,
+            "characters. It is listed Not Read.",
         )
     rendered = ctx.render(
         PROMPT_UNITS,
@@ -338,7 +364,6 @@ def _run_call(
         ),
     )
     failed: list[FailedAsk] = []
-    taken = [unit.id for unit in work.units]
     try:
         _, page = ask(
             ctx,
@@ -351,29 +376,53 @@ def _run_call(
         )
     except (AskFailed, RunFailed) as error:
         record_failures(work, failed)
-        if isinstance(error, RunFailed) and _truncated(error) and len(call.pages) > 1:
-            # The reply filled the whole output limit. It is thrown away, never repaired or cut:
-            # the same pages are asked about again as two smaller calls (M5, 22 Nov 2026).
-            ctx.warn(
-                f"The reply for {call.call_id} was cut off at the output limit. "
-                "Its pages are asked about again in two smaller calls."
-            )
-            return _run_halves(ctx, env, work, call, pages, allocator)
-        if isinstance(error, RunFailed) and not call_failed(error) and not _truncated(error):
-            raise
+        if isinstance(error, RunFailed):
+            if _truncated(error) and len(call.pages) > 1:
+                # The reply filled the whole output limit. It is thrown away, never repaired or
+                # cut: the engine asks about the same pages again as two smaller calls.
+                ctx.warn(
+                    f"The reply for {call.call_id} was cut off at the output limit. "
+                    "Its pages are asked about again in two smaller calls."
+                )
+                raise
+            if call_failed(error) and error.kind in PRESSURE_KINDS:
+                raise  # the engine waits, slows down and asks again; it gives up after a few tries
+            if not call_failed(error) and not _truncated(error):
+                raise
         rule = error.rule if isinstance(error, AskFailed) else error.kind
         detail = error.detail if isinstance(error, AskFailed) else error.message
-        ctx.warn(f"The call {call.call_id} failed after retries ({rule}). Its pages are Not Read.")
-        _mark_pages(env, call, ctx.run_id, read=False, pages=pages)
-        return CallRecord(
-            call_id=call.call_id,
-            source_id=call.source_id,
-            pages=list(call.pages),
-            status="failed",
-            reason=f"{FAILED_CALL_REASON} ({rule}: {detail})"[:300],
-            run_id=ctx.run_id,
+        return _Failed(
+            call,
+            f"{FAILED_CALL_REASON} ({rule}: {detail})"[:300],
+            REASON_FAILED,
+            f"The call {call.call_id} failed after retries ({rule}). Its pages are Not Read.",
         )
     record_failures(work, failed)
+    return _Asked(call, pages, rendered, page)
+
+
+def _unit_order(env: Environment) -> Callable[[Unit], tuple[int, int, str]]:
+    """Source order, then page, then id: what a run that made its calls in turn stores."""
+    position = {source.id: number for number, source in enumerate(env.sources)}
+    return lambda unit: (
+        position.get(unit.source_id, len(position)),
+        page_number(unit.location) or 0,
+        unit.id,
+    )
+
+
+def _commit_asked(
+    ctx: RunContext,
+    env: Environment,
+    work: Work,
+    call: CallPlan,
+    asked: _Asked,
+    allocator: UnitIdAllocator,
+    stored_before: Sequence[Unit],
+    fresh: list[Unit],
+) -> CallRecord:
+    """Coordinator part of one call: ids, verifiers, the units stored, the pages marked read."""
+    pages, rendered, page = asked.pages, asked.rendered, asked.page
     pairs = [(unit.source_id, page_number(unit.location) or 0) for unit in page.units]
     ids = allocator.assign(pairs)
     run = _unit_findings(ids, page, call, pages, rendered, [s.id for s in env.sources])
@@ -403,7 +452,11 @@ def _run_call(
                 findings=[f for f in run.findings if f.unit_ref == uid],
             )
         )
-    work.units.extend(new_units)
+    # The units stored before this run stay first; this run's units follow in source and page
+    # order, whichever call finished first.
+    fresh.extend(new_units)
+    fresh.sort(key=_unit_order(env))
+    work.units[:] = [*stored_before, *fresh]
     with env.writing():  # the shared lock; refuses if the baseline was frozen meanwhile
         env.store.replace_units(env.initiative_id, KIND_EVIDENCE, work.units)
     work.kept_units += len(verified)
@@ -420,6 +473,26 @@ def _run_call(
         source_id=call.source_id,
         pages=list(call.pages),
         status="done",
+        run_id=ctx.run_id,
+    )
+
+
+def _commit_failed(
+    ctx: RunContext, env: Environment, call: CallPlan, failure: _Failed
+) -> CallRecord:
+    """Coordinator part of a call that gives no units: its pages are Not Read, with the reason."""
+    if failure.warning:
+        ctx.warn(failure.warning)
+    stored = env.store.read_page_text(env.initiative_id)
+    pages = {n: found for n in call.pages if (found := stored.page(call.source_id, n)) is not None}
+    if pages:
+        _mark_pages(env, call, ctx.run_id, read=False, pages=pages, reason=failure.mark_reason)
+    return CallRecord(
+        call_id=call.call_id,
+        source_id=call.source_id,
+        pages=list(call.pages),
+        status="failed",
+        reason=failure.reason,
         run_id=ctx.run_id,
     )
 
@@ -445,38 +518,119 @@ def _halves(call: CallPlan, pages: Mapping[int, StoredPage]) -> tuple[CallPlan, 
     return part(first), part(second)
 
 
-def _run_halves(
-    ctx: RunContext,
-    env: Environment,
-    work: Work,
-    call: CallPlan,
-    pages: Mapping[int, StoredPage],
-    allocator: UnitIdAllocator,
-) -> CallRecord:
-    """Ask again about a call whose reply was cut off, as two smaller calls. Each half is recorded
-    under its own id; the whole is `done` only when both halves are, so a half that failed is
-    asked about again by a Retry and the other is not."""
-    records = []
-    for half in _halves(call, pages):
-        record = _run_call(ctx, env, work, half, allocator)
-        env.store.record_calls(env.initiative_id, [record])
-        records.append(record)
-    if all(record.status == "done" for record in records):
+@dataclass
+class _Join:
+    """The two halves of a call that was cut off. Each half is recorded under its own id; the whole
+    is `done` only when both halves are, so a half that failed is asked about again by a Retry and
+    the other is not."""
+
+    call: CallPlan
+    owner: _Join | None
+    records: list[CallRecord] = field(default_factory=list)
+
+
+class _Calls:
+    """What the coordinator keeps while the calls of the stage run: the engine's tasks, and the
+    records and the log line of each call as it is finished."""
+
+    def __init__(
+        self,
+        ctx: RunContext,
+        env: Environment,
+        work: Work,
+        plan: Sequence[CallPlan],
+        allocator: UnitIdAllocator,
+        taken: Sequence[str],
+    ) -> None:
+        self.ctx, self.env, self.work = ctx, env, work
+        self.allocator, self.taken = allocator, taken
+        self.stored_before = list(work.units)
+        self.fresh: list[Unit] = []
+        self.index = {call.call_id: number for number, call in enumerate(plan)}
+        self.finished: set[str] = set()
+        self.failed = 0
+
+    def tasks(self, plan: Sequence[CallPlan]) -> list[Task]:
+        return [self._task(call, None) for call in plan]
+
+    def _task(self, call: CallPlan, owner: _Join | None) -> Task:
+        def run() -> object:
+            return _ask_call(self.ctx, self.env, self.work, call, self.taken)
+
+        def commit(result: object) -> None:
+            if isinstance(result, _Asked):
+                record = _commit_asked(
+                    self.ctx,
+                    self.env,
+                    self.work,
+                    call,
+                    result,
+                    self.allocator,
+                    self.stored_before,
+                    self.fresh,
+                )
+            else:
+                assert isinstance(result, _Failed)
+                record = _commit_failed(self.ctx, self.env, call, result)
+            self._finish(call, record, owner)
+
+        def split() -> tuple[Task, Task] | None:
+            if len(call.pages) <= 1:
+                return None
+            stored = self.env.store.read_page_text(self.env.initiative_id)
+            pages = {n: _page(stored, call.source_id, n) for n in call.pages}
+            first, second = _halves(call, pages)
+            join = _Join(call, owner)
+            return self._task(first, join), self._task(second, join)
+
+        def give_up(reason: str) -> None:
+            kind = reason.rsplit(": ", 1)[-1]
+            failure = _Failed(
+                call,
+                f"{FAILED_CALL_REASON} ({kind})"[:300],
+                REASON_FAILED,
+                f"The call {call.call_id} failed after retries ({kind}). Its pages are Not Read.",
+            )
+            self._finish(call, _commit_failed(self.ctx, self.env, call, failure), owner)
+
+        return Task(call.call_id, len(call.pages), run, commit, split, give_up)
+
+    def _finish(self, call: CallPlan, record: CallRecord, owner: _Join | None) -> None:
+        self.env.store.record_calls(self.env.initiative_id, [record])
+        if owner is not None:
+            owner.records.append(record)
+            if len(owner.records) == 2:
+                self._finish(owner.call, _joined(owner, self.ctx.run_id), owner.owner)
+            return
+        number = self.index[call.call_id]
+        self.work.calls[number] = _log(self.work, call, record.status, record.reason)
+        self.finished.add(call.call_id)
+        # A page too long for one request fails its call for good: a Retry cannot help, so it does
+        # not fail the run. The page is listed Not Read and the call stays on the run record.
+        self.failed += record.status == "failed" and not (record.reason or "").startswith(
+            REASON_TOO_LONG
+        )
+        self.work.keep(self.ctx)
+
+
+def _joined(join: _Join, run_id: str) -> CallRecord:
+    call = join.call
+    if all(record.status == "done" for record in join.records):
         return CallRecord(
             call_id=call.call_id,
             source_id=call.source_id,
             pages=list(call.pages),
             status="done",
-            run_id=ctx.run_id,
+            run_id=run_id,
         )
-    reasons = "; ".join(f"{r.call_id}: {r.reason}" for r in records if r.status != "done")
+    reasons = "; ".join(f"{r.call_id}: {r.reason}" for r in join.records if r.status != "done")
     return CallRecord(
         call_id=call.call_id,
         source_id=call.source_id,
         pages=list(call.pages),
         status="failed",
         reason=reasons[:300],
-        run_id=ctx.run_id,
+        run_id=run_id,
     )
 
 
@@ -528,8 +682,8 @@ def _log(work: Work, call: CallPlan, status: str, reason: str | None) -> dict[st
 
 
 def extract_units(ctx: RunContext, env: Environment, work: Work) -> None:
-    """Stage 2a: run every call still to be made. Raises RunFailed, with Retry offered, when any
-    call failed."""
+    """Stage 2a: run every call still to be made, `env.concurrency` at a time. Raises RunFailed,
+    with Retry offered, when any call failed."""
     store = env.store
     work.units = store.units(env.initiative_id, KIND_EVIDENCE)
     allocator = UnitIdAllocator(unit.id for unit in work.units)
@@ -544,43 +698,36 @@ def extract_units(ctx: RunContext, env: Environment, work: Work) -> None:
     )
     work.calls = [_log(work, call, "pending", None) for call in plan]
     work.keep(ctx)
-    failed = 0
-    for position, call in enumerate(plan):
-        try:
-            record = _run_call(ctx, env, work, call, allocator)
-        except RunCancelled:
-            rest = plan[position:]
-            store.record_calls(
-                env.initiative_id,
-                [
-                    CallRecord(
-                        call_id=c.call_id,
-                        source_id=c.source_id,
-                        pages=list(c.pages),
-                        status="cancelled",
-                        run_id=ctx.run_id,
-                    )
-                    for c in rest
-                ],
-            )
-            for index in range(position, len(plan)):
-                work.calls[index] = _log(work, plan[index], "cancelled", None)
-            work.keep(ctx)
-            raise
-        store.record_calls(env.initiative_id, [record])
-        work.calls[position] = _log(work, call, record.status, record.reason)
-        # A page too long for one request fails its call for good: a Retry cannot help, so it does
-        # not fail the run. The page is listed Not Read and the call stays on the run record.
-        failed += record.status == "failed" and not (record.reason or "").startswith(
-            REASON_TOO_LONG
+    # The ids already stored. A page is in one call only, so the capacity check of a call needs
+    # nothing that another call of this run adds.
+    calls = _Calls(ctx, env, work, plan, allocator, [unit.id for unit in work.units])
+    try:
+        BatchEngine(ctx, concurrency=env.concurrency).run(calls.tasks(plan))
+    except RunCancelled:
+        rest = [call for call in plan if call.call_id not in calls.finished]
+        store.record_calls(
+            env.initiative_id,
+            [
+                CallRecord(
+                    call_id=c.call_id,
+                    source_id=c.source_id,
+                    pages=list(c.pages),
+                    status="cancelled",
+                    run_id=ctx.run_id,
+                )
+                for c in rest
+            ],
         )
+        for call in rest:
+            work.calls[calls.index[call.call_id]] = _log(work, call, "cancelled", None)
         work.keep(ctx)
-    if failed:
+        raise
+    if calls.failed:
         raise RunFailed(
             "extraction_failed",
-            f"{failed} of {len(plan)} extraction call(s) failed after retries, so their pages are "
-            f"Not Read. {work.kept_units} verified unit(s) were kept. Retry runs again only the "
-            "calls that failed.",
+            f"{calls.failed} of {len(plan)} extraction call(s) failed after retries, so their "
+            f"pages are Not Read. {work.kept_units} verified unit(s) were kept. Retry runs again "
+            "only the calls that failed.",
             retryable=True,
         )
 

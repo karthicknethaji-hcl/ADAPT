@@ -12,6 +12,7 @@ HTTP routes of the next slice call; it adds no route itself.
 - `not_read_pages(initiative_id)` gives the two maps the derived Not Read items need.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 from ai.runs import RunRecord, RunService
@@ -41,9 +42,11 @@ class DiscoverAnalysis:
         ingest: DiscoverIngest | None = None,
         clock: Clock = utc_now,
         allow_list_path: Path = DEFAULT_ALLOW_LIST_PATH,
+        concurrency: int = 1,
     ) -> None:
         self._repository = repository
         self._runs = runs
+        self._concurrency = max(1, concurrency)
         self._switch_on = live_ai_on_non_synthetic_data
         self._allow_list_path = allow_list_path
         self._ingest = ingest or DiscoverIngest(
@@ -70,14 +73,17 @@ class DiscoverAnalysis:
             reason = self.refusal(initiative_id)
             if reason is not None:
                 raise StartRefused(reason)
-            env = build_environment(
-                store=self._store,
-                ingest=self._ingest,
-                maps=self._maps,
-                repository=self._repository,
-                initiative_id=initiative_id,
-                switch_on=self._switch_on,
-                allow_list_path=self._allow_list_path,
+            env = replace(
+                build_environment(
+                    store=self._store,
+                    ingest=self._ingest,
+                    maps=self._maps,
+                    repository=self._repository,
+                    initiative_id=initiative_id,
+                    switch_on=self._switch_on,
+                    allow_list_path=self._allow_list_path,
+                ),
+                concurrency=self._concurrency,
             )
             return self._runs.start(initiative_id, build_pipeline(env))
 

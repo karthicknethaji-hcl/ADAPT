@@ -112,8 +112,9 @@ class Environment:
     #: the run so it can be told afterwards what was sent and why it was allowed.
     non_synthetic_sources: int = 0
     switch_on: bool = False
-    #: How many calls the batch stage of the extraction may make at once (EXTRACT_CONCURRENCY).
-    concurrency: int = 4
+    #: How many calls a batch stage may make at once (EXTRACT_CONCURRENCY). 1 unless the caller
+    #: sets it: an environment built by hand, or in a test, makes its calls one at a time.
+    concurrency: int = 1
     #: What the user wrote in New Initiative, already written as a prompt input (prompt_inputs.
     #: exercise_input). "Not provided" parts when the initiative has no Frame text.
     exercise: str = ""

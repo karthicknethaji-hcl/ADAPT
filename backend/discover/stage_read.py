@@ -3,8 +3,9 @@ AIS-15 to AIS-17).
 
 Every page of every source is read or listed, never skipped:
 - a page with a text layer is read by code: its lines are the lines of the PDF's text;
-- a page with no usable text goes to `p02.transcribe_page`, one call per page, one after another,
-  and its blocks are written out as page text by `serialise_blocks`. Its verification is forced to
+- a page with no usable text goes to `p02.transcribe_page`, one call per page,
+  (asked about `env.concurrency` at a time, 23 Nov 2026) and its blocks are written out as page text
+  by `serialise_blocks`. Its verification is forced to
   vision_spot_check_pending by code, whatever the model said (AIS-16);
 - a page that could not be loaded or drawn, a page the model said it could not read, and a page
   whose call failed after retries are Not Read, with the reason, and listed.
@@ -13,6 +14,8 @@ A page already read in an earlier run of the same analysis is kept as it is (a R
 is not yet read). Cancel stops at the next call boundary; the pages read so far are kept.
 """
 
+import threading
+from dataclasses import dataclass
 from typing import Final, Literal
 
 from ai.gateway import ImageInput
@@ -35,6 +38,7 @@ from discover.asks import (
     parsed,
 )
 from discover.assemble import creator
+from discover.batching import PRESSURE_KINDS, BatchEngine, Task
 from discover.errors import PageNotRendered, SourceRefused
 from discover.models import PageRecord, SourceRecord
 from discover.page_text import page_location, read_text_pages
@@ -133,18 +137,23 @@ def _store_text_and_unreadable(
         env.store.put_pages(env.initiative_id, source.id, fresh)
 
 
+_FAILURES_LOCK = threading.Lock()
+
+
 def record_failures(work: Work, failed: list[FailedAsk]) -> None:
-    """The asks that were thrown away go on the run: by call and temporary id, with the rule."""
-    for item in failed:
-        work.failed_asks.append(
-            {
-                "call": item.call,
-                "unit": item.unit,
-                "temp_ids": list(item.temp_ids),
-                "rule": item.rule,
-                "detail": item.detail,
-            }
-        )
+    """The asks that were thrown away go on the run: by call and temporary id, with the rule. Worker
+    threads call it, so the list is changed under a lock."""
+    with _FAILURES_LOCK:
+        for item in failed:
+            work.failed_asks.append(
+                {
+                    "call": item.call,
+                    "unit": item.unit,
+                    "temp_ids": list(item.temp_ids),
+                    "rule": item.rule,
+                    "detail": item.detail,
+                }
+            )
     failed.clear()
 
 
@@ -210,25 +219,44 @@ def _stored_transcription(
     )
 
 
-def _transcribe(
+@dataclass(frozen=True)
+class _PageAsked:
+    """What a worker brings back for one page: the prompt and the reply that passed its checks."""
+
+    source: SourceRecord
+    record: PageRecord
+    call_id: str
+    rendered: RenderedPrompt
+    page: P02Reply
+
+
+@dataclass(frozen=True)
+class _PageFailed:
+    """A page that gives no text: it is stored Not Read for `reason`."""
+
+    source: SourceRecord
+    record: PageRecord
+    reason: str
+    mode: Literal["vision"] | None
+    warning: str | None
+
+
+def _ask_page(
     ctx: RunContext,
     env: Environment,
     work: Work,
     source: SourceRecord,
     data: bytes,
     record: PageRecord,
-) -> None:
+) -> _PageAsked | _PageFailed:
+    """Worker part of one page: draw it, ask the model, check the reply. Stores nothing. Raises
+    RunFailed for pushback from the API (the batch engine waits and asks again)."""
     location = page_location(record.page_no)
     call_id = transcribe_call_id(source.id, record.page_no)
     try:
         png = render_page_png(data, record.page_no)
     except PageNotRendered, SourceRefused:
-        env.store.put_pages(
-            env.initiative_id,
-            source.id,
-            [_not_read(record, REASON_UNREADABLE, mode=None, run_id=ctx.run_id)],
-        )
-        return
+        return _PageFailed(source, record, REASON_UNREADABLE, None, None)
     rendered = ctx.render(PROMPT_PAGE, {"source_id": source.id, "page_id": location})
     failed: list[FailedAsk] = []
     try:
@@ -244,21 +272,43 @@ def _transcribe(
         )
     except (AskFailed, RunFailed) as error:
         record_failures(work, failed)
-        # A reply cut off at the output limit cannot be used and would be cut off again: it fails
-        # this page only (Not Read, listed), not the run, as it does for an extraction call.
-        if isinstance(error, RunFailed) and not call_failed(error) and error.kind != "truncated":
-            raise
+        if isinstance(error, RunFailed):
+            if call_failed(error) and error.kind in PRESSURE_KINDS:
+                raise
+            # A reply cut off at the output limit cannot be used and would be cut off again: it
+            # fails this page only (Not Read, listed), not the run, as it does for an extraction
+            # call.
+            if not call_failed(error) and error.kind != "truncated":
+                raise
         what = error.rule if isinstance(error, AskFailed) else error.kind
-        ctx.warn(f"Page {location} of {source.id} could not be transcribed ({what}).")
+        return _PageFailed(
+            source,
+            record,
+            REASON_FAILED,
+            "vision",
+            f"Page {location} of {source.id} could not be transcribed ({what}).",
+        )
+    record_failures(work, failed)
+    return _PageAsked(source, record, call_id, rendered, page)
+
+
+def _commit_page(
+    ctx: RunContext, env: Environment, work: Work, result: _PageAsked | _PageFailed
+) -> None:
+    """Coordinator part of one page: the check of its stored state, then the page is stored."""
+    if isinstance(result, _PageFailed):
+        if result.warning:
+            ctx.warn(result.warning)
         env.store.put_pages(
             env.initiative_id,
-            source.id,
-            [_not_read(record, REASON_FAILED, mode="vision", run_id=ctx.run_id)],
+            result.source.id,
+            [_not_read(result.record, result.reason, mode=result.mode, run_id=ctx.run_id)],
         )
         return
-    record_failures(work, failed)
+    source, record, call_id = result.source, result.record, result.call_id
+    location = page_location(record.page_no)
     ref = f"{source.id}/{location}"
-    stored_page = _stored_transcription(page, record, rendered.version, ctx.run_id)
+    stored_page = _stored_transcription(result.page, record, result.rendered.version, ctx.run_id)
     # The check runs on the state the page record is about to be stored in (M5 review, finding 9),
     # not on a constant, so a fault in how the record is built is caught. A page the model could
     # not read has no verification to check.
@@ -269,7 +319,7 @@ def _transcribe(
         else [UnitStatus(ref, stored_page.mode or "text", stored_page.verification or "none")]
     )
     run.run(status_forced_to_vision_spot_check_pending_by_code, states)
-    verified = ctx.account(rendered, [ref], run.findings, ran=run.names)
+    verified = ctx.account(result.rendered, [ref], run.findings, ran=run.names)
     if states and ref not in verified:
         # A record that fails its own check is not kept as read: the page is listed Not Read and
         # the rejection stays on the run. Nothing is repaired.
@@ -286,9 +336,42 @@ def _transcribe(
     work.keep(ctx)
 
 
+def _page_task(
+    ctx: RunContext,
+    env: Environment,
+    work: Work,
+    source: SourceRecord,
+    data: bytes,
+    record: PageRecord,
+) -> Task:
+    def run() -> object:
+        return _ask_page(ctx, env, work, source, data, record)
+
+    def commit(result: object) -> None:
+        assert isinstance(result, (_PageAsked, _PageFailed))
+        _commit_page(ctx, env, work, result)
+
+    def give_up(reason: str) -> None:
+        kind = reason.rsplit(": ", 1)[-1]
+        location = page_location(record.page_no)
+        failure = _PageFailed(
+            source,
+            record,
+            REASON_FAILED,
+            "vision",
+            f"Page {location} of {source.id} could not be transcribed ({kind}).",
+        )
+        _commit_page(ctx, env, work, failure)
+
+    call_id = transcribe_call_id(source.id, record.page_no)
+    return Task(call_id, 1, run, commit, lambda: None, give_up)
+
+
 def read_documents(ctx: RunContext, env: Environment, work: Work) -> None:
-    """Stage 1 of the analysis."""
+    """Stage 1 of the analysis. The pages that need the model are asked about `env.concurrency`
+    at a time; what is stored is written one page at a time, by this thread."""
     env.store.record_run(env.initiative_id, ctx.run_id)
+    jobs: list[tuple[SourceRecord, bytes, PageRecord]] = []
     for source in env.sources:
         data = _read_pdf(env, source)
         _store_text_and_unreadable(env, source, data, ctx.run_id)
@@ -296,7 +379,11 @@ def read_documents(ctx: RunContext, env: Environment, work: Work) -> None:
             ctx.checkpoint()
             stored = env.store.read_page_text(env.initiative_id).page(source.id, record.page_no)
             if needs_transcription(record, stored):
-                _transcribe(ctx, env, work, source, data, record)
+                jobs.append((source, data, record))
+    if jobs:
+        tasks = [_page_task(ctx, env, work, source, data, record) for source, data, record in jobs]
+        BatchEngine(ctx, concurrency=env.concurrency).run(tasks)
+        work.transcribed.sort()  # the order of the pages, whichever call finished first
     work.keep(ctx)
 
 

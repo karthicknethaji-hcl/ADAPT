@@ -131,6 +131,10 @@ class RunContext:
         self._clock = clock
         self._lock = threading.RLock()
         self._calls = 0
+        # Set when the run's final record is written. A worker thread that finishes after that
+        # (a call already on its way when the run ended) can change nothing in the record and
+        # cannot start another call (performance work, 23 Nov 2026).
+        self._closed = False
         self.stage_name = ""
 
     # --- the record ---------------------------------------------------------------------------
@@ -157,6 +161,8 @@ class RunContext:
         # Written inside the lock, so two changes (a stage finishing, a Cancel) reach the disk and
         # the service in the order they were made, and the file never holds the older one.
         with self._lock:
+            if self._closed:
+                return self._record  # the run has ended: a late worker changes nothing
             self._record = self._record.model_copy(update=changes)
             record = self._record
             self._store.save_record(record)
@@ -188,7 +194,7 @@ class RunContext:
 
     def checkpoint(self) -> None:
         """A safe point. Raises RunCancelled if the user asked to Cancel."""
-        if self._cancel.is_set():
+        if self._cancel.is_set() or self._closed:
             raise RunCancelled
 
     # --- prompts and calls --------------------------------------------------------------------
@@ -688,6 +694,7 @@ class RunContext:
             )
             self._record = final
             self._store.save_record(final, final=True)
+            self._closed = True
             return final
 
     @staticmethod
