@@ -521,7 +521,7 @@ function RolesBody({
             value={view}
             onChange={changeView}
           />
-          <div className={view === "rules" ? styles.searchFlex : styles.search}>
+          <div className={view === "roles" ? styles.search : styles.searchFlex}>
             <Field label="Search" labelHidden>
               {(control) => (
                 <TextInput
@@ -811,14 +811,6 @@ function RolesBody({
                       ),
                   },
                   {
-                    key: "review",
-                    header: "Review",
-                    fit: true,
-                    render: (rule) => (
-                      <Chip variant={reviewVariant(rule.review_label)}>{rule.review_label}</Chip>
-                    ),
-                  },
-                  {
                     key: "type",
                     header: "Type",
                     fit: true,
@@ -837,7 +829,11 @@ function RolesBody({
                         {rule.statement}{" "}
                         {rule.verify_externally ? (
                           <Chip variant="neutral">Verify Externally</Chip>
-                        ) : null}
+                        ) : null}{" "}
+                        {/* BRV-10: a column of its own took 169 px from the statement at 1440 px (the
+                            statement fell from 430 to 263), so the review sits beside the statement,
+                            as the Verify Externally mark does. */}
+                        <Chip variant={reviewVariant(rule.review_label)}>{rule.review_label}</Chip>
                       </>
                     ),
                   },

@@ -196,10 +196,10 @@ describe("BRV-12, BRV-13: marking roles, and Undo", () => {
 });
 
 describe("BRV-15: the Rules view", () => {
-  it("adds Mark as Reviewed beside Send Selected, on the same ticks, and a Review column", async () => {
+  it("adds Mark as Reviewed beside Send Selected, on the same ticks, and the review beside each statement", async () => {
     const stubs = await open("Rules and Conflicts");
     const table = await screen.findByRole("table", { name: "Rules" });
-    expect(within(table).getByRole("columnheader", { name: "Review" })).toBeInTheDocument();
+    expect(within(table).getAllByText("Not Reviewed").length).toBeGreaterThan(0);
     stubs.reviewMany.mockResolvedValue(
       bulkResult({ dry_run: true, changed: 2, unit_ids: ["SD-01", "LG-01"] }),
     );
