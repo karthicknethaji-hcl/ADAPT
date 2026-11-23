@@ -91,14 +91,7 @@ function DeliverablesScreen({ deliverables }: { deliverables: DeliverablesState 
         large
         title="Deliverables"
         description="Everything generated in this initiative, across all phases."
-        badges={
-          deliverables.badge || deliverables.live ? (
-            <>
-              {deliverables.badge ? <Badge kind={deliverables.badge} /> : null}
-              {deliverables.live ? <Badge kind="live" /> : null}
-            </>
-          ) : undefined
-        }
+        badges={deliverables.badge ? <Badge kind={deliverables.badge} /> : undefined}
         actions={
           <Button
             variant="secondary"

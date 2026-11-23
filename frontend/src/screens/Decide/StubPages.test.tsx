@@ -54,14 +54,14 @@ describe("L3: Decide", () => {
     expect(within(main).queryByRole("button", { name: /generate|save/i })).toBeNull();
   });
 
-  it("S-F3 (M9): Decide carries the Live badge when the initiative has live content", async () => {
+  it("S-F3, FND-07 (Live badge removed, 23 Nov 2026): Decide carries no Live badge even when the initiative has live content", async () => {
     await open("decide", "Decide", { decide: decideState({ badge: null, live: true }) });
-    expect(screen.getAllByText("Live")).toHaveLength(1);
+    expect(screen.queryByText("Live")).toBeNull();
   });
 
-  it("S-F3 (M9): Deliver carries the Live badge when the initiative has live content", async () => {
+  it("S-F3, FND-07 (Live badge removed, 23 Nov 2026): Deliver carries no Live badge even when the initiative has live content", async () => {
     await open("deliver", "Deliver", { deliver: deliverState({ badge: null, live: true }) });
-    expect(screen.getAllByText("Live")).toHaveLength(1);
+    expect(screen.queryByText("Live")).toBeNull();
   });
 
   it("passes axe as a whole page", async () => {

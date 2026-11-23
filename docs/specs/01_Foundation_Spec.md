@@ -61,7 +61,7 @@ Every requirement traces to the problem in section 1. Stories in section 4 carry
 
 **Honest data**
 - **FND-06** A field with no recorded value shows "Not recorded". The UI never shows 0, 0%, a dash, or an example value in its place [F: project principles].
-- **FND-07** Replayed content carries a **Reference run** badge. Live content carries a **Live** badge. Both appear on every screen that shows either, and on the initiative card on Home. The prototype's "Sample" chip becomes "Reference run" [P].
+- **FND-07** Replayed content carries a **Reference run** badge, on every screen that shows it and on the initiative card on Home. Content made by a model call carries **no badge**: the Live badge was removed on 21 Nov 2026 on Nethaji's instruction (M4 decision 49), put back at initiative level in the M9 hardening run, and removed again on 23 Nov 2026 on his instruction. The downloads still say Live in the Excel About sheet and the PDF facts where content is live. The prototype's "Sample" chip becomes "Reference run" [P].
 - **FND-08** Content created from synthetic or illustrative data says so ("Illustrative", "Upcoming in a Future Release") as the prototype already does for Decide and Deliver [F].
 
 **Units and review**
@@ -138,10 +138,10 @@ Then the screen shows the Reference run badge
 
 Given I generate a capability map with a model call
 When the result renders
-Then the screen shows the Live badge, not Reference run
+Then the screen shows no badge (the Live badge was removed on 23 Nov 2026), and not Reference run
 
 Given a live step fails and I switch to the reference initiative
-Then the Live badge is not shown on replayed content
+Then no Live badge is shown anywhere, and Reference run stays on replayed content
 ```
 **DoR:** Ready. The badge placement is proposed in the phase bar [P].
 

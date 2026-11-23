@@ -31,8 +31,6 @@ interface InitiativeCardProps {
   /** reference: replayed from the reference data. live: made by a model call. synthetic: made by
    * the developer's script for review. null: none. Never two of them. */
   badge: "reference" | "live" | "synthetic" | null;
-  /** Model calls generated content: the Live badge, beside the one above (FND-07). */
-  live?: boolean;
   phases: PhaseStates;
   /** Already worded, for example "Updated 2 days ago". null when no change time is recorded. */
   updated: string | null;
@@ -70,7 +68,6 @@ export function InitiativeCard({
   name,
   industry,
   badge,
-  live,
   phases,
   updated,
   capabilities,
@@ -93,7 +90,6 @@ export function InitiativeCard({
           <Chip variant="plain">{industry}</Chip>
         )}
         {badge ? <Badge kind={badge} /> : null}
-        {live && badge !== "live" ? <Badge kind="live" /> : null}
       </div>
       <div className={styles.progress}>
         <ProgressStrip

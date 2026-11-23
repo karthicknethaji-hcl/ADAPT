@@ -56,7 +56,6 @@ export function InitiativeList(props: InitiativeListProps) {
                 <NameButton onClick={() => onOpen(entry)}>{entry.name}</NameButton>
               </span>
               {entry.badge ? <Badge kind={entry.badge} /> : null}
-              {entry.live ? <Badge kind="live" /> : null}
             </Cluster>
             <EntryNotice entry={entry} />
           </Stack>

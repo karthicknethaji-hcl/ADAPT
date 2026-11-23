@@ -107,7 +107,7 @@ describe("H2 See where everything stands", () => {
     expect(screen.getByText("3 in progress")).toBeInTheDocument();
   });
 
-  it("S-F3, H6 (M9): a card shows Live for an initiative with live content, beside Reference run where both apply", async () => {
+  it("S-F3, H6 (Live badge removed, 23 Nov 2026): no card shows Live, and Reference run stays on the reference card", async () => {
     stubBackend(
       response([
         homeEntry({ id: "ini-0000000c", name: "Gamma", badge: null, live: true }),
@@ -119,10 +119,10 @@ describe("H2 See where everything stands", () => {
     const list = await screen.findByRole("list", { name: "Initiatives" });
     const card = (name: string) =>
       within(list).getByRole("button", { name }).closest("article") as HTMLElement;
-    expect(within(card("Gamma")).getByText("Live")).toBeInTheDocument();
+    expect(within(card("Gamma")).queryByText("Live")).toBeNull();
     expect(within(card("Gamma")).queryByText("Reference run")).toBeNull();
     expect(within(card("SWIFT PTW")).getByText("Reference run")).toBeInTheDocument();
-    expect(within(card("SWIFT PTW")).getByText("Live")).toBeInTheDocument();
+    expect(within(card("SWIFT PTW")).queryByText("Live")).toBeNull();
     expect(within(card("Alpha")).queryByText("Live")).toBeNull();
   });
 

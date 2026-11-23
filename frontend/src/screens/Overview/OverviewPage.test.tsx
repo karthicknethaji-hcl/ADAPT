@@ -106,17 +106,17 @@ describe("O1: the Overview", () => {
     expect(screen.queryByText(/BASF-confidential/)).toBeNull();
   });
 
-  it("S-F3, FND-07 (M9): an initiative with live content carries the Live badge, once, and no handling note", async () => {
+  it("S-F3, FND-07 (Live badge removed, 23 Nov 2026): an initiative with live content carries no badge and no handling note", async () => {
     await open({ badge: null, live: true });
-    expect(screen.getAllByText("Live")).toHaveLength(1);
+    expect(screen.queryByText("Live")).toBeNull();
     expect(screen.queryByText("Reference run")).toBeNull();
     expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull();
   });
 
-  it("S-F3, REF-09: the reference initiative with live runs carries both badges", async () => {
+  it("S-F3, REF-09: the reference initiative with live runs carries Reference run only", async () => {
     await open({ badge: "reference", live: true });
     expect(screen.getAllByText("Reference run")).toHaveLength(1);
-    expect(screen.getAllByText("Live")).toHaveLength(1);
+    expect(screen.queryByText("Live")).toBeNull();
   });
 
   it("S-F3: an initiative with no live content carries no Live badge", async () => {
