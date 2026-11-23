@@ -15,6 +15,7 @@ ACTIVE_EXTRACTION = {
     "p03.extract_evidence_units": 2,
     "p03.propose_stages_and_lanes": 3,
     "p03.extract_steps": 3,
+    "p08.extract_rules": 3,  # switched on by Nethaji on 23 Nov 2026
 }
 
 
