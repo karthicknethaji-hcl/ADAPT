@@ -79,14 +79,14 @@ class Admission:
         holds."""
         waited = False
         while True:
-            if should_stop is not None and should_stop():
-                return False
             with self._lock:
                 until = self._until
                 longest = self._longest
             remaining = until - self._now()
             if until <= ignore_until or remaining <= 0:
-                break
+                break  # nothing to wait for: a stop that is already set is not asked here
+            if should_stop is not None and should_stop():
+                return False
             waited = True
             self._sleep(min(remaining, SLICE_SECONDS))
         if waited:
