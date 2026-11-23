@@ -114,6 +114,9 @@ class Environment:
     switch_on: bool = False
     #: How many calls the batch stage of the extraction may make at once (EXTRACT_CONCURRENCY).
     concurrency: int = 4
+    #: What the user wrote in New Initiative, already written as a prompt input (prompt_inputs.
+    #: exercise_input). "Not provided" parts when the initiative has no Frame text.
+    exercise: str = ""
 
     @property
     def roles(self) -> dict[str, str]:

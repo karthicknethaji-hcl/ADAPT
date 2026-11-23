@@ -20,6 +20,7 @@ from collections.abc import Mapping, Sequence
 from pydantic import JsonValue
 
 from ai.prompt_loader import json_input
+from ai.runs import RunContext
 from ai.runs.models import RunFailed
 from discover.models import SourceRecord
 from discover.work import ALL_UNITS_MAX_INPUT_CHARS, NOT_PROVIDED
@@ -66,7 +67,12 @@ def usable_units(
     ]
 
 
-def unit_payload(unit: Unit, *, with_variant: bool) -> dict[str, JsonValue]:
+def unit_payload(
+    unit: Unit, *, with_variant: bool, with_reading: bool = False
+) -> dict[str, JsonValue]:
+    """`with_reading` adds how the unit was read (`mode`: text or vision) and its verification, so a
+    prompt that must rate an unchecked image-read unit Low can tell which units those are (the step
+    prompt's rule; before this the model was never told, and every such step was rejected)."""
     data: dict[str, JsonValue] = {
         "id": unit.id,
         "source_id": unit.source_id,
@@ -77,11 +83,44 @@ def unit_payload(unit: Unit, *, with_variant: bool) -> dict[str, JsonValue]:
     }
     if with_variant:
         data["variant"] = extra_text(unit, "variant")
+    if with_reading:
+        data["mode"] = extra_text(unit, "mode") or "text"
+        data["verification"] = unit.verification
     return data
 
 
-def units_json(units: Sequence[Unit], *, with_variant: bool) -> str:
-    return json_input([unit_payload(unit, with_variant=with_variant) for unit in units])
+def units_json(units: Sequence[Unit], *, with_variant: bool, with_reading: bool = False) -> str:
+    return json_input(
+        [unit_payload(unit, with_variant=with_variant, with_reading=with_reading) for unit in units]
+    )
+
+
+#: The name of the optional input that carries what the user wrote when the initiative was made.
+EXERCISE_INPUT = "exercise"
+
+
+def exercise_input(about: str, extra: str) -> str:
+    """What the user wrote in New Initiative ("What the Exercise Is About" and "Anything Else We
+    Should Know?"), as data for a prompt. It is context, never an instruction; the prompt places it
+    inside a data block and the inputs-are-data fragment covers it. An empty part reads
+    "Not provided"."""
+    return json_input(
+        {
+            "exercise_about": about.strip() or NOT_PROVIDED,
+            "anything_else": extra.strip() or NOT_PROVIDED,
+        }
+    )
+
+
+def with_exercise(
+    ctx: RunContext, prompt_id: str, inputs: Mapping[str, str], exercise: str
+) -> dict[str, str]:
+    """The inputs, plus the exercise text when the active version of the prompt takes it. A version
+    written before the input existed is given exactly what it was given before."""
+    given = dict(inputs)
+    if ctx.declares_input(prompt_id, EXERCISE_INPUT):
+        given[EXERCISE_INPUT] = exercise if exercise.strip() else exercise_input("", "")
+    return given
 
 
 def check_size(label: str, *texts: str) -> None:
@@ -99,11 +138,14 @@ def check_size(label: str, *texts: str) -> None:
 
 __all__ = [
     "AS_IS",
+    "EXERCISE_INPUT",
     "check_size",
+    "exercise_input",
     "extra_text",
     "sources_table",
     "statement_kind",
     "unit_payload",
     "units_json",
     "usable_units",
+    "with_exercise",
 ]

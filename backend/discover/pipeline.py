@@ -35,6 +35,7 @@ from discover.assemble import build_dispute
 from discover.errors import AllowListUnreadable
 from discover.guard import DEFAULT_ALLOW_LIST_PATH, live_ai_decision
 from discover.ingest import DiscoverIngest
+from discover.prompt_inputs import exercise_input
 from discover.stage_items import find_open_items
 from discover.stage_link import link_units
 from discover.stage_read import read_documents
@@ -167,6 +168,7 @@ def build_environment(
         repository=repository,
         store=store,
         initiative_id=initiative_id,
+        exercise=_exercise_text(repository, initiative_id),
         sources=sources,
         inventory={
             source.id: tuple(ingest.list_pages(initiative_id, source.id)) for source in sources
@@ -174,6 +176,18 @@ def build_environment(
         baseline=baseline,
         non_synthetic_sources=decision.non_synthetic_count,
         switch_on=decision.switch_on,
+    )
+
+
+def _exercise_text(repository: Repository, initiative_id: str) -> str:
+    """What the user wrote in New Initiative, as a prompt input. A record with no Frame text gives
+    "Not provided" parts, never an invented one."""
+    frame = repository.get_initiative(initiative_id).frame or {}
+    inputs = frame.get("inputs")
+    fields = inputs if isinstance(inputs, dict) else {}
+    about, extra = fields.get("exercise_about"), fields.get("extra_context")
+    return exercise_input(
+        about if isinstance(about, str) else "", extra if isinstance(extra, str) else ""
     )
 
 

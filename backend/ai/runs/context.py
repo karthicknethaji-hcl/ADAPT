@@ -193,6 +193,17 @@ class RunContext:
 
     # --- prompts and calls --------------------------------------------------------------------
 
+    def declares_input(self, prompt_id: str, name: str, *, version: int | None = None) -> bool:
+        """True when the active (or named) version of the prompt places the input `name`. A caller
+        that has an optional input offers it only to a prompt that takes it, because the loader
+        refuses an input the prompt does not declare. A prompt that cannot be loaded says False;
+        `render` then fails with the real reason."""
+        try:
+            prompt = self._library.load(prompt_id, version)
+        except PromptError:
+            return False
+        return name in prompt.inputs and name not in prompt.unused_inputs
+
     def render(
         self, prompt_id: str, inputs: Mapping[str, str], *, version: int | None = None
     ) -> RenderedPrompt:

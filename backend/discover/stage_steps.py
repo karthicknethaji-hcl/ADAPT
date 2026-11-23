@@ -52,7 +52,13 @@ from discover.asks import (
 )
 from discover.assemble import build_flow_unit, build_step_unit, creator, step_verification
 from discover.ids import flow_id, step_id
-from discover.prompt_inputs import check_size, extra_text, sources_table, units_json
+from discover.prompt_inputs import (
+    check_size,
+    extra_text,
+    sources_table,
+    units_json,
+    with_exercise,
+)
 from discover.replies import StepItem, StepsReply
 from discover.stage_read import record_failures
 from discover.stage_stages import as_is_units
@@ -217,7 +223,7 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
     units = as_is_units(env, work)
     stages = [s for s in work.stage_records if s.verification == "verified"]
     lanes = [lane for lane in work.lane_records if lane.verification == "verified"]
-    payload = units_json(units, with_variant=True)
+    payload = units_json(units, with_variant=True, with_reading=True)
     table = sources_table(env.sources, as_is_only=True)
     stages_json = json_input(
         [
@@ -229,12 +235,17 @@ def extract_steps(ctx: RunContext, env: Environment, work: Work) -> None:
     check_size("the steps", payload, table, stages_json, lanes_json)
     rendered = ctx.render(
         PROMPT_STEPS,
-        {
-            "sources_table": table,
-            "units_json": payload,
-            "stages_json": stages_json,
-            "lanes_json": lanes_json,
-        },
+        with_exercise(
+            ctx,
+            PROMPT_STEPS,
+            {
+                "sources_table": table,
+                "units_json": payload,
+                "stages_json": stages_json,
+                "lanes_json": lanes_json,
+            },
+            env.exercise,
+        ),
     )
     failed: list[FailedAsk] = []
     try:

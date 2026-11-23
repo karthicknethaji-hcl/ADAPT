@@ -40,7 +40,13 @@ from discover.asks import (
 )
 from discover.assemble import build_lane_record, build_stage_record, creator
 from discover.ids import lane_id, stage_id
-from discover.prompt_inputs import check_size, sources_table, units_json, usable_units
+from discover.prompt_inputs import (
+    check_size,
+    sources_table,
+    units_json,
+    usable_units,
+    with_exercise,
+)
 from discover.replies import StagesReply
 from discover.stage_read import record_failures
 from discover.stores import LaneRecord, StageRecord
@@ -151,7 +157,12 @@ def propose_stages_and_lanes(ctx: RunContext, env: Environment, work: Work) -> N
     payload = units_json(units, with_variant=True)
     table = sources_table(env.sources, as_is_only=True)
     check_size("the stages and lanes", payload, table)
-    rendered = ctx.render(PROMPT_STAGES, {"sources_table": table, "units_json": payload})
+    rendered = ctx.render(
+        PROMPT_STAGES,
+        with_exercise(
+            ctx, PROMPT_STAGES, {"sources_table": table, "units_json": payload}, env.exercise
+        ),
+    )
     unit_texts = {unit.id: unit.excerpt for unit in units}
     asks: list[int] = []
     failed: list[FailedAsk] = []
