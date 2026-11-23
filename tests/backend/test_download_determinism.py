@@ -73,3 +73,40 @@ def test_DLV09_a_change_to_the_stored_data_changes_the_download(made: DesignRig)
     before = _archive(made)
     made.add_requirements(count=3)  # more requirements are stored
     assert _archive(made) != before
+
+
+def test_DLV09_with_the_capability_map_in_the_archive_only_its_declared_date_may_differ(
+    tmp_path: Path,
+) -> None:
+    """The reference initiative's baseline is confirmed so the Capability Map is in Download All.
+    The map's About sheet carries the day it was made (M8 D-21, drift row 3): the one declared
+    exclusion. Across two different days every other file is the same byte for byte, and the map
+    workbook differs in no cell but that date."""
+    from openpyxl import load_workbook  # type: ignore[import-untyped]
+
+    rig = DesignRig(tmp_path)
+    confirmed = rig.client.post(
+        f"/api/initiatives/{rig.id}/frame/baseline", headers={"Origin": "http://localhost:5173"}
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    frame = rig.client.app.state.frame  # type: ignore[attr-defined]
+    first = zipfile.ZipFile(io.BytesIO(_archive(rig)))
+    frame._clock = lambda: "2026-12-24T09:00:00.000Z"  # noqa: SLF001 (a later day)
+    second = zipfile.ZipFile(io.BytesIO(_archive(rig)))
+    assert first.namelist() == second.namelist()
+    maps = [n for n in first.namelist() if n.startswith("capability-map-") and n.endswith(".xlsx")]
+    assert maps, "the Capability Map must be in the archive for this test to mean anything"
+    differing = [n for n in first.namelist() if first.read(n) != second.read(n)]
+    assert differing == maps  # no file but the map differs, and the clock is why
+    one = load_workbook(io.BytesIO(first.read(maps[0])))
+    two = load_workbook(io.BytesIO(second.read(maps[0])))
+    changed = [
+        (sheet.title, cell.coordinate)
+        for sheet in one.worksheets
+        for row in sheet.iter_rows()
+        for cell in row
+        if cell.value != two[sheet.title][cell.coordinate].value
+    ]
+    assert len(changed) == 1  # the one date cell
+    sheet_title, coordinate = changed[0]
+    assert str(one[sheet_title][coordinate].value) != str(two[sheet_title][coordinate].value)
