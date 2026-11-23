@@ -74,22 +74,38 @@ Open `http://localhost:5173`. Never start the backend with `uvicorn --host` or `
 cd frontend; npm run build; npx vite preview --port 5173 --strictPort
 ```
 
-**Run on a copy of the data.** Set `DATA_DIR_OVERRIDE` in the process environment of the backend (not in `.env`) to another folder, for example `$env:DATA_DIR_OVERRIDE = "C:\bs-copy"` before `python -m app`. It moves the data and the call log. `DATA_DIR` in the environment does not work: `.env` is read first.
+**Run on a copy of the data.** Set `DATA_DIR_OVERRIDE` in the process environment of the backend (not in `.env`) to another folder before `python -m app`. It moves the data and the call log. `DATA_DIR` in the environment does **not** work: `.env` is read first, so the app would still open the folder named there. The preflight says when the override is in force and warns when `DATA_DIR` is set and ignored.
 
 The whole check, in one command: `scripts\check.ps1` (set `GOLDEN_REQUIRED=1` for a sign-off run, so a skipped golden test fails). The scale tests (`pytest -m scale`) are part of it; they time reads against budgets that are engineering budgets, not requirements.
 
 ## Monday runbook (demo on Monday 30 November 2026)
 
-Rehearse both paths on a copy of the data first (`DATA_DIR_OVERRIDE` points the app at another folder; `DATA_DIR` does not, see above). Do not rehearse on the real `data/` folder.
+**The real `data/` folder holds test initiatives**, not a clean demo set: the reference initiative plus initiatives made while building and testing. Do not demo from it and do not rehearse on it. Demo from a clean copy that holds only the reference initiative, and keep `data/` backed up.
 
-1. **Preflight, before anyone arrives:** `scripts\preflight.ps1`. It prints one line per check: the AI switches (states only), loopback, the data folder, the reference file and its load result, and one authenticated API call. Fix any FAIL before going on. `scripts\preflight.ps1 -NoCall` does everything except the API call.
-2. **Start** the backend and the frontend (above). Open Home. The SWIFT PTW card must show **Reference run**.
-3. **Path A, live walkthrough**, in this order: create an initiative and generate the map, review it, confirm the baseline; add documents and run the as-is analysis; choose a target, add target documents and run the fit-gap; Refine with AI. Use small synthetic documents unless the room agrees otherwise.
-4. **Path B, Reference run (the fallback)**: from Home, open SWIFT PTW. Every screen of it carries the Reference run badge.
-5. **If a live step fails**, the run card names what failed, what was kept, and offers Retry. Use **Open reference data** to go to Path B: it is your choice and it is never automatic.
-6. **Reload the reference initiative** (only if its data is damaged): stop the backend, delete only `data\initiatives\ini-00000001`, start the backend; it loads again from the file.
-7. **Network**: only this computer's network has been tried. Run the preflight on the venue network before the meeting.
-8. **What was rehearsed on 23 Nov** (`docs/checks/M9-rehearsal-record.md`): the Reference run twice, including the reload; the offline failure messages twice; one live pass on synthetic documents (map, analysis, extraction, fit-gap, Refine) with no failure. Refine asked a question when the request was vague: use a specific request or a suggested pill.
+**Before the day (once):**
+
+1. **Back up `data/`**: close the backend, then copy the folder somewhere outside the repository (`Copy-Item -Recurse data "C:\bs-backup-data"`).
+2. **Make the clean demo folder.** Start the backend on an empty folder; it loads the reference initiative from the file in `engagements/` in about seven seconds and nothing else:
+
+   ```powershell
+   $env:DATA_DIR_OVERRIDE = "C:\bs-demo"; cd backend; ..\.venv\Scripts\python.exe -m app
+   ```
+
+   `DATA_DIR_OVERRIDE` is the only way to move the data: `DATA_DIR` in the environment does nothing, because `.env` is read first. It moves the call log too.
+3. **Build the page the demo shows** (the production build is several times faster than `npm run dev` on the full matrix): `cd frontend; npm run build`.
+
+**On the day:**
+
+1. **Start** the backend with the override set as above, and in a second terminal the built page on the port the backend allows: `cd frontend; npx vite preview --port 5173 --strictPort`. Open `http://localhost:5173`.
+2. **Preflight, before anyone arrives:** `scripts\preflight.ps1` (with `$env:DATA_DIR_OVERRIDE` set in that terminal too). One line per check: the AI switches (states only), loopback, the data folder and whether the override is in force, a warning if `DATA_DIR` is set and ignored, the reference file and its load result, and one authenticated API call. Fix any FAIL first. `scripts\preflight.ps1 -NoCall` skips the call.
+3. **Home** must show one card, SWIFT PTW, with the **Reference run** badge.
+4. **Path A, live walkthrough**, in this order: create an initiative and generate the map, review it, confirm the baseline; add documents and run the as-is analysis; choose a target, add target documents and run the fit-gap; Refine with AI. Use small synthetic documents unless the room agrees otherwise. A **Live** badge appears on the initiative's screens and Home card once a live run has ended.
+5. **Refine with AI needs a concrete request.** Name the item by its id, say its level, and say what to add and why. This worked on the reference map: "Add one new level 4 capability named X under the level 3 capability C1.1.1, because ..." with that capability chosen as the scope. Two vaguer requests, which named a level 2 group as the parent of a level 4 item, were answered with one question each and no proposal (that is by design, AIS-18). A level 4 item goes under a level 3 capability; a level 3 under a level 2 group.
+6. **Path B, Reference run (the fallback)**: from Home, open SWIFT PTW. Every screen of it carries the Reference run badge. A live run on it adds the Live badge beside it, for the whole initiative.
+7. **If a live step fails**, the run card names what failed, what was kept, and offers Retry. **Open reference data** goes to Path B: it is your choice and never automatic.
+8. **Reload the reference initiative** (only if its data is damaged): stop the backend, delete only `C:\bs-demo\initiatives\ini-00000001`, start the backend with the override; it loads again from the file. A live edit made to it is gone after that (checked: 118 map nodes again, no chat).
+9. **Network**: only this computer's network has been tried. Run the preflight on the venue network before the meeting.
+10. **What was rehearsed on 23 Nov** (`docs/checks/M9-rehearsal-record.md`): the Reference run twice, including the reload; the offline failure messages twice; one live pass on synthetic documents (map, analysis, extraction, fit-gap, Refine) with no failure; one live Refine on a reference copy.
 
 ## Data handling
 
