@@ -1,6 +1,7 @@
 """A copy of the prompts folder in which the extraction prompts are the versions that were active
 before 23 Nov 2026 (p02.transcribe_page 1, p03.extract_evidence_units 1,
-p03.propose_stages_and_lanes 2, p03.extract_steps 2).
+p03.propose_stages_and_lanes 2, p03.extract_steps 2, and p08.extract_rules 2, which was
+replaced by 3 on 23 Nov 2026 evening).
 
 Many tests run the pipeline with scripted replies written in the shape of those versions. They keep
 doing so, which also keeps the code's support for an older prompt version tested (an input a version
@@ -22,6 +23,7 @@ BEFORE_23_NOV: Final = {
     "p03.extract_evidence_units": 1,
     "p03.propose_stages_and_lanes": 2,
     "p03.extract_steps": 2,
+    "p08.extract_rules": 2,  # v3 (23 Nov 2026) has no four fields the scripted v2 replies carry
 }
 
 

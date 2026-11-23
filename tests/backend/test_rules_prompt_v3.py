@@ -1,7 +1,8 @@
 """Stories D4 and A2 for `p08.extract_rules` v3 (23 Nov 2026; DIS-27, AIS-12): the reply
 no longer carries `other_reason`, `legal_reference`, `verify_externally` and `question_hint`; the
 code sets the two legal marks from the cited units, v2 replies still read, and the check that has
-nothing left to verify for v3 is still recorded as run. Recorded replies only; every document is synthetic."""
+nothing left to verify for v3 is still recorded as run. Recorded replies only; every document is
+synthetic."""
 
 import json
 import shutil
