@@ -29,12 +29,12 @@ Small decisions taken here, each [P] (a proposal, not agreed):
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal
 
 from pydantic import JsonValue
 
-from discover import live_views
+from discover import bulk_review, live_views
 from discover.findings_schemas import (
     CellOut,
     ConflictOut,
@@ -91,6 +91,8 @@ class RolesInputs:
     question_item_ids: frozenset[str]
     #: Conflict id to its open item id.
     conflict_items: Mapping[str, str]
+    #: The evidence units by id, to tell whether a page check is still waited for (BRV-02).
+    evidence: Mapping[str, Unit] = field(default_factory=dict)
 
 
 # --- small readers --------------------------------------------------------------------------------
@@ -366,11 +368,42 @@ def _status(inputs: RolesInputs, role: Unit, counts: RoleCounts) -> tuple[str, S
     return "Found in Documents", "documents", "Found in your documents. It is not named in Frame."
 
 
+@dataclass(frozen=True, slots=True)
+class ReviewView:
+    review: Literal["not_reviewed", "accepted", "edited", "rejected"]
+    label: str
+    can_review: bool
+    can_reset: bool
+
+
+def review_view(unit: Unit, evidence: Mapping[str, Unit]) -> ReviewView:
+    """The person's review of a role or a rule, in the words of the Review column (BRV-10)."""
+    waiting = bulk_review.still_waits_for_a_page_check(unit, evidence)
+    failed = unit.verification == "rejected"
+    if unit.review == "accepted":
+        label = "Reviewed"
+    elif unit.review == "edited":
+        label = "Edited"
+    elif unit.review == "rejected" or failed:
+        label = "Rejected"
+    elif waiting:
+        label = "Waiting for Page Check"
+    else:
+        label = "Not Reviewed"
+    return ReviewView(
+        review=unit.review,
+        label=label,
+        can_review=unit.review == "not_reviewed" and not failed and not waiting,
+        can_reset=unit.review == "accepted",
+    )
+
+
 def build_roles(inputs: RolesInputs, rows: Sequence[RowOut]) -> list[RoleOut]:
     roles: list[RoleOut] = []
     for unit in sorted(inputs.roles, key=lambda item: item.id):
         counts = _counts(unit.id, rows)
         status, kind, _ = _status(inputs, unit, counts)
+        seen = review_view(unit, inputs.evidence)
         roles.append(
             RoleOut(
                 id=unit.id,
@@ -383,6 +416,10 @@ def build_roles(inputs: RolesInputs, rows: Sequence[RowOut]) -> list[RoleOut]:
                 rules=len(_role_rules(unit.id, inputs.rules)),
                 status=status,
                 status_kind=kind,
+                review=seen.review,
+                review_label=seen.label,
+                can_review=seen.can_review,
+                can_reset_review=seen.can_reset,
             )
         )
     return roles
@@ -452,6 +489,7 @@ def build_rules(inputs: RolesInputs) -> list[RuleOut]:
         must = _must_have(unit)
         value, status = must.get("value"), must.get("status")
         criteria, words = must.get("criteria"), must.get("trigger_words")
+        seen = review_view(unit, inputs.evidence)
         rules.append(
             RuleOut(
                 id=unit.id,
@@ -473,6 +511,10 @@ def build_rules(inputs: RolesInputs) -> list[RuleOut]:
                 else None,
                 basis=unit.basis,
                 requirement_id=inputs.requirements.get(unit.id),
+                review=seen.review,
+                review_label=seen.label,
+                can_review=seen.can_review,
+                can_reset_review=seen.can_reset,
             )
         )
     return rules
