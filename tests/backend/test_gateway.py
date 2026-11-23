@@ -21,6 +21,7 @@ from ai.call_log import NOT_RECORDED, CallLog, CallLogEntry, canonical_hash
 from ai.gateway import Gateway, GatewayError, GatewayRequest
 from app.config import Settings
 from tests.backend.helpers import SENTINEL_KEY, make_settings
+from tests.backend.sse_support import as_stream
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
 
@@ -95,7 +96,7 @@ class Harness:
 
         def record(request: httpx2.Request) -> httpx2.Response:
             self.requests.append(request)
-            return handler(request)
+            return as_stream(handler(request))
 
         defaults: dict[str, Any] = {
             "anthropic_api_key": SENTINEL_KEY,

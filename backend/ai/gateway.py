@@ -485,7 +485,7 @@ class Gateway:
                     "Stopped before the call was sent. No further call was made.",
                     attempts=attempt - 1,
                 )
-            outcome = self._attempt(client, request, model, attempt, run_id)
+            outcome = self._attempt(client, request, model, attempt, run_id, should_stop)
             if isinstance(outcome, GatewayResult):
                 return outcome
             outcome.attempts = attempt
@@ -505,17 +505,18 @@ class Gateway:
         model: str,
         attempt: int,
         run_id: str | None,
+        should_stop: Callable[[], bool] | None = None,
     ) -> GatewayResult | GatewayError:
         """One call, then one log line. Returns the result or the error; raises nothing."""
         started = time.monotonic()
-        sent = self._send(client, request, model)
+        sent = self._send(client, request, model, should_stop)
         latency_ms = int((time.monotonic() - started) * 1000)
 
         reply: _Reply | None = None
         if isinstance(sent, GatewayError):
             failure: GatewayError | None = sent
         else:
-            read = self._read(sent[0], sent[1])
+            read = self._read(sent[0], sent[1], sent[2])
             if isinstance(read, GatewayError):
                 failure = read
             else:
@@ -661,8 +662,20 @@ class Gateway:
     # --- sending and reading ---
 
     def _send(
-        self, client: anthropic.Anthropic, request: GatewayRequest, model: str
-    ) -> tuple[anthropic.types.Message, dict[str, str]] | GatewayError:
+        self,
+        client: anthropic.Anthropic,
+        request: GatewayRequest,
+        model: str,
+        should_stop: Callable[[], bool] | None = None,
+    ) -> tuple[anthropic.types.Message, dict[str, str], str | None] | GatewayError:
+        """Ask the model and read the reply as a stream (23 Nov 2026).
+
+        A reply of 15,000 tokens takes minutes. Sent as one answer, the connection is silent all
+        that time, and on 23 Nov 2026 two calls that ran past about 3 minutes were ended by the
+        path to the API with a server error. A stream keeps data moving, and the read timeout then
+        applies between events, not to the whole reply. The reply is still used only once it is
+        complete and has passed every check: pieces of it are never used on their own. A Cancel is
+        heard between events and closes the stream, so the model stops writing."""
         output_config: OutputConfigParam = {}
         if request.effort is not None:
             output_config["effort"] = request.effort
@@ -671,16 +684,22 @@ class Gateway:
             assert isinstance(reduced, dict)
             output_config["format"] = {"type": "json_schema", "schema": {**reduced}}
         try:
-            # A raw response, so the rate-limit headers can be read; .parse() is the same Message.
-            raw = client.messages.with_raw_response.create(
+            with client.messages.stream(
                 model=model,
                 max_tokens=request.max_tokens,
                 messages=[{"role": "user", "content": _content(request)}],
                 system=request.system if request.system is not None else anthropic.omit,
                 output_config=output_config if output_config else anthropic.omit,
                 timeout=self._timeout_for(request.task_kind),
-            )
-            return raw.parse(), rate_limit_snapshot(raw.headers)
+            ) as stream:
+                for _event in stream:
+                    if should_stop is not None and should_stop():
+                        return GatewayError(
+                            "cancelled",
+                            "Stopped while the model was writing. The reply was not used.",
+                        )
+                final = stream.get_final_message()
+                return final, rate_limit_snapshot(stream.response.headers), stream.request_id
         except anthropic.APIError as exc:
             return self._translate(exc)
         except Exception as exc:  # anything else after sending still becomes a logged GatewayError
@@ -708,7 +727,10 @@ class Gateway:
             return GatewayError("unexpected", "The model lookup reply is missing fields.")
 
     def _read(
-        self, message: object, rate_limit: dict[str, str] | None = None
+        self,
+        message: object,
+        rate_limit: dict[str, str] | None = None,
+        request_id: str | None = None,
     ) -> _Reply | GatewayError:
         """Check that the reply is a message with the fields the gateway needs."""
         if not isinstance(message, anthropic.types.Message):
@@ -732,7 +754,7 @@ class Gateway:
                 stop_reason=message.stop_reason,
                 # The server controls these two. Keep them only if they are plain identifiers.
                 model_served=self._plain_identifier(message.model) or NOT_RECORDED,
-                request_id=self._plain_identifier(message._request_id) or NOT_RECORDED,
+                request_id=self._plain_identifier(request_id) or NOT_RECORDED,
                 rate_limit=rate_limit or {},
             )
         except AttributeError, TypeError, ValueError:  # a pydantic ValidationError is a ValueError
@@ -964,8 +986,31 @@ class Gateway:
             return self._from_status(exc)
         return GatewayError("unexpected", f"{type(exc).__name__} while calling the API.")
 
-    def _from_status(self, exc: anthropic.APIStatusError) -> GatewayError:
+    @staticmethod
+    def _status_of(exc: anthropic.APIStatusError) -> int:
+        """The HTTP status, or the one an error named inside a stream stands for. An overload or
+        a rate limit that arrives as an event of an open stream has status 200 on the response."""
         status = exc.status_code
+        if status >= 400:
+            return status
+        body = exc.body
+        error = body.get("error") if isinstance(body, dict) else None
+        named = (
+            error.get("type")
+            if isinstance(error, dict)
+            else body.get("type")
+            if isinstance(body, dict)
+            else None
+        )
+        return {
+            "overloaded_error": 529,
+            "api_error": 500,
+            "rate_limit_error": 429,
+            "timeout_error": 504,
+        }.get(named if isinstance(named, str) else "", status)
+
+    def _from_status(self, exc: anthropic.APIStatusError) -> GatewayError:
+        status = self._status_of(exc)
         request_id = self._plain_identifier(exc.request_id)
         detail = self._api_detail(exc)
 

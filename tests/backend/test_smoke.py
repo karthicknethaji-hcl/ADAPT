@@ -14,6 +14,7 @@ from ai.gateway import Gateway, NetworkSummary
 from ai.smoke import SMOKE_PROMPT_ID, SMOKE_PROMPT_VERSION, run
 from app.config import Settings
 from tests.backend.helpers import SENTINEL_KEY
+from tests.backend.sse_support import as_stream
 from tests.backend.test_gateway import (
     MODEL,
     Handler,
@@ -38,7 +39,7 @@ def with_fake_api(monkeypatch: pytest.MonkeyPatch, handler: Handler) -> list[htt
 
     def recording(request: httpx2.Request) -> httpx2.Response:
         seen.append(request)
-        return handler(request)
+        return as_stream(handler(request))
 
     def factory(settings: Settings) -> Gateway:
         return Gateway(settings, transport=httpx2.MockTransport(recording))
