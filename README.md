@@ -68,7 +68,15 @@ cd frontend; npm run dev
 
 Open `http://localhost:5173`. Never start the backend with `uvicorn --host` or `--workers`: use `python -m app`, which refuses any host but `127.0.0.1`.
 
-The whole check, in one command: `scripts\check.ps1` (set `GOLDEN_REQUIRED=1` for a sign-off run, so a skipped golden test fails).
+**Faster for a big matrix.** `npm run dev` runs React in development mode, which is several times slower than a built page: on the full 111 by 24 matrix a cell select took 184 to 277 ms there and 57 to 106 ms in the build (`docs/checks/M9-scale-check.md`). To show the built page on the same address (the backend only accepts changes from `http://localhost:5173`), stop the dev server and run:
+
+```powershell
+cd frontend; npm run build; npx vite preview --port 5173 --strictPort
+```
+
+**Run on a copy of the data.** Set `DATA_DIR_OVERRIDE` in the process environment of the backend (not in `.env`) to another folder, for example `$env:DATA_DIR_OVERRIDE = "C:\bs-copy"` before `python -m app`. It moves the data and the call log. `DATA_DIR` in the environment does not work: `.env` is read first.
+
+The whole check, in one command: `scripts\check.ps1` (set `GOLDEN_REQUIRED=1` for a sign-off run, so a skipped golden test fails). The scale tests (`pytest -m scale`) are part of it; they time reads against budgets that are engineering budgets, not requirements.
 
 ## Monday runbook (demo on Monday 30 November 2026)
 
@@ -81,6 +89,7 @@ Rehearse both paths on a copy of the data first (`DATA_DIR` points the app at an
 5. **If a live step fails**, the run card names what failed, what was kept, and offers Retry. Use **Open reference data** to go to Path B: it is your choice and it is never automatic.
 6. **Reload the reference initiative** (only if its data is damaged): stop the backend, delete only `data\initiatives\ini-00000001`, start the backend; it loads again from the file.
 7. **Network**: only this computer's network has been tried. Run the preflight on the venue network before the meeting.
+8. **What was rehearsed on 23 Nov** (`docs/checks/M9-rehearsal-record.md`): the Reference run twice, including the reload; the offline failure messages twice; one live pass on synthetic documents (map, analysis, extraction, fit-gap, Refine) with no failure. Refine asked a question when the request was vague: use a specific request or a suggested pill.
 
 ## Data handling
 
