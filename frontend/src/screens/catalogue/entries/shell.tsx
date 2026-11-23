@@ -28,7 +28,7 @@ const READY_ACTOR = {
   id: "local",
   name: "Karthick Nethaji",
   initials: "KN",
-  role: "Discovery consultant",
+  role: "Consultant",
 };
 const READY: ActorState = { status: "ready", actor: READY_ACTOR };
 const LOADING: ActorState = { status: "loading" };
@@ -157,9 +157,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
     states: [
       {
         name: "Name and role",
-        render: () => (
-          <AccountCard initials="KN" name="Karthick Nethaji" roleLine="Discovery consultant" />
-        ),
+        render: () => <AccountCard initials="KN" name="Karthick Nethaji" roleLine="Consultant" />,
       },
       {
         name: "No role recorded",
@@ -171,7 +169,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
           <AccountCard
             initials="KN"
             name="Karthick Nethaji"
-            roleLine="Discovery consultant"
+            roleLine="Consultant"
             collapsed
             aria-label="Account menu for Karthick Nethaji KN"
           />

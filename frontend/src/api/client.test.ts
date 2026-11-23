@@ -17,7 +17,7 @@ describe("getActor", () => {
         id: "local",
         name: "Local user",
         initials: "LU",
-        role: "Discovery consultant",
+        role: "Consultant",
       }),
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -25,7 +25,7 @@ describe("getActor", () => {
       id: "local",
       name: "Local user",
       initials: "LU",
-      role: "Discovery consultant",
+      role: "Consultant",
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/actor");

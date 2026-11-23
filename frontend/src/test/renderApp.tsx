@@ -13,7 +13,7 @@ export const LOCAL_USER = {
   id: "local",
   name: "Local user",
   initials: "LU",
-  role: "Discovery consultant",
+  role: "Consultant",
 };
 
 /** Stub the backend calls. `initiatives` is what getInitiatives answers, or a function for several

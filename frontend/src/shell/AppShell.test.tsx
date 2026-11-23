@@ -13,7 +13,7 @@ import type { ActorState } from "./useActor";
 
 const READY: ActorState = {
   status: "ready",
-  actor: { id: "local", name: "Karthick Nethaji", initials: "KN", role: "Discovery consultant" },
+  actor: { id: "local", name: "Karthick Nethaji", initials: "KN", role: "Consultant" },
 };
 const INITIATIVE = { id: "ini-00000001", name: "Synthetic initiative" };
 const PHASE_ORDER = [
@@ -182,7 +182,7 @@ describe("U1 account items are honest", () => {
     expect(within(rail).getByRole("button", { name: /Karthick Nethaji/ })).toBe(card());
     expect(card()).toHaveTextContent("KN");
     expect(card()).toHaveTextContent("Karthick Nethaji");
-    expect(card()).toHaveTextContent("Discovery consultant");
+    expect(card()).toHaveTextContent("Consultant");
   });
 
   it("UIR-11: the card is the only account control: the top bar has none", () => {
@@ -194,7 +194,7 @@ describe("U1 account items are honest", () => {
 
   it("WCAG 2.5.3: expanded, the card is named by every word it shows: initials, name and role", () => {
     render(shell());
-    expect(card()).toHaveAccessibleName("KN Karthick Nethaji Discovery consultant");
+    expect(card()).toHaveAccessibleName("KN Karthick Nethaji Consultant");
     expect(card()).not.toHaveAttribute("aria-label");
   });
 
@@ -222,7 +222,7 @@ describe("U1 account items are honest", () => {
     render(shell({ initiative: INITIATIVE }));
     await user.click(screen.getByRole("button", { name: "Collapse navigation" }));
     expect(card()).toHaveTextContent("KN");
-    expect(card()).not.toHaveTextContent("Discovery consultant");
+    expect(card()).not.toHaveTextContent("Consultant");
     expect(card()).toHaveAttribute("title", expect.stringContaining("Karthick Nethaji"));
     await user.click(card());
     expect(screen.getAllByRole("menuitem")).toHaveLength(3);

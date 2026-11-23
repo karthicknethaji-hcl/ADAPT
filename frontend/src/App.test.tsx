@@ -11,7 +11,7 @@ beforeEach(() => {
     id: "local",
     name: "Local user",
     initials: "LU",
-    role: "Discovery consultant",
+    role: "Consultant",
   });
   vi.spyOn(client, "getInitiatives").mockResolvedValue(response([]));
 });

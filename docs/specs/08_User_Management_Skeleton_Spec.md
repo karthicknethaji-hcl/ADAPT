@@ -40,7 +40,7 @@
 
 ## 3. Requirements (v1)
 
-- **USR-01** The account menu is the user card at the foot of the left rail. It shows the single local user's initials, name and role (dummy display values: "KN", "Karthick Nethaji", "Discovery consultant"; a blank role says "Not recorded"), and opens a menu above it with Profile, Settings and Sign Out as disabled, each saying "Not available in this version". No other account control appears, and none is in the top bar [F: chat; spec 01 FND-01; changed 23 Nov 2026, UIR-09 to UIR-11].
+- **USR-01** The account menu is the user card at the foot of the left rail. It shows the single local user's initials, name and role (dummy display values: "KN", "Karthick Nethaji", "Consultant"; a blank role says "Not recorded"), and opens a menu above it with Profile, Settings and Sign Out as disabled, each saying "Not available in this version". No other account control appears, and none is in the top bar [F: chat; spec 01 FND-01; changed 23 Nov 2026, UIR-09 to UIR-11].
 - **USR-02** There is no Sign Out screen, no Profile screen, no Settings screen and no "Restart Prototype". The prototype's stub screens are not built [F: chat].
 - **USR-03** The app has one implicit local user with a fixed ID, `local`. Every change records this actor in `created_by`, `reviewed_by` and `approved_by` where the record has them [F: chat; P: field names, spec 01 section 6].
 - **USR-04** Every initiative carries an `owner` field set to `local` [P].

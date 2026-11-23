@@ -11,22 +11,20 @@ describe("AccountCard", () => {
       <AccountCard
         initials="KN"
         name="Karthick Nethaji"
-        roleLine="Discovery consultant"
+        roleLine="Consultant"
         aria-label="Account menu for Karthick Nethaji KN"
       />,
     );
     const card = screen.getByRole("button", { name: "Account menu for Karthick Nethaji KN" });
     expect(card).toHaveTextContent("KN");
     expect(card).toHaveTextContent("Karthick Nethaji");
-    expect(card).toHaveTextContent("Discovery consultant");
+    expect(card).toHaveTextContent("Consultant");
     await expectNoAxeViolations(container);
   });
 
   it("WCAG 2.5.3: expanded, the button is named by every word it shows, initials included", () => {
-    render(<AccountCard initials="KN" name="Karthick Nethaji" roleLine="Discovery consultant" />);
-    expect(screen.getByRole("button")).toHaveAccessibleName(
-      "KN Karthick Nethaji Discovery consultant",
-    );
+    render(<AccountCard initials="KN" name="Karthick Nethaji" roleLine="Consultant" />);
+    expect(screen.getByRole("button")).toHaveAccessibleName("KN Karthick Nethaji Consultant");
   });
 
   it("WCAG 2.5.3: collapsed, the circle shows only the initials and the button is named by the user, unless a label is given", () => {
@@ -48,7 +46,7 @@ describe("AccountCard", () => {
       <AccountCard
         initials="KN"
         name="Karthick Nethaji"
-        roleLine="Discovery consultant"
+        roleLine="Consultant"
         collapsed
         aria-label="Account menu for Karthick Nethaji KN"
       />,

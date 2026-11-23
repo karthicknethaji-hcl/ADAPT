@@ -84,6 +84,21 @@
   border-left: var(--border-width-focus) solid var(--color-purple);
 }
 
+/* The Home row sits on the same light grey as the user card at the foot (23 Nov 2026), so the two
+   ends of the rail match. The other links stay white. Pointing at it or being on Home gives the
+   same purple tint as every other link. */
+.home .link {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.home .link:hover,
+.home .active,
+.home .active:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+}
+
 /* The user card is held at the foot of the rail, whatever the height of the window (UIR-09). */
 .account {
   margin-top: auto;

@@ -36,11 +36,11 @@ def test_U2_the_local_actor_id_is_local() -> None:
 
 def test_U1_the_local_user_has_the_name_initials_and_role_nethaji_asked_for() -> None:
     # No spec gives these. "Local user" was approved for M1; on 23 Nov 2026 Nethaji asked for his
-    # own name and the role Discovery consultant (UIR-10). Dummy display values, not an identity.
+    # own name and the role Consultant (UIR-10). Dummy display values, not an identity.
     assert (actor.LOCAL_DISPLAY_NAME, actor.LOCAL_INITIALS, actor.LOCAL_ROLE) == (
         "Karthick Nethaji",
         "KN",
-        "Discovery consultant",
+        "Consultant",
     )
     assert actor.LOCAL_ACTOR == "local"  # the ID in every record does not change
 
@@ -53,7 +53,7 @@ def test_U1_the_account_menu_gets_the_local_user_from_the_backend() -> None:
         "id": "local",
         "name": "Karthick Nethaji",
         "initials": "KN",
-        "role": "Discovery consultant",
+        "role": "Consultant",
     }
 
 

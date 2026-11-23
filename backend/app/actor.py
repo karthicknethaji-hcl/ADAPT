@@ -6,7 +6,7 @@ module is the only place that defines it; everything else imports it.
 USR-01 asks for the local user's initials, name and role, and no spec or seed document gives them.
 "Local user" and "LU" were approved by Nethaji for M1 (change request
 2026-11-21-m1-foundation-spec-gaps, item 7). On 23 Nov 2026 he asked for his own name instead,
-with the role "Discovery consultant" (change UIR-10, in
+with the role "Discovery consultant", shortened to "Consultant" the same day (change UIR-10, in
 2026-11-23-ui-refinements-consolidated-spec). They are dummy display values: constants, not read
 from the operating system, and not an identity. There is still no sign-in, and the actor's ID in
 every record stays `local`.
@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict
 LOCAL_ACTOR: Final = "local"
 LOCAL_DISPLAY_NAME: Final = "Karthick Nethaji"
 LOCAL_INITIALS: Final = "KN"
-LOCAL_ROLE: Final = "Discovery consultant"
+LOCAL_ROLE: Final = "Consultant"
 
 
 class Actor(BaseModel):

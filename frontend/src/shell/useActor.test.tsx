@@ -13,14 +13,14 @@ describe("useActor", () => {
       id: "local",
       name: "Local user",
       initials: "LU",
-      role: "Discovery consultant",
+      role: "Consultant",
     });
     const { result } = renderHook(() => useActor());
     expect(result.current.actor).toEqual({ status: "loading" });
     await waitFor(() => expect(result.current.actor.status).toBe("ready"));
     expect(result.current.actor).toEqual({
       status: "ready",
-      actor: { id: "local", name: "Local user", initials: "LU", role: "Discovery consultant" },
+      actor: { id: "local", name: "Local user", initials: "LU", role: "Consultant" },
     });
   });
 
@@ -44,7 +44,7 @@ describe("useActor", () => {
         id: "local",
         name: "Local user",
         initials: "LU",
-        role: "Discovery consultant",
+        role: "Consultant",
       });
     const { result } = renderHook(() => useActor());
     await waitFor(() => expect(result.current.actor.status).toBe("error"));
