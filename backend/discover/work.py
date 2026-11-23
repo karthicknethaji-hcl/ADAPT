@@ -56,7 +56,13 @@ MAX_TOKENS_PAGE: Final = 8000
 MAX_TOKENS_UNITS: Final = 16000
 MAX_TOKENS_STAGES: Final = 16000
 MAX_TOKENS_STEPS: Final = 32000
-MAX_TOKENS_LINK: Final = 32000
+# The links are asked in parts (23 Nov 2026): one call over about 1,700 units wanted more than the
+# 32,000 tokens a reply may have (a placement costs roughly 80 tokens), and that failure cannot be
+# retried. A part of this many units is about 10,000 tokens; a part that is still cut off is split
+# in two by the batch engine, down to the floor.
+MAX_TOKENS_LINK_BATCH: Final = 16000
+LINK_BATCH_UNITS: Final = 120
+LINK_FLOOR: Final = 8
 MAX_TOKENS_ITEMS: Final = 16000
 # A reply cut off at its limit is asked again with twice the room, up to this many tokens (22 Nov
 # 2026): the stages, steps, links, open items and page transcriptions grow with the document, so no
@@ -218,7 +224,9 @@ __all__ = [
     "ALL_UNITS_MAX_INPUT_CHARS",
     "MAX_TOKENS_CEILING",
     "MAX_TOKENS_ITEMS",
-    "MAX_TOKENS_LINK",
+    "LINK_BATCH_UNITS",
+    "LINK_FLOOR",
+    "MAX_TOKENS_LINK_BATCH",
     "MAX_TOKENS_PAGE",
     "MAX_TOKENS_STAGES",
     "MAX_TOKENS_STEPS",

@@ -42,6 +42,12 @@ STAGE_BATCHES: Final = "Extracting rules and RACI"
 STAGE_NAMES: Final = (STAGE_ROLES, STAGE_BATCHES)
 
 MAX_TOKENS_ROLES: Final = 16000
+# The roles are asked in parts (23 Nov 2026): one call over about 1,600 units wanted more than the
+# 32,000 tokens a reply may have, because every role cites each unit that supports it. A part of
+# this many units is about 8,000 tokens at the density seen; a part that is still cut off is split
+# in two by the batch engine, down to the floor. The parts are joined by `roles_merge.py`.
+ROLES_BATCH_UNITS: Final = 200
+ROLES_FLOOR: Final = 10
 #: The output limit of one call of the batch stage. A reply that does not fit is not asked again
 #: with a bigger limit; the engine splits the batch (batching.py).
 MAX_TOKENS_BATCH: Final = 20000
@@ -147,6 +153,8 @@ __all__ = [
     "ROWS_RECORD",
     "RACI_BATCH_STEPS",
     "RACI_FLOOR",
+    "ROLES_BATCH_UNITS",
+    "ROLES_FLOOR",
     "RULES_BATCH_UNITS",
     "RULES_FLOOR",
     "STAGE_BATCHES",

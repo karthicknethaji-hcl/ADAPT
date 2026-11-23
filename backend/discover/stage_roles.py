@@ -1,9 +1,14 @@
 """Stage 1 of the extraction run, "Finding the roles" (M6b; spec 05 DIS-20, DIS-24, DIS-26; prompt
 p08.extract_roles).
 
-One call carries every As-Is evidence unit and the names of the lanes. The reply is checked as a
-whole (schema, a temporary id used twice, an excluded term) and asked again, up to three asks in
-all. Then each role and each signature line is checked on its own: one that fails is rejected and
+The As-Is evidence units go to the model in parts, each with the names of the lanes (23 Nov 2026:
+one call over about 1,600 units wanted more than the 32,000 tokens a reply may have, because every
+role cites each unit that supports it, and a cut-off cannot be retried). A few parts are asked at
+once through the batch engine, and a part that is cut off is split in two. The reply of a part is
+checked as a whole (schema, a temporary id used twice, an excluded term) and asked again, up to
+three asks in all. The replies are joined into one by code (`roles_merge.py`: the same role only
+when the name is the same), and nothing is stored until every part is back.
+Then each role and each signature line is checked on its own: one that fails is rejected and
 listed in the run's result, never repaired, never stored.
 
 What is stored for a verified role: the role itself (`role`, RL-01 ...), each responsibility it
@@ -13,6 +18,7 @@ and carries that unit's source and location.
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
 from pydantic import JsonValue
 
@@ -40,6 +46,7 @@ from discover.asks import (
     run_failure,
 )
 from discover.assemble import flags_of, live_unit, rejected, rule_confidence_of, step_verification
+from discover.batching import BatchEngine, Task
 from discover.extract_work import (
     KIND_AUTHORITY,
     KIND_RESPONSIBILITY,
@@ -47,13 +54,16 @@ from discover.extract_work import (
     KIND_SIGNATURE,
     MAX_TOKENS_ROLES,
     PROMPT_ROLES,
+    ROLES_BATCH_UNITS,
+    ROLES_FLOOR,
     ExtractWork,
     created_by,
 )
 from discover.prompt_inputs import check_size, sources_table, statement_kind, units_json
 from discover.replies import Flag
+from discover.roles_merge import merge_role_replies
 from discover.roles_replies import RoleItem, RolesReply, SignatureItem
-from discover.work import MAX_TOKENS_CEILING, Environment
+from discover.work import Environment
 from repository.models import Unit
 
 
@@ -279,18 +289,26 @@ def _embedded(flags: Sequence[Flag]) -> int:
     return len(flags)
 
 
-def find_roles(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
-    """Stores the roles, their responsibilities and authority statements, and the signature lines
-    that passed their checks."""
-    units = work.units
-    by_id: dict[str, Unit] = {unit.id: unit for unit in units}
-    lanes = env.store.read_lanes(env.initiative_id)
-    lane_names = (
-        [lane.name for lane in lanes.lanes if lane.verification == "verified"] if lanes else []
-    )
+@dataclass(frozen=True)
+class _Part:
+    """The reply of one call, checked as a whole, with the prompt it was made from."""
+
+    rendered: RenderedPrompt
+    page: RolesReply
+
+
+def _ask_part(
+    ctx: RunContext,
+    env: Environment,
+    work: ExtractWork,
+    units: Sequence[Unit],
+    table: str,
+    lanes_json: str,
+    label: str,
+) -> _Part:
+    """One call (on a worker thread) for one part of the units. It stores nothing; a reply that is
+    cut off or fails its checks raises RunFailed and the engine splits the part."""
     payload = units_json(units, with_variant=True)
-    table = sources_table(env.sources, as_is_only=True)
-    lanes_json = json_input([{"name": name} for name in lane_names])
     check_size("the roles", payload, table, lanes_json)
     rendered = ctx.render(
         PROMPT_ROLES,
@@ -302,8 +320,8 @@ def find_roles(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
             ctx,
             rendered,
             max_tokens=MAX_TOKENS_ROLES,
-            max_tokens_ceiling=MAX_TOKENS_CEILING,
-            unit="roles",
+            max_tokens_ceiling=None,  # a cut-off is split by the engine, not asked again bigger
+            unit=label,
             items_key="roles",
             check=lambda reply: _reply_checks(reply, rendered),
             failed=failed,
@@ -312,6 +330,126 @@ def find_roles(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
         work.record_failures(failed)
         raise run_failure(PROMPT_ROLES, error) from None
     work.record_failures(failed)
+    return _Part(rendered, page)
+
+
+class _Parts:
+    """The units of the stage as tasks for the batch engine, and what came back."""
+
+    def __init__(
+        self,
+        ctx: RunContext,
+        env: Environment,
+        work: ExtractWork,
+        units: Sequence[Unit],
+        table: str,
+        lanes_json: str,
+    ) -> None:
+        self._ctx, self._env, self._work = ctx, env, work
+        self._table, self._lanes_json = table, lanes_json
+        self._units = list(units)
+        self._parts: dict[int, _Part] = {}
+        self.not_processed = 0
+        #: The last reply that did not pass its checks, so the failure can name the rule.
+        self.rejected: RunFailed | None = None
+        self._errors: dict[str, RunFailed] = {}
+
+    def tasks(self) -> list[Task]:
+        size = ROLES_BATCH_UNITS
+        # A document with no unit still makes the one call, as it did before parts.
+        starts = range(0, len(self._units), size) if self._units else [0]
+        return [self._task(start, self._units[start : start + size]) for start in starts]
+
+    def _task(self, start: int, units: Sequence[Unit]) -> Task:
+        label = f"roles, units {start + 1} to {start + len(units)}"
+
+        def split() -> tuple[Task, Task] | None:
+            if len(units) <= ROLES_FLOOR:
+                return None
+            middle = len(units) // 2
+            return self._task(start, units[:middle]), self._task(start + middle, units[middle:])
+
+        return Task(
+            label=label,
+            size=max(1, len(units)),
+            run=lambda: self._run(units, label),
+            commit=lambda result: self._keep(start, result),
+            split=split,
+            give_up=lambda reason: self._give_up(units, label),
+        )
+
+    def _run(self, units: Sequence[Unit], label: str) -> _Part:
+        try:
+            return _ask_part(
+                self._ctx, self._env, self._work, units, self._table, self._lanes_json, label
+            )
+        except RunFailed as error:
+            if error.kind == "reply_rejected":
+                self._errors[label] = error
+            raise
+
+    def _keep(self, start: int, result: object) -> None:
+        assert isinstance(result, _Part)
+        self._parts[start] = result
+
+    def _give_up(self, units: Sequence[Unit], label: str) -> None:
+        self.not_processed += max(1, len(units))
+        # Name the rule of a part that was GIVEN UP, not of one that a split recovered.
+        if self.rejected is None:
+            self.rejected = self._errors.get(label)
+
+    def joined(self) -> tuple[RenderedPrompt, RolesReply]:
+        """The prompt of the first part and one reply for all of them, in the order of the units."""
+        ordered = [self._parts[start] for start in sorted(self._parts)]
+        if len(ordered) == 1:  # one call: its reply is used as it came, as before parts
+            return ordered[0].rendered, ordered[0].page
+        return ordered[0].rendered, merge_role_replies([part.page for part in ordered])
+
+
+def ask_roles(
+    ctx: RunContext,
+    env: Environment,
+    work: ExtractWork,
+    units: Sequence[Unit],
+    lane_names: Sequence[str],
+) -> tuple[RenderedPrompt, RolesReply, dict[str, JsonValue]]:
+    """Ask for the roles of the units, in parts, and join the replies. Returns the prompt (for the
+    accounting), the joined reply and what the batching did, for the run record. Stores nothing.
+    Raises RunFailed (retryable) when a part could not be done."""
+    table = sources_table(env.sources, as_is_only=True)
+    lanes_json = json_input([{"name": name} for name in lane_names])
+    parts = _Parts(ctx, env, work, units, table, lanes_json)
+    report = BatchEngine(ctx, concurrency=env.concurrency).run(parts.tasks())
+    if parts.not_processed:
+        if parts.rejected is not None:  # name the rule the reply broke, as one call did
+            raise parts.rejected
+        raise RunFailed(
+            "roles_not_processed",
+            f"{parts.not_processed} source line(s) could not be read for the roles, even after "
+            "the parts were split as far as they go. Nothing from this stage was kept. Retry asks "
+            "again.",
+            retryable=True,
+        )
+    rendered, page = parts.joined()
+    batching: dict[str, JsonValue] = {
+        "calls": report.calls,
+        "splits": report.splits,
+        "retries": report.retries,
+    }
+    return rendered, page, batching
+
+
+def find_roles(ctx: RunContext, env: Environment, work: ExtractWork) -> None:
+    """Stores the roles, their responsibilities and authority statements, and the signature lines
+    that passed their checks."""
+    units = work.units
+    by_id: dict[str, Unit] = {unit.id: unit for unit in units}
+    lanes = env.store.read_lanes(env.initiative_id)
+    lane_names = (
+        [lane.name for lane in lanes.lanes if lane.verification == "verified"] if lanes else []
+    )
+    rendered, page, batching = ask_roles(ctx, env, work, units, lane_names)
+    work.sections["roles_batching"] = batching
 
     role_refs = [role.temp_id for role in page.roles]
     sig_refs = [f"sig-{n}" for n in range(1, len(page.signature_lines) + 1)]
