@@ -51,9 +51,12 @@ DRAFT = ExportAbout(
     baseline_version="0.1",
 )
 
-EXPORT_SHA256 = "d39fe94a8aa03f7377a3fbb610be3adf977406a5a984b48f3bf16a039d662642"
-DRAFT_EXPORT_SHA256 = "d380b5673282c7123e326a5985f0b4694fddb240542e1a68ffdd61626243e4a5"
-TEMPLATE_SHA256 = "9fa6f0d0f5abf07065155c88dee49ed962e239aac180aec94d1f178ce2c0951c"
+# Hashes changed on 23 Nov 2026 (change: the product is now named A.D.A.P.T., and the workbook
+# creator property says so). Checked: building the same files with the creator set back to the old
+# name gives the three earlier hashes, so the creator name is the only difference.
+EXPORT_SHA256 = "0dcbd14c40cb5033f98819c3648130e9cc66bc351732b104291492e06d288485"
+DRAFT_EXPORT_SHA256 = "31dfb6ea85810455eae8090ef21fb247c5682726b0b94e4c58123cb7547e1821"
+TEMPLATE_SHA256 = "62bec507c88fac265f51fb91cd561611059b44cdbaab6567cdce70f6636a571e"
 
 
 def _hash(data: bytes) -> str:

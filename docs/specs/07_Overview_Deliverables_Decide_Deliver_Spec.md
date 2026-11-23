@@ -1,4 +1,4 @@
-# 07 Overview, Deliverables, Decide and Deliver Spec: Blueprint Studio
+# 07 Overview, Deliverables, Decide and Deliver Spec: A.D.A.P.T.
 
 **Version:** 0.1 draft for review | **Date:** 20 Nov 2026 | **Owner:** Nethaji | **Status:** Not approved
 

@@ -1,4 +1,4 @@
-# 05 Discover Spec: Blueprint Studio
+# 05 Discover Spec: A.D.A.P.T.
 
 **Version:** 0.1 draft for review | **Date:** 20 Nov 2026 | **Owner:** Nethaji | **Status:** Not approved
 

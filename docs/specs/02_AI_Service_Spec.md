@@ -1,4 +1,4 @@
-# 02 AI Service Spec: Blueprint Studio
+# 02 AI Service Spec: A.D.A.P.T.
 
 **Version:** 0.2 draft for review | **Date:** 20 Nov 2026 | **Owner:** Nethaji | **Status:** Not approved
 

@@ -2,7 +2,7 @@
 description: Plan one milestone from the specs and the prototype. Planning only; stops for approval.
 argument-hint: <milestone id, for example M2>
 ---
-Plan milestone $ARGUMENTS for Blueprint Studio. Do not write or change code.
+Plan milestone $ARGUMENTS for A.D.A.P.T. Do not write or change code.
 
 1. Read CLAUDE.md, `docs/specs/README_Execution_Order.md`, `docs/specs/09_Traceability_and_Build_Plan.md`, and the specs for this milestone.
 2. **Read the prototype for every screen of this milestone.** Find the screens in the map in `docs/prototype/README.md` and `docs/prototype/screens/INDEX.md`. Open each screenshot as a **layout reference** (regions, order, column structure, sizes), not only for its text, and read the matching markup and CSS in `docs/prototype/Blueprint_Studio_prototype.dc.html` for values. Do not skip a screen because the spec describes it in words.

@@ -1,4 +1,4 @@
-# Blueprint Studio: Solution Document
+# A.D.A.P.T.: Solution Document
 
 **Version:** 0.5 draft for review | **Date:** 20 Nov 2026 | **Owner:** Nethaji | **Status:** Not approved. Nothing below is agreed unless it is in the Decision record (section 12).
 
@@ -39,7 +39,7 @@
 ## 1. Problem, users, outcomes
 
 **Problem statement [P, to confirm]**
-Discovery work (understanding a business area from documents and turning it into a capability map, an as-is process, gaps and a requirements set) is evidence-heavy. Its outputs are only trustworthy if every finding traces to a source and a person has reviewed it. Blueprint Studio carries that work end to end on a guided path.
+Discovery work (understanding a business area from documents and turning it into a capability map, an as-is process, gaps and a requirements set) is evidence-heavy. Its outputs are only trustworthy if every finding traces to a source and a person has reviewed it. A.D.A.P.T. carries that work end to end on a guided path.
 
 **User [F: chat]**
 - An HCLTech consultant on a guided path. Today that user is Nethaji.
@@ -302,7 +302,7 @@ Each module spec uses Gherkin (max 5 scenarios per story), Definition-of-Ready f
 
 **Decisions stated in chat**
 1. The prototype was approved in an internal review. No written record of the review or its conditions [U].
-2. The product is named Blueprint Studio.
+2. The product is named A.D.A.P.T.
 3. AI features use the Anthropic API by default. The key is supplied through an environment file.
 4. v1 is single-user, local, with no authentication and no database.
 5. Persistence is JSON files and uploads on local disk. A repository interface allows a later database.

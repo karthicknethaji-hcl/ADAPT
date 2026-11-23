@@ -532,7 +532,7 @@ def test_F5_the_header_and_the_footer_are_on_every_page_with_the_state_version_a
     kitchen_sink: bytes,
 ) -> None:
     for text in page_texts(kitchen_sink):
-        assert "Blueprint Studio \u00b7 Capability Map \u00b7 Ref" in text
+        assert "A.D.A.P.T. \u00b7 Capability Map \u00b7 Ref" in text
         assert "Version: 0.1 \u00b7 Supplied \u00b7 2026-11-21" in text
 
 

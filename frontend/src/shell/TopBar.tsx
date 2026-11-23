@@ -1,4 +1,4 @@
-// The top bar (spec 01 FND-01, changed by UIR-11): the breadcrumb (Blueprint Studio, then the initiative
+// The top bar (spec 01 FND-01, changed by UIR-11): the breadcrumb (A.D.A.P.T., then the initiative
 // name when one is open) and the Help button, on a solid navy bar as in the prototype. The account
 // menu is the user card at the foot of the left rail, so there is no avatar here. No "Restart
 // Prototype", no Sign Out screen.
@@ -35,11 +35,11 @@ export function TopBar({
           <li className={styles.crumb}>
             {trail === null ? (
               <span className={styles.product} aria-current="page">
-                Blueprint Studio
+                A.D.A.P.T.
               </span>
             ) : (
               <Link to="/" className={styles.product}>
-                Blueprint Studio
+                A.D.A.P.T.
               </Link>
             )}
           </li>

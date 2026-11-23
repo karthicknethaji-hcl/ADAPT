@@ -1,4 +1,6 @@
-# Blueprint Studio
+# A.D.A.P.T.
+
+The product was called Blueprint Studio until 23 Nov 2026 and is now **A.D.A.P.T.** (name given by Nethaji). The repository folder, the file names such as `00_Blueprint_Studio_Solution_Document_v0.5.md`, the package name `blueprint-studio-frontend` and the browser-storage keys keep the old name on purpose: renaming them would break paths and reset saved settings. Records of earlier work under `docs/change-requests` and `docs/checks` keep the name as it was then.
 
 An evidence-bound discovery product: **Frame, Discover, Design and Validate, Decide, Deliver**. A model proposes, scripts verify, a person approves. First instance: the SWIFT permit to work (PTW) work for BASF.
 

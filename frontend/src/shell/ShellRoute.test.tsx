@@ -53,7 +53,7 @@ describe("ShellRoute", () => {
     expect(await screen.findByRole("heading", { name: "Second screen" })).toHaveFocus();
   });
 
-  it("FND-01, FRM-01: on the New Initiative form the breadcrumb is Blueprint Studio / New Initiative", async () => {
+  it("FND-01, FRM-01: on the New Initiative form the breadcrumb is A.D.A.P.T. / New Initiative", async () => {
     mockActor();
     render(
       <MemoryRouter initialEntries={["/initiatives/new"]}>
@@ -65,11 +65,11 @@ describe("ShellRoute", () => {
       </MemoryRouter>,
     );
     const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
-    expect(crumbs).toHaveTextContent("Blueprint Studio/New Initiative");
-    expect(screen.getByRole("link", { name: "Blueprint Studio" })).toBeInTheDocument();
+    expect(crumbs).toHaveTextContent("A.D.A.P.T./New Initiative");
+    expect(screen.getByRole("link", { name: "A.D.A.P.T." })).toBeInTheDocument();
   });
 
-  it("FND-01: on Home and on other pages the breadcrumb is Blueprint Studio alone", async () => {
+  it("FND-01: on Home and on other pages the breadcrumb is A.D.A.P.T. alone", async () => {
     mockActor();
     render(
       <MemoryRouter initialEntries={["/"]}>
@@ -81,7 +81,7 @@ describe("ShellRoute", () => {
       </MemoryRouter>,
     );
     const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
-    expect(crumbs).toHaveTextContent(/^Blueprint Studio$/);
+    expect(crumbs).toHaveTextContent(/^A\.D\.A\.P\.T\.$/);
   });
 
   it("FND-17: a screen with no title gets focus on the content area instead", async () => {

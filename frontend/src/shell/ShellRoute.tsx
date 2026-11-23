@@ -21,7 +21,7 @@ export function ShellRoute() {
     shown.current = pathname;
     focusPageTitle();
   }, [pathname]);
-  // The prototype's breadcrumb on the form is "Blueprint Studio / New Initiative". No initiative is
+  // The prototype's breadcrumb on the form is "A.D.A.P.T. / New Initiative". No initiative is
   // open there, so the page's own name stands in its place.
   const pageName =
     pathname.replace(/\/+$/, "") === "/initiatives/new" ? "New Initiative" : undefined;

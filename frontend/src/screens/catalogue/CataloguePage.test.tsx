@@ -122,12 +122,7 @@ const REQUIRED_STATES: Record<string, string[]> = {
     "Verify externally",
   ],
   review: ["A verifier rejected the unit"],
-  topbar: [
-    "No initiative open",
-    "An initiative open",
-    "A page name after Blueprint Studio",
-    "Help open",
-  ],
+  topbar: ["No initiative open", "An initiative open", "A page name after A.D.A.P.T.", "Help open"],
   accountcard: ["Name and role", "No role recorded", "Collapsed: the circle alone", "No user yet"],
   usermenu: [
     "Ready",

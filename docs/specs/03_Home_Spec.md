@@ -1,4 +1,4 @@
-# 03 Home and Initiatives Spec: Blueprint Studio
+# 03 Home and Initiatives Spec: A.D.A.P.T.
 
 **Version:** 0.1 draft for review | **Date:** 20 Nov 2026 | **Owner:** Nethaji | **Status:** Not approved
 

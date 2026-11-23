@@ -798,7 +798,7 @@ def test_F5_the_package_carries_no_clock_time_a_fixed_entry_order_and_a_fixed_cr
         core = archive.read("docProps/core.xml")
     assert infos[0].filename == "[Content_Types].xml"
     assert {info.date_time for info in infos} == {(1980, 1, 1, 0, 0, 0)}
-    assert b"Blueprint Studio" in core
+    assert b"A.D.A.P.T." in core
     assert b"2026-01-01T00:00:00" in core
     assert read_model(data).ok
 

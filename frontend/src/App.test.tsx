@@ -31,7 +31,7 @@ describe("App", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Initiatives" })).toBeInTheDocument();
     expect(screen.getByText(/Everything you are working on, in one place\./)).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "No Initiatives Yet" })).toBeInTheDocument();
-    expect(document.title).toBe("Initiatives - Blueprint Studio");
+    expect(document.title).toBe("Initiatives - A.D.A.P.T.");
     expect(await screen.findByRole("button", { name: /Local user/ })).toBeInTheDocument();
   });
 
@@ -41,7 +41,7 @@ describe("App", () => {
       screen.getByRole("heading", { level: 1, name: "Component catalogue" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
-    expect(document.title).toBe("Component catalogue - Blueprint Studio");
+    expect(document.title).toBe("Component catalogue - A.D.A.P.T.");
     // The catalogue previews other account cards, so ask the real rail, the navigation named Main.
     expect(
       await within(screen.getByRole("navigation", { name: "Main" })).findByRole("button", {

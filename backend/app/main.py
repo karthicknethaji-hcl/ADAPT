@@ -111,7 +111,7 @@ def create_app(
     # No /docs, /redoc or /openapi.json: the first two load scripts from a CDN, and the product
     # allows no third-party network call (data-and-security rules).
     application = FastAPI(
-        title="Blueprint Studio",
+        title="A.D.A.P.T.",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,

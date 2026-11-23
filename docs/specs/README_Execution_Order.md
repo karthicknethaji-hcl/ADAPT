@@ -1,4 +1,4 @@
-# Blueprint Studio: Spec Pack, Read and Build Order
+# A.D.A.P.T.: Spec Pack, Read and Build Order
 
 **Date:** 20 Nov 2026 | **Status:** All specs are first drafts and not approved unless a spec says its decisions were accepted.
 

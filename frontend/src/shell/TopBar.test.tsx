@@ -36,15 +36,15 @@ describe("TopBar", () => {
 
   it("FND-01: the product link is on-dark too when an initiative is open", () => {
     render(bar("Synthetic initiative"));
-    expect(screen.getByRole("link", { name: "Blueprint Studio" }).className).toContain("product");
+    expect(screen.getByRole("link", { name: "A.D.A.P.T." }).className).toContain("product");
   });
 
-  it("FND-01, FRM-01: with no initiative open, a page name follows Blueprint Studio (Blueprint Studio / New Initiative)", () => {
+  it("FND-01, FRM-01: with no initiative open, a page name follows A.D.A.P.T. (A.D.A.P.T. / New Initiative)", () => {
     render(bar(null, "New Initiative"));
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(crumbs).toHaveTextContent("Blueprint Studio/New Initiative");
-    // Blueprint Studio takes you home, and the page is the current one
-    expect(screen.getByRole("link", { name: "Blueprint Studio" })).toHaveAttribute("href", "/");
+    expect(crumbs).toHaveTextContent("A.D.A.P.T./New Initiative");
+    // A.D.A.P.T. takes you home, and the page is the current one
+    expect(screen.getByRole("link", { name: "A.D.A.P.T." })).toHaveAttribute("href", "/");
     expect(screen.getByText("New Initiative").closest("li")).toHaveAttribute(
       "aria-current",
       "page",
@@ -57,9 +57,9 @@ describe("TopBar", () => {
     expect(screen.queryByText("New Initiative")).toBeNull();
     unmount();
     render(bar(null));
-    expect(screen.queryByRole("link", { name: "Blueprint Studio" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "A.D.A.P.T." })).toBeNull();
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent(
-      /^Blueprint Studio$/,
+      /^A\.D\.A\.P\.T\.$/,
     );
   });
 

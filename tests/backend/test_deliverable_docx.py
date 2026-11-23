@@ -86,10 +86,7 @@ def test_L2_document_properties_are_fixed_and_name_no_person() -> None:
     )
     built = Built(cover, (Sheet("Data", ("Value",), (("one",), ("=two",))),))
     properties = Document(io.BytesIO(build_docx(built))).core_properties
-    assert (
-        properties.author == "Blueprint Studio"
-        and properties.last_modified_by == "Blueprint Studio"
-    )
+    assert properties.author == "A.D.A.P.T." and properties.last_modified_by == "A.D.A.P.T."
     assert (properties.created.year, properties.created.month, properties.created.day) == (
         2026,
         1,

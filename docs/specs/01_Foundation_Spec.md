@@ -1,4 +1,4 @@
-# 01 Foundation Spec: Blueprint Studio
+# 01 Foundation Spec: A.D.A.P.T.
 
 **Version:** 0.2 draft for review | **Date:** 20 Nov 2026 | **Owner:** Nethaji | **Status:** Not approved
 
@@ -53,7 +53,7 @@
 Every requirement traces to the problem in section 1. Stories in section 4 carry the acceptance criteria.
 
 **Shell and navigation**
-- **FND-01** The top bar shows the product name, a breadcrumb (Blueprint Studio, then the initiative name when one is open) and Help. It has no account control: the account menu is the user card at the foot of the left rail (FND-02). There is no Sign Out screen and no "Restart Prototype" [F: chat; changed 23 Nov 2026, UIR-11: the avatar left the top bar].
+- **FND-01** The top bar shows the product name, a breadcrumb (A.D.A.P.T., then the initiative name when one is open) and Help. It has no account control: the account menu is the user card at the foot of the left rail (FND-02). There is no Sign Out screen and no "Restart Prototype" [F: chat; changed 23 Nov 2026, UIR-11: the avatar left the top bar].
 - **FND-02** The left rail has Home in its top row, at the left, with the collapse toggle at the right of the same row, and a divider under the row. There is no "Navigation" label. With an initiative open it then shows Overview and the five phases (Frame, Discover, Design and Validate, Decide, Deliver), a second divider, and Deliverables. The initiative's name is not drawn in the rail: it is in the breadcrumb and in the accessible name of the navigation ("Main, <initiative name>"). A user card sits at the foot (USR-01). The rail collapses to a mini rail that keeps the same order, with the toggle stacked above Home and the user card shrunk to its initials circle [F: prototype; changed 23 Nov 2026 on Nethaji's instruction, UIR-06 to UIR-12].
 - **FND-03** A phase bar shows the phase title, the steps of that phase, the Reference run badge where the content has one, and a Download control where the screen has downloadable output. It does not show a status chip: the chip (for example "Baseline Version 0.1") sits beside the heading of the artefact it describes: after "Capability Map" on Frame, and at the right end of the tab strip on the Discover findings and the Design fit-gap screens [F: prototype; changed 23 Nov 2026 on Nethaji's instruction, UIR-04].
 - **FND-04** One right-hand panel serves Help, Refine with AI and Evidence, one at a time, with a label naming the mode [F: prototype].

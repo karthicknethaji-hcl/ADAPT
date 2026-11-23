@@ -1,4 +1,4 @@
-# 08 User Management Skeleton Spec: Blueprint Studio
+# 08 User Management Skeleton Spec: A.D.A.P.T.
 
 **Version:** 0.1 draft for review | **Date:** 20 Nov 2026 | **Owner:** Nethaji | **Status:** Not approved
 

@@ -90,7 +90,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
     title: "TopBar",
     covers: ["TopBar"],
     description:
-      "The breadcrumb (Blueprint Studio, then the initiative name when one is open) and Help. The account menu is not here: it is the user card at the foot of the Rail (UIR-11). There is no Restart Prototype and no Sign Out screen.",
+      "The breadcrumb (A.D.A.P.T., then the initiative name when one is open) and Help. The account menu is not here: it is the user card at the foot of the Rail (UIR-11). There is no Restart Prototype and no Sign Out screen.",
     states: [
       {
         name: "No initiative open",
@@ -117,7 +117,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
         ),
       },
       {
-        name: "A page name after Blueprint Studio",
+        name: "A page name after A.D.A.P.T.",
         render: () => (
           <TopBar
             initiativeName={null}

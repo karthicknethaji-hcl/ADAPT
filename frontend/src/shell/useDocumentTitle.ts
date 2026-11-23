@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const PRODUCT = "Blueprint Studio";
+const PRODUCT = "A.D.A.P.T.";
 
 /** Name the page in the browser tab and for a screen reader, for example "Initiatives". */
 export function useDocumentTitle(title: string): void {

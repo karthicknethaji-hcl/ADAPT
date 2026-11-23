@@ -1,4 +1,4 @@
-# 06 Design and Validate Spec: Blueprint Studio
+# 06 Design and Validate Spec: A.D.A.P.T.
 
 **Version:** 0.1 draft for review | **Date:** 20 Nov 2026 | **Owner:** Nethaji | **Status:** Not approved
 

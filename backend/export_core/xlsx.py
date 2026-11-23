@@ -33,7 +33,7 @@ _WHITESPACE_CONTROLS = "\t\n\r\x0b\x0c"
 # Not allowed in XML (Word and Excel files) and not text: dropped with the control characters.
 _NONCHARACTERS = "\ufffe\uffff"
 _FORMULA_START = re.compile(r"^\s*[=+\-@]")
-_CREATOR = "Blueprint Studio"
+_CREATOR = "A.D.A.P.T."
 _FIXED_TIME = datetime(2026, 1, 1, 0, 0, 0)
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 _ZIP_COMPRESSION_LEVEL = 6

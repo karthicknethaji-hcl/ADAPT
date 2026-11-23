@@ -130,11 +130,11 @@ describe("S-F1 navigate the shell", () => {
     expect(main).toHaveFocus();
   });
 
-  it("FND-01: the breadcrumb is Blueprint Studio, then the initiative name when one is open", () => {
+  it("FND-01: the breadcrumb is A.D.A.P.T., then the initiative name when one is open", () => {
     const { unmount } = render(shell());
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(crumbs).getByText("Blueprint Studio")).toHaveAttribute("aria-current", "page");
+    expect(within(crumbs).getByText("A.D.A.P.T.")).toHaveAttribute("aria-current", "page");
     unmount();
     render(shell({ initiative: INITIATIVE }));
     const open = screen.getByRole("navigation", { name: "Breadcrumb" });
@@ -142,11 +142,8 @@ describe("S-F1 navigate the shell", () => {
       within(open)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["Blueprint Studio", "/Synthetic initiative"]);
-    expect(within(open).getByRole("link", { name: "Blueprint Studio" })).toHaveAttribute(
-      "href",
-      "/",
-    );
+    ).toEqual(["A.D.A.P.T.", "/Synthetic initiative"]);
+    expect(within(open).getByRole("link", { name: "A.D.A.P.T." })).toHaveAttribute("href", "/");
   });
 
   it("USR-02: the page has no Restart Prototype or Signed Out text", () => {

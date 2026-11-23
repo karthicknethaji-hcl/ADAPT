@@ -286,7 +286,7 @@ def _injection_step(gateway: Gateway, write: Callable[[str], None], total: int) 
 def run(gateway: Gateway, write: Callable[[str], None] = print, *, extended: bool = False) -> bool:
     """Run the steps and report. Returns True if the chat call passed and, in the extended run,
     the structured-output and vision calls did too."""
-    write("Blueprint Studio: API smoke test")
+    write("A.D.A.P.T.: API smoke test")
     write(f"Endpoint: {ANTHROPIC_API_BASE_URL} (fixed in the gateway; redirects are not followed)")
     _write_network_lines(gateway, write)
     write("")

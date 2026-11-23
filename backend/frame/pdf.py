@@ -70,7 +70,7 @@ from frame.workbook import (
     export_order,
 )
 
-PRODUCT: Final = "Blueprint Studio"
+PRODUCT: Final = "A.D.A.P.T."
 DELIVERABLE: Final = "Capability Map"
 PLACEHOLDER: Final = "\ufffd"
 MIN_FONT_SIZE: Final = 9

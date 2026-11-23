@@ -50,9 +50,7 @@ describe("the screens of an initiative", () => {
       expect(
         await screen.findByRole("heading", { level: 1, name: page.title }),
       ).toBeInTheDocument();
-      await waitFor(() =>
-        expect(document.title).toBe(`${page.tab} - SWIFT PTW - Blueprint Studio`),
-      );
+      await waitFor(() => expect(document.title).toBe(`${page.tab} - SWIFT PTW - A.D.A.P.T.`));
     },
   );
 
@@ -246,6 +244,6 @@ describe("addresses that lead nowhere", () => {
       await screen.findByRole("heading", { level: 1, name: "New Initiative" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: /Initiative Name/ })).toBeInTheDocument();
-    expect(document.title).toBe("New Initiative - Blueprint Studio");
+    expect(document.title).toBe("New Initiative - A.D.A.P.T.");
   });
 });

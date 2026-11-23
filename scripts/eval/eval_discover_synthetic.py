@@ -528,7 +528,7 @@ def main(
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = parse(argv)
-    out("Blueprint Studio: synthetic evaluation of the Discover prompts (not part of the gate)")
+    out("A.D.A.P.T.: synthetic evaluation of the Discover prompts (not part of the gate)")
     out("Synthetic input only. This does not show that the prompts work on real documents.")
     gateway: ModelGateway
     settings: Settings | None = None

@@ -34,7 +34,7 @@ def run() -> int:
         settings = main.entry_point_settings()
         application = main.create_app(settings)
     except ConfigError as error:
-        print(f"Blueprint Studio did not start. {error}", file=sys.stderr)
+        print(f"A.D.A.P.T. did not start. {error}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
     uvicorn.run(
         application,

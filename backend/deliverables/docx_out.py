@@ -20,7 +20,7 @@ from deliverables.datasets import Built, Sheet
 from deliverables.files import cover_rows
 from export_core.xlsx import fixed_zip, strip_controls
 
-_CREATOR: Final = "Blueprint Studio"
+_CREATOR: Final = "A.D.A.P.T."
 _FIXED_TIME: Final = datetime(2026, 1, 1, 0, 0, 0)
 _TABLE_STYLE: Final = "Table Grid"
 _TABLE_FONT_PT: Final = 8
