@@ -64,6 +64,12 @@ All from `M9-scale-check.md`. Budgets are engineering budgets, not requirements.
 | D-15 | The README recommends the production preview for a big matrix, and says `DATA_DIR_OVERRIDE` is the way to run on a copy | Measured | leaving the runbook on the dev server | edit the README |
 | D-16 | The scale generator writes the units and records the read routes need, not a finished Discover analysis | Enough for the backend budgets and counts; the browser measures use the real initiatives | faking an analysis state | none |
 | D-17 | Home "Open Items 49" against the Gaps tab's 65 (reference), the fit-gap chips that do not wrap at 200%, the Fit-Gap heading level, the 603 x 203 matrix window, swimlane C1: logged, not changed | Design questions, not defects | changing them | none |
+| D-19 | The Live badge is at initiative level, in the existing slots; a reference initiative with live runs carries both; the earlier removal of the Live chip on request is reversed by the ruling | Ruling of 23 Nov; FND-07, S-F3 | per-unit attribution (not on screen) | revert the `live` prop and the flag |
+| D-20 | One open-item count (`FindingsService.open_item_total`); the Home recorded and computed split is gone from screens (the API field stays, always null); Overview and Decide read the Home index entry | Ruling; spec 05 D4 | keeping the two counts | restore the split in `homeModel` and the entry build |
+| D-21 | The read cache hands out hand-made copies (pydantic's deep copy cost 1.7 s of one Overview), evicts the oldest at 1,024 entries | Review finding; budget | shared units; clearing at 256 | revert `_fresh` and `_ReadCache` |
+| D-22 | A 1 s path memo, after the 5 s one was removed as ruled and the live Overview took 2.0 s | The ruling's own fallback | none | delete the memo |
+| D-23 | `app/preflight.py` is allowed in two structure tests (sockets to this computer only; third entry point naming `.env`); the loopback status is read over a raw socket, so no proxy setting can redirect it | The tests' rule is for sending data; the preflight sends none | an HTTP client (banned) | edit two lists |
+| D-24 | The matrix keeps a focused cell clear of the fixed header by measuring it (a fixed scroll padding left it under a 149 px header; seen in the browser); the CSS padding stays as a fallback | Found by checking the review's finding in a real browser | CSS only | revert one function |
 | D-18 | The processes: I stopped and restarted the user's backend (stale, then on copies through the override, then the normal launcher on the real data at the end), and briefly swapped the Vite dev server on port 5173 for the production preview (to check writes) and restored it with `npm run dev` | Needed to rehearse and to check the runbook's claim | leaving them down | none; both are running as at the start |
 
 ## 6. Open items, known limitations, not tested
@@ -81,7 +87,20 @@ All from `M9-scale-check.md`. Budgets are engineering budgets, not requirements.
 
 ## 7. Gate and reviews
 
-(Filled in below after the full gate and the reviews.)
+**Gates (all with `GOLDEN_REQUIRED=1`; a skipped golden test counts as a failure).**
+
+| Run | Result |
+|---|---|
+| Baseline, `master` before M9 | all twelve steps passed; golden 41 ran, 0 skipped |
+| First gate on the branch | red: two structure tests (the preflight opened sockets and named `.env`: it is now named in the tests as the one other socket user and a third entry point, with the reasons) and one catalogue axe test that passed alone and did not fail again |
+| Gate after the rulings | red: one old Home test still expected 3 open items; the one-count rule gives 5 on the synthetic reference (3 stored, 2 computed); the test now compares Home with the Gaps tab. Pytest 2,843 passed; golden 41 ran, 0 skipped; vitest 1,648 passed |
+| Final gate | pytest **2,844 passed**; golden **41 ran, 0 skipped**; ruff, ruff format, mypy (353 files), eslint, tsc, style, licences and the build passed; vitest 1,648 passed; **Prettier failed on one file** (the keyboard test, edited with `sed` after its last format). Prettier was run on it; Prettier, eslint, tsc, the style check and all 1,648 vitest tests were then re-run and passed. Pytest and the golden tests were **not** re-run after that whitespace-only change to a frontend test file |
+
+**Reviews.** `/code-review` (medium): six findings, all minor (observers rebuilt per render, shared nested fields in cached units, the path memo, ref callbacks, preflight creating a folder, a weak assertion): the first two, the preflight one and the assertion are fixed; the memo is kept at 1 s as ruled; the ref callbacks are skipped (the production select meets the budget). `code-reviewer`: no blocker; two major (reveal focus steal on remount, focus under the sticky header) fixed, and the minor ones fixed or listed (Ctrl+Page keys, cache size, `DATA_DIR_OVERRIDE` in the tools, preflight failure reason, label-in-name left as an axe heuristic). `spec-conformance`: seven high gaps; resolved or ruled: the Live badge (ruling), the runbook's `DATA_DIR` text, the origin-on-screen claim, DLV-09 with the map, the open-item count, the ledger test of screen numbers by one pass (kept manual, listed), the missing gate result (this section). Unsupported claims in the records were corrected.
+
+**Confidentiality scan** (`scripts/eval/leak_scan.py`, final tree, counts only): 3,111 distinct values read from the reference data, 3,008 not already in the base commit; **93 files scanned, 0 files with a hit**.
+
+**Requirements coverage:** 191 requirements and 49 stories counted from the spec files (register 178: +2 FRM, +7 DIS, +4 DSV). One requirement and one story have no test naming them: **DIS-36 and D7**, both moved to Design.
 
 ## 8. Incident (disclosed)
 
