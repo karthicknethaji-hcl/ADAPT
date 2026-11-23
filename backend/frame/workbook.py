@@ -695,8 +695,8 @@ class ExportAbout:
 
     state    Hypothesis (generated, not confirmed), Supplied (imported or reference, not confirmed),
              Baseline (confirmed and frozen) or Draft (a later version opened from a baseline)
-    The fields below are optional and have defaults, so earlier callers are unchanged. The PDF band
-    reads them; the About sheet reads only `baseline_version`.
+    The fields below are optional and have defaults, so earlier callers are unchanged. The PDF's
+    State line reads them; the About sheet reads only `baseline_version`.
     origin_note       for a Baseline or a Draft: how the map began, so the PDF can say it again
     live_items        a supplied map that a live Refine run has added items to: the PDF says so
     frozen_on         for a Baseline: the ISO date it was frozen

@@ -11,11 +11,11 @@ A reviewer who has not seen the map, or the consultant sharing it, opens a PDF t
 
 **Page 1: the overview, one view.**
 - The product name and "Capability Map", the initiative name, the version (or "Not confirmed" when there is none), and the date it was made.
-- **A state band, first and plain, that never reads as validated:**
-  - Generated and not confirmed: "Hypothesis. From industry knowledge, not from the client's documents. Not validated."
-  - Supplied (an imported model, or the reference data) and not confirmed: "Supplied model, imported as given. Not validated."
-  - Confirmed: "Baseline version 0.1, frozen on <date>." followed by the sentence for its origin above.
-  - A draft opened from a baseline: "Version 0.2, draft. Version 0.1 is the frozen baseline."
+- **A "State" line, the first line of the facts, plain, that never reads as validated** (changed 23 Nov 2026, UIR-05: it was a bordered box that repeated the version, which the title block and the footer already carry):
+  - Generated and not confirmed: "State: Hypothesis. From industry knowledge, not from the client's documents. Not validated."
+  - Supplied (an imported model, or the reference data) and not confirmed: "State: Supplied model, imported as given. Not validated."
+  - Confirmed: "State: Frozen on <date>." followed by the sentence for its origin above. The version is in the title block, not repeated.
+  - A draft opened from a baseline: "State: Draft. Version 0.1 is the frozen baseline." followed by the sentence for its origin.
 - Where it came from: "Live" or "Reference run" (the same badge words as the screen), or for an imported model its file name. For a generated map, the framework line as on screen: "Structured using <framework>: general knowledge, verify externally." or "No recognised framework used."
 - The counts per level, as on the screen: "1 top level, 7 groups, 24 capabilities, 86 sub-capabilities".
 - **The map on a page:** the level 2 groups as blocks, each listing its level 3 capabilities by name and id, with the number of level 4 items beside each capability. Level 4 detail is on the following pages. The page is built so a reader can see every group and capability at once.
@@ -27,19 +27,19 @@ A reviewer who has not seen the map, or the consultant sharing it, opens a PDF t
 ## 3. Layout
 
 - **A4 landscape**, margins of 15 mm.
-- Black text on white. **No meaning is carried by colour alone**: the state band is a bordered box with its words, so it reads the same on a black-and-white print. A restrained use of the product's navy and purple is allowed for rules and headings.
+- Black text on white. **No meaning is carried by colour alone**: the State line is words, not a coloured or shaded element, so it reads the same on a black-and-white print. A restrained use of the product's navy and purple is allowed for rules and headings.
 - **Minimum text size 9 pt** [P]. Body 10 pt, ids and the footer 9 pt, titles 14 to 18 pt. A test reads the sizes out of the file and fails below 9 pt.
 - A font that is **bundled with the app** and embedded in the file, covering Latin, Greek and Cyrillic and the common punctuation. A character the font does not have is replaced by a visible placeholder and the About text says so, never silently dropped. No network call and no hosted font.
 - Long names wrap and are never cut. A name of 120 characters fits.
 
 ## 4. States the PDF has
 
-| State | The band says |
+| State | The State line says |
 |---|---|
 | Generated, not confirmed | Hypothesis, not validated |
 | Supplied, not confirmed | Supplied model, imported as given, not validated |
-| Baseline | Baseline version N, frozen on <date>, then its origin sentence |
-| Draft from a baseline | Version N, draft, version M is the frozen baseline |
+| Baseline | Frozen on <date>, then its origin sentence |
+| Draft from a baseline | Draft, version M is the frozen baseline, then its origin sentence |
 | Reference initiative | each of the above, plus the confidentiality marking on every page |
 
 ## 5. What is faked

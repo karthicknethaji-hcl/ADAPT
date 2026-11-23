@@ -504,7 +504,7 @@ def test_S_F6_the_state_reads_the_change_log_once(
 def test_S_F3_a_download_of_a_supplied_map_that_holds_live_items_says_live_like_the_screen(
     tmp_path: Path,
 ) -> None:
-    from frame.pdf import _band  # noqa: PLC2701
+    from frame.pdf import _status  # noqa: PLC2701
 
     rig = FrameRig(tmp_path)
     initiative_id = rig.new_initiative("Imported")
@@ -519,7 +519,7 @@ def test_S_F3_a_download_of_a_supplied_map_that_holds_live_items_says_live_like_
     )
     export = rig.frame._export(initiative_id)  # noqa: SLF001
     assert export.about.mode_badge == "Live" and export.about.live_items is True
-    lead, rest = _band(export.about, "Not confirmed", "", "")
+    lead, rest = _status(export.about, "", "")
     assert lead == "Supplied model, with items added by Refine with AI."
     assert "Not validated" in rest
 

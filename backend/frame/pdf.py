@@ -207,8 +207,8 @@ class _Facts:
     version: str
     state: str
     date: str
-    band_lead: str
-    band_rest: str
+    status_lead: str
+    status_rest: str
     source: str
     framework: str | None
     counts_line: str
@@ -249,9 +249,10 @@ def _origin_sentence(note: str | None, live_items: bool = False) -> tuple[str, s
     return ("", _NOT_VALIDATED)
 
 
-def _band(about: ExportAbout, version: str, frozen_on: str, baseline: str) -> tuple[str, str]:
-    """The words of the state band: a bold lead and the rest. None of them reads as validated.
-    The three texts are the cleaned version, freeze date ("" when none) and baseline version."""
+def _status(about: ExportAbout, frozen_on: str, baseline: str) -> tuple[str, str]:
+    """The words of the "State" line on page 1: a lead and the rest, none reading as validated.
+    The version is not repeated here: it is in the title block and the footer (UIR-05). The two
+    texts are the freeze date ("" when none) and the baseline version."""
     if about.state == "Hypothesis":
         return _HYPOTHESIS
     if about.state == "Supplied":
@@ -260,9 +261,9 @@ def _band(about: ExportAbout, version: str, frozen_on: str, baseline: str) -> tu
     origin = f"{origin_lead} {origin_rest}".strip()
     if about.state == "Baseline":
         if frozen_on:
-            return (f"Baseline version {version}, frozen on {frozen_on}.", origin)
-        return (f"Baseline version {version}. Frozen on: {NOT_RECORDED}.", origin)
-    return (f"Version {version}, draft. Version {baseline} is the frozen baseline.", origin)
+            return (f"Frozen on {frozen_on}.", origin)
+        return (f"Frozen on: {NOT_RECORDED}.", origin)
+    return (f"Draft. Version {baseline} is the frozen baseline.", origin)
 
 
 def _facts(
@@ -272,7 +273,7 @@ def _facts(
     version = text.recorded(about.version)
     frozen_on = text.clean(about.frozen_on) if about.frozen_on else ""
     baseline = text.recorded(about.baseline_version)
-    lead, rest = _band(about, version, frozen_on, baseline)
+    lead, rest = _status(about, frozen_on, baseline)
     source: str
     if about.mode_badge != "Not applicable":
         source = about.mode_badge
@@ -283,8 +284,8 @@ def _facts(
         version=version,
         state=about.state,
         date=text.recorded(about.generated_on),
-        band_lead=lead,
-        band_rest=rest,
+        status_lead=lead,
+        status_rest=rest,
         source=source,
         framework=text.clean(framework_line) if framework_line else None,
         counts_line=counts_line(counts),
@@ -346,7 +347,6 @@ _TITLE_STYLE: Final = _style("title", 18, bold=True, colour=_NAVY)
 _INITIATIVE_STYLE: Final = _style("initiative", 14, bold=True)
 _BODY_STYLE: Final = _style("body", 10)
 _LABEL_STYLE: Final = _style("label", 10, bold=True)
-_BAND_STYLE: Final = _style("band", 12)
 _HEADING_STYLE: Final = _style("heading", 14, bold=True, colour=_NAVY)
 _GROUP_STYLE: Final = _style("group", 10, bold=True, colour=_NAVY)
 _SMALL_STYLE: Final = _style("small", MIN_FONT_SIZE)
@@ -400,32 +400,11 @@ def _plain_table_style(extra: Sequence[tuple[Any, ...]] = ()) -> Any:
 
 
 def _head(facts: _Facts, rows: Sequence[_Row]) -> list[Any]:
-    """Everything on page 1 above the map: title and facts side by side, then the state band."""
-    band = Table(
-        [
-            [
-                _para_markup(
-                    [
-                        (facts.band_lead, True),
-                        (f" {facts.band_rest}" if facts.band_rest else "", False),
-                    ],
-                    _BAND_STYLE,
-                )
-            ]
-        ],
-        colWidths=[_CONTENT_WIDTH],
-        style=TableStyle(
-            [
-                ("BOX", (0, 0), (-1, -1), 1.5, black),
-                ("FONTNAME", (0, 0), (-1, -1), REGULAR),
-                ("LEFTPADDING", (0, 0), (-1, -1), 8),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-                ("TOPPADDING", (0, 0), (-1, -1), 6),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-            ]
-        ),
-    )
-    facts_rows: list[tuple[str, str]] = []
+    """Everything on page 1 above the map: title and facts side by side. The state is one line
+    of the facts, not a box (UIR-05): the version is in the title block and the footer already."""
+    facts_rows: list[tuple[str, str]] = [
+        ("State", f"{facts.status_lead} {facts.status_rest}".strip()),
+    ]
     roots = [row for row in rows if row.level == 1]
     if roots:
         facts_rows.append(("Top level", "; ".join(f"{root.id} {root.name}" for root in roots)))
@@ -454,7 +433,7 @@ def _head(facts: _Facts, rows: Sequence[_Row]) -> list[Any]:
             [("LEFTPADDING", (1, 0), (1, 0), 8 * mm), ("TOPPADDING", (0, 0), (-1, -1), 0)]
         ),
     )
-    return [top, Spacer(1, 3 * mm), band, Spacer(1, 3 * mm)]
+    return [top, Spacer(1, 3 * mm)]
 
 
 def _overview(rows: Sequence[_Row]) -> tuple[list[Any], list[Any]]:

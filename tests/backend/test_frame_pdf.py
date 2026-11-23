@@ -276,7 +276,7 @@ def test_F5_an_empty_map_still_gives_a_valid_pdf_that_says_so() -> None:
                 "frozen_on": "2026-11-20",
                 "origin_note": "Hypothesis",
             },
-            [f"Baseline version 0.1, frozen on 2026-11-20. {HYPOTHESIS}", "Version: 0.1"],
+            [f"State: Frozen on 2026-11-20. {HYPOTHESIS}", "Version: 0.1"],
         ),
         (
             "baseline from a supplied map",
@@ -287,7 +287,7 @@ def test_F5_an_empty_map_still_gives_a_valid_pdf_that_says_so() -> None:
                 "origin_note": "Supplied",
                 "mode_badge": "Not applicable",
             },
-            [f"Baseline version 0.1, frozen on 2026-11-20. {SUPPLIED}"],
+            [f"State: Frozen on 2026-11-20. {SUPPLIED}"],
         ),
         (
             "draft from a baseline",
@@ -298,19 +298,19 @@ def test_F5_an_empty_map_still_gives_a_valid_pdf_that_says_so() -> None:
                 "origin_note": "Hypothesis",
             },
             [
-                f"Version 0.2, draft. Version 0.1 is the frozen baseline. {HYPOTHESIS}",
+                f"State: Draft. Version 0.1 is the frozen baseline. {HYPOTHESIS}",
                 "Version: 0.2",
             ],
         ),
         (
             "baseline whose freeze date was not kept",
             {"state": "Baseline", "version": "0.1", "origin_note": "Supplied"},
-            [f"Baseline version 0.1. Frozen on: Not recorded. {SUPPLIED}"],
+            [f"State: Frozen on: Not recorded. {SUPPLIED}"],
         ),
         (
             "baseline with no origin recorded",
             {"state": "Baseline", "version": "0.1", "frozen_on": "2026-11-20"},
-            ["Baseline version 0.1, frozen on 2026-11-20. Not validated."],
+            ["State: Frozen on 2026-11-20. Not validated."],
         ),
     ],
 )
@@ -323,18 +323,20 @@ def test_F5_the_first_page_shows_the_state_and_version_and_never_reads_as_valida
     for phrase in must_say:
         assert phrase in first, f"{label}: {phrase!r} not on page 1"
     assert "Made on 2026-11-21" in first
+    # UIR-05: the version is said once, in the title block, and not again in a state box
+    assert "Baseline version" not in first
     for text in page_texts(data):
         assert_never_validated(text)
 
 
-def test_F5_the_state_band_is_a_bordered_box_so_it_reads_the_same_in_black_and_white() -> None:
+def test_F5_UIR05_page_one_has_no_bordered_state_box_the_state_is_a_line_of_the_facts() -> None:
     from pypdf.generic import ContentStream
 
     reader = PdfReader(io.BytesIO(make()))
     stream = ContentStream(reader.pages[0].get_contents(), reader)
     widths = [float(operands[0]) for operands, op in stream.operations if op == b"w"]
-    assert 1.5 in widths  # the band's border is the heaviest line on the page
-    assert max(widths) == 1.5
+    assert 1.5 not in widths  # the heavy border of the old state band is gone
+    assert "State: " in page_texts(make())[0]
 
 
 def test_F5_a_framework_line_appears_only_when_given() -> None:
@@ -357,12 +359,12 @@ def test_F5_each_state_through_the_service_says_what_the_screen_says(tmp_path: P
 
     rig.frame.confirm_baseline(generated)
     first = page_texts(rig.frame.export_pdf(generated)[0])[0]
-    assert f"Baseline version 0.1, frozen on 2026-11-21. {HYPOTHESIS}" in first
+    assert f"State: Frozen on 2026-11-21. {HYPOTHESIS}" in first
 
     rig.frame.new_version(generated)
     data, name = rig.frame.export_pdf(generated)
     first = page_texts(data)[0]
-    assert f"Version 0.2, draft. Version 0.1 is the frozen baseline. {HYPOTHESIS}" in first
+    assert f"State: Draft. Version 0.1 is the frozen baseline. {HYPOTHESIS}" in first
     assert name == "capability-map-equipment-loans-v0.2.pdf"
 
     imported = rig.frame.create_initiative("import", "Imported", "Insurance", FrameInputs())
@@ -891,9 +893,8 @@ def test_F5_FRM21_the_route_returns_a_pdf_attachment_and_writes_nothing(tmp_path
     )
     assert response.content.startswith(b"%PDF-")
     first = flat(PdfReader(io.BytesIO(response.content)).pages[0].extract_text())
-    assert (
-        "Baseline version 0.1" in first and "2 groups, 4 capabilities, 8 sub-capabilities" in first
-    )
+    assert "Version: 0.1" in first and "2 groups, 4 capabilities, 8 sub-capabilities" in first
+    assert "Baseline version 0.1" not in first  # UIR-05: no box that repeats the version
     assert snapshot() == before  # a GET builds the file from the stored map and keeps nothing
 
 
