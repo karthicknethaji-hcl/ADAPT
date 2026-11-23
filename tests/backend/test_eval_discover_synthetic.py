@@ -20,6 +20,7 @@ from pydantic import JsonValue
 from app.config import Settings
 from repository.models import Unit
 from tests.backend.helpers import SENTINEL_KEY, make_settings
+from tests.backend.legacy_prompts import LEGACY_PROMPT_DIR
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "eval" / "eval_discover_synthetic.py"
 
@@ -34,6 +35,9 @@ def _load() -> ModuleType:
 
 
 script = _load()
+# This evaluation was written for the extraction prompts as they were before 23 Nov 2026 (its
+# harness and these tests use their reply shapes), so it reads the pinned copy.
+script.PROMPT_DIR = LEGACY_PROMPT_DIR  # type: ignore[attr-defined]
 # The script put its own folder on the path; the modules are read as modules, not typed.
 eval_dry_run = importlib.import_module("eval_dry_run")
 eval_faults = importlib.import_module("eval_faults")

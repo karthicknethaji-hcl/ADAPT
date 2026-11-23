@@ -1,10 +1,10 @@
 {
   "note": "Names the active version of each prompt. A change goes live by changing one line.",
   "active": {
-    "p02.transcribe_page": 1,
-    "p03.extract_evidence_units": 1,
-    "p03.extract_steps": 2,
-    "p03.propose_stages_and_lanes": 2,
+    "p02.transcribe_page": 2,
+    "p03.extract_evidence_units": 2,
+    "p03.extract_steps": 3,
+    "p03.propose_stages_and_lanes": 3,
     "p04.generate_capability_map": 1,
     "p06.map_units_to_capabilities": 1,
     "p07.derive_open_items": 1,
