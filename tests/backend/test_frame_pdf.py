@@ -336,6 +336,11 @@ def test_F5_UIR05_page_one_has_no_bordered_state_box_the_state_is_a_line_of_the_
     stream = ContentStream(reader.pages[0].get_contents(), reader)
     widths = [float(operands[0]) for operands, op in stream.operations if op == b"w"]
     assert 1.5 not in widths  # the heavy border of the old state band is gone
+    # and no box of any weight is drawn round the state: page 1 has no rectangle, and only the four
+    # hairlines of the header, the footer and the table rules are stroked
+    operators = [op for _operands, op in stream.operations]
+    assert b"re" not in operators
+    assert operators.count(b"S") <= 4
     assert "State: " in page_texts(make())[0]
 
 

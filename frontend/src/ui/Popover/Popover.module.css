@@ -7,6 +7,8 @@
 .panel {
   width: var(--size-popover-width);
   max-width: calc(100vw - 2 * var(--space-2));
+  max-height: calc(100vh - 2 * var(--space-2));
+  overflow-y: auto;
   color: var(--color-text);
   background: var(--color-white);
   border: var(--border-width-hairline) solid var(--color-border-panel);

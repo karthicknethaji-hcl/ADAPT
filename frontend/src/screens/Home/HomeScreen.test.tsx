@@ -266,6 +266,16 @@ describe("H3 Find an initiative", () => {
     ).toHaveLength(2);
   });
 
+  it("UIR-13, REF-10: the List view of the reference initiative carries no handling line either", async () => {
+    stubBackend(response([referenceEntry(), alpha]));
+    renderApp();
+    await screen.findByRole("list", { name: "Initiatives" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "List" }));
+    const table = screen.getByRole("table", { name: "Initiatives" });
+    expect(within(table).getByRole("rowheader", { name: /SWIFT PTW/ })).toBeInTheDocument();
+    expect(screen.queryByText(/BASF-confidential/)).toBeNull();
+  });
+
   it("HOM-07: List shows the same initiatives as rows with the five columns and the actions", async () => {
     stubBackend(response([referenceEntry(), alpha]));
     renderApp();

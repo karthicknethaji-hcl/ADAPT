@@ -247,6 +247,11 @@ Branch `m9-ui-refinements`, five commits after the docs commit: chip and toasts 
 | B7 | `Preferences` is `Settings` everywhere in specs 00, 01 and 08. Spec 09 (the plan) and the history lines in spec 00 section on decisions are left as they were written. | D7. Those lines record what was decided on 20 Nov. |
 | B8 | The local user is constants in `backend/app/actor.py` (name, initials, role), with a docstring that says they are dummy display values. | O-3. The repository is local with no remote; `.env` would add machinery for a display string. |
 
+| B9 | Rail: the page order is Home, then the toggle, in both states; the collapsed column is drawn the other way up in CSS. The expanded card has no `aria-label` and is named by its content; the collapsed card by its label. | The review found the toggle remounted and lost focus when the order changed in the page. Collapsed, the reading order is Home then toggle while the toggle is drawn above; that is a smaller cost than losing focus on every press. |
+| B10 | The amber note's "closed" memory is keyed on its lead and on whether the map is confirmed. | The note's words are the same before and after the baseline since the confirmation became a toast. Keying on the state keeps the earlier rule (FND-13: a different situation is a different note), so the caution is seen once more on the frozen baseline. |
+| B11 | The Key popover scrolls inside a short window; Tab walks its Close button and a Tab past it closes it. | Review: reflow at high zoom, and a Close button the keyboard could not reach. |
+| B12 | The avatar trigger shape of `Menu` is removed (the account menu is drawn by `AccountCard`). | Review: dead code once the top-bar avatar left. |
+
 **Measured, not estimated (Edge-sized pane at 1440 x 960, the reference initiative)**
 
 | What | Before | After |

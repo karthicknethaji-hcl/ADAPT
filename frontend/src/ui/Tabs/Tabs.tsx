@@ -30,6 +30,8 @@ interface TabListProps {
    * status chip of what the tabs are about (UIR-04). It is not a tab, so it stays outside the
    * tablist element. Only for the underline look. */
   trailing?: ReactNode;
+  /** Names the trailing item for a screen reader, for example "State of the findings". */
+  trailingLabel?: string;
 }
 
 export function TabList({
@@ -40,6 +42,7 @@ export function TabList({
   idBase,
   look = "boxed",
   trailing,
+  trailingLabel,
 }: TabListProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -105,7 +108,13 @@ export function TabList({
   return (
     <div className={styles.strip}>
       {list}
-      <div className={styles.trailing}>{trailing}</div>
+      <div
+        className={styles.trailing}
+        role={trailing ? "group" : undefined}
+        aria-label={trailing ? trailingLabel : undefined}
+      >
+        {trailing}
+      </div>
     </div>
   );
 }
@@ -158,6 +167,7 @@ interface TabsProps {
   look?: TabLook;
   /** See TabList: an item at the right end of the strip, such as a status chip. */
   trailing?: ReactNode;
+  trailingLabel?: string;
 }
 
 export function Tabs({
@@ -168,6 +178,7 @@ export function Tabs({
   onChange,
   look = "boxed",
   trailing,
+  trailingLabel,
 }: TabsProps) {
   const base = useId();
   const [internal, setInternal] = useState(initial ?? tabs[0]?.id ?? "");
@@ -185,6 +196,7 @@ export function Tabs({
         idBase={base}
         look={look}
         trailing={trailing}
+        trailingLabel={trailingLabel}
         onChange={(id) => {
           setInternal(id);
           onChange?.(id);

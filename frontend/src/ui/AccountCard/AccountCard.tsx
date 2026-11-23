@@ -1,8 +1,9 @@
 // The account card (UIR-09): the single local user at the foot of the left rail. A light grey rounded
 // card with the initials in a purple circle, the name in bold, the role muted and a chevron, as one
 // button. It is the trigger of the account menu, so it takes the props the menu hands a trigger. With
-// `collapsed` it is the circle alone, centred, with no card behind it. The initials are decorative
-// (the button's name holds them as words), so a screen reader does not read them twice.
+// `collapsed` it is the circle alone, centred, with no card behind it, and the button is named by the
+// user's name (or the label the caller gives). Expanded, the button is named by what it shows: the
+// initials, the name and the role, so the accessible name holds every visible word (WCAG 2.5.3).
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { cx } from "../cx";
 import { Icon } from "../Icon/Icon";
@@ -30,15 +31,27 @@ export function AccountCard({
   ...rest
 }: AccountCardProps) {
   return (
-    <button type={type} className={cx(styles.card, collapsed && styles.collapsed)} {...rest}>
-      <span className={styles.avatar} aria-hidden="true">
+    <button
+      type={type}
+      aria-label={collapsed ? name : undefined}
+      className={cx(styles.card, collapsed && styles.collapsed)}
+      {...rest}
+    >
+      <span className={styles.avatar} aria-hidden={collapsed ? true : undefined}>
         {initials}
       </span>
+      {/* The spaces are for the accessible name: the words of the three parts must not run together. */}
       {collapsed ? null : (
         <>
+          {" "}
           <span className={styles.who}>
             <span className={styles.name}>{name}</span>
-            {roleLine ? <span className={styles.role}>{roleLine}</span> : null}
+            {roleLine ? (
+              <>
+                {" "}
+                <span className={styles.role}>{roleLine}</span>
+              </>
+            ) : null}
           </span>
           <Icon name="chevron-up" />
         </>

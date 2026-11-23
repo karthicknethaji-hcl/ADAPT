@@ -319,7 +319,7 @@ No chip is colour-only; each has a text label.
 | RACI matrix and letters | `rcell`, `rlab`, `rhead`, `rl-R`, `rl-A`, `rl-C`, `rl-I`, `rl-inf`, `rl-you`, `rsum` | Carry; solid, dashed and ringed letters; needs the semantic grid |
 | Capability tree | `cgrid`, `cpanel`, `cwrap`, `hgrid`, `l2b` [U] | Carry; four levels from data |
 | Evidence block, page image, history, legend | `imgph` 2, `hist`, `leg` 2, `prop` [U] | Carry; the placeholder image becomes a rendered page |
-| Top bar and avatar | `top`, `brand`, `avatar` | Carry; account items disabled (FND-01) |
+| Top bar and avatar | `top`, `brand`, `avatar` | Carry; the avatar menu becomes the user card at the foot of the rail, account items disabled (FND-01, FND-02; changed 23 Nov 2026) |
 | Icons | 28 inline SVGs | **Change:** one `Icon` component (FND-25) |
 
 ### 5.6 How uniformity is ensured: options and recommendation

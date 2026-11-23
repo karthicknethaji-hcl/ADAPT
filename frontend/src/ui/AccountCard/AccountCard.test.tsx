@@ -22,9 +22,25 @@ describe("AccountCard", () => {
     await expectNoAxeViolations(container);
   });
 
-  it("UIR-09: the initials are decorative: the button's name holds them, so they are not read twice", () => {
-    render(<AccountCard initials="KN" name="Karthick Nethaji" />);
-    expect(screen.getByText("KN")).toHaveAttribute("aria-hidden", "true");
+  it("WCAG 2.5.3: expanded, the button is named by every word it shows, initials included", () => {
+    render(<AccountCard initials="KN" name="Karthick Nethaji" roleLine="Discovery consultant" />);
+    expect(screen.getByRole("button")).toHaveAccessibleName(
+      "KN Karthick Nethaji Discovery consultant",
+    );
+  });
+
+  it("WCAG 2.5.3: collapsed, the circle shows only the initials and the button is named by the user, unless a label is given", () => {
+    const { rerender } = render(<AccountCard initials="KN" name="Karthick Nethaji" collapsed />);
+    expect(screen.getByRole("button")).toHaveAccessibleName("Karthick Nethaji");
+    rerender(
+      <AccountCard
+        initials="KN"
+        name="Karthick Nethaji"
+        collapsed
+        aria-label="Account menu for Karthick Nethaji KN"
+      />,
+    );
+    expect(screen.getByRole("button")).toHaveAccessibleName("Account menu for Karthick Nethaji KN");
   });
 
   it("UIR-12: collapsed, only the circle is drawn: no name, no role, no chevron", () => {
@@ -43,7 +59,7 @@ describe("AccountCard", () => {
 
   it("UIR-09: without a role line none is drawn", () => {
     const { container } = render(<AccountCard initials="KN" name="Karthick Nethaji" />);
-    expect(container.textContent).toBe("KNKarthick Nethaji");
+    expect(container.textContent?.trim()).toBe("KN Karthick Nethaji");
   });
 
   it("UIR-09: it is a real button: it takes a click and the trigger props a menu hands it", async () => {

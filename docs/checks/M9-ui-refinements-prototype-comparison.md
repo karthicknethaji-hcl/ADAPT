@@ -8,13 +8,15 @@ Every visible difference from the prototype that these changes introduce, with i
 |---|---|---|---|---|
 | 1 | Frame header | Status chip beside the title "Frame" | No chip in the header; the chip is beside "Capability Map", before the counts | Nethaji's instruction; spec 01 FND-03 changed (UIR-04) |
 | 2 | Discover findings, Design fit-gap | Status chip beside the phase title | Chip at the right end of the tab strip, on the line the tabs take | Nethaji's instruction; no height added, in line with his 22 Nov rule that nothing sits above the Process Map card (UIR-04, B2) |
-| 3 | Left rail | "Navigation" label over Home; Home below the header; initiative caption; no dividers; no user card | Home and the toggle in one row; divider; no label; no caption; divider before Deliverables; user card at the foot | Nethaji's before and after image of 23 Nov (UIR-06 to UIR-09). This replaces the earlier instruction to keep the rail as built |
+| 3 | Left rail, top | "Navigation" label with the toggle; Home on its own line below; the initiative name as a caption | Home and the toggle in one row; a divider under it; no label; no caption (the name is in the breadcrumb and in the navigation's accessible name) | Nethaji's before and after image of 23 Nov (UIR-06, UIR-07). This replaces the earlier instruction to keep the rail as built |
+| 3a | Left rail, user card | A flat card at the foot with a rule above it: initials circle, name, role, chevron (`08-account-menu.png`) | The same parts on a light grey rounded card, no rule above it; the menu has Profile, Settings, Sign Out (the prototype: Profile, Preferences, Restart Prototype, Sign Out) | Nethaji's image of 23 Nov (UIR-09); Restart Prototype is removed by spec 08 USR-02. The prototype's divider above Deliverables is kept (UIR-08) |
 | 4 | Top bar | Avatar menu at the right | No avatar; Help only | Nethaji's instruction; the rail card is the one account control (UIR-11) |
+| 4a | Screens with no artefact yet: Frame Describe and Generate, Discover Assess, Design Target and Documents | A status chip ("In Progress") in the phase header | No chip: there is nothing yet for it to describe; the steps show progress | UIR-04 (decision 2 of the plan) |
 | 5 | Frame, confirmed | A teal box "Baseline confirmed. Version 0.1 is frozen. A later change creates version 0.2 and lists what depends on it as stale." stays on the page | No box; a toast that closes in 10 s or on Dismiss | Nethaji's instruction (UIR-01, UIR-02) |
 | 6 | Frame, amber note, confirmed | Opens "Baseline confirmed." | Opens "This map is a hypothesis." (generated) or "Supplied model, imported as given." (supplied) | UIR-02: the confirmation is said once, in the toast and the chip |
 | 7 | Roles matrix | Two legend lines under the matrix | A Key button at the right end of the coverage strip that opens a popover | Nethaji's instruction, option A (UIR-14) |
 | 8 | Home card and list, Overview, Deliverables, Decide, Deliver | "BASF-confidential working data; not hosted." | Not shown | Nethaji's instruction; spec 10 REF-10 changed (UIR-13). The downloads keep the marking |
-| 9 | Capability Map PDF, page 1 | A bordered state band | A "State" line in the facts | Nethaji's instruction (UIR-05) |
+| 9 | Capability Map PDF, page 1 | A bordered state band | A "State" line in the facts. The not-validated caution for a hypothesis or supplied map is now a plain line among the facts and no longer a box, so it is less prominent | Nethaji's instruction (UIR-05). The wording is unchanged and no page reads as validated; whether the caution needs more weight is for the Designer |
 
 ## Measured values
 
@@ -40,5 +42,7 @@ Every visible difference from the prototype that these changes introduce, with i
 ## Opened, and not opened
 
 Opened and measured: Home (cards), Frame (review and confirmed), Discover findings (Process Map and Roles and RACI, Key closed and open), the user menu expanded, collapsed and on a narrow window, Overview, Deliverables, Decide, Deliver.
+
+**Fixed after review, before sign-off:** the rail toggle keeps keyboard focus when pressed; the expanded card is named by its initials, name and role; the Key popover scrolls inside a short window and Tab walks it; the note a person closed during review shows once more on the frozen baseline.
 
 **Not opened in the browser:** the Design fit-gap step with its chip (a fit-gap run, which needs live AI or a stored state, is not available for the reference initiative); Home in List view (the same `EntryNotice` as the card, covered by `HomeScreen.test.tsx`). The chip on the Design strip is covered by `DesignPage.test.tsx` and the catalogue. The Designer should look at it once a Design state exists.

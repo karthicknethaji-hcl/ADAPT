@@ -1,9 +1,9 @@
 // The phase header (spec 01 FND-03, changed by UIR-04): one row with the phase title, the Reference
 // run or Live badge where the content has one (FND-07, placed here per spec 01 S-F3), the phase's
 // steps, and at the right whatever the screen offers, such as Download (the prototype's `.phasebar`).
-// The status chip is not here any more: it sits beside the heading of the artefact it describes (the
-// Capability Map, the Process Map, the fit-gap), because that is what is in progress or baselined,
-// not the phase. The progress strip of M1 is gone: the steps are the StepNav of the prototype.
+// The status chip is not here any more: it sits with the artefact it describes, because that is what is
+// in progress or baselined, not the phase: beside the Capability Map heading on Frame, and at the right
+// end of the tab strip on the Discover findings and the Design fit-gap screens. The progress strip of M1 is gone: the steps are the StepNav of the prototype.
 import type { ReactNode } from "react";
 import { Badge, Heading, StepNav, type StepNavStep } from "../ui";
 import styles from "./PhaseBar.module.css";

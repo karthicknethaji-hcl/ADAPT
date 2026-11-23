@@ -19,9 +19,10 @@
   gap: var(--space-2);
 }
 
+/* The page order is Home, toggle (so the toggle keeps focus when pressed); drawn the other way up. */
 .collapsed .head {
-  flex-direction: column;
-  justify-content: center;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
 }
 
 .home {

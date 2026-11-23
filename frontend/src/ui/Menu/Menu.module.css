@@ -38,28 +38,6 @@
   background: var(--color-surface);
 }
 
-.avatar {
-  width: var(--size-avatar);
-  height: var(--size-avatar);
-  min-width: var(--size-control-min);
-  min-height: var(--size-control-min);
-  color: var(--color-white);
-  background: var(--color-navy);
-  border: var(--border-width-hairline) solid var(--color-navy);
-  border-radius: var(--radius-full);
-  font-weight: var(--font-weight-bold);
-}
-
-.avatarOnDark {
-  color: var(--color-navy);
-  background: var(--color-white);
-  border: var(--border-width-hairline) solid var(--color-white);
-}
-
-.avatarOnDark:focus-visible {
-  outline-color: var(--color-white);
-}
-
 /* Placed by Floating: fixed to the window at the position measured from the button. */
 .panel {
   min-width: var(--size-menu-min);

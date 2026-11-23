@@ -1002,7 +1002,7 @@ describe("F5 Confirm the baseline", () => {
       ).toHaveTextContent("Confirmed");
     });
 
-    it("F5, S-F3: a confirmed supplied model says Baseline confirmed. Supplied model, imported as given.", async () => {
+    it("F5, S-F3, UIR-02: a confirmed supplied model keeps the note Supplied model, imported as given, and the chip says Baseline Version 0.1", async () => {
       open(
         importedState({
           stage: "confirmed",
@@ -2277,15 +2277,21 @@ describe("The amber note can be closed (user request)", () => {
     window.localStorage.clear();
   });
 
-  it("FND-13, UIR-02: the same caution stays closed after the baseline is confirmed, because the confirmation is a toast and not a new note", async () => {
+  it("FND-13, UIR-02: the caution closed during review shows once more on the frozen baseline, in its own words, and not as a confirmation", async () => {
     window.localStorage.clear();
     const first = open(reviewState());
     await first.user.click(await screen.findByRole("button", { name: "Dismiss" }));
     first.unmount();
+    const { user, unmount } = open(confirmedState());
+    await screen.findByText("Baseline Version 0.1");
+    expect(await screen.findByText("This map is a hypothesis.")).toBeInTheDocument();
+    expect(screen.queryByText("Baseline confirmed.")).toBeNull();
+    // and closing it there is remembered for the baseline
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    unmount();
     open(confirmedState());
     await screen.findByText("Baseline Version 0.1");
     expect(screen.queryByText("This map is a hypothesis.")).toBeNull();
-    expect(screen.queryByText("Baseline confirmed.")).toBeNull();
     window.localStorage.clear();
   });
 

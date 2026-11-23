@@ -1442,6 +1442,21 @@ describe("V6, DSV-19, DSV-23: the foot and the gate", () => {
       .closest("header");
     if (phaseHeader === null) throw new Error("The phase header was not found.");
     expect(within(phaseHeader).queryByText("Confirmed, Version 0.1")).toBeNull();
+    // the chip is named by its group, and is green when confirmed
+    expect(screen.getByRole("group", { name: "State of the fit-gap" })).toContainElement(chip);
+    expect(chip.className).toContain("green");
+  });
+
+  it("UIR-04: while the fit-gap is open the chip is purple, and it stays on the Requirements tab", async () => {
+    const { user } = open(designState());
+    await ready();
+    const chip = within(main()).getByText("In Progress");
+    expect(chip.className).toContain("purple");
+    await user.click(screen.getByRole("tab", { name: "Requirements" }));
+    expect(within(main()).getByText("In Progress")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "State of the fit-gap" })).toHaveTextContent(
+      "In Progress",
+    );
   });
 
   it("a refusal to confirm is shown with the backend's reason", async () => {
@@ -1463,7 +1478,14 @@ describe("V6, DSV-19, DSV-23: the foot and the gate", () => {
     );
     await ready();
     expect(within(main()).getByText("Confirmed, Version 0.1")).toBeInTheDocument();
-    // The foot says it is frozen and holds Open Version; nothing sits above the table.
+    // The foot says it is frozen and holds Open Version; nothing sits above the table: no standing
+    // success box (UIR-01, UIR-03), and the chip is green at the end of the tab strip.
+    expect(
+      within(main())
+        .queryAllByRole("status")
+        .filter((node) => /frozen|approved|confirmed/i.test(node.textContent ?? "")),
+    ).toEqual([]);
+    expect(within(main()).getByText("Confirmed, Version 0.1").className).toContain("green");
     expect(screen.getByText("Fit-gap confirmed. Version 0.1 is frozen.")).toBeInTheDocument();
     expect(screen.queryByText(/Version 0.1 is confirmed and frozen/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Open Version 0.2" }));

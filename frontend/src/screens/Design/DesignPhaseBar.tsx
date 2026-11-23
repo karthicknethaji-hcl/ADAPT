@@ -1,6 +1,6 @@
 // The Design and Validate phase header (FND-03; spec 06 DSV-01, DSV-05, DSV-12): "Design and Validate",
 // the Reference run badge on the reference initiative only (there is no Live chip; the status chip is
-// beside the fit-gap heading, UIR-04),
+// at the right end of the fit-gap tab strip, UIR-04),
 // the three steps and, when what the fit-gap rests on has changed, an amber "Stale" chip. There is no
 // Download only on the fit-gap step: the menu of the open tab's deliverable comes in `download` (M8b).
 // A finished step is a button back to its screen.

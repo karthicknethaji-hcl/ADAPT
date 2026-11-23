@@ -21,7 +21,7 @@ Mark each row Pass, Fail (say what) or Not applicable. A Fail is a finding for t
 | 1.5 | Open the delete dialog (catalogue, ConfirmDialog). Focus starts on Cancel. Tab and Shift+Tab never leave the dialog. Escape closes it and focus returns to the button that opened it. | |
 
 | 1.6 | Open Help with the mouse, then with Enter on the keyboard. Focus lands in the panel. Escape closes it and focus returns to the Help button. | |
-| 1.11 | On the navy top bar, the product link, Help and the avatar show a **white** focus ring. The content area and the Help panel show no outline when the page places focus there. | |
+| 1.11 | On the navy top bar, the product link and Help show a **white** focus ring (the avatar left the top bar on 23 Nov 2026, UIR-11). The content area and the Help panel show no outline when the page places focus there. | |
 | 1.7 | In the rail, the active item is distinguishable without colour: it is bold and has a purple edge. | |
 | 1.8 | Go from Home to another address (the catalogue, then back, with the browser's Back). After each move focus is on the new page's title, not lost to the top of the page. | |
 | 1.9 | Open a delete dialog on a card, confirm it, and watch where focus goes: to the page content, never to nowhere. Click the dialog's own text, then press Escape: it closes. | |
@@ -45,9 +45,9 @@ The pairs are proven from the token values by `contrast.test.ts`. This is the ch
 
 | # | Check | Result |
 |---|---|---|
-| 3.1 | Top bar: a solid navy bar with the product name in white at the left, Help in white and the avatar as a white circle with navy initials at the right, and no divider line. Compare with `08-account-menu.png`. (Changed after the first review: it was white.) | |
-| 3.2 | Rail: 232 px wide, collapses to 56 px, Home first. Headed "Navigation" with an icon-only toggle at the right (hover shows "Collapse navigation"); collapsed, only the icon is left. Same items in the same order when collapsed (catalogue, Rail). | |
-| 3.3 | Account menu: initials and name, then Profile, Preferences and Sign Out, each greyed with "Not available in this version". There is no Restart Prototype. | |
+| 3.1 | Top bar: a solid navy bar with the product name in white at the left and Help in white at the right, no avatar, and no divider line. (The avatar moved to the user card at the foot of the rail on 23 Nov 2026, UIR-11; `08-account-menu.png` still draws it at the top.) | |
+| 3.2 | Rail (changed 23 Nov 2026, UIR-06 to UIR-12): 232 px wide, collapses to 56 px. Home at the left of the top row with the icon-only toggle at the right (hover shows "Collapse navigation"), a divider under the row, no "Navigation" label, no initiative caption; with an initiative: Overview to Deliver, a second divider, Deliverables; the user card at the foot. Collapsed: the toggle above Home, same items in the same order, the card is the initials circle. Pressing the toggle keeps keyboard focus on it (catalogue, Rail). | |
+| 3.3 | Account menu (the user card at the foot of the rail): initials, name and role on the card; the menu opens above it (beside it when the rail is collapsed) with the name, then Profile, Settings and Sign Out, each greyed with "Not available in this version". There is no Restart Prototype. | |
 | 3.4 | Type: DM Sans, sizes 12, 14, 16, 18, 22, 26 only. The smallest text (12 px) is readable. Page titles are 22 px, sections 16 and sub-sections 14, as in the prototype (changed after the first review: titles were 26). | |
 | 3.5 | Radii: 4, 8 and 12 px and the pill. Controls are at least 44 px high. | |
 | 3.6 | Cards and chips: compare the InitiativeCard states with `03-home-cards.png` (layout, badge position, "Next:" line). Differences are expected where the spec changed the prototype: "Sample" is now "Reference run". | |
@@ -82,7 +82,7 @@ These are used already and are in the catalogue. Approve each, or say what to ch
 | # | Check | Result |
 |---|---|---|
 | 5.1 | Open Edge DevTools, Network tab, reload `http://localhost:5173/`. Every request goes to `localhost:5173` (including the fonts). Nothing goes to another host. | |
-| 5.2 | The Network tab shows `/api/actor` answered 200 with the local user. Stop the backend and reload: the avatar becomes a plain person icon, the account menu says why and offers Retry, and the page still works. Start the backend and press Retry: the initials appear. | |
+| 5.2 | The Network tab shows `/api/actor` answered 200 with the local user. Stop the backend and reload: the user card shows a person icon and "Account", the account menu says why and offers Retry, and the page still works. Start the backend and press Retry: the initials appear. | |
 
 ## Sign-off
 

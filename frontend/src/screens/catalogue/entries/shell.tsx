@@ -202,6 +202,15 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
           <UserMenu actor={{ status: "ready", actor: { ...READY_ACTOR, role: null } }} />
         ),
       },
+      {
+        name: "Collapsed: the circle alone",
+        render: () => <UserMenu actor={READY} collapsed />,
+      },
+      {
+        name: "Collapsed and open: the menu beside the circle",
+        tall: true,
+        render: () => <UserMenu actor={READY} collapsed initiallyOpen />,
+      },
       { name: "The user is still loading", render: () => <UserMenu actor={LOADING} /> },
       { name: "The user could not be loaded", render: () => <UserMenu actor={FAILED} /> },
     ],
@@ -258,6 +267,17 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
             collapsed
             onToggle={noop}
             label="Main, preview: an initiative, collapsed"
+            account={<UserMenu actor={READY} collapsed />}
+          />
+        ),
+      },
+      {
+        name: "A narrow screen: collapsed with no toggle",
+        render: () => (
+          <Rail
+            initiative={INITIATIVE}
+            collapsed
+            label="Main, preview: a narrow screen"
             account={<UserMenu actor={READY} collapsed />}
           />
         ),

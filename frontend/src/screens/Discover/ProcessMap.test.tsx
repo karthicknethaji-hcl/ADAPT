@@ -796,6 +796,9 @@ describe("DIS-37, R6: the approved baseline", () => {
       .closest("header");
     if (phaseHeader === null) throw new Error("The phase header was not found.");
     expect(within(phaseHeader).queryByText("Process Map approved, Version 0.1")).toBeNull();
+    // it is the green one when approved, named by its group, and the chip is not a tab
+    expect(chip.className).toContain("green");
+    expect(screen.getByRole("group", { name: "State of the findings" })).toContainElement(chip);
     // it stays on every tab: all four are versioned and approved together
     await userEvent.setup().click(screen.getByRole("tab", { name: "Roles and RACI" }));
     expect(screen.getByText("Process Map approved, Version 0.1")).toBeInTheDocument();
@@ -811,7 +814,12 @@ describe("DIS-37, R6: the approved baseline", () => {
     for (const name of ["Assess", "Validate Findings", "Approve Baseline"]) {
       expect(steps.getByText(name).closest("li")).not.toHaveAttribute("aria-current");
     }
-    expect(screen.queryByText(/^Baseline approved\./)).toBeNull();
+    // UIR-01, UIR-03: no standing box says it (a Banner is a status or an alert); only the foot does
+    expect(
+      within(main)
+        .queryAllByRole("status")
+        .filter((node) => /frozen|approved|confirmed/i.test(node.textContent ?? "")),
+    ).toEqual([]);
     expect(screen.queryByText(/Not built in this version/)).toBeNull();
     // Open Version is the one action of the foot, not a button in a box above the map.
     expect(screen.getByRole("button", { name: "Open Version 0.2" })).toBeInTheDocument();

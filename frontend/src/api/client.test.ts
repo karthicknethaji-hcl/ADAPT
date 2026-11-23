@@ -31,6 +31,31 @@ describe("getActor", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/actor");
   });
 
+  it("UIR-10: a role of null is accepted, and a missing or non-text role is refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(respond(200, { id: "local", name: "N", initials: "N", role: null })),
+    );
+    await expect(getActor()).resolves.toEqual({
+      id: "local",
+      name: "N",
+      initials: "N",
+      role: null,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(respond(200, { id: "local", name: "N", initials: "N" })),
+    );
+    await expect(getActor()).rejects.toThrow("does not understand");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(respond(200, { id: "local", name: "N", initials: "N", role: 5 })),
+    );
+    await expect(getActor()).rejects.toThrow("does not understand");
+  });
+
   it("an unreachable backend says so and says how to start it", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     const error = await getActor().catch((caught: unknown) => caught);

@@ -6,7 +6,7 @@
 
 **How it was measured.** The prototype's own stylesheet and markup (`docs/prototype/Blueprint_Studio_prototype.dc.html`, read for values only; nothing copied), its screenshots `04-*.png` at 1440 x 960, and the running product at the same size with element sizes read from the page (`getBoundingClientRect` and computed style). The product uses tokens, so a value off the scale takes the nearest step (spec 01 5.7); each such step is listed in section 3. The Frame screens were first built from the visual contract (`2026-11-21-m4-build-plan-and-visual-contract.md`), which Nethaji approved, and then opened.
 
-**Not part of this comparison.** The left rail and the shell around the screens are as M1 and M2 built them. **Nethaji asked on 21 Nov that the rail be kept as built.** Help is a top-bar button, the user is "LU" and there is no right-edge tab (M1 Designer review, FND-01, FND-04).
+**Not part of this comparison.** The left rail and the shell around the screens are as M1 and M2 built them. **Nethaji asked on 21 Nov that the rail be kept as built** (superseded on 23 Nov 2026 by his new rail design, UIR-06 to UIR-12). Help is a top-bar button, the user is "LU" and there is no right-edge tab (M1 Designer review, FND-01, FND-04).
 
 ## 1. The screens, region by region
 

@@ -125,7 +125,13 @@ export function MapReview({ initiativeId, frame, map, onChanged }: MapReviewProp
   const chat = frame.chat;
   const refineAvailable = chat !== null;
   const note = noteFor(map, refineAvailable);
-  const [noteClosed, closeNote] = useDismissed(`note.${initiativeId}`, note.lead);
+  // The key holds the state as well as the lead: the caution a person closed during review is shown
+  // once more on the frozen baseline (FND-13: a different situation is a different note), even
+  // though its words are the same since the confirmation moved to a toast (UIR-02).
+  const [noteClosed, closeNote] = useDismissed(
+    `note.${initiativeId}`,
+    `${note.lead}|${confirmed ? "confirmed" : "open"}`,
+  );
   const scopeNode = selected !== null && !wholeMap ? selected : null;
   const scopeIds = scopeNode === null ? [] : [scopeNode.id];
   const messages = useMemo(() => (chat?.messages ?? []).map(toChatMessage), [chat]);

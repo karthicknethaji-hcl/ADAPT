@@ -176,14 +176,13 @@ describe("S-F1 navigate the shell", () => {
 });
 
 describe("U1 account items are honest", () => {
-  const card = () => screen.getByRole("button", { name: /^Account menu for Karthick Nethaji/ });
+  // Expanded the card is named by what it shows; collapsed, by its label. Both hold the name.
+  const card = () => screen.getByRole("button", { name: /Karthick Nethaji/ });
 
   it("UIR-09: the user card is in the rail, shows the initials, the name and the role", () => {
     render(shell());
     const rail = screen.getByRole("navigation", { name: "Main" });
-    expect(within(rail).getByRole("button", { name: /^Account menu for Karthick Nethaji/ })).toBe(
-      card(),
-    );
+    expect(within(rail).getByRole("button", { name: /Karthick Nethaji/ })).toBe(card());
     expect(card()).toHaveTextContent("KN");
     expect(card()).toHaveTextContent("Karthick Nethaji");
     expect(card()).toHaveTextContent("Discovery consultant");
@@ -191,15 +190,22 @@ describe("U1 account items are honest", () => {
 
   it("UIR-11: the card is the only account control: the top bar has none", () => {
     render(shell());
-    expect(screen.getAllByRole("button", { name: /Account menu/ })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /Karthick Nethaji/ })).toHaveLength(1);
     const banner = screen.getByRole("banner");
-    expect(within(banner).queryByRole("button", { name: /Account menu/ })).toBeNull();
+    expect(within(banner).queryByRole("button", { name: /Karthick Nethaji|Account/ })).toBeNull();
   });
 
-  it("WCAG 2.5.3: the card's accessible name contains the initials and the name it shows", () => {
+  it("WCAG 2.5.3: expanded, the card is named by every word it shows: initials, name and role", () => {
     render(shell());
-    expect(card().getAttribute("aria-label")).toContain("KN");
-    expect(card().getAttribute("aria-label")).toContain("Karthick Nethaji");
+    expect(card()).toHaveAccessibleName("KN Karthick Nethaji Discovery consultant");
+    expect(card()).not.toHaveAttribute("aria-label");
+  });
+
+  it("WCAG 2.5.3: collapsed, the circle shows only the initials, so its label holds them and the name", async () => {
+    const user = userEvent.setup();
+    render(shell({ initiative: INITIATIVE }));
+    await user.click(screen.getByRole("button", { name: "Collapse navigation" }));
+    expect(card()).toHaveAccessibleName("Account menu for Karthick Nethaji KN");
   });
 
   it("UIR-10: a blank role says Not recorded", () => {

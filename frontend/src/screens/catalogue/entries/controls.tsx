@@ -707,11 +707,41 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
           <Tabs
             look="underline"
             label="Discover findings, with a status chip"
+            trailingLabel="State of the findings"
             trailing={<Chip variant="purple">Version 0.4, Draft</Chip>}
             tabs={[
               { id: "process", label: "Process Map", panel: <Text>The process map panel.</Text> },
               { id: "roles", label: "Roles and RACI", panel: <Text>The roles panel.</Text> },
               { id: "cov", label: "Map vs Evidence", panel: <Text>The coverage panel.</Text> },
+            ]}
+          />
+        ),
+      },
+      {
+        name: "Underline look, with an approved (green) status chip",
+        render: () => (
+          <Tabs
+            look="underline"
+            label="Fit-gap and requirements, approved"
+            trailingLabel="State of the fit-gap"
+            trailing={<Chip variant="green">Confirmed, Version 0.1</Chip>}
+            tabs={[
+              { id: "fit", label: "Fit-Gap", panel: <Text>The fit-gap panel.</Text> },
+              { id: "req", label: "Requirements", panel: <Text>The requirements panel.</Text> },
+            ]}
+          />
+        ),
+      },
+      {
+        name: "Underline look, with the trailing slot empty",
+        render: () => (
+          <Tabs
+            look="underline"
+            label="Discover findings, no status yet"
+            trailing={null}
+            tabs={[
+              { id: "process", label: "Process Map", panel: <Text>The process map panel.</Text> },
+              { id: "roles", label: "Roles and RACI", panel: <Text>The roles panel.</Text> },
             ]}
           />
         ),

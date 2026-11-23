@@ -2,7 +2,7 @@
 // toggle, with a divider under it. With an initiative open it then shows Overview and the five phases,
 // a second divider, and Deliverables, in that order. The user card sits at the foot. It collapses to a
 // mini rail that keeps the same items in the same order, each still named for a screen reader, with
-// the toggle stacked above Home. The initiative's name is not drawn: it is in the breadcrumb, and in
+// the toggle drawn above Home. The initiative's name is not drawn: it is in the breadcrumb, and in
 // the name of this navigation landmark, so a screen reader still says which initiative it is in.
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
@@ -137,20 +137,12 @@ export function Rail({
       aria-label={initiative ? `${label}, ${initiative.name}` : label}
       className={cx(styles.rail, collapsed && styles.collapsed)}
     >
-      {/* Expanded: Home, then the toggle at the right. Collapsed: the toggle above Home. The order in
-          the page follows what is seen. */}
+      {/* Home, then the toggle, in the page in both states, so pressing the toggle never remounts it
+          and keyboard focus stays on it. Expanded they sit side by side; collapsed the column is
+          drawn the other way round in CSS, with the toggle above Home. */}
       <div className={styles.head}>
-        {collapsed ? (
-          <>
-            {toggle}
-            {homeLink}
-          </>
-        ) : (
-          <>
-            {homeLink}
-            {toggle}
-          </>
-        )}
+        {homeLink}
+        {toggle}
       </div>
       <hr className={styles.divider} />
       {initiative ? (

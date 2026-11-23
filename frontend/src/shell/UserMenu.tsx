@@ -27,8 +27,9 @@ interface UserMenuProps {
 
 export function UserMenu({ actor, onRetry, initiallyOpen, collapsed = false }: UserMenuProps) {
   const ready = actor.status === "ready";
-  // The name holds the initials the circle shows, as plain words (WCAG 2.5.3 Label in Name; axe
-  // reads "(KN)" in brackets as a different word from the visible "KN").
+  // Collapsed, the circle shows only the initials, so the name holds them as plain words (WCAG 2.5.3
+  // Label in Name; axe reads "(KN)" in brackets as a different word from the visible "KN"). Expanded,
+  // the card is named by what it shows (initials, name, role), so no label is given.
   const label = ready
     ? `Account menu for ${actor.actor.name} ${actor.actor.initials}`
     : "Account menu";
@@ -42,7 +43,7 @@ export function UserMenu({ actor, onRetry, initiallyOpen, collapsed = false }: U
       items={ITEMS}
       renderTrigger={(trigger) => (
         <AccountCard
-          aria-label={label}
+          aria-label={collapsed || !ready ? label : undefined}
           title={collapsed ? label : undefined}
           collapsed={collapsed}
           initials={ready ? actor.actor.initials : <Icon name="user" />}

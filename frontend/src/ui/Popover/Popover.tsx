@@ -1,8 +1,8 @@
 // A button that opens a floating panel of read-only explanation (UIR-14: the RACI key). It is a
 // disclosure, not a menu: the panel holds words and symbols, no actions. The button announces whether
 // the panel is open (aria-expanded) and what it opens (aria-haspopup, aria-controls). Opening moves
-// focus into the panel; Escape, Tab, a press outside and the Close button close it, and focus goes
-// back to the button. The panel is drawn on the page layer, so a table or a card that scrolls cannot
+// focus into the panel; Escape, a press outside, the Close button and a Tab past the end of the panel
+// close it, and focus goes back to the button. The panel is drawn on the page layer, so a table or a card that scrolls cannot
 // clip it, and it goes under the button or above it when there is no room (the same placement as a
 // menu).
 import {
@@ -145,8 +145,11 @@ export function Popover({
             tabIndex={-1}
             className={styles.dialog}
             onKeyDown={(event) => {
-              // Tab leaves the panel and goes on from the button, as it does from a menu.
-              if (event.key === "Tab" && !pinned.current) close(true);
+              if (event.key !== "Tab" || pinned.current) return;
+              // Tab walks the panel (its Close button). Past the last control, or back from the panel
+              // itself, it leaves: the panel closes and the walk goes on from the button.
+              const onPanel = event.target === dialog.current;
+              if (event.shiftKey ? onPanel : !onPanel) close(true);
             }}
           >
             <div className={styles.head}>

@@ -191,6 +191,7 @@ export function FindingsScreen({
             label="Discover findings"
             // UIR-04: the state of the findings (all four tabs are versioned and approved together)
             // sits at the right of the strip, on the line the tabs already take.
+            trailingLabel="State of the findings"
             trailing={
               state.phase.chip ? (
                 <Chip variant={state.phase.approved ? "green" : "purple"}>{state.phase.chip}</Chip>

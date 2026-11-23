@@ -68,11 +68,26 @@ describe("Popover", () => {
     expect(button).toHaveFocus();
   });
 
-  it("Tab leaves the panel, closes it, and goes on from the button", async () => {
+  it("Tab walks the panel to its Close button, and a Tab past it closes the panel and goes on from the button", async () => {
     const user = userEvent.setup();
     render(popover());
     await user.click(screen.getByRole("button", { name: "Key" }));
+    expect(screen.getByRole("dialog")).toHaveFocus();
     await user.tab();
+    // the Close button is reachable by keyboard: the panel stays open
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.tab();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // focus returned to the button and went on to the next control, not to the page
+    expect(screen.getByRole("button", { name: "Elsewhere" })).toHaveFocus();
+  });
+
+  it("Shift+Tab from the panel closes it and goes back from the button", async () => {
+    const user = userEvent.setup();
+    render(popover());
+    await user.click(screen.getByRole("button", { name: "Key" }));
+    await user.tab({ shift: true });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

@@ -248,6 +248,7 @@ export function FitGapStep({ state, header, apply, refresh }: FitGapStepProps) {
             label="Fit-gap and requirements"
             // UIR-04: the state of the fit-gap (both tabs are versioned and confirmed together)
             // sits at the right of the strip, on the line the tabs already take.
+            trailingLabel="State of the fit-gap"
             trailing={
               <Chip variant={state.phase.approved ? "green" : "purple"}>{statusWords(state)}</Chip>
             }

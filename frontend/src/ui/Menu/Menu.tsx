@@ -36,13 +36,11 @@ export type { MenuTriggerRenderProps } from "./TriggerSlot";
 /** The menu draws its own button, or the caller draws one with renderTrigger. Not both. */
 type MenuTriggerProps =
   | {
-      /** What the trigger shows: an icon, or the initials in an avatar. */
+      /** What the trigger shows: an icon. */
       triggerContent: ReactNode;
-      /** icon is a bordered square; avatar a round initials button; ghost an icon with no border,
-       * as on the prototype's cards and rows. */
-      triggerShape?: "icon" | "avatar" | "ghost";
-      /** onDark is for a trigger that sits on the navy top bar: a white circle with navy initials. */
-      triggerTone?: "default" | "onDark";
+      /** icon is a bordered square; ghost an icon with no border, as on the prototype's cards and
+       * rows. The account menu is drawn by `renderTrigger` (the AccountCard). */
+      triggerShape?: "icon" | "ghost";
       renderTrigger?: undefined;
     }
   | {
@@ -51,7 +49,6 @@ type MenuTriggerProps =
       renderTrigger: (props: MenuTriggerRenderProps) => ReactNode;
       triggerContent?: undefined;
       triggerShape?: undefined;
-      triggerTone?: undefined;
     };
 
 type MenuProps = MenuTriggerProps & {
@@ -81,7 +78,6 @@ export function Menu({
   triggerLabel,
   triggerContent,
   triggerShape = "icon",
-  triggerTone = "default",
   renderTrigger,
   items,
   align = "end",
@@ -241,10 +237,8 @@ export function Menu({
           aria-controls={open ? `${base}-menu` : undefined}
           className={cx(
             styles.trigger,
-            triggerShape === "avatar" && styles.avatar,
             triggerShape === "icon" && styles.icon,
             triggerShape === "ghost" && styles.ghost,
-            triggerShape === "avatar" && triggerTone === "onDark" && styles.avatarOnDark,
           )}
           onClick={onTriggerClick}
           onKeyDown={onTriggerKeyDown}

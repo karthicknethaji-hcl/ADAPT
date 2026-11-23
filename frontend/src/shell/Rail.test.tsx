@@ -59,19 +59,36 @@ describe("Rail", () => {
     expect(kids[1]).toContainElement(screen.getByRole("button", { name: "Collapse navigation" }));
   });
 
-  it("UIR-06: collapsed, the toggle is above Home and keeps its name and tooltip", () => {
-    const { container } = render(
+  it("UIR-06: collapsed, the toggle keeps its name and tooltip, and the rail keeps its two dividers", () => {
+    render(
       <MemoryRouter initialEntries={["/"]}>
         <Rail initiative={INITIATIVE} collapsed onToggle={() => {}} />
       </MemoryRouter>,
     );
-    const kids = Array.from(container.querySelector("nav > div")?.children ?? []);
-    expect(kids[0]).toContainElement(screen.getByRole("button", { name: "Expand navigation" }));
-    expect(kids[1]).toContainElement(screen.getByRole("link", { name: "Home" }));
     expect(screen.getByRole("button", { name: "Expand navigation" })).toHaveAttribute(
       "title",
       "Expand navigation",
     );
+    expect(screen.getAllByRole("separator")).toHaveLength(2);
+  });
+
+  it("UIR-06, WCAG 2.4.3: pressing the toggle keeps keyboard focus on it: it is the same button before and after", () => {
+    const view = (collapsed: boolean) => (
+      <MemoryRouter initialEntries={["/"]}>
+        <Rail initiative={INITIATIVE} collapsed={collapsed} onToggle={() => {}} />
+      </MemoryRouter>
+    );
+    const { rerender } = render(view(false));
+    const toggle = screen.getByRole("button", { name: "Collapse navigation" });
+    toggle.focus();
+    rerender(view(true));
+    const after = screen.getByRole("button", { name: "Expand navigation" });
+    expect(after).toBe(toggle);
+    expect(after).toHaveFocus();
+    // the page order is Home, then the toggle, in both states
+    const head = document.querySelector("nav > div");
+    expect(head?.firstElementChild).toContainElement(screen.getByRole("link", { name: "Home" }));
+    expect(head?.lastElementChild).toContainElement(after);
   });
 
   it("UIR-06, UIR-08: a divider under the top row and a second one before Deliverables, the phases in one list and Deliverables in another", () => {

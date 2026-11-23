@@ -32,9 +32,7 @@ describe("App", () => {
     expect(screen.getByText(/Everything you are working on, in one place\./)).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "No Initiatives Yet" })).toBeInTheDocument();
     expect(document.title).toBe("Initiatives - Blueprint Studio");
-    expect(
-      await screen.findByRole("button", { name: /^Account menu for Local user/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Local user/ })).toBeInTheDocument();
   });
 
   it("/catalogue shows the component catalogue inside the shell", async () => {
@@ -47,7 +45,7 @@ describe("App", () => {
     // The catalogue previews other account cards, so ask the real rail, the navigation named Main.
     expect(
       await within(screen.getByRole("navigation", { name: "Main" })).findByRole("button", {
-        name: /^Account menu for Local user/,
+        name: /Local user/,
       }),
     ).toBeInTheDocument();
   });
@@ -56,7 +54,7 @@ describe("App", () => {
     open("/no/such/screen");
     expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to Home" })).toHaveAttribute("href", "/");
-    await screen.findByRole("button", { name: /^Account menu for Local user/ });
+    await screen.findByRole("button", { name: /Local user/ });
   });
 
   it.each(["/profile", "/preferences", "/signout", "/signed-out", "/restart"])(
@@ -64,7 +62,7 @@ describe("App", () => {
     async (path) => {
       open(path);
       expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
-      await screen.findByRole("button", { name: /^Account menu for Local user/ });
+      await screen.findByRole("button", { name: /Local user/ });
     },
   );
 
