@@ -505,6 +505,18 @@ class FindingsService:
         inputs = self._inputs(initiative_id, record)
         return roles_read.build_rows(inputs) if isinstance(inputs.rows, list) else []
 
+    def open_item_total(self, initiative_id: str) -> int | None:
+        """The number of open items of an initiative: the ONE count Home, the Overview, Deliverables
+        and the Gaps and Questions tab all show (M9; spec 05 D4: a computed Role Gap, Role Conflict,
+        Not Read, Outside the Map or Not Evidenced item counts like a stored one). None for a live
+        initiative whose analysis has not stored its items: nothing is recorded, which is not 0
+        (FND-06). Reads only."""
+        record = self._repository.get_initiative(initiative_id)
+        if not record.reference and "items" not in self._store.read_state(initiative_id).completed:
+            return None
+        built = self._rows_for_gaps(initiative_id, record)
+        return len(self._gaps_items(initiative_id, record, built))
+
     def gaps(self, initiative_id: str) -> GapsState:
         """Gaps and Questions (DIS-33 to DIS-35). Reads only."""
         record = self._repository.get_initiative(initiative_id)

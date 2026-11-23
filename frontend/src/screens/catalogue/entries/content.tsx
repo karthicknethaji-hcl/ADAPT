@@ -589,19 +589,6 @@ export const CONTENT_ENTRIES: CatalogueEntry[] = [
           }),
       },
       {
-        name: "Initiative card, open items recorded and computed",
-        render: () => card({ openItems: 49, computedOpenItems: "3 computed" }),
-      },
-      {
-        name: "Initiative card, computed zero and a computed count not recorded yet",
-        render: () => (
-          <>
-            {card({ openItems: 49, computedOpenItems: "computed: None" })}
-            {card({ openItems: null, computedOpenItems: "computed: Not recorded" })}
-          </>
-        ),
-      },
-      {
         name: "Initiative card, with a menu",
         render: () =>
           card({

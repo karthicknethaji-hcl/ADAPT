@@ -123,20 +123,11 @@ def pipeline(entry: HomeEntry, facts: ArtefactFacts) -> list[PipelineOut]:
     return items
 
 
-def open_items_text(recorded: int | None, computed: int | None) -> str | None:
-    """Worded as Home words it (M5 R12): the recorded count and the computed one side by side,
-    never added together. Neither recorded nor computed is None ("Not recorded")."""
-    if recorded is None and computed is None:
+def open_items_text(count: int | None) -> str | None:
+    """The one open-item count, worded as Home words it (M9). None is "Not recorded"."""
+    if count is None:
         return None
-    first = "Not recorded" if recorded is None else f"{recorded} recorded"
-    second = (
-        "computed: Not recorded"
-        if computed is None
-        else "computed: None"
-        if computed == 0
-        else f"{computed} computed"
-    )
-    return f"{first}, {second}"
+    return "No open items" if count == 0 else f"{count} open item{'s' if count != 1 else ''}"
 
 
 def _map_text(facts: ArtefactFacts) -> str | None:
@@ -156,7 +147,5 @@ def counts(entry: HomeEntry, facts: ArtefactFacts, steps: int | None) -> list[Co
             label="As-Is Sources", value=f"{facts.sources} sources" if facts.sources else None
         ),
         CountLine(label="Process Steps", value=None if steps is None else f"{steps} steps"),
-        CountLine(
-            label="Open Items", value=open_items_text(entry.open_items, entry.computed_open_items)
-        ),
+        CountLine(label="Open Items", value=open_items_text(entry.open_items)),
     ]

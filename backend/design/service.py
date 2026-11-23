@@ -17,6 +17,7 @@ from typing import Final
 from ai.runs import RunService
 from ai.runs.models import RunRecord
 from app.actor import LOCAL_ACTOR
+from app.services.origin import has_live_content
 from design import confirm, lines, read
 from design.documents import TargetSet, load_target_set
 from design.generation import record_generation
@@ -230,6 +231,7 @@ class DesignService:
             name=record.name,
             reference=record.reference,
             badge="reference" if record.reference else None,
+            live=has_live_content(self._repository, initiative_id),
             target=self._profile_out(target_file.profile),
             suggestions=suggestions,
             documents=target.documents,

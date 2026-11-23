@@ -129,8 +129,6 @@ function total(counts: (number | null)[]): Total {
 export interface Totals {
   initiatives: number;
   openItems: Total;
-  /** The computed open items (M5 R12), kept apart from the recorded ones. */
-  computedOpenItems: Total;
   deliverables: Total;
 }
 
@@ -140,39 +138,18 @@ export function totals(entries: readonly HomeEntry[]): Totals {
   return {
     initiatives: entries.length,
     openItems: total(entries.map((entry) => entry.open_items)),
-    computedOpenItems: total(entries.map((entry) => entry.computed_open_items)),
     deliverables: total(entries.map((entry) => entry.deliverables)),
   };
 }
 
 /**
- * The computed open items beside the recorded ones (M5 R12): "3 computed", "computed: None" for a
- * computed zero, "computed: Not recorded" before the sources were analysed. The words never add the
- * computed count into the recorded one.
+ * The Open Items cell of the List view (M9: one count, the number the Overview, the Deliverables
+ * list and the Gaps and Questions tab give, computed items included). Not recorded when the sources
+ * have not been analysed, never 0 (FND-06).
  */
-export function computedText(count: number | null): string {
-  if (count === null) return "computed: Not recorded";
-  return count === 0 ? "computed: None" : `${count} computed`;
-}
-
-/**
- * The Open Items cell of the List view, worded as the card words it (M5 R12): the recorded count
- * labelled as recorded and the computed one beside it, "49 recorded, 3 computed", "2 recorded,
- * computed: None", "2 recorded, computed: Not recorded". With neither recorded nor computed it says
- * only "Not recorded". The computed count is never added into the recorded one.
- */
-export function openItemsText(recorded: number | null, computed: number | null): string {
-  if (recorded === null && computed === null) return "Not recorded";
-  const first = recorded === null ? "Not recorded" : `${recorded} recorded`;
-  return `${first}, ${computedText(computed)}`;
-}
-
-/** Under the Open Items tile: the sum of the computed counts, "plus 3 computed", and what it is made
- * from when some initiative has none yet. */
-export function computedNote(sum: Total): string {
-  if (sum.value === null) return computedText(null);
-  const made = sum.recorded < sum.of ? ` (from ${sum.recorded} of ${sum.of} initiatives)` : "";
-  return sum.value === 0 ? `computed: None${made}` : `plus ${sum.value} computed${made}`;
+export function openItemsText(count: number | null): string {
+  if (count === null) return "Not recorded";
+  return count === 0 ? "No open items" : `${count} open item${count === 1 ? "" : "s"}`;
 }
 
 /** The label of a tile whose total is made from fewer initiatives than there are. */

@@ -107,6 +107,25 @@ describe("H2 See where everything stands", () => {
     expect(screen.getByText("3 in progress")).toBeInTheDocument();
   });
 
+  it("S-F3, H6 (M9): a card shows Live for an initiative with live content, beside Reference run where both apply", async () => {
+    stubBackend(
+      response([
+        homeEntry({ id: "ini-0000000c", name: "Gamma", badge: null, live: true }),
+        referenceEntry({ live: true }),
+        alpha,
+      ]),
+    );
+    renderApp();
+    const list = await screen.findByRole("list", { name: "Initiatives" });
+    const card = (name: string) =>
+      within(list).getByRole("button", { name }).closest("article") as HTMLElement;
+    expect(within(card("Gamma")).getByText("Live")).toBeInTheDocument();
+    expect(within(card("Gamma")).queryByText("Reference run")).toBeNull();
+    expect(within(card("SWIFT PTW")).getByText("Reference run")).toBeInTheDocument();
+    expect(within(card("SWIFT PTW")).getByText("Live")).toBeInTheDocument();
+    expect(within(card("Alpha")).queryByText("Live")).toBeNull();
+  });
+
   it("H2: an initiative with no recorded open items shows Not recorded, not 0; a recorded zero shows 0", async () => {
     stubBackend(response([alpha, bravo]));
     renderApp();
@@ -115,9 +134,9 @@ describe("H2 See where everything stands", () => {
       .getAllByText("Open Items", { selector: "dt" })
       .map((label) => label.nextElementSibling?.textContent);
     expect(shown).toHaveLength(2);
-    // the recorded count comes first, then the computed one beside it (M5 R12)
-    expect(shown).toContain("Not recorded, computed: Not recorded");
-    expect(shown).toContain("0 recorded, computed: Not recorded");
+    // one count (M9): a number, or Not recorded
+    expect(shown).toContain("Not recorded");
+    expect(shown).toContain("0");
   });
 
   it("HOM-06: a card shows Capabilities, Open Items and Deliverables, and a blank reads Not recorded, not None", async () => {
@@ -293,7 +312,7 @@ describe("H3 Find an initiative", () => {
     ).toEqual(["Name", "Industry", "Progress", "Updated", "Open Items", "Actions"]);
     expect(within(table).getByRole("rowheader", { name: /SWIFT PTW/ })).toBeInTheDocument();
     expect(within(table).getByText("Manufacturing")).toBeInTheDocument();
-    expect(within(table).getByText("49 recorded, computed: Not recorded")).toBeInTheDocument();
+    expect(within(table).getByText("49 open items")).toBeInTheDocument();
     expect(within(table).getByText("Phase 2 of 5, Discover")).toBeInTheDocument();
     expect(within(table).getAllByText("Not recorded").length).toBeGreaterThan(0); // Alpha's open items
     expect(within(table).getByRole("button", { name: "Actions for Alpha" })).toBeInTheDocument();
@@ -704,59 +723,44 @@ describe("R12: the recorded and the computed open items", () => {
       .getByRole("button", { name })
       .closest("article") as HTMLElement;
 
-  it("HOM-06, R12: the reference card keeps 49 recorded and shows the computed count beside it", async () => {
-    stubBackend(response([referenceEntry({ computed_open_items: 3 })]));
+  it("HOM-06, M9: the reference card shows the one open-item count", async () => {
+    stubBackend(response([referenceEntry()]));
     renderApp();
     await screen.findByRole("list", { name: "Initiatives" });
-    const shown = openItemsOf(cardOf("SWIFT PTW"));
-    expect(shown).toHaveTextContent("49");
-    expect(shown?.textContent).toBe("49 recorded, 3 computed");
+    expect(openItemsOf(cardOf("SWIFT PTW"))?.textContent).toBe("49");
   });
 
-  it("R12: a computed zero reads None, never 0, and an unknown computed count reads Not recorded", async () => {
+  it("FND-06, M9: an unknown count reads Not recorded and a zero reads 0, never the other", async () => {
     stubBackend(
       response([
-        referenceEntry({ computed_open_items: 0 }),
-        homeEntry({ id: "ini-00000009", name: "Delta", open_items: 2, computed_open_items: null }),
+        homeEntry({ id: "ini-00000009", name: "Delta", open_items: null }),
+        homeEntry({ id: "ini-0000000a", name: "Echo", open_items: 0 }),
       ]),
     );
     renderApp();
     await screen.findByRole("list", { name: "Initiatives" });
-    expect(openItemsOf(cardOf("SWIFT PTW"))?.textContent).toBe("49 recorded, computed: None");
-    expect(openItemsOf(cardOf("Delta"))?.textContent).toBe("2 recorded, computed: Not recorded");
+    expect(openItemsOf(cardOf("Delta"))?.textContent).toBe("Not recorded");
+    expect(openItemsOf(cardOf("Echo"))?.textContent).toBe("0");
   });
 
-  it("R12: the summary tile shows the recorded sum and says what is computed beneath it", async () => {
+  it("M9: the summary tile shows the sum of the one count and says what it is made from", async () => {
     stubBackend(
-      response([
-        referenceEntry({ computed_open_items: 3 }),
-        homeEntry({ id: "ini-00000009", name: "Delta", open_items: 2, computed_open_items: 4 }),
-      ]),
+      response([referenceEntry(), homeEntry({ id: "ini-00000009", name: "Delta", open_items: 2 })]),
     );
     renderApp();
     await screen.findByRole("list", { name: "Initiatives" });
-    expect(openTile()).toHaveTextContent("51");
-    expect(openTile()?.textContent).toBe("51plus 7 computed");
+    expect(openTile()?.textContent).toBe("51");
   });
 
-  it("R12: the tile says what its computed total is made from, and Not recorded when none is computed", async () => {
-    stubBackend(response([referenceEntry({ computed_open_items: 3 }), alpha]));
+  it("M9: the tile says what its total is made from when an initiative has none recorded", async () => {
+    stubBackend(response([referenceEntry(), alpha]));
     renderApp();
     await screen.findByRole("list", { name: "Initiatives" });
-    expect(tile("Open Items (from 1 of 2 initiatives)")?.textContent).toBe(
-      "49plus 3 computed (from 1 of 2 initiatives)",
-    );
-  });
-
-  it("R12, FND-06: with no computed count anywhere the tile says Not recorded, not 0", async () => {
-    stubBackend(response([referenceEntry(), bravo]));
-    renderApp();
-    await screen.findByRole("list", { name: "Initiatives" });
-    expect(openTile()?.textContent).toBe("49computed: Not recorded");
+    expect(tile("Open Items (from 1 of 2 initiatives)")?.textContent).toBe("49");
   });
 });
 
-describe("H6, R12: the List view words the open items as the card does", () => {
+describe("H6, M9: the List view words the one open-item count", () => {
   const listCell = (name: string) =>
     within(screen.getByRole("table", { name: "Initiatives" }))
       .getByRole("rowheader", { name: new RegExp(name) })
@@ -770,31 +774,17 @@ describe("H6, R12: the List view words the open items as the card does", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "List" }));
   }
 
-  it("H6, R12: the recorded count is labelled as recorded and the computed count is beside it", async () => {
-    await openList([referenceEntry({ computed_open_items: 3 })]);
-    expect(listCell("SWIFT PTW")).toBe("49 recorded, 3 computed");
+  it("H6: a count is a number of open items", async () => {
+    await openList([referenceEntry()]);
+    expect(listCell("SWIFT PTW")).toBe("49 open items");
   });
 
-  it("H6, R12, FND-06: a computed zero reads None, an unknown computed count reads Not recorded, never 0", async () => {
+  it("H6, FND-06: zero reads No open items and an unknown count reads Not recorded", async () => {
     await openList([
-      referenceEntry({ computed_open_items: 0 }),
-      homeEntry({ id: "ini-00000009", name: "Delta", open_items: 2, computed_open_items: null }),
-    ]);
-    expect(listCell("SWIFT PTW")).toBe("49 recorded, computed: None");
-    expect(listCell("Delta")).toBe("2 recorded, computed: Not recorded");
-  });
-
-  it("H6, FND-06: nothing recorded and nothing computed reads Not recorded", async () => {
-    await openList([
-      homeEntry({ id: "ini-00000009", name: "Delta", open_items: null, computed_open_items: null }),
+      homeEntry({ id: "ini-00000009", name: "Delta", open_items: null }),
+      homeEntry({ id: "ini-0000000a", name: "Echo", open_items: 0 }),
     ]);
     expect(listCell("Delta")).toBe("Not recorded");
-  });
-
-  it("H6, R12: a computed count with no recorded one is still shown beside Not recorded", async () => {
-    await openList([
-      homeEntry({ id: "ini-00000009", name: "Delta", open_items: null, computed_open_items: 4 }),
-    ]);
-    expect(listCell("Delta")).toBe("Not recorded, 4 computed");
+    expect(listCell("Echo")).toBe("No open items");
   });
 });

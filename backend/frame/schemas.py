@@ -209,5 +209,7 @@ class FrameState(BaseModel):
     reference: bool
     #: "reference", "live" or null: which badge the screens carry (FND-07).
     badge: Literal["reference", "live"] | None
+    #: The Live badge of the initiative (FND-07), beside the Reference run badge where both apply.
+    live: bool = False
     #: The Refine with AI conversation (FRM-16). Null when there is no map or it is confirmed.
     chat: ChatView | None = None

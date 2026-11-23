@@ -429,6 +429,7 @@ class DiscoverState(BaseModel):
     #: "reference" for the reference initiative, null otherwise. There is no Live chip (M4 decision
     #: 49), so a live initiative has no badge.
     badge: Literal["reference"] | None
+    live: bool = False
     reference: bool
     sources: list[SourceItem]
     totals: Totals

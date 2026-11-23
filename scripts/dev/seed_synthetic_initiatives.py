@@ -138,7 +138,7 @@ def main(argv: Sequence[str] | None = None, *, env_file: Path | None = ENV_FILE)
         # own configuration, so the folder the app really uses is refused however it is set. If that
         # cannot be worked out, refuse: a guess could write into real data.
         try:
-            real = configured_data_dir(env_file)
+            real = configured_data_dir(env_file, honour_override=False)
         except ConfigError as problem:
             raise SeedRefused(
                 f"Refused: the app's data folder could not be worked out ({problem}). "

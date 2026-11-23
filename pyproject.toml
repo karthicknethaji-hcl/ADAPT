@@ -29,5 +29,6 @@ testpaths = ["tests"]
 pythonpath = ["backend"]
 addopts = "-ra --strict-markers"
 markers = [
+    "scale: times reads and downloads of a synthetic initiative at three times the reference size against the M9 budgets [P]. Seconds; run with the gate, or alone with -m scale.",
     "golden: reads the real BASF reference file in engagements/basf-ptw/. Skipped, with the reason shown, when the file is absent; set GOLDEN_REQUIRED=1 and an absent file fails instead.",
 ]

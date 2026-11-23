@@ -137,6 +137,7 @@ export interface FrameState {
   stale: string[];
   reference: boolean;
   badge: "reference" | "live" | null;
+  live?: boolean;
   /** null when there is no map or it is frozen: Refine with AI is for a draft. */
   chat: ChatView | null;
 }

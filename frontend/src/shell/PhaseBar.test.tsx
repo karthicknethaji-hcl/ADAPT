@@ -69,8 +69,26 @@ describe("PhaseBar", () => {
     expect(screen.queryByText("Live")).toBeNull();
   });
 
-  it("S-F3, FND-07 (changed on request): content made now carries no chip at all, and never Reference run", () => {
+  it("S-F3, FND-07 (M9 ruling, reverses the removal on request): content made now carries Live, never Reference run", () => {
     render(bar({ badge: "live" }));
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.queryByText("Reference run")).toBeNull();
+  });
+
+  it("S-F3: the live flag draws Live where no badge is given", () => {
+    render(bar({ live: true }));
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.queryByText("Reference run")).toBeNull();
+  });
+
+  it("S-F3, REF-09: a reference initiative with live runs carries both badges, each once", () => {
+    render(bar({ badge: "reference", live: true }));
+    expect(screen.getAllByText("Reference run")).toHaveLength(1);
+    expect(screen.getAllByText("Live")).toHaveLength(1);
+  });
+
+  it("S-F3: no live flag and no badge draws neither", () => {
+    render(bar({ live: false }));
     expect(screen.queryByText("Live")).toBeNull();
     expect(screen.queryByText("Reference run")).toBeNull();
   });

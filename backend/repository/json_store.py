@@ -23,6 +23,8 @@ import os
 import secrets
 import stat
 import threading
+import time
+from collections import OrderedDict
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Final
@@ -108,6 +110,88 @@ _LOCKS_GUARD: Final = threading.Lock()
 _IN_CHANGE: Final = threading.local()
 
 
+_Stamp = tuple[int, int, int]
+# A file written less than this long ago is not cached: a second write inside one timer tick of the
+# file system can leave the modification time and size as they were (M9, spec 09 section 4.1).
+_RECENT_WRITE_NS: Final = 2_000_000_000
+_CACHE_LIMIT: Final = 1024
+
+
+def _stamp(path: Path) -> _Stamp | None:
+    """What identifies this version of a file: modified time, size and file index. None when the
+    file is missing or was written in the last two seconds, so it is read from disk."""
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    if time.time_ns() - info.st_mtime_ns < _RECENT_WRITE_NS:
+        return None
+    return (info.st_mtime_ns, info.st_size, info.st_ino)
+
+
+def _json_copy(value: object) -> object:
+    """A copy of a JSON-like value: lists and dicts are made new, everything else is immutable."""
+    if isinstance(value, list):
+        return [_json_copy(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _json_copy(item) for key, item in value.items()}
+    return value
+
+
+def _fresh[RecordT: BaseModel](record: RecordT) -> RecordT:
+    """A copy that shares nothing mutable with the original. A Unit is frozen, but its lists and
+    dicts are not; pydantic's deep copy of 22,000 units took 1.7 s of one Overview read, so the
+    containers are copied by hand and the strings and numbers, which cannot change, are shared."""
+    if not isinstance(record, Unit):
+        return record.model_copy(deep=True)
+    copy = record.model_copy()
+    for name, value in copy.__dict__.items():
+        if isinstance(value, list | dict):
+            copy.__dict__[name] = _json_copy(value)
+    extra = copy.__pydantic_extra__
+    if extra is not None:
+        object.__setattr__(copy, "__pydantic_extra__", {k: _json_copy(v) for k, v in extra.items()})
+    return copy
+
+
+class _ReadCache:
+    """Parsed, validated records (a Unit, an InitiativeRecord) by file path, valid while the file's
+    stamp is the same. A read of one initiative reads the same few dozen files again and again (the
+    Overview alone made 450 reads); this gives back what the first read made. Never a stale answer:
+    a changed file has a different stamp, and a write drops its entry.
+
+    Every record goes in and comes out as a deep copy: a unit is frozen, but its lists and dicts are
+    not, and a caller that changed one must not change what the next reader gets. The oldest entry
+    is evicted when the cache is full, so a big initiative cannot empty it for everyone else."""
+
+    def __init__(self) -> None:
+        self._items: OrderedDict[str, tuple[_Stamp, tuple[BaseModel, ...]]] = OrderedDict()
+        self._guard = threading.Lock()
+
+    def get(self, path: Path, stamp: _Stamp) -> list[BaseModel] | None:
+        key = os.path.normcase(str(path))
+        with self._guard:
+            held = self._items.get(key)
+            if held is None or held[0] != stamp:
+                return None
+            self._items.move_to_end(key)
+            records = held[1]
+        return [_fresh(record) for record in records]
+
+    def put(self, path: Path, stamp: _Stamp, records: Sequence[BaseModel]) -> None:
+        copies = tuple(_fresh(record) for record in records)
+        with self._guard:
+            key = os.path.normcase(str(path))
+            self._items[key] = (stamp, copies)
+            self._items.move_to_end(key)
+            while len(self._items) > _CACHE_LIMIT:
+                self._items.popitem(last=False)
+
+    def drop(self, path: Path) -> None:
+        with self._guard:
+            self._items.pop(os.path.normcase(str(path)), None)
+
+
 def _lock_for(path: Path) -> threading.RLock:
     key = os.path.normcase(str(path))
     with _LOCKS_GUARD:
@@ -132,6 +216,7 @@ class JsonFileRepository:
         self._layout = DataLayout(data_dir)
         self._clock = clock
         self._new_id = new_id
+        self._cache = _ReadCache()
 
     # --- locks and file helpers ---------------------------------------------------------------
 
@@ -167,7 +252,9 @@ class JsonFileRepository:
             raise RecordUnreadable(self._layout.display(path), "it is nested too deeply") from None
 
     def _write(self, path: Path, data: JsonValue) -> None:
+        self._cache.drop(path)
         write_json_atomically(path, data, display=self._layout.display(path))
+        self._cache.drop(path)
 
     @contextlib.contextmanager
     def _writing(self, initiative_id: str, path: Path) -> Iterator[None]:
@@ -255,9 +342,15 @@ class JsonFileRepository:
 
     def get_initiative(self, initiative_id: str) -> InitiativeRecord:
         path = self._layout.initiative_file(initiative_id)
+        stamp = _stamp(path)
+        held = self._cache.get(path, stamp) if stamp is not None else None
+        if held and isinstance(held[0], InitiativeRecord):
+            return held[0]
         record = self._load(path, InitiativeRecord, "initiative", initiative_id)
         if record.id != initiative_id:
             raise RecordUnreadable(self._layout.display(path), "id: does not match the folder name")
+        if stamp is not None and _stamp(path) == stamp:
+            self._cache.put(path, stamp, [record])  # only a record that passed the check is kept
         return record
 
     def list_initiatives(self) -> list[InitiativeLoad]:
@@ -371,6 +464,16 @@ class JsonFileRepository:
 
     def _read_units(self, initiative_id: str, kind: str) -> list[Unit]:
         path = self._layout.units_file(initiative_id, kind)
+        stamp = _stamp(path)
+        held = self._cache.get(path, stamp) if stamp is not None else None
+        if held is not None:
+            return [unit for unit in held if isinstance(unit, Unit)]  # copies, never shared
+        units = self._read_units_from_disk(path, kind)
+        if stamp is not None and _stamp(path) == stamp:
+            self._cache.put(path, stamp, units)
+        return units
+
+    def _read_units_from_disk(self, path: Path, kind: str) -> list[Unit]:
         try:
             data = self._read_json(path, "units", kind)
         except RecordNotFound:

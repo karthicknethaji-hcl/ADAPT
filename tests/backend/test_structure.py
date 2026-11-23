@@ -76,7 +76,9 @@ def test_A1_only_the_gateway_imports_a_network_client() -> None:
     importers = [
         path.relative_to(BACKEND).as_posix() for path in files if _imports_a_network_module(path)
     ]
-    assert importers == ["ai/gateway.py"]
+    # app/preflight.py opens plain sockets to THIS computer only (its own port and addresses, to
+    # show the backend is not open to the network). It sends no data and calls no service.
+    assert importers == ["ai/gateway.py", "app/preflight.py"]
 
 
 def test_A1_the_network_module_check_would_catch_a_planted_import(tmp_path: Path) -> None:
@@ -103,7 +105,8 @@ def test_L5_only_the_entry_points_name_the_real_env_file() -> None:
         for path in sorted(BACKEND.rglob("*.py"))
         if _names_the_env_file(path)
     ]
-    assert named_in == ["ai/smoke.py", "app/config.py", "app/main.py"]
+    # app/preflight.py is the third entry point (a command run before a demo), like smoke.
+    assert named_in == ["ai/smoke.py", "app/config.py", "app/main.py", "app/preflight.py"]
 
 
 def test_A1_only_the_gateway_imports_the_sdk() -> None:

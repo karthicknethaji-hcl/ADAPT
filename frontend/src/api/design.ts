@@ -213,6 +213,7 @@ export interface DesignState {
   name: string;
   reference: boolean;
   badge: "reference" | null;
+  live?: boolean;
   target: TargetProfile | null;
   suggestions: Suggestions | null;
   documents: TargetDocument[];
@@ -460,6 +461,7 @@ const isDesignState = shape<DesignState>({
   name: str,
   reference: bool,
   badge: (v) => v === null || v === "reference",
+  live: (v): v is boolean | undefined => v === undefined || typeof v === "boolean",
   target: orNull(isProfile),
   suggestions: orNull(isSuggestions),
   documents: listOf(isDocument),

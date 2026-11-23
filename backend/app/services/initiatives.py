@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
 from app.schemas import HomeEntry, LoadSummary, UnreadableEntry
 from app.services import progress
+from app.services.origin import has_live_content
 from deliverables.facts import read_facts
 from deliverables.rows import ready_count
 from design.store import DesignStore
@@ -33,7 +34,8 @@ from repository.models import InitiativeRecord
 logger = logging.getLogger(__name__)
 
 INDEX_NAME: Final = "home_index"
-INDEX_VERSION: Final = 7  # 2: has_map. 3: marker. 4: capabilities. 5: Frame. 6: Discover. 7: M8
+# 2: has_map. 3: marker. 4: capabilities. 5: Frame. 6: Discover. 7: M8. 8: M9, one open-item total.
+INDEX_VERSION: Final = 8
 MAX_NAME_CHARS: Final = 120
 
 PROTECTED_MESSAGE: Final = (
@@ -89,6 +91,7 @@ class InitiativeService:
         is_busy: Callable[[str], bool] | None = None,
         computed_open_items: Callable[[str], int | None] | None = None,
         stored_open_items: Callable[[str], int | None] | None = None,
+        open_item_total: Callable[[str], int | None] | None = None,
     ) -> None:
         self._repository = repository
         # The computed open-item count of an initiative (Not Read plus Outside the Map), or None
@@ -99,6 +102,10 @@ class InitiativeService:
         # in its own file, not units), or None when it has none stored (M5 end-to-end check, O3).
         # With none given, the recorded count is the open_item units alone.
         self._stored_open_items = stored_open_items
+        # The ONE open-item count (M9): when given, Home shows it, the same number the Overview, the
+        # Deliverables list and the Gaps and Questions tab show; the recorded and computed counts
+        # above are then not used. None from it is "Not recorded" (FND-06).
+        self._open_item_total = open_item_total
         # Whether an initiative has a run in progress (M3). Asked before a delete, so a run is not
         # left writing into a folder that was removed under it.
         self._is_busy = is_busy
@@ -146,6 +153,18 @@ class InitiativeService:
         if fresh != cached:
             self._write_index(fresh)
         return Listing(entries, unreadable)
+
+    def known_entry(self, initiative_id: str) -> HomeEntry:
+        """One initiative from the Home index when nothing of it has changed since the entry was
+        built (the same test the listing makes: updated_at and the change marker), else rebuilt and
+        remembered. For a screen that needs the entry beside other heavy reads (M9: the Overview
+        rebuilt it, and the open-item count with it, on every read). Raises as `entry` does."""
+        record = self._repository.get_initiative(initiative_id)
+        marker = self._repository.change_marker(initiative_id)
+        known = self._read_index().get(initiative_id)
+        if known is not None and (known.updated_at, known.marker) == (record.updated_at, marker):
+            return known.entry
+        return self.entry(initiative_id)
 
     def entry(self, initiative_id: str) -> HomeEntry:
         """One initiative, rebuilt from its files (never from the cache). Raises RecordNotFound or
@@ -222,6 +241,7 @@ class InitiativeService:
             name=record.name,
             industry=record.industry,
             badge="reference" if record.reference else "synthetic" if record.synthetic else None,
+            live=has_live_content(self._repository, record.id),
             protected=record.reference,
             updated_at=record.updated_at,
             has_map=facts.has_map,
@@ -268,19 +288,31 @@ class InitiativeService:
             findings_approved=discover_approve.is_frozen(
                 DiscoverStore(self._repository).read_versions(initiative_id)
             ),
-            open_items=units + (stored or 0),
+            open_items=(
+                (self._open_item_total(initiative_id) or 0)
+                if self._open_item_total is not None
+                else units + (stored or 0)
+            ),
             # A live initiative the analysis has stored nothing for: its items are not recorded
             # yet, which is not a count of 0 (FND-06).
             open_items_unrecorded=(
-                self._stored_open_items is not None
-                and not record.reference
-                and stored is None
-                and units == 0
+                self._open_item_total(initiative_id) is None
+                if self._open_item_total is not None
+                else (
+                    self._stored_open_items is not None
+                    and not record.reference
+                    and stored is None
+                    and units == 0
+                )
             ),
             computed_open_items=(
-                self._computed_open_items(initiative_id)
-                if self._computed_open_items is not None
-                else None
+                None
+                if self._open_item_total is not None
+                else (
+                    self._computed_open_items(initiative_id)
+                    if self._computed_open_items is not None
+                    else None
+                )
             ),
         )
 

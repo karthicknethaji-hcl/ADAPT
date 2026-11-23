@@ -80,6 +80,7 @@ function DecideScreen({ decide }: { decide: DecideState }) {
               <>
                 <Chip variant="purple">Upcoming in a Future Release</Chip>
                 {decide.badge ? <Badge kind={decide.badge} /> : null}
+                {decide.live ? <Badge kind="live" /> : null}
               </>
             }
           />

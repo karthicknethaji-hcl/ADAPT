@@ -3,7 +3,7 @@
 // recorded, never 0; a total made from fewer initiatives than there are says so (gap 15).
 import type { HomeEntry } from "../../api/client";
 import { Grid, PhaseBar, StatTile, Text } from "../../ui";
-import { computedNote, tileLabel, totals, whereTheyAre } from "./homeModel";
+import { tileLabel, totals, whereTheyAre } from "./homeModel";
 
 export function HomeSummary({ entries }: { entries: HomeEntry[] }) {
   const sums = totals(entries);
@@ -16,11 +16,7 @@ export function HomeSummary({ entries }: { entries: HomeEntry[] }) {
           label={tileLabel("Deliverables Generated", sums.deliverables)}
           value={sums.deliverables.value}
         />
-        <StatTile
-          label={tileLabel("Open Items", sums.openItems)}
-          value={sums.openItems.value}
-          note={computedNote(sums.computedOpenItems)}
-        />
+        <StatTile label={tileLabel("Open Items", sums.openItems)} value={sums.openItems.value} />
       </Grid>
       <PhaseBar
         title="Where They Are"

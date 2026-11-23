@@ -38,6 +38,7 @@ export interface DeliverablesState {
   initiative_id: string;
   name: string;
   badge: Badge | null;
+  live?: boolean;
   rows: DeliverableRow[];
   ready_count: number;
   layer: string;
@@ -78,6 +79,7 @@ export interface OverviewState {
   initiative_id: string;
   name: string;
   badge: Badge | null;
+  live?: boolean;
   next_action: NextAction;
   pipeline: PipelineItem[];
   counts: CountLine[];
@@ -98,6 +100,7 @@ export interface DecideState {
   initiative_id: string;
   name: string;
   badge: Badge | null;
+  live?: boolean;
   banner: string;
   rows: TemplateRow[];
   pulled: CountLine[];
@@ -121,6 +124,7 @@ export interface DeliverState {
   initiative_id: string;
   name: string;
   badge: Badge | null;
+  live?: boolean;
   banner: string;
   columns: RoadmapColumnState[];
   from_requirements: boolean;

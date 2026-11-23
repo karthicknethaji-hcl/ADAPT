@@ -53,9 +53,10 @@ const matrix = () => screen.findByRole("group", { name: "RACI matrix: steps by r
 const panel = () => screen.getByRole("complementary");
 
 describe("D4, DIS-20 to DIS-24: the matrix", () => {
-  it("shows steps as rows and roles as columns in a real table, with the Accountable Role Coverage sentence as counts", async () => {
+  it("shows steps as rows and roles as columns in a real grid, with the Accountable Role Coverage sentence as counts", async () => {
     const { container } = await open("Roles and RACI");
-    const table = within(await matrix()).getByRole("table", {
+    // M9 (FND-17, FND-22): the table is an ARIA data grid with one tab stop, so its role is grid.
+    const table = within(await matrix()).getByRole("grid", {
       name: "RACI matrix: steps by roles",
     });
     expect(

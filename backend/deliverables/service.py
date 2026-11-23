@@ -8,6 +8,7 @@ from collections.abc import Callable
 from ai.runs import RunService
 from app.schemas import HomeEntry
 from app.services.initiatives import InitiativeService
+from app.services.origin import has_live_content
 from deliverables import activity, overview, previews
 from deliverables.facts import ArtefactFacts, read_facts
 from deliverables.rows import LAYER, Contents, Staleness, build_rows
@@ -98,7 +99,6 @@ class DeliverableService:
         coverage = (
             _safe(lambda: self._findings.coverage(record.id)) if facts.evidence_units else None
         )
-        gaps = _safe(lambda: self._findings.gaps(record.id)) if facts.evidence_units else None
         findings = discover.findings if discover is not None else None
         contents = Contents(
             pages=discover.totals.pages if discover is not None else None,
@@ -112,7 +112,7 @@ class DeliverableService:
             capabilities_checked=(
                 sum(group.total for group in coverage.groups) if coverage is not None else None
             ),
-            open_items=len(gaps.items) if gaps is not None else None,
+            open_items=_safe(lambda: self._findings.open_item_total(record.id)),
             raci_rows=len(roles.rows) if roles is not None else None,
             roles=len(roles.roles) if roles is not None else None,
             fit_gap_lines=len(design.lines) if design is not None else None,
@@ -126,6 +126,7 @@ class DeliverableService:
             initiative_id=record.id,
             name=record.name,
             badge="reference" if record.reference else "synthetic" if record.synthetic else None,
+            live=has_live_content(self._repository, record.id),
             rows=rows,
             ready_count=sum(1 for row in rows if row.ready),
             layer=LAYER,
@@ -185,7 +186,7 @@ class DeliverableService:
 
     def overview(self, initiative_id: str) -> OverviewState:
         record = self._repository.get_initiative(initiative_id)
-        entry: HomeEntry = self._initiatives.entry(initiative_id)
+        entry: HomeEntry = self._initiatives.known_entry(initiative_id)
         facts = read_facts(self._repository, record)
         failed: list[str] = []
         discover = self._discover_state(record, facts, failed)
@@ -208,6 +209,7 @@ class DeliverableService:
             initiative_id=record.id,
             name=record.name,
             badge="reference" if record.reference else "synthetic" if record.synthetic else None,
+            live=has_live_content(self._repository, record.id),
             next_action=overview.next_action(entry),
             pipeline=overview.pipeline(entry, facts),
             counts=overview.counts(entry, facts, steps),
@@ -220,14 +222,15 @@ class DeliverableService:
 
     def decide(self, initiative_id: str) -> DecideState:
         record = self._repository.get_initiative(initiative_id)
-        entry = self._initiatives.entry(initiative_id)
+        entry = self._initiatives.known_entry(initiative_id)
         facts = read_facts(self._repository, record)
         return previews.decide(
             record.id,
             record.name,
             _badge(record),
             facts,
-            open_items=overview.open_items_text(entry.open_items, entry.computed_open_items),
+            live=has_live_content(self._repository, record.id),
+            open_items=overview.open_items_text(entry.open_items),
         )
 
     def deliver(self, initiative_id: str) -> DeliverState:
@@ -235,4 +238,10 @@ class DeliverableService:
         facts = read_facts(self._repository, record)
         design = self._design_state(record, facts)
         lines = design.lines if design is not None else []
-        return previews.deliver(record.id, record.name, _badge(record), lines)
+        return previews.deliver(
+            record.id,
+            record.name,
+            _badge(record),
+            lines,
+            live=has_live_content(self._repository, record.id),
+        )

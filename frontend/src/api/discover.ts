@@ -136,6 +136,7 @@ export interface DiscoverState {
   phase: PhaseHeaderView;
   /** "reference" for the reference initiative, null otherwise. There is no Live badge. */
   badge: "reference" | null;
+  live?: boolean;
   reference: boolean;
   sources: SourceItem[];
   totals: Totals;

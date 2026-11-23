@@ -315,10 +315,10 @@ describe("F2, A3 Generating", () => {
     expect(screen.queryByText("This map is a hypothesis.")).toBeNull();
   });
 
-  it("S-F3, A3: a live run shows no Live chip (removed on request) and never says it is replaying a recorded run", async () => {
+  it("S-F3, A3: a live run shows the Live badge (M9 ruling) and never says it is replaying a recorded run", async () => {
     open(generatingState());
     await screen.findByText("Generating Your Capability Map");
-    expect(within(main()).queryByText("Live")).toBeNull();
+    expect(within(main()).getAllByText("Live").length).toBeGreaterThan(0);
     expect(within(main()).queryByText("Reference run")).toBeNull();
     expect(screen.queryByText(/Replaying a recorded run/)).toBeNull();
   });
@@ -800,10 +800,10 @@ describe("F4 Review the map", () => {
     expect(within(aside).getByText("Stated in the supplied model.")).toBeInTheDocument();
   });
 
-  it("S-F3: a generated map shows no Live chip (removed on request) and not Reference run", async () => {
+  it("S-F3: a generated map shows the Live badge (M9 ruling) and not Reference run", async () => {
     open(reviewState({ badge: "live" }));
     await screen.findByText("This map is a hypothesis.");
-    expect(within(main()).queryByText("Live")).toBeNull();
+    expect(within(main()).getAllByText("Live").length).toBeGreaterThan(0);
     expect(within(main()).queryByText("Reference run")).toBeNull();
     expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull();
   });

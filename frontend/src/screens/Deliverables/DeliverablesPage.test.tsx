@@ -245,4 +245,49 @@ describe("L1: the list of deliverables", () => {
       await screen.findByText("Downloaded Requirements.", {}, { timeout: 3000 }),
     ).toBeInTheDocument();
   });
+
+  it("FND-07, S-F3, UIR-13: the reference initiative's list carries the Reference run badge and no handling line", async () => {
+    stubBackend(response([referenceEntry()]));
+    stubDeliverables({ deliverables: deliverablesState(undefined, { badge: "reference" }) });
+    renderApp(PATH);
+    await screen.findByRole("heading", { level: 1, name: "Deliverables" });
+    expect(screen.getByText("Reference run")).toBeInTheDocument();
+    expect(screen.queryByText("Live")).toBeNull();
+    // UIR-13, REF-10 (changed 23 Nov 2026): no screen shows the handling line; the downloads keep it
+    expect(screen.queryByText(/BASF-confidential/)).toBeNull();
+  });
+
+  it("FND-07: a synthetic initiative says Synthetic and never Reference run", async () => {
+    stubBackend(response([referenceEntry()]));
+    stubDeliverables({ deliverables: deliverablesState(undefined, { badge: "synthetic" }) });
+    renderApp(PATH);
+    await screen.findByRole("heading", { level: 1, name: "Deliverables" });
+    expect(screen.getByText("Synthetic")).toBeInTheDocument();
+    expect(screen.queryByText("Reference run")).toBeNull();
+    expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull();
+  });
+
+  it("FND-07: a live initiative's list carries no Reference run badge and no handling note", async () => {
+    await open();
+    expect(screen.queryByText("Reference run")).toBeNull();
+    expect(screen.queryByText("BASF-confidential working data; not hosted.")).toBeNull();
+  });
+
+  it("5.4 Approved: a confirmed deliverable shows its version, is ready, and can be downloaded", async () => {
+    await open([
+      deliverableRow("requirements", {
+        status: "Confirmed v0.1",
+        status_variant: "green",
+        contents: "2 requirements",
+        exists: true,
+        ready: true,
+        reason: null,
+        formats: [{ id: "xlsx", label: "Excel Workbook (.xlsx)" }],
+      }),
+    ]);
+    const row = bodyRows()[0] as HTMLElement;
+    expect(within(row).getByText("Confirmed v0.1")).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Download" })).toBeEnabled();
+    expect(screen.getByText("1 of 1 deliverables, 1 ready")).toBeInTheDocument();
+  });
 });

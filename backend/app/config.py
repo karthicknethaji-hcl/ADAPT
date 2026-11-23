@@ -24,6 +24,7 @@ Rules this module enforces:
 - A missing model name or key is not invented. The gateway reports it when a call needs it.
 """
 
+import logging
 import os
 from pathlib import Path
 from typing import Final, Literal
@@ -44,6 +45,12 @@ REAL_ENV_FILE: Final[Path] = REPO_ROOT / ".env"
 # What the entry points read. A name, so tests can point it at a file that does not exist.
 ENV_FILE: Final[Path] = REAL_ENV_FILE
 FORBID_REAL_ENV_VARIABLE: Final = "BLUEPRINT_FORBID_REAL_ENV"
+# A way to run the app against another data folder (a rehearsal on a copy, a scale run) that nothing
+# in `.env` can undo. DATA_DIR in the environment does NOT do this: the environment file is read
+# before the process environment (see settings_customise_sources), so a DATA_DIR in `.env` wins.
+# The M9 rehearsal found that the app had quietly opened the real data folder. The call log moves
+# with the data, so a rehearsal never writes into the real log either.
+DATA_DIR_OVERRIDE_VARIABLE: Final = "DATA_DIR_OVERRIDE"
 LOOPBACK_HOST: Final = "127.0.0.1"
 # "utf-8-sig" reads UTF-8 with or without a byte-order mark. Windows PowerShell 5.1 adds the mark
 # when it writes with -Encoding utf8, and a file that starts with it would otherwise lose its
@@ -246,14 +253,21 @@ def _file_values(env_file: Path) -> dict[str, object]:
     return dict(source())
 
 
-def configured_data_dir(env_file: Path | None = None) -> Path:
-    """The data folder the app would use: DATA_DIR from the process environment, else from the env
-    file, else the default, made absolute against the repository root as the settings do.
+def configured_data_dir(env_file: Path | None = None, *, honour_override: bool = True) -> Path:
+    """The data folder the app would use: DATA_DIR_OVERRIDE if the process environment sets it (M9),
+    else DATA_DIR from the process environment, else from the env file, else the default, made
+    absolute against the repository root as the settings do. With `honour_override=False` it is the
+    REAL folder the settings name: the one a dev script must refuse to write into.
 
     Nothing else is validated, so a tool that only needs to know which folder is the real one (the
     dev seed script refuses to write there) can ask while other settings are unfinished. The real
     .env is refused when the tripwire is set, like load_settings."""
     _refuse_the_real_env_file_if_forbidden(env_file)
+    if honour_override:
+        override = os.environ.get(DATA_DIR_OVERRIDE_VARIABLE, "").strip()
+        if override:
+            folder = Path(override)
+            return folder if folder.is_absolute() else REPO_ROOT / folder
     value: object = os.environ.get("DATA_DIR", "").strip()
     if not value and env_file is not None and env_file.is_file():
         value = _file_values(env_file).get("data_dir")
@@ -274,6 +288,24 @@ def _refuse_a_key_that_disagrees(env_file: Path | None) -> None:
         )
 
 
+def _with_data_dir_override(settings: Settings) -> Settings:
+    """Use the folder DATA_DIR_OVERRIDE names, if the process environment sets it, for the data and
+    for the call log. A relative path is relative to the repository root, like the other paths."""
+    raw = os.environ.get(DATA_DIR_OVERRIDE_VARIABLE, "").strip()
+    if not raw:
+        return settings
+    folder = Path(raw)
+    folder = folder if folder.is_absolute() else REPO_ROOT / folder
+    logging.getLogger(__name__).warning(
+        "The data folder is overridden by %s: using %s, not the one in the settings.",
+        DATA_DIR_OVERRIDE_VARIABLE,
+        folder.name,
+    )
+    return settings.model_copy(
+        update={"data_dir": folder, "llm_call_log": folder / "logs" / "llm_calls.jsonl"}
+    )
+
+
 def load_settings(env_file: Path | None = None) -> Settings:
     """Load settings from the process environment and, if one is given, an environment file.
 
@@ -284,7 +316,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
     try:
         _refuse_the_real_env_file_if_forbidden(env_file)
         _refuse_a_key_that_disagrees(env_file)
-        return Settings(_env_file=env_file)
+        return _with_data_dir_override(Settings(_env_file=env_file))
     except UnicodeDecodeError:
         problems = [
             "The environment file is not UTF-8 text. Windows PowerShell 5.1 writes UTF-16 when "

@@ -25,6 +25,8 @@ export interface HomeEntry {
   name: string;
   industry: string | null;
   badge: "reference" | "synthetic" | null;
+  /** Model calls generated content of this initiative: the Live badge (FND-07). */
+  live?: boolean;
   /** The reference initiative: it cannot be renamed or deleted (HOM-12). */
   protected: boolean;
   updated_at: string;

@@ -24,6 +24,7 @@ including one whose name is not an initiative id, as unreadable.
 """
 
 import re
+import time
 from pathlib import Path
 from typing import Final
 
@@ -169,11 +170,16 @@ def plain(path: Path) -> Path:
     return path
 
 
+_INSIDE_MEMO_SECONDS: Final = 1.0
+_INSIDE_MEMO_LIMIT: Final = 8192
+
+
 class DataLayout:
     """Builds every path under the data folder, checking each identifier and each result."""
 
     def __init__(self, data_dir: Path) -> None:
         self.root = plain(data_dir.resolve())
+        self._inside_memo: dict[str, tuple[float, Path]] = {}
 
     def display(self, path: Path) -> str:
         """The path relative to the data folder, for messages. Never the full path."""
@@ -183,9 +189,25 @@ class DataLayout:
             return path.name
 
     def _inside(self, path: Path) -> Path:
+        """The real path, which must lie inside the data folder (a link that leads out is refused).
+
+        Resolving a path on Windows costs about a millisecond, and one read of one initiative makes
+        hundreds of such calls. An answer is kept for ONE second (M9: the ruling was to remove the
+        memo; with it removed the Overview of the live initiative took 2.0 s, over the 1 s budget,
+        so a 1-second memo was restored, as the ruling said). A burst of reads asks once
+        per path; a link made more than a second ago is seen. The identifiers in the path are
+        already checked by `check_*`."""
+        key = str(path)
+        now = time.monotonic()
+        held = self._inside_memo.get(key)
+        if held is not None and now - held[0] < _INSIDE_MEMO_SECONDS:
+            return held[1]
         resolved = plain(path.resolve())
         if not resolved.is_relative_to(self.root):
             raise UnsafeIdentifier("path", "it leads outside the data folder")
+        if len(self._inside_memo) >= _INSIDE_MEMO_LIMIT:
+            self._inside_memo.clear()
+        self._inside_memo[key] = (now, resolved)
         return resolved
 
     def initiatives_dir(self) -> Path:
@@ -194,25 +216,42 @@ class DataLayout:
     def initiative_dir(self, initiative_id: str) -> Path:
         return self._inside(self.root / "initiatives" / check_initiative_id(initiative_id))
 
+    # Each of these resolves its FINAL path once. The result must lie inside the data folder, which
+    # also covers a link anywhere along the way; resolving the folder first and then the file inside
+    # it (as M2 to M8 did) asked Windows for the same real path two or three times per read, and a
+    # read of one initiative made about a thousand such calls (M9 scale record).
     def initiative_file(self, initiative_id: str) -> Path:
-        return self._inside(self.initiative_dir(initiative_id) / "initiative.json")
+        return self._inside(
+            self.root / "initiatives" / check_initiative_id(initiative_id) / "initiative.json"
+        )
 
     def units_file(self, initiative_id: str, kind: str) -> Path:
-        directory = self.initiative_dir(initiative_id) / "units"
-        return self._inside(directory / f"{check_kind(kind)}.json")
+        return self._inside(
+            self.root
+            / "initiatives"
+            / check_initiative_id(initiative_id)
+            / "units"
+            / f"{check_kind(kind)}.json"
+        )
 
     def records_file(self, initiative_id: str, name: str) -> Path:
-        directory = self.initiative_dir(initiative_id) / "records"
-        return self._inside(directory / f"{check_record_name(name)}.json")
+        return self._inside(
+            self.root
+            / "initiatives"
+            / check_initiative_id(initiative_id)
+            / "records"
+            / f"{check_record_name(name)}.json"
+        )
 
     def uploads_dir(self, initiative_id: str, subfolder: str | None = None) -> Path:
-        base = self.initiative_dir(initiative_id) / "uploads"
+        base = self.root / "initiatives" / check_initiative_id(initiative_id) / "uploads"
         return self._inside(base if subfolder is None else base / check_upload_subfolder(subfolder))
 
     def upload_file(self, initiative_id: str, filename: str, subfolder: str | None = None) -> Path:
-        return self._inside(
-            self.uploads_dir(initiative_id, subfolder) / check_upload_name(filename)
-        )
+        base = self.root / "initiatives" / check_initiative_id(initiative_id) / "uploads"
+        if subfolder is not None:
+            base = base / check_upload_subfolder(subfolder)
+        return self._inside(base / check_upload_name(filename))
 
     def runs_dir(self, initiative_id: str) -> Path:
         return self._inside(self.initiative_dir(initiative_id) / "runs")

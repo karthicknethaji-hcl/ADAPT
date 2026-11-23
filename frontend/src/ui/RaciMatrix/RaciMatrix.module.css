@@ -3,6 +3,9 @@
    chosen cell also gets a 2 px outline (not colour alone). Every control keeps its 44 px hit area
    because a row and a cell are at least 60 px high. */
 .scroll {
+  /* A cell the keyboard brings into view must not stop under the fixed header or Step column. */
+  scroll-padding-top: var(--size-matrix-head);
+  scroll-padding-left: var(--size-matrix-step);
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;

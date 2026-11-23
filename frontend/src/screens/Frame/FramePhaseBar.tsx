@@ -9,6 +9,7 @@ interface FramePhaseBarProps {
   model: PhaseHeaderModel;
   /** reference for replayed content, live for content made now, none for a supplied model. */
   badge?: "reference" | "live" | null;
+  live?: boolean;
   /** Makes the finished Describe step a button that goes back to the form. */
   onDescribe?: () => void;
   actions?: ReactNode;
@@ -19,6 +20,7 @@ interface FramePhaseBarProps {
 export function FramePhaseBar({
   model,
   badge,
+  live,
   onDescribe,
   actions,
   titleLevel,
@@ -28,6 +30,7 @@ export function FramePhaseBar({
       title="Frame"
       stepsLabel="Steps in Frame"
       badge={badge ?? undefined}
+      live={live}
       actions={actions}
       titleLevel={titleLevel}
       steps={model.steps.map((step, index) => ({

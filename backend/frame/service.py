@@ -29,6 +29,7 @@ from ai.runs import RunRecord, RunService
 from ai.verifiers import DEFAULT_FORBIDDEN_TERMS
 from ai.verifiers.findings import REJECT
 from app.actor import LOCAL_ACTOR
+from app.services.origin import has_live_content
 from frame import refine, tree
 from frame.chat import ChatMessage, ChatRecord, ChatStore, StoredProposal
 from frame.errors import (
@@ -417,6 +418,7 @@ class FrameService:
             stale=self._dependents(initiative_id) if capability_map is not None else [],
             reference=record.reference,
             badge=badge,
+            live=has_live_content(self._repository, initiative_id),
             chat=self._chat_view(initiative_id, capability_map, len(changes)),
         )
 

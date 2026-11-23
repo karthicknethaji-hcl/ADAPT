@@ -235,6 +235,7 @@ class DesignStateOut(BaseModel):
     name: str
     reference: bool
     badge: Literal["reference"] | None
+    live: bool = False
     target: ProfileOut | None
     suggestions: SuggestionsOut | None
     documents: list[DocumentOut]
