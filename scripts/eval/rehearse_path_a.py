@@ -212,13 +212,47 @@ class Rehearsal:
             "Design: run the fit-gap",
             lambda: self.call("POST", self.url("design/fitgap/run"), json={}),
         )
+        self.refine_tail()
+
+    def refine_tail(self) -> None:
+        """Refine with AI on the map. The baseline is frozen, so the next version comes first."""
+        self.step("Frame: open the next version of the map", self.next_version)
         self.model_step(
-            "Frame: Refine with AI (a proposal, then Discard)",
+            "Frame: Refine with AI (a proposal)",
             lambda: self.call(
                 "POST",
                 self.url("frame/refine"),
                 json={"message": "Add one synthetic capability about returns.", "scope_ids": []},
             ),
+        )
+        self.step("Frame: Discard the proposal", self.discard)
+
+    def next_version(self) -> tuple[str, str, dict[str, Any], bool]:
+        response = self.call("POST", self.url("frame/versions"))
+        if response.status_code < 400:
+            return f"HTTP {response.status_code}", "", {}, True
+        plain = response.text[:200]
+        return f"HTTP {response.status_code}", plain, {}, not self.live
+
+    def discard(self) -> tuple[str, str, dict[str, Any], bool]:
+        state = self.call("GET", self.url("frame")).json()
+        messages = (state.get("chat") or {}).get("messages") or []
+        proposals = [p for m in messages for p in (m.get("proposals") or [])]
+        if not proposals:
+            return (
+                "no proposal",
+                "the model made none, so there was nothing to discard",
+                {},
+                not self.live,
+            )
+        response = self.call(
+            "POST", self.url(f"frame/refine/proposals/{proposals[-1]['id']}/discard")
+        )
+        return (
+            f"HTTP {response.status_code}",
+            "",
+            {"proposals": len(proposals)},
+            response.status_code < 400,
         )
 
     def create(self) -> tuple[str, str, dict[str, Any], bool]:
@@ -338,6 +372,11 @@ def main(argv: list[str] | None = None, *, env_file: Path | None = config.ENV_FI
     group.add_argument("--live", action="store_true")
     group.add_argument("--offline", action="store_true")
     parser.add_argument("--max-failures", type=int, default=3)
+    parser.add_argument(
+        "--resume",
+        default=None,
+        help="an initiative already in the folder: run only the Refine tail on it",
+    )
     parser.add_argument("--report", type=Path, default=None)
     arguments = parser.parse_args(argv)
     try:
@@ -354,7 +393,11 @@ def main(argv: list[str] | None = None, *, env_file: Path | None = config.ENV_FI
     if arguments.live and not rehearsal.live:
         print("Live AI is switched off in the settings, so no call can be made.", file=sys.stderr)
         return 2
-    rehearsal.run()
+    if arguments.resume:
+        rehearsal.initiative_id = arguments.resume
+        rehearsal.refine_tail()
+    else:
+        rehearsal.run()
     report = rehearsal.report()
     print(report)
     if arguments.report:
