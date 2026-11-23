@@ -43,6 +43,8 @@ Every visible difference from the prototype that these changes introduce, with i
 
 Opened and measured: Home (cards), Frame (review and confirmed), Discover findings (Process Map and Roles and RACI, Key closed and open), the user menu expanded, collapsed and on a narrow window, Overview, Deliverables, Decide, Deliver.
 
+**Re-measured after the review fixes (1440 x 960):** pressing the toggle leaves the same button focused; the collapsed rail draws the toggle (44 x 44 at y 60) above Home (39 x 44 at y 112) with both dividers and the card as a 39 x 44 circle; the expanded card's accessible name is "KN Karthick Nethaji Discovery consultant" with no label attribute; the collapsed card is named "Account menu for Karthick Nethaji KN".
+
 **Fixed after review, before sign-off:** the rail toggle keeps keyboard focus when pressed; the expanded card is named by its initials, name and role; the Key popover scrolls inside a short window and Tab walks it; the note a person closed during review shows once more on the frozen baseline.
 
 **Not opened in the browser:** the Design fit-gap step with its chip (a fit-gap run, which needs live AI or a stored state, is not available for the reference initiative); Home in List view (the same `EntryNotice` as the card, covered by `HomeScreen.test.tsx`). The chip on the Design strip is covered by `DesignPage.test.tsx` and the catalogue. The Designer should look at it once a Design state exists.
