@@ -88,13 +88,18 @@ def test_H6_the_reference_initiative_is_in_the_list_flagged_and_protected(
     data_dir: Path, tmp_path: Path
 ) -> None:
     _load_reference(data_dir, tmp_path)
-    entry = _client(data_dir).get("/api/initiatives").json()["initiatives"][0]
+    client = _client(data_dir)
+    entry = client.get("/api/initiatives").json()["initiatives"][0]
     assert entry["id"] == INITIATIVE_ID and entry["name"] == "SWIFT PTW"
     assert entry["badge"] == "reference" and entry["protected"] is True
     assert entry["has_map"] is True
     assert entry["phases"] == ["supplied", "current", "todo", "todo", "todo"]
     assert entry["next"] == entry["attention"] == "Confirm the baseline"
-    assert entry["industry"] == "Manufacturing" and entry["open_items"] == 3
+    assert entry["industry"] == "Manufacturing"
+    # M9: one count. The 3 stored open items and the computed ones (Role Gap, Not Evidenced and the
+    # like) are all listed on the Gaps and Questions tab, and Home gives that number.
+    listed = client.get(f"/api/initiatives/{INITIATIVE_ID}/discover/gaps").json()["items"]
+    assert entry["open_items"] == len(listed) >= 3
     assert entry["load"] == {"state": "loaded", "problems": []}
 
 
