@@ -213,6 +213,21 @@ def optional_json(path: Path) -> Any:
     return read_json(path) if path.is_file() else None
 
 
+def newest_with_requirements(data_dir: Path) -> str | None:
+    """The newest live initiative that has requirements: the run with a meaningful record set."""
+    best: tuple[str, str] | None = None
+    for folder in (data_dir / "initiatives").glob("ini-*"):
+        found = classify(folder)
+        if found is None or found[0] != "live":
+            continue
+        raw = optional_json(folder / "units" / "requirement.json")
+        if isinstance(raw, list) and raw:
+            stamp = str(found[1].get("created_at", ""))
+            if best is None or stamp > best[0]:
+                best = (stamp, folder.name)
+    return best[1] if best else None
+
+
 def classify(folder: Path) -> tuple[str, dict[str, Any]] | None:
     meta = optional_json(folder / "initiative.json")
     if not isinstance(meta, dict):
@@ -468,6 +483,13 @@ def requirement_precision_row(
         failed = chain["failed"]
         row.result = fraction(passed, total)
         row.status = status_for(share, row.target_pct, len(failed), len(failed)) + AUTO
+        if total < reviewer_sample_size():
+            # Too few to read as a rate: even with no failure, fewer than this many cannot show
+            # 90% at 95% confidence. The counts stay; the status does not claim a result.
+            row.result = (
+                f"Not recorded ({passed} of {total} requirements passed; too few for a rate)"
+            )
+            row.status = NOT_RECORDED
         row.shortfall = [f"{rid}: {'; '.join(why)}" for rid, why in failed.items()]
         by_check = Counter(w.split(":")[0] for why in failed.values() for w in why)
         fit_gap_failures = sum(
@@ -935,14 +957,15 @@ def markdown(
         "recorded until then.",
         "",
     ]
-    if scored:
+    if len(scored) > 1:
         names = [f"{meta.get('name', 'unnamed')} (`{i}`)" for i, meta, _ in scored]
         lines += [
-            "## All live initiatives at a glance",
+            "## Initiatives scored at a glance",
             "",
-            "Each is a separate analysis of the same three As-Is documents and one target "
-            "document, so the columns also show how steady the product is from one run to the "
-            "next.",
+            "Newest first. Each is a separate analysis of the same documents. A column with no "
+            "requirements has not been taken through Design. A column with fewer than "
+            f"{reviewer_sample_size()} requirements reads Not recorded, because that few cannot "
+            "be read as a rate.",
             "",
             "| Criterion | BASF target | " + " | ".join(names) + " |",
             "|---|---|" + "---|" * len(names),
@@ -1076,9 +1099,13 @@ def main() -> int:
     parser.add_argument("--docs-copy", type=Path, default=None)
     parser.add_argument("--run-tests", action="store_true")
     parser.add_argument(
-        "--rfp",
+        "--initiative",
         default=None,
-        help="initiative id for the RFP table; default is the newest live initiative",
+        help="initiative id to report on; default is the newest live initiative that has "
+        "requirements (the one with a meaningful set of records)",
+    )
+    parser.add_argument(
+        "--all-runs", action="store_true", help="score every live initiative, not only one"
     )
     args = parser.parse_args()
     try:
@@ -1093,6 +1120,7 @@ def main() -> int:
     scored: list[tuple[str, dict[str, Any], list[Row]]] = []
     others: list[tuple[str, str]] = []
     proof: list[dict[str, Any]] = []
+    focus = None if args.all_runs else args.initiative or newest_with_requirements(data_dir)
     for folder in sorted((data_dir / "initiatives").glob("ini-*")):
         found = classify(folder)
         if found is None:
@@ -1106,9 +1134,12 @@ def main() -> int:
             others.append((folder.name, "Synthetic: made for tests, not a result."))
         elif not (folder / "records" / "pages.json").is_file():
             others.append((folder.name, "No page inventory, so there is nothing to count."))
+        elif focus is not None and folder.name != focus:
+            others.append((folder.name, "An earlier or smaller run, not scored here (--all-runs)."))
         else:
             scored.append((folder.name, meta, initiative_rows(folder, spec)))
             proof.extend(file_proof(folder))
+    scored.sort(key=lambda item: str(item[1].get("created_at", "")), reverse=True)
     log = call_log_summary(data_dir)
     prompts = prompt_tests()
     tests = run_proof_tests() if args.run_tests else None
@@ -1147,8 +1178,7 @@ def main() -> int:
     }
     write_atomic(out_dir / "manifest.json", json.dumps(manifest, indent=2, sort_keys=True))
     if scored:
-        newest = max(scored, key=lambda item: str(item[1].get("created_at", "")))
-        chosen = next((item for item in scored if item[0] == args.rfp), newest)
+        chosen = scored[0]
         folder = data_dir / "initiatives" / chosen[0]
         write_atomic(
             out_dir / f"rfp-table-{chosen[0]}.md",

@@ -256,9 +256,50 @@ def test_a_requirement_passes_only_when_every_stored_check_holds(report: ModuleT
     assert set(chain["failed"]) == {"REQ-2", "REQ-3"}
     assert any("quote" in why for why in chain["failed"]["REQ-2"])
     assert any("trace" in why for why in chain["failed"]["REQ-3"])
-    row = report.requirement_precision_row(units, [], chain)
-    assert row.result == "1 of 3 (33.3%)"
-    assert row.status == "Partly (automated check)"
+
+
+def test_a_handful_of_requirements_is_not_reported_as_a_rate(report: ModuleType) -> None:
+    units, texts, modes = _checked_world()
+    ground = report.acceptance_checks.grounding(units, texts, modes)
+    chain = report.acceptance_checks.requirement_chain(units, ground)
+    row = report.requirement_precision_row(units, [], chain)  # 3 requirements, under 29
+    assert row.result.startswith("Not recorded (1 of 3 requirements passed")
+    assert row.status == "Not recorded"
+    assert row.shortfall  # the failures are still listed by ID
+
+
+def test_only_the_newest_run_with_requirements_is_scored_unless_all_runs_is_given(
+    report: ModuleType, tmp_path: Path, quick_spec: None
+) -> None:
+    older = _initiative(tmp_path, "ini-00000002")
+    newer = _initiative(tmp_path, "ini-00000003")
+    newer_meta = json.loads((newer / "initiative.json").read_text(encoding="utf-8"))
+    newer_meta["created_at"] = "2026-11-25T00:00:00Z"
+    _write(newer / "initiative.json", newer_meta)
+    _write(newer / "units" / "requirement.json", [_unit("REQ-001", "1")])
+    assert older.exists()
+    for extra, scored in (
+        ([], ["ini-00000003"]),
+        (["--all-runs"], ["ini-00000002", "ini-00000003"]),
+    ):
+        out = tmp_path / ("out" + "".join(extra))
+        old = sys.argv
+        sys.argv = [
+            "acceptance_report.py",
+            "--data-dir",
+            str(tmp_path),
+            "--out-dir",
+            str(out),
+            *extra,
+        ]
+        try:
+            assert report.main() == 0
+        finally:
+            sys.argv = old
+        text = (out / "acceptance-report.md").read_text(encoding="utf-8")
+        for name in ("ini-00000002", "ini-00000003"):
+            assert (f"## {name}: " in text) == (name in scored)
+        assert (out / "rfp-table-ini-00000003.md").is_file()
 
 
 def test_the_reviewer_sample_is_the_zero_failure_size(report: ModuleType) -> None:

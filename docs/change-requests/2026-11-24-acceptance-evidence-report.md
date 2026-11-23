@@ -51,3 +51,10 @@ Nothing is interpolated. A figure the data cannot support reads "Not recorded"; 
 | A9 | Requirement precision = requirements that pass: traced to a stored rule and its evidence units; the rule's quote proven on its page; the restated statement adds no number or name (DSV-21 verifier, same rule text the product used); the fit-gap line passes the DSV-22 verifiers. Alignment with the process map (rule on a page a step stands on) is printed, not scored. | Requirement precision |
 | A10 | On image-read pages a proven quote matches the model's transcription, not the image. The report prints how many such units there are and how many still await the image spot check. | Sample accuracy |
 | A11 | Fit-gap quality stays "Not recorded" until a reviewer reads the selected sample. The report prints the sample size needed (29 lines, none disagreeing, for 90% at 95% confidence, zero-failure rule). | Fit-gap quality |
+
+### Focus (Nethaji, 24 Nov 2026, in chat)
+
+| # | Assumption | Used for |
+|---|---|---|
+| A12 | The report is about one run: the newest live initiative that has requirements (Permit to Work-04, `ini-3b9b8a1d`, 567 requirements). The other live runs are listed as not scored; `--all-runs` scores them, `--initiative <id>` picks another. | All rows |
+| A13 | Fewer requirements than the zero-failure reviewer sample (29) are not reported as a rate: the row reads "Not recorded" with the counts in brackets. | Requirement precision |
