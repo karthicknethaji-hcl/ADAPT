@@ -23,6 +23,7 @@ import os
 import secrets
 import stat
 import threading
+import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Final
@@ -108,6 +109,52 @@ _LOCKS_GUARD: Final = threading.Lock()
 _IN_CHANGE: Final = threading.local()
 
 
+_Stamp = tuple[int, int, int]
+# A file written less than this long ago is not cached: a second write inside one timer tick of the
+# file system can leave the modification time and size as they were (M9, spec 09 section 4.1).
+_RECENT_WRITE_NS: Final = 2_000_000_000
+_CACHE_LIMIT: Final = 256
+
+
+def _stamp(path: Path) -> _Stamp | None:
+    """What identifies this version of a file: modified time, size and file index. None when the
+    file is missing or was written in the last two seconds, so it is read from disk."""
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    if time.time_ns() - info.st_mtime_ns < _RECENT_WRITE_NS:
+        return None
+    return (info.st_mtime_ns, info.st_size, info.st_ino)
+
+
+class _ReadCache:
+    """Parsed, validated, immutable records (a frozen Unit, a frozen InitiativeRecord) by file
+    path, valid while the file's stamp is the same. A read of one initiative reads the same few
+    dozen files again and again (the Overview alone made 450 reads); this gives back what the
+    first read made. Never a stale answer: a changed file has a different stamp, and a write
+    drops its entry."""
+
+    def __init__(self) -> None:
+        self._items: dict[str, tuple[_Stamp, object]] = {}
+        self._guard = threading.Lock()
+
+    def get(self, path: Path, stamp: _Stamp) -> object | None:
+        with self._guard:
+            held = self._items.get(os.path.normcase(str(path)))
+        return held[1] if held is not None and held[0] == stamp else None
+
+    def put(self, path: Path, stamp: _Stamp, value: object) -> None:
+        with self._guard:
+            if len(self._items) >= _CACHE_LIMIT:
+                self._items.clear()
+            self._items[os.path.normcase(str(path))] = (stamp, value)
+
+    def drop(self, path: Path) -> None:
+        with self._guard:
+            self._items.pop(os.path.normcase(str(path)), None)
+
+
 def _lock_for(path: Path) -> threading.RLock:
     key = os.path.normcase(str(path))
     with _LOCKS_GUARD:
@@ -132,6 +179,7 @@ class JsonFileRepository:
         self._layout = DataLayout(data_dir)
         self._clock = clock
         self._new_id = new_id
+        self._cache = _ReadCache()
 
     # --- locks and file helpers ---------------------------------------------------------------
 
@@ -167,7 +215,9 @@ class JsonFileRepository:
             raise RecordUnreadable(self._layout.display(path), "it is nested too deeply") from None
 
     def _write(self, path: Path, data: JsonValue) -> None:
+        self._cache.drop(path)
         write_json_atomically(path, data, display=self._layout.display(path))
+        self._cache.drop(path)
 
     @contextlib.contextmanager
     def _writing(self, initiative_id: str, path: Path) -> Iterator[None]:
@@ -255,9 +305,15 @@ class JsonFileRepository:
 
     def get_initiative(self, initiative_id: str) -> InitiativeRecord:
         path = self._layout.initiative_file(initiative_id)
+        stamp = _stamp(path)
+        held = self._cache.get(path, stamp) if stamp is not None else None
+        if isinstance(held, InitiativeRecord):
+            return held
         record = self._load(path, InitiativeRecord, "initiative", initiative_id)
         if record.id != initiative_id:
             raise RecordUnreadable(self._layout.display(path), "id: does not match the folder name")
+        if stamp is not None and _stamp(path) == stamp:
+            self._cache.put(path, stamp, record)  # only a record that passed the check is kept
         return record
 
     def list_initiatives(self) -> list[InitiativeLoad]:
@@ -371,6 +427,16 @@ class JsonFileRepository:
 
     def _read_units(self, initiative_id: str, kind: str) -> list[Unit]:
         path = self._layout.units_file(initiative_id, kind)
+        stamp = _stamp(path)
+        held = self._cache.get(path, stamp) if stamp is not None else None
+        if isinstance(held, tuple):
+            return list(held)  # a new list of the same frozen units
+        units = self._read_units_from_disk(path, kind)
+        if stamp is not None and _stamp(path) == stamp:
+            self._cache.put(path, stamp, tuple(units))
+        return units
+
+    def _read_units_from_disk(self, path: Path, kind: str) -> list[Unit]:
         try:
             data = self._read_json(path, "units", kind)
         except RecordNotFound:

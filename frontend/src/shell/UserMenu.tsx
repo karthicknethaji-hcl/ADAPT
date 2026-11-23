@@ -27,8 +27,10 @@ export function UserMenu({ actor, onRetry, initiallyOpen, tone = "default" }: Us
   const ready = actor.status === "ready";
   return (
     <Menu
+      // The name holds the initials the button shows, as plain words (WCAG 2.5.3 Label in Name; axe
+      // reads "(LU)" in brackets as a different word from the visible "LU").
       triggerLabel={
-        ready ? `Account menu for ${actor.actor.name} (${actor.actor.initials})` : "Account menu"
+        ready ? `Account menu for ${actor.actor.name} ${actor.actor.initials}` : "Account menu"
       }
       triggerShape="avatar"
       triggerTone={tone}
