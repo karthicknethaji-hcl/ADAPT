@@ -8,6 +8,7 @@ Everything is synthetic."""
 
 import importlib.util
 import json
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -336,7 +337,9 @@ def test_V4_the_key_is_in_no_output_no_report_and_no_stored_file(tmp_path: Path)
 def test_AIS_13_a_run_that_fails_still_writes_a_report_that_says_why_and_exits_1(
     tmp_path: Path,
 ) -> None:
-    gateway = eval_dry_run.DryGateway({"p06.map_units_to_capabilities": ["not json"] * 3})
+    # The links are asked in parts, and a part that fails its checks three times is split and its
+    # halves asked again (23 Nov 2026), so every call gets a bad reply, however many there are.
+    gateway = eval_dry_run.DryGateway({"p06.map_units_to_capabilities": ["not json"] * 200})
     out = Output()
     report = tmp_path / "r.md"
     code = script.main(
@@ -348,8 +351,11 @@ def test_AIS_13_a_run_that_fails_still_writes_a_report_that_says_why_and_exits_1
     text = report.read_text(encoding="utf-8")
     assert code == 1
     assert "status failed" in text and "reply_rejected" in text
-    # Three asks were used and thrown away, and the report says so.
-    assert "| p06.map_units_to_capabilities | links | 3 | 3 |" in text
+    # Three asks of the first part were used and thrown away, and the report says so. A part is
+    # named by the units it carries ("links, units 1 to 42").
+    assert re.search(
+        r"\| p06\.map_units_to_capabilities \| links, units 1 to \d+ \| 3 \| 3 \|", text
+    )
     assert "NOT SHOWN TO PASS" in text or "NOT PASSED" in text
 
 
