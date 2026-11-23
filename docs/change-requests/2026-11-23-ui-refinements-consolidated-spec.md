@@ -265,7 +265,7 @@ The plan said "about 55 px" and "adds no height to the strip". Both were wrong: 
 **Open items**
 
 - O-5 above: Key placement in the strip (approved, +25 px) or in the toolbar (+49 px).
-- The Design fit-gap step could not be opened in the browser: it needs a target and a fit-gap run, which needs live AI or a stored state the reference initiative does not have. The chip at the right end of its tab strip is checked by `DesignPage.test.tsx` and the catalogue, not by a screenshot. The Designer should look at it once a Design state exists.
+- The Design fit-gap chip was opened live on a synthetic initiative on 23 Nov 2026 and passes (see the comparison document).
 - O-1 (tooltips on matrix chips and flags) and O-2 (the Key opening by itself on a first visit) were not answered, so neither is built.
 - The Frame, Discover, Home, rail, collapsed rail, narrow rail and the Key were opened and measured; see `docs/checks/M9-ui-refinements-prototype-comparison.md`.
 - When this branch is merged with `m9-hardening`: that branch has a Deliverables badge test and other tests that may still expect the handling line on a screen. They are to be updated to expect its absence (UIR-13). Not checked, because that branch was not read.

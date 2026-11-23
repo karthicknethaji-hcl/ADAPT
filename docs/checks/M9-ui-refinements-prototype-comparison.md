@@ -48,3 +48,17 @@ Opened and measured: Home (cards), Frame (review and confirmed), Discover findin
 **Fixed after review, before sign-off:** the rail toggle keeps keyboard focus when pressed; the expanded card is named by its initials, name and role; the Key popover scrolls inside a short window and Tab walks it; the note a person closed during review shows once more on the frozen baseline.
 
 **Not opened in the browser:** the Design fit-gap step with its chip (a fit-gap run, which needs live AI or a stored state, is not available for the reference initiative); Home in List view (the same `EntryNotice` as the card, covered by `HomeScreen.test.tsx`). The chip on the Design strip is covered by `DesignPage.test.tsx` and the catalogue. The Designer should look at it once a Design state exists.
+
+## Design fit-gap chip: opened live on a synthetic initiative (23 Nov 2026)
+
+The step that could not be opened before was opened with a live run on a synthetic initiative (invented equipment-loan documents, no BASF material, `LIVE_AI_ON_REFERENCE_DATA` off): Frame import, baseline, two documents, live analysis, live role and rule extraction, seven rules sent to requirements, a typed target and one product sheet, a live fit-gap, then Confirm Fit-Gap in the browser at 1440 x 960. Thirteen live calls in all (the call log of the run).
+
+| Check | Measured |
+|---|---|
+| Header of the Design phase bar | "Design and Validate", the three steps, Download. No chip |
+| Fit-Gap tab, open | Chip "In Progress", purple, at x 1338 to 1416, y 114, 78 x 20 px, on the tab strip's line; strip 45 px (no height added) |
+| Requirements tab, open | The same chip in the same place |
+| After Confirm Fit-Gap | Toast "Fit-gap confirmed. Version 0.1 is frozen." with Dismiss; gone after 10.5 s; chip "Confirmed, Version 0.1" in the green chip style, on both tabs; no status box on the page; foot shows Open Version 0.2 and Continue to Decide |
+| Chip group name | "State of the fit-gap" |
+
+One run was interrupted by the test setup itself (the backend process was stopped during the first analysis); the app marked it "interrupted, retryable" and a retry completed. No live call had been made by then.
