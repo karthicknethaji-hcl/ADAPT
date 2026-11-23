@@ -1,0 +1,114 @@
+{
+  "note": "Input is the synthetic units, stages and lanes (S1 and S2). example_reply.json and example_input.json are the worked example of prompt.md and are checked by a test against the schema and the script checks.",
+  "cases": [
+    {
+      "id": "p03t-c01-loan",
+      "expect": {
+        "steps_include": [
+          "submits an equipment loan request",
+          "approves the request",
+          "records its condition on form LF-1",
+          "returns the item"
+        ],
+        "every_label_is_substring_of_a_cited_unit_quote": true,
+        "order_edges_cite_numbered_headings": true,
+        "approval_limit_not_given_a_value": true,
+        "S3_manager_approval_is_not_a_step": true,
+        "segregation_sentence_is_not_a_step": true
+      }
+    },
+    {
+      "id": "p03t-c02-actor-missing",
+      "input": "a unit with no named actor",
+      "expect": {
+        "lane": "Not stated in source",
+        "question_hint_present": true
+      }
+    },
+    {
+      "id": "p03t-c03-disputed-position",
+      "input": "two units placing one step differently",
+      "expect": {
+        "position": "floated",
+        "dispute_note_present": true,
+        "no_order_from": true
+      }
+    },
+    {
+      "id": "p03t-c04-vision-only",
+      "input": "a step that rests only on unchecked vision units",
+      "expect": {
+        "confidence": "Low"
+      }
+    },
+    {
+      "id": "p03t-c05-no-invented-step",
+      "input": "units that are all rules and conditions",
+      "expect": {
+        "steps": []
+      }
+    },
+    {
+      "id": "p03t-c06-inferred-order",
+      "input": "steps on one page and in two stages, with no unit stating any order",
+      "expect": {
+        "order_basis": "Inferred",
+        "steps_on_one_page_chain_in_page_order": true,
+        "first_step_of_a_stage_follows_the_last_step_of_the_previous_stage": true,
+        "inferred_order_unit_is_a_unit_of_the_later_step": true,
+        "no_order_between_variants": true
+      }
+    },
+    {
+      "id": "p03t-c07-arrows-state-the-order",
+      "input": "arrow units A -> B between diagram steps",
+      "expect": {
+        "order_basis": "Stated",
+        "order_unit_is_the_arrow_unit": true,
+        "no_Inferred_order_where_an_arrow_exists": true
+      }
+    },
+    {
+      "id": "p03t-c08-labelled-exits",
+      "input": "a question box with arrows labelled Yes and No",
+      "expect": {
+        "decision_step_is_decision_true": true,
+        "exit_labels": [
+          "Yes",
+          "No"
+        ],
+        "an_arrow_back_to_an_earlier_step_is_return_true": true
+      }
+    },
+    {
+      "id": "p03t-c09-nothing-left-out",
+      "input": "every unit of kind step and every arrow unit",
+      "expect": {
+        "each_is_cited_or_in_unplaced_with_a_coded_reason": true,
+        "no_free_text_note_in_place_of_unplaced": true
+      }
+    },
+    {
+      "id": "p03t-c10-lane-from-the-subject",
+      "input": "units whose subject is the lane header 'A / B' and a lane named A with alias B",
+      "expect": {
+        "lane": "A"
+      }
+    },
+    {
+      "id": "p03t-c11-one-map-per-kind",
+      "input": "kind_of_work SHORT LOAN, with units of that kind and units with no variant",
+      "expect": {
+        "variant_on_every_step": "SHORT LOAN",
+        "shared_steps_included": true
+      }
+    },
+    {
+      "id": "p03t-c12-unchecked-image-units-are-low",
+      "input": "steps whose units all have mode vision and verification vision_spot_check_pending",
+      "expect": {
+        "confidence": "Low"
+      }
+    }
+  ]
+}

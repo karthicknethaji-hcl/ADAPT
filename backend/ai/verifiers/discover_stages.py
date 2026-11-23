@@ -45,17 +45,39 @@ class LaneDraft:
     temp_id: str
     name: str
     unit_ids: tuple[str, ...]
+    #: Other names the source gives the same role ("A / B" is one lane: name A, alias B).
+    aliases: tuple[str, ...] = ()
 
 
 def _cited_texts(unit_ids: Sequence[str], unit_texts: Mapping[str, str]) -> list[str]:
     return [unit_texts[unit_id] for unit_id in unit_ids if unit_id in unit_texts]
 
 
+def cited_words(
+    unit_ids: Sequence[str],
+    unit_texts: Mapping[str, str],
+    unit_subjects: Mapping[str, str | None] | None = None,
+) -> list[str]:
+    """The quotes of the cited units and, when subjects are given, their subjects. A box of a
+    swimlane diagram has the lane header as its subject, and the header is the source's own word for
+    the role even when the box text names nobody (p03.extract_evidence_units version 2)."""
+    found = _cited_texts(unit_ids, unit_texts)
+    if unit_subjects is not None:
+        found.extend(
+            subject
+            for unit_id in unit_ids
+            if (subject := unit_subjects.get(unit_id)) is not None and subject.strip()
+        )
+    return found
+
+
 def lane_name_is_substring_of_a_cited_unit(
-    lanes: Sequence[LaneDraft], unit_texts: Mapping[str, str]
+    lanes: Sequence[LaneDraft],
+    unit_texts: Mapping[str, str],
+    unit_subjects: Mapping[str, str | None] | None = None,
 ) -> list[Finding]:
     """A lane is a role written exactly as the source writes it: its name is exact words in at
-    least one of the units the lane cites."""
+    least one of the units the lane cites (its quote, or its subject when subjects are given)."""
     found: list[Finding] = []
     for lane in lanes:
         ref = shown(lane.temp_id, MAX_ID_SHOWN)
@@ -63,7 +85,9 @@ def lane_name_is_substring_of_a_cited_unit(
             found.append(
                 Finding("lane_name_is_substring_of_a_cited_unit", "the lane name is blank", ref)
             )
-        elif not exact_words_in_any(lane.name, _cited_texts(lane.unit_ids, unit_texts)):
+        elif not exact_words_in_any(
+            lane.name, cited_words(lane.unit_ids, unit_texts, unit_subjects)
+        ):
             found.append(
                 Finding(
                     "lane_name_is_substring_of_a_cited_unit",

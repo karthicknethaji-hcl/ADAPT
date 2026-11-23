@@ -63,7 +63,7 @@ from discover.config import P03_MAX_INPUT_CHARS, P03_MAX_PAGE_CHARS, P03_MAX_PAG
 from discover.ids import UnitIdAllocator, capacity_findings, line_index_of, relation_from_arrow
 from discover.page_text import page_location, page_number
 from discover.plan import CallPlan, PageInput, extract_call_id, plan_calls
-from discover.prompt_inputs import sources_table
+from discover.prompt_inputs import sources_table, with_exercise
 from discover.replies import P03UnitsReply
 from discover.serialise import (
     SERIALISER_VERSION,
@@ -327,7 +327,15 @@ def _run_call(
         )
     rendered = ctx.render(
         PROMPT_UNITS,
-        {"sources_table": sources_table(env.sources), "pages_json": _pages_payload(call, pages)},
+        with_exercise(
+            ctx,
+            PROMPT_UNITS,
+            {
+                "sources_table": sources_table(env.sources),
+                "pages_json": _pages_payload(call, pages),
+            },
+            env.exercise,
+        ),
     )
     failed: list[FailedAsk] = []
     taken = [unit.id for unit in work.units]

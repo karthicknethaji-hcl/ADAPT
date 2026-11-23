@@ -10,7 +10,12 @@ The rules (plan 3a, followed literally):
 - a list keeps its own line breaks: each of its lines is a line.
 - a table becomes one line per row, the cells joined with " | ".
 - a connector becomes "<from> → <to>" built from the two box texts. An end the model left out is
-  written "[unclear]". The word "connector" is never written.
+  written "[unclear]". The word "connector" is never written. A connector that has a printed
+  label (version 2 of p02: Yes, No) ends with it in brackets: "<from> → <to> (<label>)".
+- a diagram box drawn in a lane (version 2 of p02) starts with the lane in square brackets,
+  "[<lane>] <box text>", so the lane stays with the box when the text is read line by line. The
+  lane is outside the box's own words: a quote is the box text, and a quote check still finds it
+  in the line.
 - a block marked covered or illegible gets " [illegible]" appended.
 - p02's unreadable regions and notes are NOT put in the text. The page record stores them and the
   screen says "partly read: n regions".
@@ -36,7 +41,7 @@ from typing import Final
 
 from ai.verifiers.findings import Finding
 
-SERIALISER_VERSION: Final = "serialise-1"
+SERIALISER_VERSION: Final = "serialise-2"
 ILLEGIBLE_MARKER: Final = "[illegible]"
 UNCLEAR_MARKER: Final = "[unclear]"
 #: A quote holding either marker proves only that the model's own placeholder was found.
@@ -58,6 +63,10 @@ class Block:
     from_text: str | None = None
     to_text: str | None = None
     covered_or_illegible: bool = False
+    #: The header of the lane a diagram box is drawn in (p02 version 2), or None.
+    lane: str | None = None
+    #: The label printed on a connector (p02 version 2), or None.
+    label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -106,7 +115,9 @@ def _mark(lines: list[str], block: Block) -> list[str]:
 
 def _block_lines(block: Block) -> list[str]:
     if block.kind == "connector":
-        return [f"{_end(block.from_text)} {ARROW} {_end(block.to_text)}"]
+        line = f"{_end(block.from_text)} {ARROW} {_end(block.to_text)}"
+        label = tidy(block.label or "")
+        return [f"{line} ({label})" if label else line]
     if block.kind == "table":
         rows = [" | ".join(tidy(cell) for cell in row) for row in (block.rows or ())]
         rows = [row for row in rows if row.replace("|", "").strip()]
@@ -115,6 +126,9 @@ def _block_lines(block: Block) -> list[str]:
     if block.kind == "list":
         return [tidy(line) for line in block.text.splitlines() if tidy(line)]
     own = tidy(block.text)
+    lane = tidy(block.lane or "")
+    if block.kind == "diagram_box" and lane and own:
+        return [f"[{lane}] {own}"]
     return [own] if own else []
 
 

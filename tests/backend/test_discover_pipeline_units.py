@@ -120,7 +120,7 @@ def test_D2_the_run_lists_its_calls_their_page_sets_and_the_parameters(tmp_path:
     result = rig.run_files(run.run_id)["result"]
     assert result["parameters"]["p03_max_pages_per_call"] == 5
     assert result["parameters"]["p03_max_input_chars"] == 24000
-    assert result["parameters"]["serialiser_version"] == "serialise-1"
+    assert result["parameters"]["serialiser_version"] == "serialise-2"
     assert [(c["call_id"], c["source_id"], c["pages"], c["status"]) for c in result["calls"]] == [
         ("X-S1-001-004", "S1", [1, 2, 3, 4], "done"),
         ("X-S2-001-001", "S2", [1], "done"),

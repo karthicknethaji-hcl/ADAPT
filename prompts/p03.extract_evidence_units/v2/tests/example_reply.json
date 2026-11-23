@@ -1,0 +1,84 @@
+{
+ "units": [
+  {
+   "temp_id": "u-1",
+   "source_id": "S9",
+   "location": "p. 1",
+   "quote": "Request item",
+   "kind": "step",
+   "subject": "Borrower",
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "legal_reference": false
+  },
+  {
+   "temp_id": "u-2",
+   "source_id": "S9",
+   "location": "p. 1",
+   "quote": "Check stock",
+   "kind": "step",
+   "subject": "Store keeper / Issuer",
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "legal_reference": false
+  },
+  {
+   "temp_id": "u-3",
+   "source_id": "S9",
+   "location": "p. 1",
+   "quote": "Item in stock?",
+   "kind": "condition",
+   "subject": "Store keeper / Issuer",
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "legal_reference": false
+  },
+  {
+   "temp_id": "u-4",
+   "source_id": "S9",
+   "location": "p. 1",
+   "quote": "Approve loan",
+   "kind": "step",
+   "subject": "Department head",
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "legal_reference": false
+  },
+  {
+   "temp_id": "u-5",
+   "source_id": "S9",
+   "location": "p. 1",
+   "quote": "Request item \u2192 Check stock",
+   "kind": "other",
+   "subject": null,
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "legal_reference": false
+  },
+  {
+   "temp_id": "u-6",
+   "source_id": "S9",
+   "location": "p. 1",
+   "quote": "Item in stock? \u2192 Approve loan (Yes)",
+   "kind": "other",
+   "subject": null,
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "legal_reference": false
+  },
+  {
+   "temp_id": "u-7",
+   "source_id": "S9",
+   "location": "p. 1",
+   "quote": "Tick here if the item is fragile",
+   "kind": "field",
+   "subject": null,
+   "variant": "SHORT LOAN",
+   "mode": "vision",
+   "legal_reference": false
+  }
+ ],
+ "no_content_locations": [],
+ "notes": [],
+ "flags": []
+}

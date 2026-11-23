@@ -169,6 +169,10 @@ CHECK_WORDS: dict[str, tuple[str, str]] = {
         "The line cited for the order has no sequence word, numbering or connector, so it may "
         "not state an order. Check that the step really comes after the step before it.",
     ),
+    "steps_account_for_units": (
+        "A source step or arrow was left out without a reason.",
+        "A source step or arrow was neither used nor listed as not placed. Check the steps.",
+    ),
     "order_has_no_cycle": (
         "The steps follow each other in a loop.",
         "Some steps follow each other in a loop. Check the order.",
@@ -219,6 +223,16 @@ CHECK_WORDS: dict[str, tuple[str, str]] = {
     "lane_name_is_substring_of_a_cited_unit": (
         "The role name is not written in the source lines cited for it.",
         "The role name is not written in the source lines cited for it. Check the role.",
+    ),
+    "lane_aliases_are_in_cited_units": (
+        "A second name given for a role is not written in the source lines cited.",
+        "A second name given for a role is not written in the source lines cited for "
+        "it, or already belongs to another role. Check the role.",
+    ),
+    "variant_names_are_unit_variants": (
+        "A kind of work named for the items is not written in the lines cited for it.",
+        "A kind of work named for the items is not written in the lines cited for it, "
+        "or its wording already belongs to another kind. Check the kind.",
     ),
     "stage_source_wording_is_substring_of_a_cited_unit": (
         "The stage name, said to be the source's own wording, is not written in the lines cited.",

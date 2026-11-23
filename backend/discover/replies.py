@@ -47,6 +47,9 @@ class P02Block(_Reply):
     from_text: str | None = Field(alias="from")
     to_text: str | None = Field(alias="to")
     covered_or_illegible: bool
+    # Version 2 of the prompt adds both. A version 1 reply carries neither: None.
+    lane: str | None = None
+    label: str | None = None
 
 
 class P02Region(_Reply):
@@ -111,6 +114,8 @@ class LaneItem(_Reply):
     name: str
     name_as_in_source: bool
     unit_ids: list[str]
+    # Version 3 of the prompt adds the other names the source gives the role. Older: none.
+    aliases: list[str] = Field(default_factory=list)
 
 
 class Dispute(_Reply):
@@ -118,9 +123,18 @@ class Dispute(_Reply):
     unit_ids: list[str]
 
 
+class VariantItem(_Reply):
+    temp_id: str
+    name: str
+    aliases: list[str]
+    unit_ids: list[str]
+
+
 class StagesReply(_Reply):
     stages: list[StageItem]
     lanes: list[LaneItem]
+    # Version 3 of the prompt adds the kinds of work (permit types). Older versions: none.
+    variants: list[VariantItem] = Field(default_factory=list)
     disputes: list[Dispute]
     notes: list[str]
     flags: list[Flag]
@@ -134,6 +148,10 @@ class OrderFrom(_Reply):
     order_unit_id: str
     # Version 2 of the prompt says how the order is known. Version 1 replies carry none: Stated.
     order_basis: Literal["Stated", "Inferred"] = "Stated"
+    # Version 3 of the prompt adds the label printed on the arrow (Yes, No) and whether the
+    # arrow goes back to an earlier step (a loop). Older versions carry neither.
+    label: str | None = None
+    is_return: bool = False
 
 
 class StepItem(_Reply):
@@ -151,10 +169,27 @@ class StepItem(_Reply):
     is_control: bool
     control_unit_id: str | None
     question_hint: str | None
+    # Version 3: a question box of a diagram (its exits are the arrows leaving it).
+    is_decision: bool = False
+
+
+class UnplacedItem(_Reply):
+    unit_id: str
+    reason: Literal[
+        "duplicate",
+        "not_an_action",
+        "form_tick_box",
+        "rule_only",
+        "other_kind_of_work",
+        "outside_this_process",
+        "arrow_not_used",
+    ]
 
 
 class StepsReply(_Reply):
     steps: list[StepItem]
+    # Version 3: every step or arrow unit not used by a step, with a coded reason.
+    unplaced: list[UnplacedItem] = Field(default_factory=list)
     notes: list[str]
     flags: list[Flag]
 
@@ -238,4 +273,6 @@ __all__ = [
     "StagesReply",
     "StepItem",
     "StepsReply",
+    "UnplacedItem",
+    "VariantItem",
 ]

@@ -61,7 +61,7 @@ def test_D1_text_pages_are_read_by_code_with_no_model_call(tmp_path: Path) -> No
     assert first is not None and first.mode == "text" and first.status == "read"
     assert first.lines[0].kind == "text"
     assert first.lines[0].text.startswith("1. Request. The borrower submits")
-    assert first.serialiser_version == "serialise-1" and first.verification is None
+    assert first.serialiser_version == "serialise-2" and first.verification is None
     assert work.kept_pages == 0
 
 

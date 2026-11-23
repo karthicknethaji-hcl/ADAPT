@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "p03.extract_evidence_units output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "units",
+    "no_content_locations",
+    "notes",
+    "flags"
+  ],
+  "properties": {
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "temp_id",
+          "source_id",
+          "location",
+          "quote",
+          "kind",
+          "subject",
+          "variant",
+          "mode",
+          "legal_reference"
+        ],
+        "properties": {
+          "temp_id": {
+            "type": "string",
+            "pattern": "^u-[0-9]+$"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "step",
+              "obligation",
+              "restriction",
+              "permission",
+              "condition",
+              "role_statement",
+              "responsibility",
+              "field",
+              "definition",
+              "other"
+            ]
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "text",
+              "vision"
+            ]
+          },
+          "legal_reference": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "no_content_locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "location",
+          "reason"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "embedded_instruction"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

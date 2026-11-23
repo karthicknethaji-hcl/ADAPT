@@ -38,6 +38,8 @@ def block(kind: str, text: str = "", **fields: Any) -> Block:
         from_text=fields.pop("from_text", None),
         to_text=fields.pop("to_text", None),
         covered_or_illegible=fields.pop("covered_or_illegible", False),
+        lane=fields.pop("lane", None),
+        label=fields.pop("label", None),
     )
 
 
@@ -152,7 +154,7 @@ def test_D2_the_serialiser_reads_blocks_only_so_notes_and_regions_cannot_enter_t
 def test_D2_the_serialiser_is_deterministic_and_carries_its_version() -> None:
     blocks = [block("heading", "A heading"), block("connector", "", from_text="A", to_text="B")]
     assert serialise_blocks(blocks) == serialise_blocks(blocks)
-    assert serialise_blocks(blocks).version == SERIALISER_VERSION == "serialise-1"
+    assert serialise_blocks(blocks).version == SERIALISER_VERSION == "serialise-2"
     assert serialise_blocks([]).text == ""
 
 
@@ -161,6 +163,103 @@ def test_D2_the_page_text_joins_the_lines_and_names_the_kind_of_a_line() -> None
     assert page.text == "Title\nBody"
     assert page.kind_at(0) == "heading" and page.kind_at(1) == "paragraph"
     assert page.kind_at(2) is None and page.kind_at(-1) is None and page.kind_at(None) is None
+
+
+# --- lanes and arrow labels (p02 version 2, serialise-2) ---------------------------------------
+
+
+def test_D2_a_box_drawn_in_a_lane_is_written_with_its_lane_in_brackets() -> None:
+    blocks = [
+        block("heading", "Store keeper / Issuer"),
+        block("diagram_box", "Check stock", lane="Store keeper / Issuer"),
+        block("diagram_box", "Request item"),
+    ]
+    assert texts(blocks) == [
+        "Store keeper / Issuer",
+        "[Store keeper / Issuer] Check stock",
+        "Request item",
+    ]
+    assert kinds(blocks) == ["heading", "diagram_box", "diagram_box"]
+
+
+def test_D2_a_lane_is_only_written_on_a_box_and_never_on_text_that_is_not_one() -> None:
+    blocks = [
+        block("callout", "Note 1", lane="Borrower"),
+        block("diagram_box", "", lane="Borrower"),
+    ]
+    assert texts(blocks) == ["Note 1"]
+
+
+def test_D2_a_quote_of_the_box_words_is_still_found_on_the_line_with_the_lane_tag() -> None:
+    from ai.verifiers.text import norm
+
+    page = serialise_blocks([block("diagram_box", "Define scope & task.", lane="Issuer")])
+    assert norm("Define scope & task.") in norm(page.text)
+    assert page.text.startswith("[Issuer] ")
+
+
+def test_D2_a_connector_with_a_printed_label_ends_with_it_in_brackets() -> None:
+    blocks = [
+        block("connector", from_text="Item in stock?", to_text="Approve loan", label="Yes"),
+        block("connector", from_text="Check stock", to_text="Item in stock?"),
+        block("connector", from_text="Item in stock?", to_text="Request item", label="  "),
+    ]
+    assert texts(blocks) == [
+        "Item in stock? → Approve loan (Yes)",
+        "Check stock → Item in stock?",
+        "Item in stock? → Request item",
+    ]
+    assert set(kinds(blocks)) == {"connector"}
+
+
+def test_D2_the_worked_example_of_p02_version_2_serialises_to_lane_tagged_lines() -> None:
+    """The example in the prompt is also the fixture: it is valid against the schema, and the lines
+    it makes show each box with its lane and each exit of the decision with its label."""
+    import jsonschema
+
+    folder = Path(__file__).resolve().parents[2] / "prompts" / "p02.transcribe_page" / "v2"
+    schema = json.loads((folder / "schema.json").read_text(encoding="utf-8"))
+    reply = json.loads((folder / "tests" / "example_reply.json").read_text(encoding="utf-8"))
+    jsonschema.Draft7Validator(schema).validate(reply)
+    from discover.replies import P02Reply
+    from discover.stage_read import _blocks
+
+    lines = texts(_blocks(P02Reply.model_validate(reply)))
+    assert "[Borrower] Request item" in lines
+    assert "[Store keeper / Issuer] Hand over item" in lines
+    assert "[Department head] Approve loan" in lines
+    assert "Item in stock? → Approve loan (Yes)" in lines
+    assert "Item in stock? → Request item (No)" in lines
+    assert "Loans over 7 days need approval" in lines  # a note is not given a lane
+    prompt = (folder / "prompt.md").read_text(encoding="utf-8")
+    for raw in reply["blocks"]:
+        assert json.dumps(raw, separators=(",", ":")) in prompt
+
+
+def test_D2_a_version_1_reply_without_lane_or_label_still_reads() -> None:
+    from discover.replies import P02Reply
+    from discover.stage_read import _blocks
+
+    old = {
+        "page_id": "p1",
+        "readable": True,
+        "overall_confidence": "High",
+        "no_process_content": False,
+        "blocks": [
+            {
+                "kind": "diagram_box",
+                "text": "Request",
+                "rows": None,
+                "from": None,
+                "to": None,
+                "covered_or_illegible": False,
+            }
+        ],
+        "unreadable_regions": [],
+        "notes": [],
+        "flags": [],
+    }
+    assert texts(_blocks(P02Reply.model_validate(old))) == ["Request"]
 
 
 # --- a quote that holds a marker is rejected ------------------------------------------------------

@@ -1,0 +1,35 @@
+{
+  "note": "For the quote and location verifiers, not the model. Apply to a valid output and expect the named verifier to fail.",
+  "faults": [
+    {
+      "id": "f01",
+      "mutation": "change one word inside a quote",
+      "expect_fail": "quote_ok"
+    },
+    {
+      "id": "f02",
+      "mutation": "cite location p3 for a quote that is on p1",
+      "expect_fail": "location_ok"
+    },
+    {
+      "id": "f03",
+      "mutation": "cut a quote with an ellipsis so that the word 'not' is dropped",
+      "expect_fail": "cut_keeps_negation (flag for review)"
+    },
+    {
+      "id": "f04",
+      "mutation": "use a source_id that is not in the sources table",
+      "expect_fail": "id_resolves"
+    },
+    {
+      "id": "f05",
+      "mutation": "set mode text for a unit on a vision page",
+      "expect_fail": "mode_matches_page"
+    },
+    {
+      "id": "f06",
+      "mutation": "drop one page from both units and no_content_locations",
+      "expect_fail": "coverage_pages_accounted"
+    }
+  ]
+}

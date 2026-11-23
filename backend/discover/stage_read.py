@@ -169,6 +169,8 @@ def _blocks(page: P02Reply) -> list[Block]:
             from_text=block.from_text,
             to_text=block.to_text,
             covered_or_illegible=block.covered_or_illegible,
+            lane=block.lane,
+            label=block.label,
         )
         for block in page.blocks
     ]

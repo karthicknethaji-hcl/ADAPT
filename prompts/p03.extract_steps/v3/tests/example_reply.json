@@ -1,0 +1,151 @@
+{
+ "steps": [
+  {
+   "temp_id": "t-1",
+   "label": "Request an item",
+   "unit_ids": [
+    "EU-S9-001-01"
+   ],
+   "lane": "Borrower",
+   "stage": "Loan flow",
+   "variant": "SHORT LOAN",
+   "basis": "Stated",
+   "confidence": "Low",
+   "order_from": [
+    {
+     "step_temp_id": "t-3",
+     "order_unit_id": "EU-S9-001-08",
+     "order_basis": "Stated",
+     "label": "No",
+     "is_return": true
+    }
+   ],
+   "position": "placed",
+   "dispute_note": null,
+   "is_control": false,
+   "control_unit_id": null,
+   "question_hint": null,
+   "is_decision": false
+  },
+  {
+   "temp_id": "t-2",
+   "label": "Check stock level",
+   "unit_ids": [
+    "EU-S9-001-02"
+   ],
+   "lane": "Store keeper",
+   "stage": "Loan flow",
+   "variant": "SHORT LOAN",
+   "basis": "Stated",
+   "confidence": "Low",
+   "order_from": [
+    {
+     "step_temp_id": "t-1",
+     "order_unit_id": "EU-S9-001-05",
+     "order_basis": "Stated",
+     "label": null,
+     "is_return": false
+    }
+   ],
+   "position": "placed",
+   "dispute_note": null,
+   "is_control": false,
+   "control_unit_id": null,
+   "question_hint": null,
+   "is_decision": false
+  },
+  {
+   "temp_id": "t-3",
+   "label": "Item in stock?",
+   "unit_ids": [
+    "EU-S9-001-03"
+   ],
+   "lane": "Store keeper",
+   "stage": "Loan flow",
+   "variant": "SHORT LOAN",
+   "basis": "Stated",
+   "confidence": "Low",
+   "order_from": [
+    {
+     "step_temp_id": "t-2",
+     "order_unit_id": "EU-S9-001-06",
+     "order_basis": "Stated",
+     "label": null,
+     "is_return": false
+    }
+   ],
+   "position": "placed",
+   "dispute_note": null,
+   "is_control": false,
+   "control_unit_id": null,
+   "question_hint": null,
+   "is_decision": true
+  },
+  {
+   "temp_id": "t-4",
+   "label": "Approve loan",
+   "unit_ids": [
+    "EU-S9-001-04"
+   ],
+   "lane": "Department head",
+   "stage": "Loan flow",
+   "variant": "SHORT LOAN",
+   "basis": "Stated",
+   "confidence": "Low",
+   "order_from": [
+    {
+     "step_temp_id": "t-3",
+     "order_unit_id": "EU-S9-001-07",
+     "order_basis": "Stated",
+     "label": "Yes",
+     "is_return": false
+    }
+   ],
+   "position": "placed",
+   "dispute_note": null,
+   "is_control": true,
+   "control_unit_id": "EU-S9-001-04",
+   "question_hint": null,
+   "is_decision": false
+  },
+  {
+   "temp_id": "t-5",
+   "label": "Sign the loan register",
+   "unit_ids": [
+    "EU-S9-002-01"
+   ],
+   "lane": "Borrower",
+   "stage": "Close",
+   "variant": "SHORT LOAN",
+   "basis": "Stated",
+   "confidence": "High",
+   "order_from": [
+    {
+     "step_temp_id": "t-4",
+     "order_unit_id": "EU-S9-002-01",
+     "order_basis": "Inferred",
+     "label": null,
+     "is_return": false
+    }
+   ],
+   "position": "placed",
+   "dispute_note": null,
+   "is_control": false,
+   "control_unit_id": null,
+   "question_hint": null,
+   "is_decision": false
+  }
+ ],
+ "unplaced": [
+  {
+   "unit_id": "EU-S9-001-09",
+   "reason": "form_tick_box"
+  },
+  {
+   "unit_id": "EU-S9-002-02",
+   "reason": "rule_only"
+  }
+ ],
+ "notes": [],
+ "flags": []
+}

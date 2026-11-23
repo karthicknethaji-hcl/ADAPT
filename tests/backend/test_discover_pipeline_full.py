@@ -341,7 +341,7 @@ def test_R1_the_run_records_how_many_sources_were_not_synthetic_and_whether_the_
     run = rig.analyse()
     result = rig.run_files(run.run_id)["result"]
     assert result["parameters"]["live_ai"] == {"non_synthetic_sources": 0, "switch_on": False}
-    assert result["parameters"]["serialiser_version"] == "serialise-1"
+    assert result["parameters"]["serialiser_version"] == "serialise-2"
     assert [c["call_id"] for c in result["calls"]] == [
         "X-S1-001-004",
         "X-S2-001-001",

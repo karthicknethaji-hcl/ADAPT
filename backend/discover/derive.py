@@ -97,8 +97,13 @@ def compute_handovers(
         stage_index = (
             stage_position.get(step.stage_id, len(stages)) if step.stage_id else len(stages)
         )
+        # A lane with no variant is shared by every variant (the live pipeline names no variant on
+        # a lane), so a step of a variant falls back to the lane's place in the shared list.
         lane_index = (
-            lane_position.get((step.variant, step.lane_id), len(lanes))
+            lane_position.get(
+                (step.variant, step.lane_id),
+                lane_position.get((None, step.lane_id), len(lanes)),
+            )
             if step.lane_id is not None
             else len(lanes)
         )

@@ -378,6 +378,7 @@ class DiscoverRig:
         switch_on: bool = False,
         live_ai_enabled: bool = True,
         extra_synthetic: Sequence[bytes] = (),
+        prompt_dir: Path = PROMPT_DIR,
     ) -> None:
         self.tmp_path = tmp_path
         self.data_dir = tmp_path / "data"
@@ -386,7 +387,7 @@ class DiscoverRig:
         )
         self.id = self.repository.create_initiative("Synthetic loans").id
         self.gateway = gateway if gateway is not None else ScriptedGateway()
-        self.library = PromptLibrary(PROMPT_DIR)
+        self.library = PromptLibrary(prompt_dir)
         self.runs = RunService(
             self.repository,
             self.library,

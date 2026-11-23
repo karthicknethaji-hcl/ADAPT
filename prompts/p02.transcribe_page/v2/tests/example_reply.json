@@ -1,0 +1,161 @@
+{
+ "page_id": "p1",
+ "readable": true,
+ "overall_confidence": "High",
+ "no_process_content": false,
+ "blocks": [
+  {
+   "kind": "heading",
+   "text": "Equipment loan flow",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": null,
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "heading",
+   "text": "Borrower",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": null,
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "heading",
+   "text": "Store keeper / Issuer",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": null,
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "heading",
+   "text": "Department head",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": null,
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "diagram_box",
+   "text": "Request item",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": "Borrower",
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "diagram_box",
+   "text": "Check stock",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": "Store keeper / Issuer",
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "diagram_box",
+   "text": "Item in stock?",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": "Store keeper / Issuer",
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "diagram_box",
+   "text": "Approve loan",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": "Department head",
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "diagram_box",
+   "text": "Hand over item",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": "Store keeper / Issuer",
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "connector",
+   "text": "",
+   "rows": null,
+   "from": "Request item",
+   "to": "Check stock",
+   "lane": null,
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "connector",
+   "text": "",
+   "rows": null,
+   "from": "Check stock",
+   "to": "Item in stock?",
+   "lane": null,
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "connector",
+   "text": "",
+   "rows": null,
+   "from": "Item in stock?",
+   "to": "Approve loan",
+   "lane": null,
+   "label": "Yes",
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "connector",
+   "text": "",
+   "rows": null,
+   "from": "Item in stock?",
+   "to": "Request item",
+   "lane": null,
+   "label": "No",
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "connector",
+   "text": "",
+   "rows": null,
+   "from": "Approve loan",
+   "to": "Hand over item",
+   "lane": null,
+   "label": null,
+   "covered_or_illegible": false
+  },
+  {
+   "kind": "callout",
+   "text": "Loans over 7 days need approval",
+   "rows": null,
+   "from": null,
+   "to": null,
+   "lane": null,
+   "label": null,
+   "covered_or_illegible": false
+  }
+ ],
+ "unreadable_regions": [],
+ "notes": [],
+ "flags": []
+}

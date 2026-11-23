@@ -1,0 +1,75 @@
+{
+ "stages": [
+  {
+   "temp_id": "s-1",
+   "name": "Loan",
+   "name_origin": "HCLTech label",
+   "basis": "Inferred",
+   "confidence": "Medium",
+   "why": "Groups the steps of a loan, from the request to the approval.",
+   "unit_ids": [
+    "EU-S9-001-02",
+    "EU-S9-001-03"
+   ]
+  }
+ ],
+ "lanes": [
+  {
+   "temp_id": "l-1",
+   "name": "Store keeper",
+   "name_as_in_source": true,
+   "aliases": [
+    "Issuer"
+   ],
+   "unit_ids": [
+    "EU-S9-001-02",
+    "EU-S9-002-01"
+   ]
+  },
+  {
+   "temp_id": "l-2",
+   "name": "Department head",
+   "name_as_in_source": true,
+   "aliases": [],
+   "unit_ids": [
+    "EU-S9-001-03"
+   ]
+  },
+  {
+   "temp_id": "l-3",
+   "name": "Borrower",
+   "name_as_in_source": true,
+   "aliases": [],
+   "unit_ids": [
+    "EU-S9-003-01"
+   ]
+  }
+ ],
+ "variants": [
+  {
+   "temp_id": "v-1",
+   "name": "SHORT LOAN",
+   "aliases": [
+    "SHORT LOAN FORM"
+   ],
+   "unit_ids": [
+    "EU-S9-001-02",
+    "EU-S9-006-01"
+   ]
+  },
+  {
+   "temp_id": "v-2",
+   "name": "LONG LOAN",
+   "aliases": [
+    "Long Loan Form"
+   ],
+   "unit_ids": [
+    "EU-S9-005-01",
+    "EU-S9-003-01"
+   ]
+  }
+ ],
+ "disputes": [],
+ "notes": [],
+ "flags": []
+}

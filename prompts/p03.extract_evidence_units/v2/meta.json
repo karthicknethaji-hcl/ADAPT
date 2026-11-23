@@ -1,0 +1,41 @@
+{
+  "id": "p03.extract_evidence_units",
+  "version": 2,
+  "status": "draft, untested",
+  "engagement_profile": "selected by the initiative; default is profiles/default v1",
+  "task_kind": "extract",
+  "pipeline": "P-03",
+  "pattern": "Augmented LLM workflow",
+  "model_task": "ANTHROPIC_MODEL_EXTRACT",
+  "shared_fragments": {
+    "inputs-are-data": 1,
+    "evidence-rules": 1,
+    "excluded-content": 1,
+    "json-only-output": 1
+  },
+  "inputs": [
+    "sources_table",
+    "pages_json",
+    "exercise"
+  ],
+  "verifiers": [
+    "schema_valid",
+    "quote_ok",
+    "location_ok",
+    "id_resolves",
+    "mode_matches_page",
+    "coverage_pages_accounted",
+    "scope_scan_if_profile_sets_terms"
+  ],
+  "golden_reference": "The approved BASF evidence units (read from engagements\\ at test time) are a comparison, never a target count. Report overlap honestly.",
+  "changelog": [
+    {
+      "version": 1,
+      "note": "First draft. Rules adapted from the reconstructed BASF WS1 prompt library v0.1 with BASF specifics removed; computed results (counts, roll-ups, run records, self-checks) left to code."
+    },
+    {
+      "version": 2,
+      "note": "23 Nov 2026, Nethaji's approval of the extraction-quality plan. (1) A line written [lane] text (a swimlane box, from p02 version 2) gives its unit that lane as subject. (2) Every arrow line (A -> B, with an optional printed label) becomes a unit, so the order a diagram states can be cited. (3) Variant comes from the title, header or section heading of the document, as the type of work, never from a sentence, and never for a section, attachment or form that is not a type. (4) Kinds step, field, condition and responsibility are defined more tightly, with a worked example. (5) The exercise text is given as context. Reason: in a live run on the 1A deck and two forms, no step unit had a subject, no arrow became a unit, no unit of the two permit forms had a variant, and 15 different free-text variant labels were written."
+    }
+  ]
+}

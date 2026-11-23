@@ -193,6 +193,8 @@ class LaneRecord(_Stored):
     #: A lane belongs to one master process in this version, so no variant is named (plan 3b).
     variant: str | None = None
     unit_ids: list[str]
+    #: Other names the source gives the same role (p03.propose_stages_and_lanes version 3).
+    aliases: list[str] = Field(default_factory=list)
     #: The lane name is exact words from a cited unit (verified by script), so its basis is Stated;
     #: the prompt returns no confidence for a lane, so it is "Not recorded" (non-negotiable 1).
     basis: Literal["Stated"] = "Stated"
