@@ -62,14 +62,24 @@ def _client(data_dir: Path) -> TestClient:
 # --- the generator itself: part of the ordinary gate --------------------------------------------
 
 
-def test_S_F6_the_generator_refuses_the_apps_data_folder(
+def _listing(folder: Path) -> list[tuple[str, int]]:
+    """What is in a folder, as names and modified times: a write would change it."""
+    if not folder.exists():
+        return []
+    return sorted((p.name, p.stat().st_mtime_ns) for p in folder.rglob("*"))
+
+
+def test_S_F6_the_generator_refuses_the_apps_data_folder_and_writes_nothing(
     generator: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("DATA_DIR", str(tmp_path / "real"))
-    for target in (REPO_ROOT / "data", tmp_path / "real", tmp_path / "real" / "inside"):
+    real = tmp_path / "real"
+    (real / "initiatives").mkdir(parents=True)
+    monkeypatch.setenv("DATA_DIR", str(real))
+    before = {folder: _listing(folder) for folder in (REPO_ROOT / "data", real)}
+    for target in (REPO_ROOT / "data", real, real / "inside"):
         assert generator.main(["--target", str(target)], env_file=None) == 2
-        assert not (target / "initiatives").exists() or target.name == "data"
-    assert not (tmp_path / "real").exists()
+    assert {folder: _listing(folder) for folder in before} == before  # nothing was written
+    assert not (real / "inside").exists()
 
 
 def test_FND07_everything_the_generator_writes_is_synthetic_and_never_reference(

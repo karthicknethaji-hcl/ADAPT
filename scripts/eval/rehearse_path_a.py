@@ -380,7 +380,7 @@ def main(argv: list[str] | None = None, *, env_file: Path | None = config.ENV_FI
     parser.add_argument("--report", type=Path, default=None)
     arguments = parser.parse_args(argv)
     try:
-        real = configured_data_dir(env_file)
+        real = configured_data_dir(env_file, honour_override=False)
         target = check_target(arguments.data, [*protected_folders(), real])
     except (SeedRefused, ConfigError) as refusal:
         print(refusal, file=sys.stderr)

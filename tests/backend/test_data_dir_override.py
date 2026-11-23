@@ -64,3 +64,17 @@ def test_U3_the_override_does_not_loosen_the_loopback_rule(
     monkeypatch.setenv(DATA_DIR_OVERRIDE_VARIABLE, str(tmp_path / "copy"))
     with pytest.raises(config.ConfigError):
         load_settings(_env_file(tmp_path, "APP_HOST=0.0.0.0\n"))
+
+
+def test_S_F6_configured_data_dir_honours_the_override_and_can_ignore_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The tools that ask 'which folder is the app on' see the override; the dev scripts that must
+    refuse the REAL folder ask with honour_override=False and still get the real one."""
+    from app.config import configured_data_dir
+
+    env = _env_file(tmp_path, "DATA_DIR=./data\n")
+    copy = tmp_path / "copy"
+    monkeypatch.setenv(DATA_DIR_OVERRIDE_VARIABLE, str(copy))
+    assert configured_data_dir(env) == copy
+    assert configured_data_dir(env, honour_override=False) == REPO_ROOT / "data"

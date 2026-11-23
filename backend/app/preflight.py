@@ -21,10 +21,9 @@ import hashlib
 import io
 import json
 import os
+import re
 import socket
 import sys
-import urllib.error
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -116,20 +115,39 @@ def check_backend_reach(
     return Check("Backend reach", "PASS", "answers on 127.0.0.1 only; GET /api/initiatives is 200")
 
 
+CRLF = chr(13) + chr(10)
+
+
 def _http_status(url: str) -> int:
+    """The status of a GET to this computer, by a plain socket: no proxy setting can send a request
+    for 127.0.0.1 anywhere else, and no HTTP client is imported (only the gateway may)."""
+    host_and_path = url.split("://", 1)[-1]
+    host, _, path = host_and_path.partition("/")
+    name, _, port = host.partition(":")
     try:
-        with urllib.request.urlopen(url, timeout=5) as response:  # noqa: S310 (loopback URL)
-            return int(response.status)
-    except urllib.error.HTTPError as error:
-        return int(error.code)
-    except OSError:
+        with socket.create_connection((name, int(port or 80)), timeout=5) as connection:
+            request = (
+                f"GET /{path} HTTP/1.0"
+                + CRLF
+                + f"Host: {host}"
+                + CRLF
+                + "Connection: close"
+                + CRLF
+                + CRLF
+            )
+            connection.sendall(request.encode("ascii"))
+            first = connection.makefile("rb").readline().decode("latin-1").split()
+    except OSError, ValueError:
         return 0
+    return int(first[1]) if len(first) > 1 and first[1].isdigit() else 0
 
 
 def check_data_folder(data_dir: Path) -> Check:
-    """The folder exists (or can be made), takes a write, and is not inside a synced folder."""
+    """The folder exists (it is never made here: a typo would pass), takes a write, and is not
+    inside a synced folder."""
+    if not data_dir.is_dir():
+        return Check("Data folder", "FAIL", f"{data_dir.name}: there is no such folder")
     try:
-        data_dir.mkdir(parents=True, exist_ok=True)
         probe = data_dir / ".preflight-write-test"
         probe.write_text("ok", encoding="utf-8")
         probe.unlink()
@@ -150,6 +168,25 @@ def check_data_folder(data_dir: Path) -> Check:
         "Data folder",
         "PASS",
         f"{data_dir.name}: writable, {len(folders)} initiative folder(s){note}",
+    )
+
+
+def check_data_dir_variable(settings: Settings) -> Check | None:
+    """DATA_DIR set in the process environment is NOT what moves the app: `.env` is read first. Say
+    so, when it names a folder the app is not using; and name the one that does move it."""
+    named = os.environ.get("DATA_DIR", "").strip()
+    if not named or os.environ.get(DATA_DIR_OVERRIDE_VARIABLE, "").strip():
+        return None
+    folder = Path(named)
+    folder = folder if folder.is_absolute() else config.REPO_ROOT / folder
+    if folder.resolve() == settings.data_dir.resolve():
+        return None
+    return Check(
+        "DATA_DIR variable",
+        "WARN",
+        f"DATA_DIR is set to {folder.name} in the environment but the app uses "
+        f"{settings.data_dir.name}: the env file is read first. "
+        f"Use {DATA_DIR_OVERRIDE_VARIABLE} to run on another folder",
     )
 
 
@@ -207,20 +244,35 @@ def check_reference(
     return checks
 
 
-def check_authenticated_call(settings: Settings, *, skip: bool) -> Check:
-    """One short chat call through the gateway (smoke steps 1 and 2). The reply is not printed."""
+def _reason(lines: list[str]) -> str:
+    """The last few lines the call printed, trimmed, with anything key-shaped removed."""
+    kept = [re.sub(r"sk-[A-Za-z0-9_\-]+", "[key]", line.strip()) for line in lines if line.strip()]
+    return " | ".join(kept[-3:])[:300]
+
+
+def check_authenticated_call(
+    settings: Settings,
+    *,
+    skip: bool,
+    runner: Callable[[Settings, list[str]], bool] | None = None,
+) -> Check:
+    """One short chat call through the gateway (smoke steps 1 and 2). A failure says why."""
     if skip:
         return Check("Authenticated call", "SKIP", "skipped on request (--no-call)")
     if not settings.live_ai_enabled:
         return Check("Authenticated call", "SKIP", "LIVE_AI_ENABLED is off, so no call was made")
+    lines: list[str] = []
+    ok = (runner or _smoke_runner)(settings, lines)
+    if ok:
+        return Check("Authenticated call", "PASS", "one chat call through the gateway")
+    return Check("Authenticated call", "FAIL", f"the call failed: {_reason(lines)}")
+
+
+def _smoke_runner(settings: Settings, lines: list[str]) -> bool:
     from ai.gateway import Gateway
     from ai.smoke import run
 
-    lines: list[str] = []
-    ok = run(Gateway(settings), lines.append, extended=False)
-    return Check(
-        "Authenticated call", "PASS" if ok else "FAIL", "one chat call through the gateway"
-    )
+    return bool(run(Gateway(settings), lines.append, extended=False))
 
 
 def run_all(settings: Settings, *, no_call: bool = False) -> list[Check]:
@@ -230,6 +282,9 @@ def run_all(settings: Settings, *, no_call: bool = False) -> list[Check]:
         check_backend_reach(settings),
     ]
     checks.append(check_data_folder(settings.data_dir))
+    variable = check_data_dir_variable(settings)
+    if variable is not None:
+        checks.append(variable)
     checks += check_reference(settings.data_dir, settings.demo_data_dir)
     checks.append(check_authenticated_call(settings, skip=no_call))
     return checks

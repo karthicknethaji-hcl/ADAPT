@@ -306,7 +306,7 @@ def main(argv: Sequence[str] | None = None, *, env_file: Path | None = ENV_FILE)
         return 2
     try:
         try:
-            real = configured_data_dir(env_file)
+            real = configured_data_dir(env_file, honour_override=False)
         except ConfigError as problem:
             raise SeedRefused(
                 f"Refused: the app's data folder could not be worked out ({problem}). "

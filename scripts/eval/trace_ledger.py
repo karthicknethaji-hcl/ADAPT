@@ -1,10 +1,12 @@
 """The trace ledger (M9, spec 09 section 4.1: every number on screen traces to the data).
 
 Counts what is STORED, by reading the JSON files of a data folder directly, with none of the app's
-own code between the files and the count. A screen's number is then compared with this ledger, by
-hand in the browser sweep or by a test that reads the API. Read-only: it never writes into the data
-folder it reads. The ledger holds counts and ids, never document text, and is written to a folder
-that is gitignored (`data/reports/` by default).
+own code between the files and the count. With no --data-dir it reads the folder the app would use,
+DATA_DIR_OVERRIDE included, so a screen is never compared with the wrong folder. A screen's number
+is then compared with this ledger, by hand in the browser sweep or by a test that reads the API.
+It never changes a stored file; the
+ledger itself (counts and ids, never document text) goes to `<data folder>/reports/` by default,
+which is gitignored.
 
 The reference initiative is also compared with the golden counts of spec 10 section 4 [F: spec 10;
 the same counts the golden tests assert]. A count that is not recorded is None, never 0.
@@ -18,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from collections import Counter
 from datetime import UTC, datetime
@@ -26,6 +27,10 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "backend"))
+
+from app import config  # noqa: E402
+from app.config import ConfigError, configured_data_dir  # noqa: E402
 
 # Spec 10 section 4, as the brief of M9 states them [F].
 GOLDEN_REFERENCE: dict[str, int] = {
@@ -180,7 +185,11 @@ def main() -> int:
     parser.add_argument("--data-dir", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
-    data_dir = args.data_dir or Path(os.environ.get("DATA_DIR") or ROOT / "data")
+    try:
+        data_dir = args.data_dir or configured_data_dir(config.ENV_FILE)
+    except ConfigError as problem:
+        sys.stderr.write(f"Cannot work out the data folder: {problem}\n")
+        return 2
     ledger = build_ledger(data_dir)
     out = args.out or data_dir / "reports" / f"trace-ledger-{ledger['made'].replace(':', '')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
