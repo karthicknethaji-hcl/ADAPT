@@ -39,8 +39,10 @@
   max-width: 100%;
 }
 
-/* In Rules and Conflicts the search box shares its line with two filters, so it gives way: down to
-   its least width where the line is full (the Details panel is open), up to the usual width. */
+/* In Rules and Conflicts the search box shares its line with two filters, and in the Matrix with five
+   buttons (Accept All Shown, BRV-01, made the row 98 px too wide at 1440 px, so the Key wrapped), so
+   it gives way: down to its least width where the line is full (the Details panel is open), up to
+   the usual width. */
 .searchFlex {
   flex: 1 1 var(--size-search-min);
   min-width: var(--size-search-min);
@@ -237,4 +239,9 @@
   gap: var(--space-4);
   align-items: center;
   padding: var(--space-6);
+}
+
+/* The line over the Roles table: the selection bar (BRV-11, BRV-12). */
+.rolesBar {
+  padding: var(--space-2) var(--space-4);
 }

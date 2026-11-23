@@ -32,6 +32,7 @@ import {
   RaciMatrix,
   RowButton,
   SegmentedControl,
+  SelectionBar,
   StepBadge,
   Text,
   TextInput,
@@ -41,7 +42,9 @@ import {
   type StepBadgeSpec,
 } from "../../../ui";
 import { frozenReason } from "../processMapModel";
+import { AcceptShown } from "./AcceptShown";
 import { ExtractPanel } from "./ExtractPanel";
+import { MarkReviewed } from "./MarkReviewed";
 import type { RefineScopeChoice } from "./FindingsRefineDock";
 import styles from "./Findings.module.css";
 import { RaciKey } from "./RaciKey";
@@ -143,6 +146,10 @@ interface BodyProps extends Omit<RolesTabProps, "state"> {
   reload: () => Promise<void>;
 }
 
+/** Reviewed is green; waiting, edited or rejected is amber; not reviewed is plain. */
+const reviewVariant = (label: string): "green" | "amber" | "neutral" =>
+  label === "Reviewed" ? "green" : label === "Not Reviewed" ? "neutral" : "amber";
+
 const mustHaveOptions = (roles: RolesState) => [
   { value: ALL_MUST_HAVE, label: "All Must-Have values" },
   ...[...new Set(roles.rules.map((rule) => rule.must_have ?? NOT_RECORDED))].sort().map((word) => ({
@@ -179,6 +186,8 @@ function RolesBody({
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
+  // Roles ticked for Mark as Reviewed (BRV-11). Ticks survive a change of filter.
+  const [pickedRoles, setPickedRoles] = useState<ReadonlySet<string>>(new Set());
 
   // Looked up by id from maps built once per read. The matrix asks for each of its ~2,700 cells by
   // row and role; a search through the rows and the roles for each one made a select take a second
@@ -310,6 +319,12 @@ function RolesBody({
   // --- the matrix -----------------------------------------------------------------------------
 
   const shownRows = useMemo(() => rowsShown(roles.rows, query), [roles.rows, query]);
+  // Accept All Shown acts on the rows the person sees: the search is applied, and with Needs Review
+  // on only the rows that need review (the others are dimmed).
+  const acceptRowIds = useMemo(
+    () => shownRows.filter((row) => !onlyReview || row.needs_review).map((row) => row.id),
+    [shownRows, onlyReview],
+  );
   const matrixRows: MatrixRowSpec[] = shownRows.map((row) => {
     const badges: StepBadgeSpec[] = row.flags.map((flag) =>
       flag === "No A"
@@ -385,18 +400,48 @@ function RolesBody({
         </Chip>
       ),
     },
+    {
+      key: "review",
+      header: "Review",
+      fit: true,
+      render: (role) => <Chip variant={reviewVariant(role.review_label)}>{role.review_label}</Chip>,
+    },
   ];
+
+  const filteredRoles = rolesShown(roles.roles, query);
+  /** A role can be ticked when marking it, or taking the mark back, would do something. */
+  const tickable = (role: RoleOut) => role.can_review || role.can_reset_review;
+  const tickableRoles = filteredRoles.filter(tickable);
+  const shownRoleIds = new Set(filteredRoles.map((role) => role.id));
+  const tickedRoles = roles.roles.filter((role) => pickedRoles.has(role.id));
+  const hiddenTickedRoles = tickedRoles.filter((role) => !shownRoleIds.has(role.id)).length;
+  const tickRole = (roleId: string, checked: boolean) =>
+    setPickedRoles((current) => {
+      const next = new Set(current);
+      if (checked) next.add(roleId);
+      else next.delete(roleId);
+      return next;
+    });
+  const tickAllRoles = (checked: boolean) =>
+    setPickedRoles((current) => {
+      const next = new Set(current);
+      for (const role of tickableRoles) {
+        if (checked) next.add(role.id);
+        else next.delete(role.id);
+      }
+      return next;
+    });
 
   const filteredRules = rulesShown(roles.rules, query, { type: ruleType, mustHave });
   const ruleFiltersOn = ruleType !== ALL_TYPES || mustHave !== ALL_MUST_HAVE;
-  /** The shown rules that can still be sent. */
-  const sendable = filteredRules.filter((rule) => rule.requirement_id === null);
-  // What would be sent: every ticked rule that has not been sent, in table order, whether or not the
-  // filters show it now. A rule sent meanwhile (from its Details) drops out here, so the count, the
-  // confirm and the request always agree.
-  const chosen = roles.rules.filter((rule) => picked.has(rule.id) && rule.requirement_id === null);
+  // Every ticked rule, in table order, whether or not the filters show it now: Mark as Reviewed acts
+  // on these (BRV-15). What would be SENT is those that have not been sent. A rule sent meanwhile
+  // (from its Details) drops out of that, so the count, the confirm and the request always agree.
+  const ticked = roles.rules.filter((rule) => picked.has(rule.id));
+  const chosen = ticked.filter((rule) => rule.requirement_id === null);
   const shownIds = new Set(filteredRules.map((rule) => rule.id));
   const hiddenChosen = chosen.filter((rule) => !shownIds.has(rule.id)).length;
+  const hiddenTicked = ticked.filter((rule) => !shownIds.has(rule.id)).length;
 
   const tickRule = (ruleId: string, checked: boolean) =>
     setPicked((current) => {
@@ -405,12 +450,12 @@ function RolesBody({
       else next.delete(ruleId);
       return next;
     });
-  // The header box ticks every shown rule not yet sent, or unticks them; ticks on rules the filters
-  // hide are left as they are.
+  // The header box ticks every shown rule, or unticks them; ticks on rules the filters hide are left
+  // as they are.
   const tickAllShown = (checked: boolean) =>
     setPicked((current) => {
       const next = new Set(current);
-      for (const rule of sendable) {
+      for (const rule of filteredRules) {
         if (checked) next.add(rule.id);
         else next.delete(rule.id);
       }
@@ -476,7 +521,7 @@ function RolesBody({
             value={view}
             onChange={changeView}
           />
-          <div className={view === "rules" ? styles.searchFlex : styles.search}>
+          <div className={view === "roles" ? styles.search : styles.searchFlex}>
             <Field label="Search" labelHidden>
               {(control) => (
                 <TextInput
@@ -535,6 +580,14 @@ function RolesBody({
               <Button variant="secondary" disabled={order.length === 0} onClick={reviewNext}>
                 Review Next
               </Button>
+              <AcceptShown
+                initiativeId={initiativeId}
+                rowIds={acceptRowIds}
+                statedOnly={statedOnly}
+                locked={locked}
+                onChanged={changed}
+                onProblem={setProblem}
+              />
               {/* UIR-14: the Key ends the toolbar row, where there is room; in the coverage strip it
                   made the strip 23 px taller and took table room back. */}
               <RaciKey />
@@ -603,12 +656,65 @@ function RolesBody({
 
         {view === "roles" ? (
           <div className={styles.body}>
+            <div className={styles.rolesBar}>
+              <SelectionBar
+                label="Roles selection"
+                selectable={tickableRoles.length}
+                selected={tickedRoles.length}
+                hidden={hiddenTickedRoles}
+                onSelectAll={() => tickAllRoles(true)}
+                onClear={() => setPickedRoles(new Set())}
+                locked={locked}
+              >
+                <MarkReviewed
+                  initiativeId={initiativeId}
+                  kind="roles"
+                  ids={tickedRoles.map((role) => role.id)}
+                  action="accept"
+                  primary
+                  locked={locked}
+                  onChanged={changed}
+                  onProblem={setProblem}
+                  onDone={() => setPickedRoles(new Set())}
+                />
+                {tickedRoles.some((role) => role.can_reset_review) ? (
+                  <MarkReviewed
+                    initiativeId={initiativeId}
+                    kind="roles"
+                    ids={tickedRoles.map((role) => role.id)}
+                    action="reset"
+                    locked={locked}
+                    onChanged={changed}
+                    onProblem={setProblem}
+                    onDone={() => setPickedRoles(new Set())}
+                  />
+                ) : null}
+              </SelectionBar>
+            </div>
             <DataTable
               bare
               caption="Roles"
               columns={roleColumns}
-              rows={rolesShown(roles.roles, query)}
+              rows={filteredRoles}
               rowKey={(role) => role.id}
+              selection={{
+                isChecked: (role) => pickedRoles.has(role.id),
+                isDisabled: (role) => locked !== undefined || !tickable(role),
+                onToggle: (role, checked) => tickRole(role.id, checked),
+                state:
+                  tickableRoles.length > 0 &&
+                  tickableRoles.every((role) => pickedRoles.has(role.id))
+                    ? "all"
+                    : tickableRoles.some((role) => pickedRoles.has(role.id))
+                      ? "some"
+                      : "none",
+                onToggleAll: tickAllRoles,
+                rowLabel: (role) =>
+                  tickable(role)
+                    ? `Select ${role.name} to mark as reviewed`
+                    : `${role.name}: ${role.review_label}`,
+                allLabel: `Select all ${tickableRoles.length} shown roles`,
+              }}
               empty={<Text>{noMatch("role")}</Text>}
               onSelectRow={(role) => choose({ kind: "role", id: role.id })}
               selectedKey={selection?.kind === "role" ? selection.id : null}
@@ -627,24 +733,15 @@ function RolesBody({
                     {filteredRules.length} of {roles.rules.length} rules
                   </span>
                 </div>
-                <div className={styles.inline}>
-                  {chosen.length > 0 ? (
-                    <>
-                      <span role="status">
-                        {chosen.length} selected
-                        {hiddenChosen > 0 ? `, ${hiddenChosen} hidden by the filters` : ""}
-                      </span>
-                      <LinkButton onClick={() => setPicked(new Set())}>Clear Selection</LinkButton>
-                    </>
-                  ) : sendable.length > 0 ? (
-                    <LinkButton
-                      disabled={locked !== undefined}
-                      title={locked}
-                      onClick={() => tickAllShown(true)}
-                    >
-                      Select All Shown ({sendable.length} not sent)
-                    </LinkButton>
-                  ) : null}
+                <SelectionBar
+                  label="Rules selection"
+                  selectable={filteredRules.length}
+                  selected={ticked.length}
+                  hidden={hiddenTicked}
+                  onSelectAll={() => tickAllShown(true)}
+                  onClear={() => setPicked(new Set())}
+                  locked={locked}
+                >
                   <Button
                     disabled={chosen.length === 0 || locked !== undefined || sending}
                     title={locked}
@@ -652,26 +749,48 @@ function RolesBody({
                   >
                     Send Selected to Requirements
                   </Button>
-                </div>
+                  <MarkReviewed
+                    initiativeId={initiativeId}
+                    kind="rules"
+                    ids={ticked.map((rule) => rule.id)}
+                    action="accept"
+                    locked={locked}
+                    onChanged={changed}
+                    onProblem={setProblem}
+                    onDone={() => setPicked(new Set())}
+                  />
+                  {ticked.some((rule) => rule.can_reset_review) ? (
+                    <MarkReviewed
+                      initiativeId={initiativeId}
+                      kind="rules"
+                      ids={ticked.map((rule) => rule.id)}
+                      action="reset"
+                      locked={locked}
+                      onChanged={changed}
+                      onProblem={setProblem}
+                      onDone={() => setPicked(new Set())}
+                    />
+                  ) : null}
+                </SelectionBar>
               </div>
               <DataTable
                 caption="Rules"
                 selection={{
                   isChecked: (rule) => picked.has(rule.id),
-                  isDisabled: (rule) => rule.requirement_id !== null || locked !== undefined,
+                  isDisabled: () => locked !== undefined,
                   onToggle: (rule, checked) => tickRule(rule.id, checked),
                   state:
-                    sendable.length > 0 && sendable.every((rule) => picked.has(rule.id))
+                    filteredRules.length > 0 && filteredRules.every((rule) => picked.has(rule.id))
                       ? "all"
-                      : sendable.some((rule) => picked.has(rule.id))
+                      : filteredRules.some((rule) => picked.has(rule.id))
                         ? "some"
                         : "none",
                   onToggleAll: tickAllShown,
                   rowLabel: (rule) =>
                     rule.requirement_id
-                      ? `${rule.id} was sent as ${rule.requirement_id}`
-                      : `Select ${rule.id} to send`,
-                  allLabel: `Select all ${sendable.length} shown rules not yet sent`,
+                      ? `Select ${rule.id}, sent as ${rule.requirement_id}`
+                      : `Select ${rule.id}`,
+                  allLabel: `Select all ${filteredRules.length} shown rules`,
                 }}
                 columns={[
                   {
@@ -710,7 +829,11 @@ function RolesBody({
                         {rule.statement}{" "}
                         {rule.verify_externally ? (
                           <Chip variant="neutral">Verify Externally</Chip>
-                        ) : null}
+                        ) : null}{" "}
+                        {/* BRV-10: a column of its own took 169 px from the statement at 1440 px (the
+                            statement fell from 430 to 263), so the review sits beside the statement,
+                            as the Verify Externally mark does. */}
+                        <Chip variant={reviewVariant(rule.review_label)}>{rule.review_label}</Chip>
                       </>
                     ),
                   },

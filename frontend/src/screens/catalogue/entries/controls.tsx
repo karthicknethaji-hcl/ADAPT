@@ -18,6 +18,7 @@ import {
   Popover,
   SegmentedControl,
   Select,
+  SelectionBar,
   Stack,
   Tabs,
   TagInput,
@@ -28,6 +29,8 @@ import {
 } from "../../../ui";
 import { RaciKey } from "../../Discover/findings/RaciKey";
 import type { CatalogueEntry } from "../types";
+
+const noop = (): void => undefined;
 
 function ViewSwitch() {
   const [view, setView] = useState<"cards" | "list">("cards");
@@ -802,6 +805,91 @@ export const CONTROL_ENTRIES: CatalogueEntry[] = [
             disabled
             hint="Nothing to acknowledge yet."
           />
+        ),
+      },
+    ],
+  },
+  {
+    id: "selectionbar",
+    title: "SelectionBar",
+    covers: ["SelectionBar"],
+    description:
+      "The line over a table whose rows can be ticked (the Roles and Rules views of Roles and RACI). It says how many rows are ticked and how many of them the filters hide, offers Select All Shown when nothing is ticked and Clear Selection when something is, and holds the actions that work on the ticked rows. The screen decides what is ticked and what the actions do.",
+    states: [
+      {
+        name: "Nothing ticked",
+        render: () => (
+          <SelectionBar
+            label="Roles selection"
+            selectable={68}
+            selected={0}
+            onSelectAll={noop}
+            onClear={noop}
+          >
+            <Button disabled>Mark as Reviewed</Button>
+          </SelectionBar>
+        ),
+      },
+      {
+        name: "Some ticked",
+        render: () => (
+          <SelectionBar
+            label="Roles selection"
+            selectable={68}
+            selected={3}
+            onSelectAll={noop}
+            onClear={noop}
+          >
+            <Button>Mark as Reviewed</Button>
+            <Button variant="secondary">Reset Review</Button>
+          </SelectionBar>
+        ),
+      },
+      {
+        name: "Some ticked rows hidden by the filters",
+        render: () => (
+          <SelectionBar
+            label="Rules selection"
+            selectable={212}
+            selected={4}
+            hidden={1}
+            onSelectAll={noop}
+            onClear={noop}
+          >
+            <Button variant="secondary">Send Selected to Requirements</Button>
+            <Button>Mark as Reviewed</Button>
+          </SelectionBar>
+        ),
+      },
+      {
+        name: "Frozen baseline, with the reason",
+        render: () => (
+          <SelectionBar
+            label="Roles selection"
+            selectable={68}
+            selected={0}
+            onSelectAll={noop}
+            onClear={noop}
+            locked="Version 0.1 is frozen. Open version 0.2 to change it."
+          >
+            <Button disabled title="Version 0.1 is frozen. Open version 0.2 to change it.">
+              Mark as Reviewed
+            </Button>
+          </SelectionBar>
+        ),
+      },
+      {
+        name: "No row can be ticked",
+        render: () => (
+          <SelectionBar
+            label="Roles selection"
+            selectable={0}
+            selected={0}
+            onSelectAll={noop}
+            onClear={noop}
+          >
+            <Button disabled>Mark as Reviewed</Button>
+          </SelectionBar>
         ),
       },
     ],

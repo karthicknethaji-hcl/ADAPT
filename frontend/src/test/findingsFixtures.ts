@@ -5,6 +5,7 @@ import * as findings from "../api/discoverFindings";
 import * as findingsRefine from "../api/discoverFindingsRefine";
 import type { FindingsRefineState } from "../api/discoverFindingsRefine";
 import type {
+  BulkReviewResult,
   CellOut,
   CoverageState,
   ExtractState,
@@ -104,6 +105,10 @@ export function rolesState(overrides: Partial<RolesState> = {}): RolesState {
         rules: 1,
         status: "Found in Documents",
         status_kind: "documents",
+        review: "not_reviewed",
+        review_label: "Not Reviewed",
+        can_review: true,
+        can_reset_review: false,
       },
       {
         id: "R-02",
@@ -114,6 +119,10 @@ export function rolesState(overrides: Partial<RolesState> = {}): RolesState {
         rules: 0,
         status: "Named in Frame, Confirmed",
         status_kind: "framed_found",
+        review: "not_reviewed",
+        review_label: "Not Reviewed",
+        can_review: true,
+        can_reset_review: false,
       },
     ],
     rows: [
@@ -177,6 +186,10 @@ export function rolesState(overrides: Partial<RolesState> = {}): RolesState {
         trigger_words: null,
         basis: "Not recorded",
         requirement_id: null,
+        review: "not_reviewed",
+        review_label: "Not Reviewed",
+        can_review: true,
+        can_reset_review: false,
       },
       {
         id: "LG-01",
@@ -194,6 +207,10 @@ export function rolesState(overrides: Partial<RolesState> = {}): RolesState {
         trigger_words: null,
         basis: "Not recorded",
         requirement_id: "REQ-001",
+        review: "not_reviewed",
+        review_label: "Not Reviewed",
+        can_review: true,
+        can_reset_review: false,
       },
     ],
     conflicts: [
@@ -346,6 +363,22 @@ export function refineState(overrides: Partial<FindingsRefineState> = {}): Findi
 }
 
 /** Stub every call of the findings tabs. A call the test does not set is given a synthetic answer. */
+/** A bulk review answer: what the server counted. Synthetic numbers. */
+export function bulkResult(overrides: Partial<BulkReviewResult> = {}): BulkReviewResult {
+  return {
+    action: "accept",
+    dry_run: false,
+    changed: 3,
+    unit_ids: ["RC-01.R-01.R", "RC-01.R-01.A", "RC-02.R-01.R"],
+    skipped_low: 1,
+    skipped_pending: 0,
+    skipped_other: 0,
+    already: 0,
+    rows_left_flagged: 3,
+    ...overrides,
+  };
+}
+
 export function stubFindings(
   states: {
     roles?: RolesState;
@@ -375,6 +408,10 @@ export function stubFindings(
         tier: "Core",
         status: "Found in Documents",
         status_kind: "documents",
+        review: "not_reviewed",
+        review_label: "Not Reviewed",
+        can_review: true,
+        can_reset_review: false,
         status_note: "Found in your documents. It is not named in Frame.",
         counts: { r: 2, a: 2, c: 0, i: 0 },
         involvement: [
@@ -390,6 +427,9 @@ export function stubFindings(
     editCell: vi.spyOn(findings, "editCell"),
     commentOnCell: vi.spyOn(findings, "commentOnCell"),
     setRowReviewed: vi.spyOn(findings, "setRowReviewed"),
+    acceptShown: vi.spyOn(findings, "acceptShown"),
+    undoAcceptShown: vi.spyOn(findings, "undoAcceptShown"),
+    reviewMany: vi.spyOn(findings, "reviewMany"),
     sendRuleToRequirements: vi.spyOn(findings, "sendRuleToRequirements"),
     sendRulesToRequirements: vi.spyOn(findings, "sendRulesToRequirements"),
     getCoverage: vi

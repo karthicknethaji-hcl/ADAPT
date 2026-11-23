@@ -81,6 +81,25 @@ export interface RoleOut {
   rules: number;
   status: string;
   status_kind: StatusKind;
+  /** The person's review of the role: not the status above (BRV-10). */
+  review: ReviewState;
+  review_label: string;
+  can_review: boolean;
+  can_reset_review: boolean;
+}
+
+/** What a bulk review did, or with `dry_run` would do. The counts are read from the stored data
+ * on the server; `unit_ids` are what Undo puts back. */
+export interface BulkReviewResult {
+  action: "accept" | "reset";
+  dry_run: boolean;
+  changed: number;
+  unit_ids: string[];
+  skipped_low: number;
+  skipped_pending: number;
+  skipped_other: number;
+  already: number;
+  rows_left_flagged: number | null;
 }
 
 export interface CoverageNumbers {
@@ -108,6 +127,10 @@ export interface RuleOut {
   trigger_words: string[] | null;
   basis: string;
   requirement_id: string | null;
+  review: ReviewState;
+  review_label: string;
+  can_review: boolean;
+  can_reset_review: boolean;
 }
 
 export interface ConflictOut {
@@ -371,6 +394,10 @@ const isRole = shape<RoleOut>({
   rules: num,
   status: str,
   status_kind: statusKind,
+  review,
+  review_label: str,
+  can_review: bool,
+  can_reset_review: bool,
 });
 const isCoverageNumbers = shape<CoverageNumbers>({
   total: num,
@@ -396,6 +423,10 @@ const isRule = shape<RuleOut>({
   trigger_words: orNull(listOf(str)),
   basis: str,
   requirement_id: orNull(str),
+  review,
+  review_label: str,
+  can_review: bool,
+  can_reset_review: bool,
 });
 const isConflict = shape<ConflictOut>({
   id: str,
@@ -557,6 +588,17 @@ const isRequirement = shape<RequirementOut>({
   must_have: str,
   disposition: str,
 });
+const isBulkReview = shape<BulkReviewResult>({
+  action: (v): v is "accept" | "reset" => v === "accept" || v === "reset",
+  dry_run: bool,
+  changed: num,
+  unit_ids: listOf(str),
+  skipped_low: num,
+  skipped_pending: num,
+  skipped_other: num,
+  already: num,
+  rows_left_flagged: orNull(num),
+});
 const isBulkSend = shape<{ sent: RequirementOut[]; already: string[] }>({
   sent: listOf(isRequirement),
   already: listOf(str),
@@ -642,6 +684,47 @@ export async function setRowReviewed(id: string, row: string, reviewed: boolean)
   understood(
     await request("POST", `${base(id)}/raci/${part(row)}/reviewed`, { body: { reviewed } }),
     shape<{ reviewed: boolean }>({ reviewed: bool }),
+  );
+}
+
+/** Accept the letters of the rows shown (BRV-01). With `dryRun` nothing is written. */
+export async function acceptShown(
+  id: string,
+  rowIds: string[],
+  statedOnly: boolean,
+  dryRun: boolean,
+): Promise<BulkReviewResult> {
+  return understood(
+    await request("POST", `${base(id)}/raci/review-shown`, {
+      body: { action: "accept", row_ids: rowIds, stated_only: statedOnly, dry_run: dryRun },
+    }),
+    isBulkReview,
+  );
+}
+
+/** Put back the letters an earlier accept made: the Undo of Accept All Shown (BRV-05). */
+export async function undoAcceptShown(id: string, unitIds: string[]): Promise<BulkReviewResult> {
+  return understood(
+    await request("POST", `${base(id)}/raci/review-shown`, {
+      body: { action: "reset", unit_ids: unitIds, dry_run: false },
+    }),
+    isBulkReview,
+  );
+}
+
+/** Mark roles or rules reviewed, or take the mark back (BRV-12, BRV-15). */
+export async function reviewMany(
+  id: string,
+  kind: "roles" | "rules",
+  action: "accept" | "reset",
+  ids: string[],
+  dryRun: boolean,
+): Promise<BulkReviewResult> {
+  return understood(
+    await request("POST", `${base(id)}/${kind}/review`, {
+      body: { action, ids, dry_run: dryRun },
+    }),
+    isBulkReview,
   );
 }
 

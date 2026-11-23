@@ -13,7 +13,7 @@ M6a.
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 #: The longest text a person may send in one change: a comment, a reason or a question.
 MAX_TEXT = 5000
@@ -121,6 +121,11 @@ class RoleOut(BaseModel):
     status: str
     #: One of "framed_found", "framed_not_found", "documents": picks the chip's look.
     status_kind: Literal["framed_found", "framed_not_found", "documents"]
+    #: The person's review of the role (BRV-10), not the status above.
+    review: ReviewState
+    review_label: str
+    can_review: bool
+    can_reset_review: bool
 
 
 class CoverageNumbers(BaseModel):
@@ -156,6 +161,11 @@ class RuleOut(BaseModel):
     basis: str
     #: The requirement made from this rule (DIS-28), or None.
     requirement_id: str | None
+    #: The person's review of the rule (BRV-10).
+    review: ReviewState
+    review_label: str
+    can_review: bool
+    can_reset_review: bool
 
 
 class ConflictOut(BaseModel):
@@ -460,6 +470,66 @@ class RequirementOut(BaseModel):
     location: str
     must_have: str
     disposition: str
+
+
+MAX_BULK_ROWS = 5000
+MAX_BULK_UNITS = 20000
+
+
+class ShownReviewBody(BaseModel):
+    """Accept the letters of the rows shown, or put back the ones an earlier accept made (BRV-01 to
+    BRV-06). With `dry_run` nothing is written and the counts are those the real call would give."""
+
+    model_config = _STRICT
+
+    action: Literal["accept", "reset"]
+    #: The rows the person sees, for accept.
+    row_ids: list[str] = Field(default_factory=list, max_length=MAX_BULK_ROWS)
+    #: The letters an earlier accept made, for reset (Undo).
+    unit_ids: list[str] = Field(default_factory=list, max_length=MAX_BULK_UNITS)
+    #: With Stated Only on, the inferred letters are not shown, so they are not accepted.
+    stated_only: bool = False
+    dry_run: bool = False
+
+    @model_validator(mode="after")
+    def _names_what_to_act_on(self) -> ShownReviewBody:
+        if self.action == "accept" and not self.row_ids:
+            raise ValueError("Accept needs the rows to act on.")
+        if self.action == "reset" and not self.unit_ids:
+            raise ValueError("Reset needs the letters to put back.")
+        return self
+
+
+class IdsReviewBody(BaseModel):
+    """Mark roles or rules reviewed, or take the mark back (BRV-12, BRV-15)."""
+
+    model_config = _STRICT
+
+    action: Literal["accept", "reset"]
+    ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ROWS)
+    dry_run: bool = False
+
+
+class BulkReviewResult(BaseModel):
+    """What a bulk review did, or with `dry_run` would do. The counts are the stored data read
+    again, never the screen's. `unit_ids` are the units changed, kept by the screen for Undo."""
+
+    model_config = _OUT
+
+    action: Literal["accept", "reset"]
+    dry_run: bool
+    changed: int
+    unit_ids: list[str]
+    #: Inferred with Low confidence: left for Review Next.
+    skipped_low: int
+    #: Resting on an image page nobody has checked.
+    skipped_pending: int
+    #: Rejected by a check or by a person, or (for a reset) not accepted so not put back.
+    skipped_other: int
+    #: Already accepted or edited: left as they were.
+    already: int
+    #: Rows among those shown that still carry No A, Joint A or No Role and were not marked.
+    rows_left_flagged: int | None
 
 
 class BulkSendResult(BaseModel):

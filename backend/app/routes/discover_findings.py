@@ -7,6 +7,10 @@
     POST  .../discover/raci/{row}/{role}/comments    {text}
     POST  .../discover/raci/{row}/reviewed           {reviewed}: mark a row reviewed, or take it
     back
+    POST  .../discover/raci/review-shown     {action, row_ids | unit_ids, dry_run}: accept the
+    letters of the rows shown, or put back the ones an accept made (Undo)
+    POST  .../discover/roles/review                  {action, ids, dry_run}: mark roles reviewed
+    POST  .../discover/rules/review                  {action, ids, dry_run}: mark rules reviewed
     POST  .../discover/rules/{rule}/requirement      make a requirement stub from a rule (once)
     POST  .../discover/rules/send-to-requirements    {rule_ids}: the same for many rules, saved
     together; a rule sent before is listed and left alone
@@ -34,6 +38,7 @@ from fastapi import APIRouter, HTTPException, Request
 from app.routes.discover import _fail as _discover_fail
 from discover.errors import DiscoverError
 from discover.findings_schemas import (
+    BulkReviewResult,
     BulkSendBody,
     BulkSendResult,
     CellEditBody,
@@ -44,6 +49,7 @@ from discover.findings_schemas import (
     CoverageState,
     GapsState,
     HighPriorityResult,
+    IdsReviewBody,
     ItemQuestionBody,
     OpenItemDetails,
     QuestionAddBody,
@@ -54,6 +60,7 @@ from discover.findings_schemas import (
     RoleDetails,
     RolesState,
     RowReviewBody,
+    ShownReviewBody,
 )
 from discover.findings_service import FindingsService, NoSuchFinding
 from repository.errors import RepositoryError
@@ -85,6 +92,44 @@ def get_roles(initiative_id: str, request: Request) -> RolesState:
 def get_role(initiative_id: str, role_id: str, request: Request) -> RoleDetails:
     try:
         return _service(request).role_details(initiative_id, role_id)
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+        raise
+
+
+@router.post(f"{BASE}/raci/review-shown", response_model=BulkReviewResult)
+def review_shown(initiative_id: str, body: ShownReviewBody, request: Request) -> BulkReviewResult:
+    try:
+        return _service(request).review_shown(
+            initiative_id,
+            action=body.action,
+            row_ids=body.row_ids,
+            unit_ids=body.unit_ids,
+            stated_only=body.stated_only,
+            dry_run=body.dry_run,
+        )
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+        raise
+
+
+@router.post(f"{BASE}/roles/review", response_model=BulkReviewResult)
+def review_roles(initiative_id: str, body: IdsReviewBody, request: Request) -> BulkReviewResult:
+    try:
+        return _service(request).review_many(
+            initiative_id, kind="role", action=body.action, ids=body.ids, dry_run=body.dry_run
+        )
+    except (RepositoryError, DiscoverError) as error:
+        _fail(error)
+        raise
+
+
+@router.post(f"{BASE}/rules/review", response_model=BulkReviewResult)
+def review_rules(initiative_id: str, body: IdsReviewBody, request: Request) -> BulkReviewResult:
+    try:
+        return _service(request).review_many(
+            initiative_id, kind="rule", action=body.action, ids=body.ids, dry_run=body.dry_run
+        )
     except (RepositoryError, DiscoverError) as error:
         _fail(error)
         raise

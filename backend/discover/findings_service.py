@@ -16,15 +16,24 @@ initiative (M6b), Refine on these tabs (M6c), Download (M8), the Requirements sc
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import Final
+from typing import Final, Literal
 
 from pydantic import JsonValue
 
-from discover import coverage_read, findings_edits, gaps_read, live_views, roles_read, source_roles
+from discover import (
+    bulk_review,
+    coverage_read,
+    findings_edits,
+    gaps_read,
+    live_views,
+    roles_read,
+    source_roles,
+)
 from discover.edit_errors import EditConflict
 from discover.errors import DiscoverError
 from discover.findings_refine_ops import QuestionsSnapshot, RolesSnapshot
 from discover.findings_schemas import (
+    BulkReviewResult,
     BulkSendResult,
     CellOut,
     CoverageDetails,
@@ -62,6 +71,25 @@ class NoSuchFinding(DiscoverError):
 
     def __init__(self, what: str) -> None:
         super().__init__(f"There is no such {what} in this initiative. Nothing was changed.")
+
+
+def _bulk_result(
+    action: Literal["accept", "reset"],
+    dry_run: bool,
+    outcome: bulk_review.BulkOutcome,
+    flagged: int | None,
+) -> BulkReviewResult:
+    return BulkReviewResult(
+        action=action,
+        dry_run=dry_run,
+        changed=len(outcome.changed),
+        unit_ids=[unit.id for unit in outcome.changed],
+        skipped_low=outcome.skipped_low,
+        skipped_pending=outcome.skipped_pending,
+        skipped_other=outcome.skipped_other,
+        already=outcome.already,
+        rows_left_flagged=flagged,
+    )
 
 
 class FindingsService:
@@ -153,6 +181,8 @@ class FindingsService:
         initiative_id: str,
         record: InitiativeRecord,
         made: Mapping[str, str] | None = None,
+        *,
+        with_evidence: bool = False,
     ) -> roles_read.RolesInputs:
         conflicts = self._units(initiative_id, roles_read.KIND_CONFLICT)
         return roles_read.RolesInputs(
@@ -169,6 +199,11 @@ class FindingsService:
             framed_names=self._framed(record),
             question_item_ids=frozenset(made or {}),
             conflict_items={unit.id: unit.id for unit in conflicts},
+            evidence=(
+                {unit.id: unit for unit in self._units(initiative_id, KIND_EVIDENCE)}
+                if with_evidence
+                else {}
+            ),
         )
 
     # --- what Refine reads (M6c) ----------------------------------------------------------------
@@ -213,7 +248,7 @@ class FindingsService:
         """The Roles and RACI tab (DIS-20 to DIS-27). Reads only."""
         record = self._repository.get_initiative(initiative_id)
         made = gaps_read.question_item_ids(self._units(initiative_id, gaps_read.KIND_CLARIFICATION))
-        inputs = self._inputs(initiative_id, record, made)
+        inputs = self._inputs(initiative_id, record, made, with_evidence=True)
         extracted = isinstance(inputs.rows, list) and bool(inputs.roles)
         if not extracted:
             return RolesState(
@@ -369,6 +404,89 @@ class FindingsService:
             self._repository.write_records(
                 initiative_id, ROW_REVIEWS_RECORD, {"reviewed": dict(sorted(marks.items()))}
             )
+
+    # --- Accept or mark reviewed, many at a time (BRV-01 to BRV-18) -----------------------------
+
+    def review_shown(
+        self,
+        initiative_id: str,
+        *,
+        action: Literal["accept", "reset"],
+        row_ids: Sequence[str],
+        unit_ids: Sequence[str],
+        stated_only: bool = False,
+        dry_run: bool,
+    ) -> BulkReviewResult:
+        """Accept the letters of the rows the person sees, or put back the letters an earlier
+        accept made (Undo). Rows stay as they are: a flagged row is never marked reviewed here."""
+        with initiative_lock(initiative_id):
+            self._ensure_editable(initiative_id)
+            record = self._repository.get_initiative(initiative_id)
+            inputs = self._inputs(initiative_id, record, with_evidence=True)
+            cells = list(inputs.cells)
+            if action == "reset":
+                if bulk_review.ids_missing(unit_ids, cells):
+                    raise NoSuchFinding("letter")
+                chosen = set(unit_ids)
+                outcome = bulk_review.reset_accepted(
+                    [unit for unit in cells if unit.id in chosen], self._clock
+                )
+                flagged: int | None = None
+            else:
+                rows = {row.id: row for row in roles_read.build_rows(inputs)}
+                if any(row_id not in rows for row_id in row_ids):
+                    raise NoSuchFinding("row")
+                shown = set(row_ids)
+                outcome = bulk_review.accept_shown(
+                    [
+                        unit
+                        for unit in cells
+                        if live_views.text(live_views.extra_of(unit), "row_id") in shown
+                        and not (stated_only and unit.basis == "Inferred")
+                    ],
+                    inputs.evidence,
+                    self._clock,
+                    skip_low_inferred=True,
+                )
+                flagged = sum(
+                    1 for row_id in shown if rows[row_id].flags and not rows[row_id].reviewed_by_you
+                )
+            if not dry_run and outcome.changed:
+                self._replace(initiative_id, roles_read.KIND_CELL, outcome.changed)
+            return _bulk_result(action, dry_run, outcome, flagged)
+
+    def review_many(
+        self,
+        initiative_id: str,
+        *,
+        kind: str,
+        action: Literal["accept", "reset"],
+        ids: Sequence[str],
+        dry_run: bool,
+    ) -> BulkReviewResult:
+        """Mark roles (or rules) reviewed, or take the mark back. The unit is accepted and nothing
+        it rests on or leads to changes (BRV-13)."""
+        if kind not in (roles_read.KIND_ROLE, roles_read.KIND_RULE):
+            raise ValueError(f"No bulk review for {kind}.")
+        with initiative_lock(initiative_id):
+            self._ensure_editable(initiative_id)
+            record = self._repository.get_initiative(initiative_id)
+            inputs = self._inputs(initiative_id, record, with_evidence=True)
+            stored = list(inputs.roles if kind == roles_read.KIND_ROLE else inputs.rules)
+            if bulk_review.ids_missing(ids, stored):
+                raise NoSuchFinding("role" if kind == roles_read.KIND_ROLE else "rule")
+            chosen = set(ids)
+            units = [unit for unit in stored if unit.id in chosen]
+            outcome = (
+                bulk_review.reset_accepted(units, self._clock)
+                if action == "reset"
+                else bulk_review.accept_shown(
+                    units, inputs.evidence, self._clock, skip_low_inferred=False
+                )
+            )
+            if not dry_run and outcome.changed:
+                self._replace(initiative_id, kind, outcome.changed)
+            return _bulk_result(action, dry_run, outcome, None)
 
     def _replace(self, initiative_id: str, kind: str, changed: Sequence[Unit]) -> None:
         by_id = {unit.id: unit for unit in changed}
