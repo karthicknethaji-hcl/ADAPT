@@ -8,7 +8,7 @@ hold the client's words). Nothing is written to the initiative. It is outside th
 builds, and it makes live calls, so it needs LIVE_AI_ENABLED=true in the environment file.
 
     .venv\\Scripts\\python.exe scripts\\dev\\compare_rules_prompt.py --initiative ini-97062c2a \\
-        --batches 6 --versions 1 2
+        --batches 6 --versions 2 3
 """
 
 import argparse
@@ -165,6 +165,8 @@ def run_one(
     by_id = {u["id"]: u for u in units}
     quotes = {uid: u["excerpt"] for uid, u in by_id.items()}
     legal = {uid: bool(u.get("legal_reference")) for uid, u in by_id.items()}
+    # v3 does not state the two legal marks: they follow the cited units, as in the stage.
+    derived = [any(legal.get(uid, False) for uid in r.unit_ids) for r in page.rules]
     claims = [
         RuleClaim(
             ref=f"br-{n}",
@@ -173,14 +175,14 @@ def run_one(
             rule_type=r.type,
             actors=r.actors,
             condition=r.condition,
-            legal_reference=r.legal_reference,
-            verify_externally=r.verify_externally,
+            legal_reference=r.legal_reference if r.legal_reference is not None else flag,
+            verify_externally=r.verify_externally if r.verify_externally is not None else flag,
             must_have=r.must_have.value,
             criteria=r.must_have.criteria,
             trigger_words=r.must_have.trigger_words,
             reason=r.must_have.reason,
         )
-        for n, r in enumerate(page.rules, start=1)
+        for n, (r, flag) in enumerate(zip(page.rules, derived, strict=True), start=1)
     ]
     types = profile_rule_types(rendered.profile.text)
     findings: list[Finding] = []
@@ -192,7 +194,9 @@ def run_one(
     findings += trigger_words_in_unit(claims, quotes)
     findings += condition_in_unit(claims, quotes, positions)
     findings += actor_in_list(claims, list(role_names))
-    findings += verify_externally_follows_unit(claims, legal)
+    stated = [c for c, r in zip(claims, page.rules, strict=True) if r.verify_externally is not None]
+    if stated:
+        findings += verify_externally_follows_unit(stated, legal)
     unknown = [uid for r in page.rules for uid in r.unit_ids if uid not in by_id]
     if unknown:
         outcome.problem = f"{len(unknown)} cited unit id(s) not in the batch"
@@ -250,11 +254,20 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--initiative", required=True)
     parser.add_argument("--batches", type=int, default=6)
-    parser.add_argument("--versions", type=int, nargs="+", default=[1, 2])
+    parser.add_argument("--versions", type=int, nargs="+", default=[2, 3])
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=config.REPO_ROOT / "data",
+        help="the data folder to read the initiative from (read-only); reports go to this checkout",
+    )
+    parser.add_argument(
+        "--env-file", type=Path, default=config.ENV_FILE, help="the environment file with the key"
+    )
     args = parser.parse_args()
 
-    root = config.REPO_ROOT / "data" / "initiatives" / args.initiative
+    root = args.data_dir / "initiatives" / args.initiative
     sources = load_json(root / "records" / "sources.json")["sources"]
     as_is = {s["id"] for s in sources if s.get("role") == "As-Is"}
     units = [
@@ -284,7 +297,7 @@ def main() -> int:
         f"{len(units)} As-Is units, {len(batches)} batches; sampling {[n + 1 for n, _ in chosen]}"
     )
 
-    settings = load_settings(config.ENV_FILE)
+    settings = load_settings(args.env_file)
     gateway = Gateway(settings)
     library = PromptLibrary(config.REPO_ROOT / "prompts")
     jobs = [(v, n, b) for v in args.versions for n, b in chosen]

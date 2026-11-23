@@ -78,6 +78,7 @@ def scripted(
     steps: str | None = None,
     gateway: ScriptedGateway | None = None,
     extra_synthetic: tuple[bytes, ...] = (),
+    prompt_dir: Path | None = None,
 ) -> DiscoverRig:
     gateway = gateway or ScriptedGateway()
     gateway.script("p03.extract_evidence_units", S1_UNITS, S2_REPLY, S3_REPLY)
@@ -85,7 +86,11 @@ def scripted(
     gateway.script("p03.extract_steps", steps or steps_reply(good_steps()))
     gateway.script("p06.map_units_to_capabilities", *(link or [good_link()]))
     gateway.script("p07.derive_open_items", *(items or [good_items()]))
-    rig = DiscoverRig(tmp_path, gateway, extra_synthetic=extra_synthetic)
+    rig = (
+        DiscoverRig(tmp_path, gateway, extra_synthetic=extra_synthetic)
+        if prompt_dir is None
+        else DiscoverRig(tmp_path, gateway, extra_synthetic=extra_synthetic, prompt_dir=prompt_dir)
+    )
     rig.confirm_baseline()
     rig.add(S1_PDF)
     rig.add(S2_PDF)

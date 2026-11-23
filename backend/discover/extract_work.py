@@ -44,9 +44,11 @@ STAGE_NAMES: Final = (STAGE_ROLES, STAGE_BATCHES)
 MAX_TOKENS_ROLES: Final = 16000
 # The roles are asked in parts (23 Nov 2026): one call over about 1,600 units wanted more than the
 # 32,000 tokens a reply may have, because every role cites each unit that supports it. A part of
-# this many units is about 8,000 tokens at the density seen; a part that is still cut off is split
-# in two by the batch engine, down to the floor. The parts are joined by `roles_merge.py`.
-ROLES_BATCH_UNITS: Final = 200
+# a part that is still cut off is split in two by the batch engine, down to the floor. The parts
+# are joined by `roles_merge.py`.
+# 23 Nov 2026 (call log of a 1,762-unit run): parts of 200 gave 9,000 to 16,000 tokens, and two of
+# 13 were cut off at 16,000 after 92 and 103 seconds, so the part is 100 units (5,000 to 8,000).
+ROLES_BATCH_UNITS: Final = 100
 ROLES_FLOOR: Final = 10
 #: The output limit of one call of the batch stage. A reply that does not fit is not asked again
 #: with a bigger limit; the engine splits the batch (batching.py).

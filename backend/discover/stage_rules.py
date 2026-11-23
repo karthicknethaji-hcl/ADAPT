@@ -223,6 +223,11 @@ def _extract_batch(
     work.record_failures(failed)
 
     refs = [rule.temp_id for rule in page.rules]
+    legal = {unit.id: _legal(unit) for unit in units}
+    # v3 of the prompt does not ask for the two legal flags: they follow the cited units, so the
+    # code sets them (a rule is marked "verify externally" exactly when a cited unit is a legal or
+    # regulatory reference). v2 still states them, and its value is checked below.
+    derived = [any(legal.get(unit_id, False) for unit_id in rule.unit_ids) for rule in page.rules]
     claims = [
         RuleClaim(
             ref=ref,
@@ -231,20 +236,21 @@ def _extract_batch(
             rule_type=rule.type,
             actors=rule.actors,
             condition=rule.condition,
-            legal_reference=rule.legal_reference,
-            verify_externally=rule.verify_externally,
+            legal_reference=rule.legal_reference if rule.legal_reference is not None else flag,
+            verify_externally=(
+                rule.verify_externally if rule.verify_externally is not None else flag
+            ),
             must_have=rule.must_have.value,
             criteria=rule.must_have.criteria,
             trigger_words=rule.must_have.trigger_words,
             reason=rule.must_have.reason,
         )
-        for ref, rule in zip(refs, page.rules, strict=True)
+        for ref, rule, flag in zip(refs, page.rules, derived, strict=True)
     ]
     quotes = {unit.id: unit.excerpt for unit in units}
     # Where each unit stands in this call: units are joined into one statement only when they are
     # neighbours in the document and in one source.
     positions = {unit.id: (unit.source_id, index) for index, unit in enumerate(units)}
-    legal = {unit.id: _legal(unit) for unit in units}
     cited = [
         (ref, unit) for ref, rule in zip(refs, page.rules, strict=True) for unit in rule.unit_ids
     ]
@@ -264,12 +270,22 @@ def _extract_batch(
     run.run(trigger_words_in_unit, claims, quotes)
     run.run(condition_in_unit, claims, quotes, positions)
     run.run(actor_in_list, claims, role_names)
-    run.run(verify_externally_follows_unit, claims, legal)
+    stated = [
+        claim
+        for claim, rule in zip(claims, page.rules, strict=True)
+        if rule.verify_externally is not None
+    ]
+    # A flag the code set from the cited units needs no check; one the model stated (v2) does. The
+    # check is always called, over an empty list when nothing was stated, so that it is recorded as
+    # having run: v2's prompt names it, and a call that proposed no rule must still pass.
+    run.run(verify_externally_follows_unit, stated, legal)
     verified = set(ctx.account(rendered, refs, run.findings, ran=run.names))
 
     made = created_by(PROMPT_RULES, rendered.version)
     batch = _Batch(proposed=len(refs), verified=len(verified), not_a_rule=len(page.not_a_rule))
-    for number, (ref, rule) in enumerate(zip(refs, page.rules, strict=True), start=1):
+    for number, (ref, rule, claim) in enumerate(
+        zip(refs, page.rules, claims, strict=True), start=1
+    ):
         rule_id = rule_id_for(start, number)
         found = [f for f in run.findings if f.unit_ref == ref]
         if ref not in verified:
@@ -291,7 +307,7 @@ def _extract_batch(
                 cited=cited_units,
                 actor_ids=actor_ids,
                 findings=found,
-                verify_externally=rule.verify_externally,
+                verify_externally=claim.verify_externally,
                 run_id=ctx.run_id,
                 made=made,
                 extra={
@@ -301,7 +317,7 @@ def _extract_batch(
                     "variants": [rule.variant] if rule.variant else [],
                     "condition": rule.condition,
                     "split_group": rule.split_group,
-                    "legal_reference": rule.legal_reference,
+                    "legal_reference": claim.legal_reference,
                     "unit_ids": [unit.id for unit in cited_units],
                     "question_hint": rule.question_hint,
                     "must_have": {
