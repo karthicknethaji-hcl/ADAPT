@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 import { homeEntry, referenceEntry } from "../../test/fixtures";
 import {
   attentionItems,
-  computedNote,
-  computedText,
   openItemsText,
   currentPhaseName,
   openPath,
@@ -272,37 +270,19 @@ describe("opening an initiative (HOM-09, H4)", () => {
   });
 });
 
-describe("H6, R12: the open items cell of the List view", () => {
-  it("words the recorded and the computed counts side by side, and never adds them", () => {
-    expect(openItemsText(49, 3)).toBe("49 recorded, 3 computed");
-    expect(openItemsText(49, 0)).toBe("49 recorded, computed: None");
-    expect(openItemsText(2, null)).toBe("2 recorded, computed: Not recorded");
-    expect(openItemsText(0, 0)).toBe("0 recorded, computed: None");
-    expect(openItemsText(null, 4)).toBe("Not recorded, 4 computed");
-    expect(openItemsText(null, null)).toBe("Not recorded");
-  });
-});
-
-describe("R12: the computed open items stay apart from the recorded ones", () => {
-  it("a computed count is worded: a number, None for a computed zero, Not recorded before analysis", () => {
-    expect(computedText(3)).toBe("3 computed");
-    expect(computedText(0)).toBe("computed: None");
-    expect(computedText(null)).toBe("computed: Not recorded");
+describe("H6, FND-06 (M9): the open items cell of the List view, one count", () => {
+  it("words one count: a number, No open items for zero, Not recorded before analysis", () => {
+    expect(openItemsText(49)).toBe("49 open items");
+    expect(openItemsText(1)).toBe("1 open item");
+    expect(openItemsText(0)).toBe("No open items");
+    expect(openItemsText(null)).toBe("Not recorded");
   });
 
-  it("the recorded sum is not changed by the computed counts, and the computed sum is its own", () => {
+  it("the Home total is the sum of the one count, and says how many initiatives it is made from", () => {
     const entries = [
-      homeEntry({ open_items: 49, computed_open_items: 3 }),
-      homeEntry({ id: "ini-0000000b", open_items: 1, computed_open_items: null }),
+      homeEntry({ open_items: 49 }),
+      homeEntry({ id: "ini-0000000b", open_items: null }),
     ];
-    const sums = totals(entries);
-    expect(sums.openItems).toEqual({ value: 50, recorded: 2, of: 2 });
-    expect(sums.computedOpenItems).toEqual({ value: 3, recorded: 1, of: 2 });
-    expect(computedNote(sums.computedOpenItems)).toBe("plus 3 computed (from 1 of 2 initiatives)");
-  });
-
-  it("a computed total of none is None and of nothing known is Not recorded", () => {
-    expect(computedNote({ value: 0, recorded: 2, of: 2 })).toBe("computed: None");
-    expect(computedNote({ value: null, recorded: 0, of: 2 })).toBe("computed: Not recorded");
+    expect(totals(entries).openItems).toEqual({ value: 49, recorded: 1, of: 2 });
   });
 });

@@ -103,9 +103,7 @@ export function InitiativeList(props: InitiativeListProps) {
     {
       key: "open",
       header: "Open Items",
-      render: (entry) => (
-        <Text small>{openItemsText(entry.open_items, entry.computed_open_items)}</Text>
-      ),
+      render: (entry) => <Text small>{openItemsText(entry.open_items)}</Text>,
     },
     {
       key: "actions",

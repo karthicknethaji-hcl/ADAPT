@@ -4,7 +4,7 @@ import type { HomeEntry } from "../../api/client";
 import { Grid, InitiativeCard, KebabMenu } from "../../ui";
 import { EntryNotice } from "./EntryNotice";
 import { initiativeMenuItems } from "./initiativeMenu";
-import { computedText, phaseStates, updatedText } from "./homeModel";
+import { phaseStates, updatedText } from "./homeModel";
 import { RenameForm } from "./RenameForm";
 
 interface InitiativeCardsProps {
@@ -47,7 +47,6 @@ export function InitiativeCards({
               updated={updatedText(entry.updated_at, now)}
               capabilities={entry.capabilities}
               openItems={entry.open_items}
-              computedOpenItems={computedText(entry.computed_open_items)}
               deliverables={entry.deliverables}
               next={entry.next}
               onOpen={() => onOpen(entry)}
