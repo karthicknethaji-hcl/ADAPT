@@ -122,6 +122,7 @@ def create_app(
         runs,
         switch_on=cfg.live_ai_on_non_synthetic_data,
         extract_concurrency=cfg.extract_concurrency,
+        discover_concurrency=cfg.discover_concurrency,
     )
     application.state.initiatives = InitiativeService(
         repository,

@@ -376,7 +376,7 @@ def test_G_a_stage_past_its_timeout_fails_with_a_reason_and_retry_from_it_works(
     assert by_stage["classifying"]["status"] == "failed"
     assert "limit" in by_stage["classifying"]["reason"]
     assert by_stage["drafting"]["status"] == "done"
-    monkeypatch.setitem(timing.STAGE_TIMEOUT_SECONDS, "classifying", 1200.0)
+    monkeypatch.setitem(timing.STAGE_TIMEOUT_SECONDS, "classifying", 1800.0)
     gateway.script(PROMPT_CLASSIFY, good_classify(rig.unit_a, rig.unit_b))
     again = rig.run("classifying")
     assert again["run"]["status"] == "completed", again["run"]["error"]

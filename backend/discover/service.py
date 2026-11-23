@@ -250,6 +250,7 @@ class DiscoverService:
         *,
         switch_on: bool,
         extract_concurrency: int = 4,
+        discover_concurrency: int = 1,
         allow_list_path: Path = DEFAULT_ALLOW_LIST_PATH,
         clock: Clock = utc_now,
     ) -> None:
@@ -267,6 +268,7 @@ class DiscoverService:
             ingest=self._ingest,
             clock=clock,
             allow_list_path=allow_list_path,
+            concurrency=discover_concurrency,
         )
         self._extract = DiscoverExtract(
             repository,

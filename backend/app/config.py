@@ -140,6 +140,12 @@ class Settings(BaseSettings):
     # How many model calls the batch stage of the roles, rules and RACI extraction may make at once.
     # 1 runs them one at a time. The engine lowers it by itself when the API pushes back.
     extract_concurrency: int = Field(default=4, ge=1, le=16)
+    # How many model calls the Discover analysis (the evidence units and the page
+    # transcriptions) may make at once. 1 runs them one at a time, as before 23 Nov 2026.
+    # Raised only after the equivalence tests and the ramp test (docs/checks/
+    # performance-implementation-plan.md). The API limits of the key were read on 23 Nov
+    # 2026 (2,000,000 output tokens a minute), so they do not bound this number.
+    discover_concurrency: int = Field(default=1, ge=1, le=16)
 
     @classmethod
     def settings_customise_sources(

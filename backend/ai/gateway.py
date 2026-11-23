@@ -63,6 +63,7 @@ import httpx2
 from anthropic.types import ImageBlockParam, OutputConfigParam, TextBlockParam
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
 
+from ai.admission import Admission
 from ai.call_log import (
     NOT_RECORDED,
     CallLog,
@@ -92,6 +93,12 @@ MAX_IMAGES: Final = 20
 MAX_TOTAL_IMAGE_BYTES: Final = 20_000_000
 # A model name or request id is kept only if it looks like one. Anything else is "Not recorded".
 _PLAIN_IDENTIFIER: Final = re.compile(r"[A-Za-z0-9._:/@-]{1,200}")
+
+# The rate-limit headers the log keeps (performance work, 23 Nov 2026): the name without the
+# prefix, and only a short plain value. The server controls these, so anything else is dropped.
+_RATE_LIMIT_PREFIX: Final = "anthropic-ratelimit-"
+_RATE_LIMIT_VALUE: Final = re.compile(r"[A-Za-z0-9._:+/ -]{1,64}")
+MAX_RATE_LIMIT_HEADERS: Final = 16
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 LogStatus = Literal["not_attempted", "written", "failed"]
@@ -226,6 +233,11 @@ class GatewayResult(BaseModel):
     attempts: int
     # "failed" means the reply is real and returned, but its call-log line could not be written.
     log_status: Literal["written", "failed"]
+    #: Tokens written to and read from the prompt cache, when the API reported them.
+    cache_creation_input_tokens: int | None = None
+    cache_read_input_tokens: int | None = None
+    #: The `anthropic-ratelimit-*` headers of the reply (name without the prefix).
+    rate_limit: dict[str, str] = Field(default_factory=dict)
 
 
 class ModelInfo(BaseModel):
@@ -266,6 +278,7 @@ class GatewayError(Exception):
         log_status: LogStatus = "not_attempted",
         retry_after: float | None = None,
         attempts: int = 0,
+        rate_limit: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.kind: ErrorKind = kind
@@ -278,6 +291,8 @@ class GatewayError(Exception):
         self.retry_after = retry_after
         #: How many calls were made before this error was raised (0 when nothing was sent).
         self.attempts = attempts
+        #: The rate-limit headers the server sent with the error, when it sent any.
+        self.rate_limit: dict[str, str] = rate_limit or {}
 
 
 class _Reply(BaseModel):
@@ -290,6 +305,25 @@ class _Reply(BaseModel):
     stop_reason: str | None
     model_served: str
     request_id: str
+    rate_limit: dict[str, str] = Field(default_factory=dict)
+
+
+def rate_limit_snapshot(headers: object) -> dict[str, str]:
+    """The `anthropic-ratelimit-*` headers as {name without prefix: value}. A header whose value
+    is not short and plain is dropped, and at most MAX_RATE_LIMIT_HEADERS are kept. Never raises."""
+    try:
+        items = list(headers.items())  # type: ignore[attr-defined]
+    except AttributeError, TypeError:
+        return {}
+    found: dict[str, str] = {}
+    for name, value in sorted(items, key=lambda pair: str(pair[0])):
+        key = str(name).lower()
+        if not key.startswith(_RATE_LIMIT_PREFIX) or not isinstance(value, str):
+            continue
+        short = key[len(_RATE_LIMIT_PREFIX) :]
+        if short and _RATE_LIMIT_VALUE.fullmatch(value) and len(found) < MAX_RATE_LIMIT_HEADERS:
+            found[short] = value
+    return found
 
 
 def _content(request: GatewayRequest) -> str | list[ImageBlockParam | TextBlockParam]:
@@ -404,9 +438,12 @@ class Gateway:
         call_log: CallLog | None = None,
         transport: httpx2.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        admission: Admission | None = None,
     ) -> None:
         self._settings = settings
         self._sleep = sleep  # a test seam: no test waits for real
+        # One gate for every stage that calls through this gateway (performance work, 23 Nov 2026).
+        self._admission = admission if admission is not None else Admission(sleep=sleep)
         self._call_log = call_log if call_log is not None else CallLog(settings.llm_call_log)
         self._transport = transport  # a test seam: a fake transport. The client settings stay ours
         self._client: anthropic.Anthropic | None = None
@@ -437,8 +474,17 @@ class Gateway:
         if unwritable is not None:
             raise unwritable  # before anything is sent
         attempt = 0
+        own_pause = 0.0
         while True:
             attempt += 1
+            # A new request waits while the API has pushed back, for every worker (admission
+            # control). A pause this caller already waited out itself is not waited out twice.
+            if not self._admission.wait(should_stop, ignore_until=own_pause):
+                raise GatewayError(
+                    "cancelled",
+                    "Stopped before the call was sent. No further call was made.",
+                    attempts=attempt - 1,
+                )
             outcome = self._attempt(client, request, model, attempt, run_id)
             if isinstance(outcome, GatewayResult):
                 return outcome
@@ -446,6 +492,7 @@ class Gateway:
             wait = self._retry_wait(outcome, attempt)
             if wait is None:
                 raise outcome  # raised here, outside every except block: see _attempt
+            own_pause = self._admission.pause(wait)
             stopped = self._wait(wait, should_stop)
             if stopped is not None:
                 stopped.attempts = attempt
@@ -468,7 +515,7 @@ class Gateway:
         if isinstance(sent, GatewayError):
             failure: GatewayError | None = sent
         else:
-            read = self._read(sent)
+            read = self._read(sent[0], sent[1])
             if isinstance(read, GatewayError):
                 failure = read
             else:
@@ -478,7 +525,9 @@ class Gateway:
         # An SDK exception holds the request headers, including the key, and must never end up as
         # __context__ of what we raise: _send and _read have already turned it into a GatewayError,
         # and the caller raises that outside every except block.
-        log_status = self._record(request, model, reply, failure, attempt, run_id)
+        # The headers say how much of each budget is left; a nearly empty one slows every worker.
+        self._admission.note_headers(self._rate_limit_of(reply, failure))
+        log_status = self._record(request, model, reply, failure, attempt, run_id, latency_ms)
         if failure is not None:
             failure.log_status = log_status
             return failure
@@ -494,6 +543,9 @@ class Gateway:
             latency_ms=latency_ms,
             attempts=attempt,
             log_status=log_status,
+            cache_creation_input_tokens=reply.tokens.cache_creation_input_tokens,
+            cache_read_input_tokens=reply.tokens.cache_read_input_tokens,
+            rate_limit=reply.rate_limit,
         )
 
     def _retry_wait(self, failure: GatewayError, attempt: int) -> float | None:
@@ -610,7 +662,7 @@ class Gateway:
 
     def _send(
         self, client: anthropic.Anthropic, request: GatewayRequest, model: str
-    ) -> anthropic.types.Message | GatewayError:
+    ) -> tuple[anthropic.types.Message, dict[str, str]] | GatewayError:
         output_config: OutputConfigParam = {}
         if request.effort is not None:
             output_config["effort"] = request.effort
@@ -619,7 +671,8 @@ class Gateway:
             assert isinstance(reduced, dict)
             output_config["format"] = {"type": "json_schema", "schema": {**reduced}}
         try:
-            return client.messages.create(
+            # A raw response, so the rate-limit headers can be read; .parse() is the same Message.
+            raw = client.messages.with_raw_response.create(
                 model=model,
                 max_tokens=request.max_tokens,
                 messages=[{"role": "user", "content": _content(request)}],
@@ -627,6 +680,7 @@ class Gateway:
                 output_config=output_config if output_config else anthropic.omit,
                 timeout=self._timeout_for(request.task_kind),
             )
+            return raw.parse(), rate_limit_snapshot(raw.headers)
         except anthropic.APIError as exc:
             return self._translate(exc)
         except Exception as exc:  # anything else after sending still becomes a logged GatewayError
@@ -653,7 +707,9 @@ class Gateway:
         except AttributeError, TypeError, ValueError:
             return GatewayError("unexpected", "The model lookup reply is missing fields.")
 
-    def _read(self, message: object) -> _Reply | GatewayError:
+    def _read(
+        self, message: object, rate_limit: dict[str, str] | None = None
+    ) -> _Reply | GatewayError:
         """Check that the reply is a message with the fields the gateway needs."""
         if not isinstance(message, anthropic.types.Message):
             return GatewayError(
@@ -670,11 +726,14 @@ class Gateway:
                 tokens=TokenUsage(
                     input_tokens=message.usage.input_tokens,
                     output_tokens=message.usage.output_tokens,
+                    cache_creation_input_tokens=message.usage.cache_creation_input_tokens,
+                    cache_read_input_tokens=message.usage.cache_read_input_tokens,
                 ),
                 stop_reason=message.stop_reason,
                 # The server controls these two. Keep them only if they are plain identifiers.
                 model_served=self._plain_identifier(message.model) or NOT_RECORDED,
                 request_id=self._plain_identifier(message._request_id) or NOT_RECORDED,
+                rate_limit=rate_limit or {},
             )
         except AttributeError, TypeError, ValueError:  # a pydantic ValidationError is a ValueError
             return GatewayError(
@@ -920,6 +979,7 @@ class Gateway:
                 status_code=status,
                 request_id=request_id,
                 retry_after=retry_after if retryable else None,
+                rate_limit=rate_limit_snapshot(getattr(exc.response, "headers", None)),
             )
 
         if status == 401:
@@ -974,6 +1034,7 @@ class Gateway:
         failure: GatewayError | None,
         attempt: int,
         run_id: str | None,
+        latency_ms: int | None = None,
     ) -> Literal["written", "failed"]:
         """Write the call-log line. Never raises: a failed write is reported as "failed"."""
         if reply is not None:
@@ -981,11 +1042,17 @@ class Gateway:
         else:
             request_id = failure.request_id if failure is not None else None
         try:
-            self._write_log(request, model, reply, failure, request_id, attempt, run_id)
+            self._write_log(request, model, reply, failure, request_id, attempt, run_id, latency_ms)
         except OSError, ValueError:  # ValueError covers a field that cannot be encoded
             logger.error("The call log %s could not be written.", self._call_log.path)
             return "failed"
         return "written"
+
+    @staticmethod
+    def _rate_limit_of(reply: _Reply | None, failure: GatewayError | None) -> dict[str, str]:
+        if reply is not None:
+            return reply.rate_limit
+        return failure.rate_limit if failure is not None else {}
 
     def _write_log(
         self,
@@ -996,6 +1063,7 @@ class Gateway:
         request_id: str | None,
         attempt: int,
         run_id: str | None,
+        latency_ms: int | None = None,
     ) -> None:
         sent: dict[str, JsonValue] = {
             "system": request.system,
@@ -1033,5 +1101,7 @@ class Gateway:
                 request_id=request_id or NOT_RECORDED,
                 attempt=attempt,
                 run_id=run_id or NOT_RECORDED,
+                latency_ms=latency_ms,
+                rate_limit=self._rate_limit_of(reply, failure) or None,
             )
         )

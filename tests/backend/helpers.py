@@ -48,6 +48,7 @@ ENV_NAMES = (
     "LIVE_AI_ON_REFERENCE_DATA",
     "LIVE_AI_ON_NON_SYNTHETIC_DATA",
     "EXTRACT_CONCURRENCY",
+    "DISCOVER_CONCURRENCY",
     # Ambient variables the SDK or its HTTP library would also read.
     "ANTHROPIC_AUTH_TOKEN",
     "ANTHROPIC_BASE_URL",

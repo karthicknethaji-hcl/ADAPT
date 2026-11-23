@@ -205,3 +205,87 @@ def test_A4_the_number_of_calls_is_capped_so_a_pathological_run_cannot_run_away(
     report = engine(2).run(chunks(8, 8, rec, fail=never_fits, floor=1))
     assert report.calls <= 3 * 1 + 10 + 8
     assert sorted(rec.given_up) == list(range(8)) and rec.committed == []
+
+
+# --- performance work (23 Nov 2026): shared pause, quiet-time recovery, no retry of a defect ---
+
+
+def test_P1_an_unexpected_failure_is_not_pushback_it_ends_the_run() -> None:
+    rec = Recorder()
+
+    def defect(_items: Sequence[int], _attempt: int) -> RunFailed | None:
+        return RunFailed("unexpected", "TypeError while calling the API.", retryable=True)
+
+    with pytest.raises(RunFailed, match="TypeError"):
+        engine(2).run(chunks(10, 5, rec, fail=defect))
+
+
+class Timeline:
+    """Starts of fake tasks with the time and how many tasks were running when each started."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.running = 0
+        self.starts: list[tuple[float, int, int]] = []  # (time, running at start, task number)
+        self.failed_at: float | None = None
+
+
+def timeline_tasks(count: int, line: Timeline, *, delay: float, pressure_once: bool) -> list[Task]:
+    tasks: list[Task] = []
+    state = {"pushed": False}
+
+    def build(number: int) -> Task:
+        def run() -> object:
+            with line.lock:
+                line.running += 1
+                line.starts.append((time.monotonic(), line.running, number))
+                first_fail = pressure_once and number == 0 and not state["pushed"]
+                if first_fail:
+                    state["pushed"] = True
+                    line.failed_at = time.monotonic()
+            try:
+                if first_fail:
+                    raise RunFailed("rate_limited", "429", retryable=True)
+                time.sleep(delay)
+                return number
+            finally:
+                with line.lock:
+                    line.running -= 1
+
+        return Task(f"t{number}", 1, run, lambda _r: None, lambda: None, lambda _reason: None)
+
+    for number in range(count):
+        tasks.append(build(number))
+    return tasks
+
+
+def test_P1_a_pushback_pauses_every_new_start_not_only_the_batch_that_failed() -> None:
+    line = Timeline()
+    tasks = timeline_tasks(12, line, delay=0.03, pressure_once=True)
+    BatchEngine(
+        FakeContext(),  # type: ignore[arg-type]
+        concurrency=4,
+        backoff_seconds=0.3,
+        jitter=lambda: 0.0,
+    ).run(tasks)
+    assert line.failed_at is not None
+    after = [start for start, _running, _n in line.starts if start > line.failed_at + 0.01]
+    assert after, "tasks should have started after the pushback"
+    assert min(after) >= line.failed_at + 0.25  # nothing started during the pause
+
+
+def test_P1_concurrency_climbs_back_only_after_a_quiet_time() -> None:
+    def peak_after_pushback(quiet: float) -> int:
+        line = Timeline()
+        tasks = timeline_tasks(60, line, delay=0.01, pressure_once=True)
+        BatchEngine(
+            FakeContext(),  # type: ignore[arg-type]
+            concurrency=4,
+            backoff_seconds=0.0,
+            recover_quiet_seconds=quiet,
+        ).run(tasks)
+        assert line.failed_at is not None
+        return max(running for start, running, _n in line.starts if start > line.failed_at + 0.005)
+
+    assert peak_after_pushback(1000.0) <= 2  # halved from 4 and never allowed back
+    assert peak_after_pushback(0.0) >= 3  # with no quiet time asked, it climbs back

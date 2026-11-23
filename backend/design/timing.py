@@ -12,8 +12,11 @@ its limit ends with a plain reason and Retry from that stage (`stage_timeout`, r
 
 Small decisions taken here, each [P]:
 - [P] The limits are operational values, not measured: reading the target documents 1,800 s,
-  writing the requirement text 600 s, classifying 1,200 s, suggesting 300 s. They are constants
-  here (`STAGE_TIMEOUT_SECONDS`) and are tested; a change is one line.
+  writing the requirement text 1,200 s, classifying 1,800 s, suggesting 300 s. They are constants
+  here (`STAGE_TIMEOUT_SECONDS`) and are tested; a change is one line. Raised on 23 Nov 2026: a
+  measured run of the reference size spent 551 s of the old 600 s on the requirement text and
+  needed about 1,560 s to classify, because its batches ran one after another. Faster runs finish
+  well inside these limits; the limit only stops a stuck stage.
 - [P] The timing is written when a stage ends, and a stage that raises is still written (failed or
   cancelled), so a crash never leaves a stage without a line.
 """
@@ -31,8 +34,8 @@ from repository.clock import Clock
 
 STAGE_TIMEOUT_SECONDS: Final[dict[str, float]] = {
     "reading": 1800.0,
-    "drafting": 600.0,
-    "classifying": 1200.0,
+    "drafting": 1200.0,
+    "classifying": 1800.0,
     "suggesting": 300.0,
 }
 STAGES: Final[tuple[StageKey, ...]] = ("reading", "drafting", "classifying")

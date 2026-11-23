@@ -1062,3 +1062,93 @@ def test_A1_a_long_api_error_message_is_cut_to_300_characters(tmp_path: Path) ->
     assert str(caught.value).endswith("...")
     assert "y" * 300 not in str(caught.value)
     assert len(str(caught.value)) < 400
+
+
+# --- performance work (23 Nov 2026): latency, cache tokens and rate-limit headers in the log ---
+
+
+def test_P0_the_log_line_holds_the_latency_and_leaves_unknown_cache_tokens_out(
+    tmp_path: Path,
+) -> None:
+    harness = Harness(tmp_path, lambda request: ok_response())
+    result = harness.gateway.complete(chat_request())
+    (row,) = harness.log_rows()
+    assert isinstance(row["latency_ms"], int) and row["latency_ms"] >= 0
+    assert row["latency_ms"] <= result.latency_ms + 5
+    assert row["tokens"] == {"input_tokens": 12, "output_tokens": 3}  # no cache keys when unknown
+    assert "rate_limit" not in row  # none sent, none written
+    assert (result.cache_creation_input_tokens, result.cache_read_input_tokens) == (None, None)
+    assert result.rate_limit == {}
+
+
+def test_P0_cache_tokens_and_rate_limit_headers_are_logged_when_the_api_sends_them(
+    tmp_path: Path,
+) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        body = message_json()
+        body["usage"] = {
+            "input_tokens": 12,
+            "output_tokens": 3,
+            "cache_creation_input_tokens": 1000,
+            "cache_read_input_tokens": 0,
+        }
+        return httpx2.Response(
+            200,
+            json=body,
+            headers={
+                "request-id": "req_test_1",
+                "anthropic-ratelimit-output-tokens-limit": "90000",
+                "anthropic-ratelimit-output-tokens-remaining": "89000",
+                "anthropic-ratelimit-output-tokens-reset": "2026-11-23T10:00:00Z",
+                "x-other": "ignored",
+            },
+        )
+
+    harness = Harness(tmp_path, handler)
+    result = harness.gateway.complete(chat_request())
+    assert (result.cache_creation_input_tokens, result.cache_read_input_tokens) == (1000, 0)
+    (row,) = harness.log_rows()
+    assert row["tokens"] == {
+        "input_tokens": 12,
+        "output_tokens": 3,
+        "cache_creation_input_tokens": 1000,
+        "cache_read_input_tokens": 0,
+    }
+    assert row["rate_limit"] == {
+        "output-tokens-limit": "90000",
+        "output-tokens-remaining": "89000",
+        "output-tokens-reset": "2026-11-23T10:00:00Z",
+    }
+
+
+def test_P0_a_rate_limit_header_that_is_not_short_and_plain_is_dropped() -> None:
+    from ai.gateway import rate_limit_snapshot
+
+    shown = rate_limit_snapshot(
+        {
+            "anthropic-ratelimit-requests-limit": "50",
+            "anthropic-ratelimit-requests-reset": "x" * 200,
+            "anthropic-ratelimit-requests-note": "a\nb",
+            "content-type": "application/json",
+        }
+    )
+    assert shown == {"requests-limit": "50"}
+    assert rate_limit_snapshot(None) == {}
+
+
+def test_P0_a_rate_limited_failure_logs_its_headers_and_latency(tmp_path: Path) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        response = error_response(429)
+        response.headers["anthropic-ratelimit-output-tokens-remaining"] = "0"
+        response.headers["retry-after"] = "5"
+        return response
+
+    harness = Harness(tmp_path, handler)
+    with pytest.raises(GatewayError) as caught:
+        harness.gateway.complete(chat_request())
+    assert caught.value.kind == "rate_limited"
+    assert caught.value.rate_limit == {"output-tokens-remaining": "0"}
+    (row,) = harness.log_rows()
+    assert row["status"] == "error"
+    assert row["rate_limit"] == {"output-tokens-remaining": "0"}
+    assert isinstance(row["latency_ms"], int)

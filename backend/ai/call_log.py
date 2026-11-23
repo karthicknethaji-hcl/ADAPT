@@ -60,6 +60,10 @@ class TokenUsage(BaseModel):
 
     input_tokens: int
     output_tokens: int
+    # Added for the performance work (23 Nov 2026). None when the API did not report them, and then
+    # left out of the log line, so a line written before this change reads the same.
+    cache_creation_input_tokens: int | None = None
+    cache_read_input_tokens: int | None = None
 
 
 class OrgAndKeyAlias(BaseModel):
@@ -94,6 +98,12 @@ class CallLogEntry(BaseModel):
     # Added in M3. One line is written for each attempt, and run_id links the line to its run.
     attempt: int = 1
     run_id: str = NOT_RECORDED
+    # Added for the performance work (23 Nov 2026). Both are left out of the line when unknown.
+    # latency_ms: the time the call took, measured by the gateway, success or failure.
+    # rate_limit: the `anthropic-ratelimit-*` response headers (name without the prefix), kept only
+    # when short and plain, so the real limits and the remaining budget show in the log.
+    latency_ms: int | None = None
+    rate_limit: dict[str, str] | None = None
 
 
 class CallLog:
@@ -120,7 +130,10 @@ class CallLog:
                 pass
 
     def append(self, entry: CallLogEntry) -> None:
-        line = _one_physical_line(canonical_json(entry.model_dump(mode="json"))) + "\n"
+        line = (
+            _one_physical_line(canonical_json(entry.model_dump(mode="json", exclude_none=True)))
+            + "\n"
+        )
         with _APPEND_LOCK:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             start = "" if self._ends_a_line() else "\n"

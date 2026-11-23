@@ -11,8 +11,12 @@ guess; it reacts:
   floor; a batch small enough always fits. A reply that fails its own checks three times is treated
   the same way, because a smaller batch is easier to get right.
 - **The API pushing back slows the engine down, toward one call at a time.** On a rate limit, an
-  overload, a timeout or a lost connection the concurrency is halved and the batch waits and is
-  asked again, up to `MAX_ATTEMPTS`. After a run of successes the concurrency climbs back.
+  overload, a timeout or a lost connection the concurrency is halved, ALL new starts pause (not only
+  the batch that failed), and the batch is asked again after its wait, up to `MAX_ATTEMPTS`. The
+  waits get a little random jitter so workers do not retry in a burst. The concurrency climbs back
+  by one only after a run of successes AND a quiet time since the last pushback (23 Nov 2026: four
+  successes alone is too little evidence of spare capacity when replies are long). An `unexpected`
+  failure is NOT pushback: it may be a code defect, so it ends the run instead of being retried.
 - **A batch that cannot be done is given up on, not fatal.** It is handed to `give_up` with a
   reason, the rest of the work goes on, and the caller lists what was not processed and offers
   Retry for those units only.
@@ -33,6 +37,7 @@ Small decisions taken here, each [P] (a proposal, not agreed):
 - [P] The concurrency climbs by one after 4 successes in a row, never above the setting.
 """
 
+import random
 import time
 from collections import deque
 from collections.abc import Callable, Sequence
@@ -45,9 +50,11 @@ from ai.runs import RunContext, RunFailed
 #: A reply that was cut off, refused, or that failed its own checks: a smaller batch may work.
 SPLIT_KINDS: Final = frozenset({"truncated", "reply_rejected", "refusal"})
 #: The API could not take the calls now: slow down and ask again.
-PRESSURE_KINDS: Final = frozenset({"rate_limited", "server", "connection", "timeout", "unexpected"})
+PRESSURE_KINDS: Final = frozenset({"rate_limited", "server", "connection", "timeout"})
 MAX_ATTEMPTS: Final = 3
 RECOVER_AFTER: Final = 4
+RECOVER_QUIET_SECONDS: Final = 20.0
+JITTER_SHARE: Final = 0.25
 BACKOFF_SECONDS: Final = 2.0
 BACKOFF_CAP_SECONDS: Final = 30.0
 CALL_CAP_FACTOR: Final = 3
@@ -98,12 +105,19 @@ class BatchEngine:
         now: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         backoff_seconds: float | None = None,
+        recover_quiet_seconds: float = RECOVER_QUIET_SECONDS,
+        jitter: Callable[[], float] = random.random,
     ) -> None:
         self._ctx = ctx
         self._max = max(1, concurrency)
         self._now = now
         self._sleep = sleep
         self._backoff = BACKOFF_SECONDS if backoff_seconds is None else backoff_seconds
+        self._quiet = recover_quiet_seconds
+        self._jitter = jitter
+        #: No task starts before this moment: set when the API pushes back, for every worker.
+        self._pause_until = 0.0
+        self._last_pressure = float("-inf")
 
     def run(self, tasks: Sequence[Task]) -> EngineReport:
         report = EngineReport(lowest_concurrency=self._max)
@@ -129,13 +143,15 @@ class BatchEngine:
                     and len(running) < limit
                     and report.calls < cap
                     and pending[0].not_before <= moment
+                    and self._pause_until <= moment
                 ):
                     entry = pending.popleft()
                     report.calls += 1
                     running[pool.submit(entry.task.run)] = entry
                 if not running:
                     if pending:  # everything left is waiting out a pause
-                        self._sleep(max(0.0, min(e.not_before for e in pending) - moment))
+                        until = max(min(e.not_before for e in pending), self._pause_until)
+                        self._sleep(max(0.0, until - moment))
                     continue
                 done, _ = wait(running, timeout=POLL_SECONDS, return_when=FIRST_COMPLETED)
                 for future in done:
@@ -145,7 +161,8 @@ class BatchEngine:
                         entry.task.commit(future.result())
                         report.committed += 1
                         streak += 1
-                        if streak >= RECOVER_AFTER and limit < self._max:
+                        quiet = self._now() - self._last_pressure >= self._quiet
+                        if streak >= RECOVER_AFTER and limit < self._max and quiet:
                             limit += 1
                             streak = 0
                         continue
@@ -183,7 +200,13 @@ class BatchEngine:
             return
         report.retries += 1
         wait_for = min(BACKOFF_CAP_SECONDS, self._backoff * 2**entry.attempts)
-        pending.append(_Entry(entry.task, entry.attempts + 1, self._now() + wait_for))
+        wait_for *= 1.0 + JITTER_SHARE * self._jitter()
+        moment = self._now()
+        self._last_pressure = moment
+        # One pause for every worker: tasks that were not yet started wait too, so they do not all
+        # hit the API again at once.
+        self._pause_until = max(self._pause_until, moment + wait_for)
+        pending.append(_Entry(entry.task, entry.attempts + 1, moment + wait_for))
 
     @staticmethod
     def _give_up(entry: _Entry, reason: str, report: EngineReport) -> None:

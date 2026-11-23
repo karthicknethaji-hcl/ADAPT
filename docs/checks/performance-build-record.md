@@ -1,0 +1,69 @@
+# Performance work: build record (branch `m9-performance`)
+
+Started 23 Nov 2026 from master 714b28f (the other thread's extraction-quality merge); master 7ca7c1b (the new extraction prompts switched on) was merged in before this record was closed. Plan:
+`performance-implementation-plan.md` (revision 4 note at its top). Measured findings:
+`performance-phase0-findings.md`. Nothing is merged and nothing is pushed.
+
+## What is built so far
+
+| Commit | What | IDs |
+|---|---|---|
+| 8ae5e55 | Call log lines carry `latency_ms`, cache token counts and the `anthropic-ratelimit-*` headers (all left out when unknown). Gateway reads replies through a raw response. Fit-gap stage limits raised (drafting 1,200 s, classifying 1,800 s). `scripts/eval/perf_report.py`. | AIS-03, AIS-20, AIS-22; DSV-08 to DSV-10 |
+| 0892cf2 | `scripts/contract-check.ps1` (`ai/contract_check.py`): live synthetic calls for headers, schema compile time, effort, speed. Findings recorded. | AIS-03, AIS-20, AIS-22 |
+| 42c6ec2 | `ai/admission.py`: one gate for new requests across all stages (pause on 429 or overload, header-driven slow-down, jitter, Cancel heard while waiting). Batch engine: shared pause for all new starts, jitter, recovery by quiet time, `unexpected` no longer treated as pushback. | AIS-03, AIS-12, AIS-13 |
+| 00758e2 | Discover stage 1 (one vision call per page) and stage 2a (evidence units) run through the batch engine. New setting `DISCOVER_CONCURRENCY` (default 1). Closed-run guard in `RunContext`. Hard-gate tests (`test_discover_concurrency.py`). | DIS-04, DIS-05, DIS-08, DIS-39; AIS-12, AIS-13 |
+
+## Hard gate (plan: no stage above concurrency 1 until these pass)
+
+| Item | Result |
+|---|---|
+| Stable task identity | A call is identified by its source and page range; halves get their own ids as before. |
+| Id allocation | Ids are per (source, page); no page is in two calls (`plan_calls`, `calls_to_run`, `_halves`), so ids cannot depend on finishing order. Allocation happens only on the coordinator. |
+| Split ordering | A cut-off call is split by the engine into two halves; the halves are recorded under their own ids, and the whole call is `done` only when both are (`_Join`). |
+| Equivalence at 1, 2 and 4 workers | Same units (ids, text, call, page set), page states and call records; the run's call list stays in plan order. Tests: `test_P1_the_same_units_...`, `..._cut_off_...`, `..._one_call_that_fails_...`, `..._the_same_pages_and_counts_...`. |
+| Real overlap | `test_P1_calls_really_overlap_with_several_workers` (so the equivalence is not trivial). |
+| Cancel and a late reply | `test_P1_cancel_with_a_call_on_its_way_...`: the run ends `partial` with what was verified; a reply that arrives afterwards changes neither the units, nor the call records, nor the closed run record; Retry finishes the rest. |
+
+## Decisions taken while building (each [P], for review)
+
+1. **Separate setting.** `DISCOVER_CONCURRENCY` (default 1) rather than reusing `EXTRACT_CONCURRENCY` (default 4, for rules), as the plan
+   says new stages stay at 1 until the ramp test. The default of `Environment.concurrency` is now 1 too: an environment built by hand
+   makes calls one at a time. The first run of the tests at the old default 4 failed because the scripted gateway hands out replies in
+   call order, which is the point of the gate.
+2. **Pushback now has more tries before a call fails.** A call whose API pushback outlasts the gateway's two retries used to fail at once
+   and list its pages Not Read. It is now asked again up to three times by the engine, with a shared pause, before it is given up on.
+   A persistent outage therefore takes longer to show as failed. Non-pressure failures (a reply that fails its checks three times, a
+   reply cut off on one page) behave as before.
+3. **Order of units.** Units stored before the run stay first; the run's own units follow in source, page and id order. This is what a
+   one-at-a-time run stored, and the existing Retry test pins it.
+4. **`unexpected` is not pushback in the engine** (the review's point): it ends the run. Gateway-level retries of `connection` and `timeout`
+   are unchanged.
+5. **Prompt comparison script** is not generalised. `compare_rules_prompt.py` is tied to the rules verifiers, so each Phase 3 prompt
+   gets its own comparison script, following that pattern, when its new version is written.
+6. **`ai/contract_check.py` is a fourth entry point that reads the real `.env`** (like `ai/smoke.py`); `test_structure.py` lists it.
+
+## Corrections to what was said earlier
+
+- Rate limits are known now: 2,000,000 output tokens a minute for this key, so the limit does not bound the number of workers.
+- The first analysis's re-ask waste figure (25 calls, 154k tokens) was wrong; the true figure is unknown. Cut-off waste (20 replies,
+  344k tokens) stands.
+- The extract task kind in the `.env` copied from the main folder names Sonnet, not Haiku (see `performance-phase0-findings.md`, section 4).
+
+## Test results (23 Nov 2026, on the branch merged with master 7ca7c1b)
+
+- Backend: 2,967 tests (ruff, ruff format, mypy strict clean). The first full run on the merged tree had one failure, in
+  `test_A4_a_stop_that_is_already_set_makes_no_wait_and_no_second_call`: the admission gate cancelled before the first call when a stop
+  was already set, which the existing contract does not do. Fixed (the gate asks for a stop only while it waits); gateway, retry and
+  admission tests re-run green (119). The other 2,966 passed in the full run; the whole suite was not run a second time after that
+  one-line change.
+- Scaling of the product's own stage 1 (24 image pages, scripted gateway, 0.5 s a call): 15.7 s with 1 worker, 8.0 s with 2, 4.6 s with 4,
+  3.5 s with 8, 3.0 s with 16. The 2.5 to 3 s that does not shrink is drawing pages and writing the store; a real call takes 20 to 60 s,
+  so it is small next to it. This measures our code, not the API.
+- Not run: the frontend gate (nothing in `frontend/` changed), the golden tests with `GOLDEN_REQUIRED=1`, a live ramp test.
+
+## Not done yet
+
+- Phase 1b: fit-gap drafting and classification on the engine (waits for the other thread's fit-gap work; `design/` is unchanged on master).
+- Ramp test with real calls (DISCOVER_CONCURRENCY 2, 4, 8, 16) and the measured before/after on the reference initiative.
+- Phases 2 to 5 of the plan.
+- Frontend gate (`scripts/check.ps1`): nothing in `frontend/` changed.

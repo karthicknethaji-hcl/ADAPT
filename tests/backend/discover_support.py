@@ -7,6 +7,7 @@ import hashlib
 import json
 import threading
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -398,6 +399,8 @@ class DiscoverRig:
             clock=ticking_clock(),
         )
         self.switch_on = switch_on
+        # How many calls a batch stage may make at once; 1 as in the product's default.
+        self.concurrency = 1
         self.allow_list = tmp_path / "allow_list.json"
         committed = json.loads((FIXTURES / "synthetic_sources.json").read_text("utf-8"))
         hashes: dict[str, str] = dict(committed["sha256"])
@@ -466,7 +469,7 @@ class DiscoverRig:
         )
 
     def environment(self) -> Environment:
-        return build_environment(
+        env = build_environment(
             store=self.store,
             ingest=self.ingest,
             maps=self.maps,
@@ -475,6 +478,7 @@ class DiscoverRig:
             switch_on=self.switch_on,
             allow_list_path=self.allow_list,
         )
+        return replace(env, concurrency=self.concurrency)
 
     def begin(self, stages: int = 2, *, units_only: bool = False) -> tuple[RunRecord, Work]:
         """Start stages 1 (and 2) and return the first record; the run goes on its own thread.
