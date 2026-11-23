@@ -437,15 +437,16 @@ describe("D4, DIS-26, DIS-27, DIS-28, DIS-29, DIS-43: roles, rules and conflicts
     expect(within(table).getByText("Sent: REQ-001")).toBeInTheDocument();
   });
 
-  it("DIS-28: ticked rules are sent together after a confirm, and a sent rule cannot be ticked", async () => {
+  it("DIS-28: ticked rules are sent together after a confirm, and a rule sent before is not sent again", async () => {
     const stubs = await open("Roles and RACI");
     await matrix();
     await stubs.user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
     const table = await screen.findByRole("table", { name: "Rules" });
     expect(screen.getByRole("button", { name: "Send Selected to Requirements" })).toBeDisabled();
+    // A sent rule can be ticked (it can still be marked reviewed) but is never sent a second time.
     expect(
-      within(table).getByRole("checkbox", { name: "LG-01 was sent as REQ-001" }),
-    ).toBeDisabled();
+      within(table).getByRole("checkbox", { name: "Select LG-01, sent as REQ-001" }),
+    ).toBeEnabled();
     stubs.sendRulesToRequirements.mockResolvedValue({
       sent: [
         {
@@ -461,9 +462,9 @@ describe("D4, DIS-26, DIS-27, DIS-28, DIS-29, DIS-43: roles, rules and conflicts
       already: [],
     });
     await stubs.user.click(
-      within(table).getByRole("checkbox", { name: "Select all 1 shown rules not yet sent" }),
+      within(table).getByRole("checkbox", { name: "Select all 2 shown rules" }),
     );
-    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
     await stubs.user.click(screen.getByRole("button", { name: "Send Selected to Requirements" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Send 1 rule to Requirements?" });
     expect(stubs.sendRulesToRequirements).not.toHaveBeenCalled();
@@ -494,13 +495,13 @@ describe("D4, DIS-26, DIS-27, DIS-28, DIS-29, DIS-43: roles, rules and conflicts
     await stubs.user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
     const table = await screen.findByRole("table", { name: "Rules" });
     stubs.sendRulesToRequirements.mockResolvedValue({ sent: [], already: ["LG-03"] });
-    await stubs.user.click(within(table).getByRole("checkbox", { name: "Select LG-03 to send" }));
+    await stubs.user.click(within(table).getByRole("checkbox", { name: "Select LG-03" }));
     await stubs.user.selectOptions(
       screen.getByRole("combobox", { name: "Rule type" }),
       "Segregation of duty",
     );
     const header = within(table).getByRole("checkbox", {
-      name: "Select all 2 shown rules not yet sent",
+      name: "Select all 2 shown rules",
     });
     expect((header as HTMLInputElement).indeterminate).toBe(false);
     await stubs.user.click(header);
@@ -538,15 +539,15 @@ describe("D4, DIS-26, DIS-27, DIS-28, DIS-29, DIS-43: roles, rules and conflicts
     await matrix();
     await stubs.user.click(screen.getByRole("button", { name: "Rules and Conflicts" }));
     const table = await screen.findByRole("table", { name: "Rules" });
-    await stubs.user.click(within(table).getByRole("checkbox", { name: "Select SD-01 to send" }));
+    await stubs.user.click(within(table).getByRole("checkbox", { name: "Select SD-01" }));
     const header = within(table).getByRole("checkbox", {
-      name: "Select all 2 shown rules not yet sent",
+      name: "Select all 2 shown rules",
     }) as HTMLInputElement;
     expect(header.indeterminate).toBe(true);
     await stubs.user.click(screen.getByRole("button", { name: "Clear Selection" }));
     expect(header.indeterminate).toBe(false);
     expect(screen.getByRole("button", { name: "Send Selected to Requirements" })).toBeDisabled();
-    await stubs.user.click(within(table).getByRole("checkbox", { name: "Select SD-02 to send" }));
+    await stubs.user.click(within(table).getByRole("checkbox", { name: "Select SD-02" }));
     stubs.sendRulesToRequirements.mockRejectedValue(new ApiError("The baseline is approved.", 409));
     await stubs.user.click(screen.getByRole("button", { name: "Send Selected to Requirements" }));
     await stubs.user.click(

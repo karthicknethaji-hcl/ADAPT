@@ -238,3 +238,8 @@
   align-items: center;
   padding: var(--space-6);
 }
+
+/* The line over the Roles table: the selection bar (BRV-11, BRV-12). */
+.rolesBar {
+  padding: var(--space-2) var(--space-4);
+}

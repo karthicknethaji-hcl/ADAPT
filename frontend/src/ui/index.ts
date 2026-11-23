@@ -103,6 +103,7 @@ export { RowButton } from "./RowButton/RowButton";
 export { RunCard, type RunCardError, type RunCardStatus, type RunCounts } from "./RunCard/RunCard";
 export { SectionLabel } from "./SectionLabel/SectionLabel";
 export { SegmentedControl, type SegmentOption } from "./SegmentedControl/SegmentedControl";
+export { SelectionBar } from "./SelectionBar/SelectionBar";
 export { Select, type SelectOption } from "./Select/Select";
 export { StageList, STAGE_WORDS, type StageItem, type StageStatus } from "./StageList/StageList";
 export { StatTile } from "./StatTile/StatTile";

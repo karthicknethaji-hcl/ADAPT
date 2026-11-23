@@ -1,0 +1,20 @@
+/* The line over a table whose rows can be ticked: the count and the way to select or clear on one
+   side, the actions on the other (the Rules view's cluster, lifted so Roles and Rules share it). */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.count {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

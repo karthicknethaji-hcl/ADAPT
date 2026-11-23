@@ -72,3 +72,21 @@ export const nothingToAccept = (result: BulkReviewResult): string => {
     ? `Nothing in these rows can be accepted without a look: ${left} ${left === 1 ? "letter was" : "letters were"} skipped or already reviewed.`
     : "These rows hold no letter to accept.";
 };
+
+/** Taking the mark back (BRV-12): only what a person marked goes back; the rest is left as it is. */
+export function resetLines(result: BulkReviewResult, noun: "role" | "rule"): string[] {
+  const lines = [`Will put ${plural(result.changed, noun, `${noun}s`)} back as not reviewed.`];
+  if (result.skipped_other > 0) {
+    lines.push(
+      `${plural(result.skipped_other, noun, `${noun}s`)} not marked as reviewed will be left as ${result.skipped_other === 1 ? "it is" : "they are"}.`,
+    );
+  }
+  return lines;
+}
+
+export const nothingToMark = (result: BulkReviewResult, noun: "role" | "rule"): string => {
+  const left = result.skipped_pending + result.skipped_other + result.already;
+  return left > 0
+    ? `Nothing here can be marked as reviewed: ${left} ${left === 1 ? noun : `${noun}s`} ${left === 1 ? "is" : "are"} waiting for a page check, rejected or already reviewed.`
+    : `No ${noun} is selected.`;
+};
