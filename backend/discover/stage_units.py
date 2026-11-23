@@ -82,7 +82,13 @@ from discover.stores import (
     PageTextFile,
     StoredPage,
 )
-from discover.work import MAX_TOKENS_UNITS, PROMPT_UNITS, Environment, Work
+from discover.work import (
+    MAX_TOKENS_CEILING,
+    MAX_TOKENS_UNITS,
+    PROMPT_UNITS,
+    Environment,
+    Work,
+)
 from repository.models import Unit
 
 FAILED_CALL_REASON = REASON_FAILED
@@ -369,6 +375,9 @@ def _ask_call(
             ctx,
             rendered,
             max_tokens=MAX_TOKENS_UNITS,
+            # One dense page cannot be split any further: a reply cut off at the limit is asked
+            # again with twice the room (up to the ceiling). Several pages are split instead.
+            max_tokens_ceiling=MAX_TOKENS_CEILING if len(call.pages) == 1 else None,
             unit=call.call_id,
             check=lambda reply: _reply_checks(reply, call, rendered, taken),
             items_key="units",
@@ -401,13 +410,19 @@ def _ask_call(
     return _Asked(call, pages, rendered, page)
 
 
-def _unit_order(env: Environment) -> Callable[[Unit], tuple[int, int, str]]:
+def _sequence(unit_id: str) -> int:
+    """The number at the end of EU-S1-006-01, so 100 sorts after 99."""
+    tail = unit_id.rsplit("-", 1)[-1]
+    return int(tail) if tail.isdigit() else 0
+
+
+def _unit_order(env: Environment) -> Callable[[Unit], tuple[int, int, int]]:
     """Source order, then page, then id: what a run that made its calls in turn stores."""
     position = {source.id: number for number, source in enumerate(env.sources)}
     return lambda unit: (
         position.get(unit.source_id, len(position)),
         page_number(unit.location) or 0,
-        unit.id,
+        _sequence(unit.id),
     )
 
 

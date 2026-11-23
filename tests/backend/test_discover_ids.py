@@ -90,7 +90,7 @@ def test_A4_a_page_cannot_hold_more_units_than_the_id_can_number() -> None:
         allocator.next("S1", 1)
     assert allocator.next("S1", 2) == "EU-S1-002-01"
     # All or none: a batch that does not fit takes no number.
-    fresh = UnitIdAllocator([unit_id("S1", 1, 99)])
+    fresh = UnitIdAllocator([unit_id("S1", 1, MAX_UNITS_PER_PAGE)])
     with pytest.raises(IdCapacityExceeded):
         fresh.assign([("S1", 2), ("S1", 1)])
     assert fresh.next("S1", 2) == "EU-S1-002-01"

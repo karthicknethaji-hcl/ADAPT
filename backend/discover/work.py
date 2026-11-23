@@ -148,6 +148,9 @@ class Work:
     kept_assembled: int = 0
     kept_placements: int = 0
     kept_items: int = 0
+    #: What the runs before this one kept, when this run carries on from them (a Retry). Counted
+    #: in `kept` so the total stays the total; set by the Discover reading stage from the record.
+    kept_before: int = 0
     #: Every evidence unit stored so far, including rejected ones, in stored order.
     units: list[Unit] = field(default_factory=list)
     stage_records: list[StageRecord] = field(default_factory=list)
@@ -170,7 +173,8 @@ class Work:
     @property
     def kept(self) -> int:
         return (
-            self.kept_pages
+            self.kept_before
+            + self.kept_pages
             + self.kept_units
             + self.kept_assembled
             + self.kept_placements
@@ -186,6 +190,7 @@ class Work:
             "pages_transcribed": list(self.transcribed),
             "failed_asks": list(self.failed_asks),
             "kept": {
+                "earlier_runs": self.kept_before,
                 "pages": self.kept_pages,
                 "units": self.kept_units,
                 "assembled": self.kept_assembled,

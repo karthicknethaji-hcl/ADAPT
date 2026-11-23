@@ -197,6 +197,8 @@ class StartRefused(Exception):
 
 def reading_stage(ctx: RunContext, env: Environment, work: Work) -> None:
     """Stage 1."""
+    # A Retry carries on from the run before it: what that run kept is part of the total.
+    work.kept_before = ctx.snapshot().kept or 0
     work.parameters["live_ai"] = {
         "non_synthetic_sources": env.non_synthetic_sources,
         "switch_on": env.switch_on,
@@ -284,6 +286,7 @@ def build_pipeline(env: Environment) -> PipelineDef:
             StageDef(STAGE_LINKING, lambda ctx: linking_stage(ctx, env, work)),
             StageDef(STAGE_FINDING, lambda ctx: finding_stage(ctx, env, work)),
         ),
+        carries_on=True,  # a Retry carries on from the run before it, counts and kept total
     )
 
 

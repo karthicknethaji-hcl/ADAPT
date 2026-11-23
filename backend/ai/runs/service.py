@@ -124,6 +124,7 @@ class RunService:
         RunConflict, or a RepositoryError (no such initiative, or the run cannot be stored)."""
         initiative = self._repository.get_initiative(initiative_id)
         self._check_allowed(mode, recording, reference=initiative.reference)
+        earlier = self._run_to_carry_on_from(initiative_id, pipeline, mode)
         with self._lock:
             if any(
                 key[0] == initiative_id and active.pipeline_id == pipeline.pipeline_id
@@ -137,7 +138,9 @@ class RunService:
             store = RunStore(self._repository, initiative_id, run_id)
             key = (initiative_id, run_id)
             context = RunContext(
-                record=self._first_record(initiative_id, run_id, pipeline, mode),
+                record=self._carried_on(
+                    self._first_record(initiative_id, run_id, pipeline, mode), earlier
+                ),
                 store=store,
                 library=self._library,
                 gateway=self._gateway if mode == "live" else None,
@@ -164,6 +167,43 @@ class RunService:
             )
             raise RunRefused("The run could not be started. Nothing was changed.") from None
         return context.snapshot()
+
+    def _run_to_carry_on_from(
+        self, initiative_id: str, pipeline: PipelineDef, mode: RunMode
+    ) -> RunRecord | None:
+        """The last run of this pipeline on this initiative, if it ended without completing and the
+        pipeline carries on (a Retry). None for a first run, or after a run that completed."""
+        if not pipeline.carries_on or mode != "live":
+            return None
+        same = [
+            record
+            for record in self.list_runs(initiative_id).runs
+            if record.pipeline == pipeline.pipeline_id and record.mode == "live"
+        ]
+        if not same or same[-1].status not in ("failed", "partial", "cancelled"):
+            return None
+        return same[-1]
+
+    @staticmethod
+    def _carried_on(record: RunRecord, earlier: RunRecord | None) -> RunRecord:
+        """The first record of a run that carries on: the earlier run's counts and kept total, and
+        a line saying so, so the screen shows where the analysis stands and not a fresh zero."""
+        if earlier is None:
+            return record
+        counts = earlier.counts
+        known = counts.proposed is not None or counts.verified is not None
+        note = (
+            f"This run carries on from {earlier.run_id}. Its counts include that run's: "
+            f"{counts.proposed or 0} proposed, {counts.verified or 0} verified, "
+            f"{counts.rejected or 0} rejected; {earlier.kept or 0} unit(s) kept so far."
+        )
+        return record.model_copy(
+            update={
+                "counts": counts if known else record.counts,
+                "kept": earlier.kept,
+                "warnings": [note],
+            }
+        )
 
     def _check_allowed(
         self, mode: RunMode, recording: Recording | None, *, reference: bool

@@ -480,7 +480,9 @@ class DiscoverRig:
         )
         return replace(env, concurrency=self.concurrency)
 
-    def begin(self, stages: int = 2, *, units_only: bool = False) -> tuple[RunRecord, Work]:
+    def begin(
+        self, stages: int = 2, *, units_only: bool = False, carry: bool = False
+    ) -> tuple[RunRecord, Work]:
         """Start stages 1 (and 2) and return the first record; the run goes on its own thread.
         With `units_only` stage 2 stops after the evidence units (no stages, lanes or steps)."""
         env, work = self.environment(), Work()
@@ -493,16 +495,18 @@ class DiscoverRig:
             StageDef(STAGE_NAMES[0], lambda ctx: reading_stage(ctx, env, work)),
             StageDef(STAGE_NAMES[1], second),
         )
-        started = self.runs.start(self.id, PipelineDef("P-03", defs[:stages]))
+        started = self.runs.start(self.id, PipelineDef("P-03", defs[:stages], carries_on=carry))
         return started, work
 
     def finish(self, run_id: str) -> RunRecord:
         assert self.runs.wait(self.id, run_id, 30), "the run did not end"
         return self.runs.get(self.id, run_id)
 
-    def go(self, stages: int = 2, *, units_only: bool = False) -> tuple[RunRecord, Work]:
+    def go(
+        self, stages: int = 2, *, units_only: bool = False, carry: bool = False
+    ) -> tuple[RunRecord, Work]:
         """Stages 1 (and 2), run to the end (the rest is tested with the whole pipeline)."""
-        started, work = self.begin(stages, units_only=units_only)
+        started, work = self.begin(stages, units_only=units_only, carry=carry)
         return self.finish(started.run_id), work
 
     def analyse(self) -> RunRecord:

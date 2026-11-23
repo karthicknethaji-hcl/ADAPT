@@ -24,6 +24,11 @@ class PipelineDef:
     #: The pipeline id of spec 02 section 4.1, for example "P-03".
     pipeline_id: str
     stages: tuple[StageDef, ...]
+    #: True when a run that follows a failed, partial or cancelled run of the same pipeline
+    #: carries on from it: its counts and its kept total start where that run ended, so a
+    #: Retry does not look as if it began again (23 Nov 2026). The numbers are the earlier
+    #: run's own, counted by the verifiers then; nothing is recounted or invented.
+    carries_on: bool = False
 
     def __post_init__(self) -> None:
         names = [stage.name for stage in self.stages]

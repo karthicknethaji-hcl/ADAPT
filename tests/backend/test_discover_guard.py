@@ -196,6 +196,6 @@ def test_D1_the_fixtures_hold_no_client_text() -> None:
 
 def test_R4_the_no_text_threshold_is_twenty_and_the_p03_limits_are_the_planned_ones() -> None:
     assert discover_config.NO_TEXT_LAYER_MIN_CHARS == 20
-    assert discover_config.P03_MAX_PAGES_PER_CALL == 5
+    assert discover_config.P03_MAX_PAGES_PER_CALL == 3
     assert discover_config.P03_MAX_INPUT_CHARS == 24000
     assert discover_config.RENDER_DPI == 144

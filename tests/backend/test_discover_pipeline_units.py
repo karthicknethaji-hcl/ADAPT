@@ -589,7 +589,10 @@ def test_D2_a_reply_cut_off_at_the_output_limit_is_thrown_away_and_the_pages_ask
 def test_D2_a_single_page_whose_reply_is_cut_off_fails_its_own_call_and_the_run_goes_on(
     tmp_path: Path,
 ) -> None:
-    gateway = ScriptedGateway().script("p03.extract_evidence_units", S1_REPLY, cut_off, S3_REPLY)
+    # A single page cut off is asked again with twice the room (23 Nov 2026): two cut-offs fail it.
+    gateway = ScriptedGateway().script(
+        "p03.extract_evidence_units", S1_REPLY, cut_off, cut_off, S3_REPLY
+    )
     rig = standard(tmp_path, gateway)
     run, _ = rig.go(units_only=True)
     assert run.status == "failed" and run.error is not None
