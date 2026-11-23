@@ -40,6 +40,19 @@ REASONS = {
     ),
 }
 
+# Spec 09 section 1, the register of 20 Nov 2026 [F]: requirements per spec file.
+REGISTER = {
+    "01_Foundation_Spec.md": 25,
+    "02_AI_Service_Spec.md": 22,
+    "03_Home_Spec.md": 14,
+    "04_Frame_Spec.md": 21,
+    "05_Discover_Spec.md": 37,
+    "06_Design_and_Validate_Spec.md": 19,
+    "07_Overview_Deliverables_Decide_Deliver_Spec.md": 24,
+    "08_User_Management_Skeleton_Spec.md": 6,
+    "10_Reference_Data_Spec.md": 10,
+}
+
 REQ_RE = re.compile(r"\*\*((?:FND|AIS|HOM|FRM|DIS|DSV|OVW|DLV|DCD|RDM|USR|REF)-\d+)\*\*")
 STORY_RE = re.compile(r"^###\s+((?:S-F|A|H|F|D|V|O|L|U|R)\d+)\b", re.M)
 
@@ -143,6 +156,32 @@ def main() -> int:
             "\n## Why an ID has no test naming it (written by hand, checked against the files)\n"
         )
         lines.extend(notes)
+    lines.append("\n## Reconciliation with the register of spec 09 section 1\n")
+    lines.append(
+        f"Spec 09 lists {sum(REGISTER.values())} requirements (20 Nov 2026). Counted from the spec "
+        f"files now: **{len(reqs)}**. The specs grew after the register was written; the IDs "
+        "numbered above the register's count for their spec are the ones added since.\n"
+    )
+    lines.append("| Spec file | Register | Counted now | Difference | IDs above the register |")
+    lines.append("|---|---|---|---|---|")
+    for spec_name in sorted(REGISTER):
+        counted = sorted(i for i, s in reqs.items() if s == spec_name)
+        extra_ids = sorted(
+            (i for i in counted if int(i.split("-")[1]) > REGISTER[spec_name]),
+            key=lambda i: int(i.split("-")[1]),
+        )
+        lines.append(
+            f"| {spec_name} | {REGISTER[spec_name]} | {len(counted)} | "
+            f"{len(counted) - REGISTER[spec_name]:+d} | {', '.join(extra_ids) or 'none'} |"
+        )
+    lines.append(
+        f"| **All** | **{sum(REGISTER.values())}** | **{len(reqs)}** | "
+        f"**{len(reqs) - sum(REGISTER.values()):+d}** | |"
+    )
+    lines.append(
+        "\nSpec 07's count is OVW (6), DLV (9), DCD (5) and RDM (4). A requirement is added to a "
+        "spec without the register being updated: the register is a snapshot, not a rule.\n"
+    )
     lines.append("\n## Requirements, by spec\n")
     for spec_name, rows in sorted(by_spec.items()):
         lines.append(f"### {spec_name}\n")
