@@ -37,3 +37,17 @@ A table in the style of a BASF acceptance table: six criteria (Source coverage, 
 1. Confirm or correct A1 to A6.
 2. Name the random sample and the reviewer for the three accuracy rows, and who signs the sheet. Until then those rows stay "Not recorded".
 3. Say what BASF means by a "test" in "Must-Haves to tests".
+
+## Part 2 (24 Nov 2026): recalculated rows and the RFP table
+
+Asked by Nethaji in chat: derive Sample accuracy and Requirement precision from the stored data (alignment with the process map and the target), leave Fit-gap quality until a reviewer has read the sample, and make a table for the RFP with a column for the file each figure comes from. Built in `scripts/eval/acceptance_checks.py` and `acceptance_report.py` (`--rfp`, default the newest live initiative). It writes `rfp-table-<initiative>.md` next to the report, in the gitignored data folder, because it names the source documents.
+
+Nothing is interpolated. A figure the data cannot support reads "Not recorded"; no figure is taken from another initiative or estimated.
+
+| # | Assumption (changes A5 for two rows) | Used for |
+|---|---|---|
+| A7 | These two rows read "Met (automated check)" or "Partly (automated check)", never plain "Met". The check re-runs the product's own verifiers on stored data; it shows content is sourced and consistent, not that a reviewer agrees. | Sample accuracy, Requirement precision |
+| A8 | Sample accuracy = stored quotes found on the page they cite (`quote_problem`, then `words_ok` for interleaved table cells), over all non-rejected units with a quote, requirement units excluded (they repeat their rule). A quote too short to prove anything counts as not proven. Safety-critical rules (A2) must all be proven. | Sample accuracy |
+| A9 | Requirement precision = requirements that pass: traced to a stored rule and its evidence units; the rule's quote proven on its page; the restated statement adds no number or name (DSV-21 verifier, same rule text the product used); the fit-gap line passes the DSV-22 verifiers. Alignment with the process map (rule on a page a step stands on) is printed, not scored. | Requirement precision |
+| A10 | On image-read pages a proven quote matches the model's transcription, not the image. The report prints how many such units there are and how many still await the image spot check. | Sample accuracy |
+| A11 | Fit-gap quality stays "Not recorded" until a reviewer reads the selected sample. The report prints the sample size needed (29 lines, none disagreeing, for 90% at 95% confidence, zero-failure rule). | Fit-gap quality |

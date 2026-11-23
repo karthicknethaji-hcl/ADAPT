@@ -39,7 +39,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import acceptance_checks  # noqa: E402
 import coverage_report  # noqa: E402
+from acceptance_checks import safety_critical  # noqa: E402
 
 from app import config  # noqa: E402
 from app.config import ConfigError, configured_data_dir  # noqa: E402
@@ -349,85 +351,161 @@ def source_coverage_row(folder: Path, units: dict[str, list[dict[str, Any]]]) ->
     return row
 
 
-def sample_accuracy_row(units: dict[str, list[dict[str, Any]]], runs: list[dict[str, Any]]) -> Row:
+AUTO = " (automated check)"
+# The checks of `requirement_chain` that belong to the requirement itself; any other prefix is a
+# fit-gap verifier.
+REQUIREMENT_PREFIXES = ("trace", "quote", "needed", "statement_words_trace_to_rules", "fit-gap")
+
+
+def reviewer_sample_size(floor: float = 0.9, confidence: float = 0.95) -> int:
+    """Lines a reviewer must read, with none disagreeing, to show agreement of at least `floor` at
+    `confidence` (the zero-failure rule: the smallest n with floor ** n <= 1 - confidence)."""
+    n = 1
+    while floor**n > 1 - confidence:
+        n += 1
+    return n
+
+
+def sample_accuracy_row(
+    units: dict[str, list[dict[str, Any]]],
+    runs: list[dict[str, Any]],
+    ground: dict[str, Any] | None = None,
+) -> Row:
+    """Quotes found on their cited pages, by the product's own quote verifier, re-run on the stored
+    page text. Requirement units are left out: they repeat their rule's quote and are scored in
+    Requirement precision."""
     row = Row(*TARGETS[1])
     states: Counter[str] = Counter()
     for kind_units in units.values():
         states.update(str(u.get("review", "not_reviewed")) for u in kind_units)
     total = sum(states.values())
     reviewed = total - states.get("not_reviewed", 0)
-    safety = [
-        u["id"]
-        for u in units.get("rule", [])
-        if "safety_critical" in ((u.get("must_have") or {}).get("criteria") or [])
-    ]
-    safety_reviewed = [
-        u["id"]
-        for u in units.get("rule", [])
-        if u["id"] in set(safety) and u.get("review", "not_reviewed") != "not_reviewed"
-    ]
+    safety = safety_critical(units.get("rule", []))
     checks = run_checks(runs)
+    kinds = {k: v for k, v in (ground or {}).get("by_kind", {}).items() if k != "requirement"}
+    checked = sum(v["checked"] for v in kinds.values())
+    grounded = sum(v["grounded"] for v in kinds.values())
+    status_by_id = (ground or {}).get("unit_status", {})
+    safety_ok = [i for i in safety if status_by_id.get(i) in ("exact", "by_words")]
     row.basis = (
-        "Accuracy needs a person to read a sample. Review states are stored per unit; no random "
-        "sample has been drawn, so no accuracy figure exists (open item 2)."
+        "Each stored quote is looked for on the page it cites, with the product's own quote "
+        "verifier, on the page text the product kept. It shows a quote is not invented, not that "
+        "it was read correctly; no reviewer has read a sample, so no reviewed accuracy exists."
     )
-    row.measures = [
+    if checked:
+        share = floor_pct(grounded, checked)
+        unproven = sorted(i for v in kinds.values() for i in v["unproven_ids"])
+        row.result = (
+            f"{fraction(grounded, checked)}; safety-critical {len(safety_ok)} of {len(safety)}"
+        )
+        met = share is not None and share >= (row.target_pct or 0) and len(safety_ok) == len(safety)
+        row.status = ("Met" if met else status_for(0.0, 100.0, len(unproven), len(unproven))) + AUTO
+        row.shortfall = [
+            f"{kind} {i}: quote not proven on its cited page"
+            for kind, v in sorted(kinds.items())
+            for i in v["unproven_ids"]
+        ]
+        image_checked = sum(v["checked_by_page_mode"].get("vision", 0) for v in kinds.values())
+        pending = sum(
+            1
+            for kind_units in units.values()
+            for u in kind_units
+            if u.get("verification") == "vision_spot_check_pending"
+        )
+        rejected = sum(v["rejected_by_verifiers"] for v in kinds.values())
+        row.measures += [
+            "Per kind, quotes proven of checked: "
+            + ", ".join(f"{k} {v['grounded']}/{v['checked']}" for k, v in sorted(kinds.items())),
+            f"Units the product's verifiers had already rejected, left out: {rejected}",
+            f"Checked on image-read pages: {image_checked}. There the quote matches the model's "
+            f"transcription of the image, not the image itself; {pending} units still await the "
+            "image spot check",
+        ]
+        row.detail["by_kind"] = kinds
+        row.detail["unproven_ids"] = unproven
+    row.measures += [
         f"Units a person has reviewed: {fraction(reviewed, total)}; states: "
         + ", ".join(f"{k} {v}" for k, v in sorted(states.items())),
-        f"Safety-critical rule units (A2): {len(safety)}; "
-        f"reviewed by a person: {len(safety_reviewed)}",
-        f"SCRIPT CHECK, NOT ACCURACY: the verifiers passed {checks['verified']} of "
+        f"Safety-critical rule units (A2): {len(safety)}; quotes proven: {len(safety_ok)}",
+        f"SCRIPT CHECK AT GENERATION: the verifiers passed {checks['verified']} of "
         f"{checks['proposed']} proposed units across {checks['runs']} live runs and rejected "
         f"{checks['rejected']}. These totals add every live run, earlier prompt versions and "
-        "retries included, so they do not describe the current version alone",
+        "retries included",
     ]
-    row.detail = {
-        "review_states": dict(sorted(states.items())),
-        "safety_critical_rules": len(safety),
-        "safety_critical_reviewed": len(safety_reviewed),
-        "verifier_run_checks": checks,
-    }
+    row.detail.update(
+        {
+            "review_states": dict(sorted(states.items())),
+            "safety_critical_rules": safety,
+            "safety_critical_quote_proven": safety_ok,
+            "verifier_run_checks": checks,
+            "reviewer_sample_needed": reviewer_sample_size(),
+        }
+    )
     return row
 
 
 def requirement_precision_row(
-    units: dict[str, list[dict[str, Any]]], runs: list[dict[str, Any]]
+    units: dict[str, list[dict[str, Any]]],
+    runs: list[dict[str, Any]],
+    chain: dict[str, Any] | None = None,
 ) -> Row:
+    """A requirement passes when it is traced to a stored rule and its evidence, the rule's quote is
+    on its cited page, the restated statement adds no number or name, and its fit-gap line passes
+    the fit-gap verifiers. See `acceptance_checks.requirement_chain`."""
     row = Row(*TARGETS[2])
-    every_id = {u["id"] for kind_units in units.values() for u in kind_units if "id" in u}
     requirements = units.get("requirement", [])
-    sourced = [
-        r["id"]
-        for r in requirements
-        if r.get("source_id")
-        and r.get("location")
-        and any(link.get("id") in every_id for link in r.get("links", []))
-    ]
     provenance = Counter(str(r.get("provenance")) for r in requirements)
     checks = run_checks(runs, ("P-10",))
     row.basis = (
-        "Sourced is counted here. Accurate needs a reviewer; none has read these requirements, "
-        "so the row stays Not recorded."
+        "A requirement passes only if every stored check holds, from its source page to its "
+        "fit-gap line (spec 06, DSV-21 and DSV-22 verifiers, re-run on stored data). It shows the "
+        "requirement is sourced and consistent with its rule and the target, not that a reviewer "
+        "agrees with the wording."
     )
-    row.measures = [
-        f"Requirements with a source, a location and a link to a stored unit: "
-        f"{fraction(len(sourced), len(requirements))}",
+    if chain and chain["requirements"]:
+        total, passed = chain["requirements"], chain["passed_every_check"]
+        share = floor_pct(passed, total)
+        failed = chain["failed"]
+        row.result = fraction(passed, total)
+        row.status = status_for(share, row.target_pct, len(failed), len(failed)) + AUTO
+        row.shortfall = [f"{rid}: {'; '.join(why)}" for rid, why in failed.items()]
+        by_check = Counter(w.split(":")[0] for why in failed.values() for w in why)
+        fit_gap_failures = sum(
+            1
+            for why in failed.values()
+            if any(w.split(":")[0] not in REQUIREMENT_PREFIXES for w in why)
+        )
+        row.measures += [
+            f"Requirements that passed every check: {fraction(passed, total)}",
+            "Failures by check: "
+            + (", ".join(f"{k} {v}" for k, v in sorted(by_check.items())) or "none"),
+            f"Fit-gap lines failing a fit-gap verifier: {fit_gap_failures} of {total}",
+            "Alignment with the process map, not part of the pass: "
+            + fraction(chain["on_a_page_with_a_process_step"], total)
+            + " have their rule on a page that a process step also stands on. A rule on a page "
+            "with no step (a definition, a form) is not wrong, so this is shown, not scored",
+            "Dispositions: "
+            + ", ".join(f"{k} {v}" for k, v in chain["dispositions"].items())
+            + ". Not Evidenced means the target is silent: such a line cites nothing and carries "
+            "a question, so it passes by that rule; only the other lines make a claim about the "
+            "target",
+        ]
+        row.detail["chain"] = chain
+    row.measures += [
         "Provenance of the requirements: "
         + (", ".join(f"{k} {v}" for k, v in sorted(provenance.items())) or "none stored"),
-        f"SCRIPT CHECK: verifiers on the P-10 runs passed {checks['verified']} of "
+        f"SCRIPT CHECK AT GENERATION: verifiers on the P-10 runs passed {checks['verified']} of "
         f"{checks['proposed']} proposed and rejected {checks['rejected']}",
     ]
-    row.shortfall = [
-        f"{r['id']}: no source, location or link to a stored unit"
-        for r in requirements
-        if r["id"] not in set(sourced)
-    ]
-    row.detail = {"requirements": len(requirements), "sourced": sourced, "p10_checks": checks}
+    row.detail.update({"requirements": len(requirements), "p10_checks": checks})
     return row
 
 
 def fitgap_row(
-    units: dict[str, list[dict[str, Any]]], folder: Path, runs: list[dict[str, Any]]
+    units: dict[str, list[dict[str, Any]]],
+    folder: Path,
+    runs: list[dict[str, Any]],
+    chain: dict[str, Any] | None = None,
 ) -> Row:
     row = Row(*TARGETS[3])
     lines = [r for r in units.get("requirement", []) if (r.get("fit_gap") or {}).get("disposition")]
@@ -438,6 +516,7 @@ def fitgap_row(
     sample_ids = list(sample.get("line_ids", []))
     read_by_person = [r["id"] for r in lines if r["id"] in set(sample_ids) and r.get("reviewed_by")]
     checks = run_checks(runs, ("P-10",))
+    needed = reviewer_sample_size()
     row.basis = (
         "Reviewer agreement is shown only after a reviewer has read the selected sample (DSV-23). "
         "None has, so it reads Not recorded."
@@ -449,6 +528,9 @@ def fitgap_row(
         f"{len(read_by_person)}",
         "Script verification of the lines: "
         + (", ".join(f"{k} {v}" for k, v in sorted(verification.items())) or "none stored"),
+        f"To show agreement of at least 90% at 95% confidence, a reviewer needs to read {needed} "
+        "lines with none disagreeing (zero-failure rule)"
+        + ("; the sample selected is larger than that" if len(sample_ids) >= needed else ""),
     ]
     row.detail = {
         "lines": len(lines),
@@ -457,6 +539,7 @@ def fitgap_row(
         "sample_rule_recorded": bool(sample.get("rule")),
         "read_by_person": read_by_person,
         "p10_checks": checks,
+        "reviewer_sample_needed": needed,
     }
     return row
 
@@ -674,11 +757,14 @@ def file_proof(folder: Path) -> list[dict[str, Any]]:
 def initiative_rows(folder: Path, spec: dict[str, Any]) -> list[Row]:
     units = load_units(folder)
     runs = load_runs(folder)
+    texts, modes = acceptance_checks.page_texts(folder)
+    ground = acceptance_checks.grounding(units, texts, modes)
+    chain = acceptance_checks.requirement_chain(units, ground)
     rows = [
         source_coverage_row(folder, units),
-        sample_accuracy_row(units, runs),
-        requirement_precision_row(units, runs),
-        fitgap_row(units, folder, runs),
+        sample_accuracy_row(units, runs, ground),
+        requirement_precision_row(units, runs, chain),
+        fitgap_row(units, folder, runs, chain),
         traceability_row(units, spec),
         transparency_row(units),
     ]
@@ -696,6 +782,131 @@ def table(rows: list[Row]) -> list[str]:
     out = ["| Criterion | BASF target | Result | Status |", "|---|---|---|---|"]
     out += [f"| {r.name} | {r.target_text} | {r.result} | **{r.status}** |" for r in rows]
     return out
+
+
+# What the RFP table says about how each row was measured, and where its proof is. Paths are
+# relative to the initiative folder unless they start with a repo folder name.
+RFP_HOW: dict[str, str] = {
+    "source_coverage": (
+        "Pages with a stored unit, or listed with a reason, over all pages of the sources and the "
+        "target document."
+    ),
+    "sample_accuracy": (
+        "Every stored quote looked for on its cited page with the product's quote verifier "
+        "(automated check; no reviewer has read a sample). Safety-critical rules held to 100%."
+    ),
+    "requirement_precision": (
+        "Each requirement traced to its rule and evidence, its quote proven on the page, its "
+        "restated statement checked for added facts, its fit-gap line re-verified (automated "
+        "check; no reviewer has read the wording)."
+    ),
+    "fitgap_quality": (
+        "Reviewer agreement on the selected sample. No reviewer has read it, so no figure exists."
+    ),
+    "traceability": (
+        "Spec requirements named by at least one test file. The product keeps no Must-Have to "
+        "test record, so this is the nearest measure."
+    ),
+    "transparency": (
+        "Units carrying source ID, location, basis, confidence, provenance and verification status."
+    ),
+}
+RFP_FILES: dict[str, tuple[str, ...]] = {
+    "source_coverage": (
+        "records/pages.json",
+        "records/target_pages.json",
+        "units/evidence_unit.json",
+        "units/target_unit.json",
+        "runs/run-*/result.json",
+        "repo: backend/ai/verifiers/coverage.py",
+    ),
+    "sample_accuracy": (
+        "records/page_text.json",
+        "records/target_page_text.json",
+        "units/*.json (quote, source, page)",
+        "repo: backend/ai/verifiers/text.py",
+        "repo: tests/backend/test_verifiers_text.py",
+    ),
+    "requirement_precision": (
+        "units/requirement.json",
+        "units/rule.json",
+        "units/evidence_unit.json",
+        "units/target_unit.json",
+        "repo: backend/ai/verifiers/design_requirements.py",
+        "repo: backend/ai/verifiers/design_fitgap.py",
+    ),
+    "fitgap_quality": (
+        "units/requirement.json (fit_gap)",
+        "records/design_state.json (sample)",
+        "repo: prompts/p10.classify_fit_gap/v1/tests/",
+    ),
+    "traceability": (
+        "repo: docs/checks/M9-requirements-coverage.md",
+        "repo: scripts/eval/coverage_report.py",
+        "repo: docs/specs/",
+    ),
+    "transparency": (
+        "units/*.json",
+        "runs/run-*/run.json",
+        "logs/llm_calls.jsonl (data folder)",
+    ),
+}
+
+
+def rfp_table(
+    made: str, commit: str, ini_id: str, meta: dict[str, Any], rows: list[Row], folder: Path
+) -> str:
+    """The six-row table for the RFP: result, status, how it was measured, and where the proof is,
+    with the items that fall short listed beneath it. Counts, IDs and file names only."""
+    lines = [
+        f"# {meta.get('name', 'unnamed')}: acceptance table ({ini_id})",
+        "",
+        f"Made {made} (UTC) from commit `{commit}`, from the files the product stored. No model "
+        "was called and no figure was estimated or taken from another run. A status marked "
+        "automated check means a script re-ran the product's own verifiers on the stored data; "
+        "it is not agreement confirmed by a reviewer.",
+        "",
+        "| Criterion | BASF target | Result | Status | How it was measured | Evidence file |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in rows:
+        files = "<br>".join(
+            f"`{f.removeprefix('repo: ')}`"
+            if f.startswith("repo: ")
+            else f"`{rel(folder)}/{f}`".replace(f"{rel(folder)}/logs/", "data/logs/")
+            for f in RFP_FILES[row.key]
+        )
+        lines.append(
+            f"| {row.name} | {row.target_text} | {row.result} | **{row.status}** | "
+            f"{RFP_HOW[row.key]} | {files} |"
+        )
+    lines += ["", "## What the table does and does not show", ""]
+    for row in rows:
+        lines += [f"**{row.name}.** {row.basis}", ""]
+        lines += [f"- {m}" for m in row.measures]
+        lines.append("")
+    lines += ["## Items that fall short, listed by ID", ""]
+    listed = False
+    for row in rows:
+        if row.shortfall:
+            listed = True
+            lines += [f"**{row.name}** ({len(row.shortfall)})", ""]
+            lines += [f"- {s}" for s in row.shortfall[:40]]
+            if len(row.shortfall) > 40:
+                lines.append(f"- and {len(row.shortfall) - 40} more in the evidence file")
+            lines.append("")
+    if not listed:
+        lines += ["None.", ""]
+    lines += ["## Source documents", ""]
+    for name in ("sources.json", "target_sources.json"):
+        for source in (optional_json(folder / "records" / name) or {}).get("sources", []):
+            lines.append(
+                f"- {source.get('id')} ({source.get('role', 'target')}): "
+                f"{source.get('file_name')}, {source.get('pages')} pages, "
+                f"SHA-256 `{str(source.get('sha256', ''))[:12]}`"
+            )
+    lines.append("")
+    return "\n".join(lines)
 
 
 def markdown(
@@ -717,9 +928,11 @@ def markdown(
         "targets used. Status rules and the assumptions behind each row are in "
         "`docs/change-requests/2026-11-24-acceptance-evidence-report.md`.",
         "",
-        "**Read this first.** Three rows need a person to read a sample before any accuracy "
-        "figure can exist. They read Not recorded, with the script checks printed beside them "
-        "and labelled as script checks.",
+        "**Read this first.** Sample accuracy and Requirement precision are automated checks: "
+        "a script re-ran the product's own verifiers on the stored data. They show that content "
+        "is sourced and consistent, not that a reviewer agrees with it, and their status says "
+        "so. Fit-gap quality needs a reviewer to read the selected sample and reads Not "
+        "recorded until then.",
         "",
     ]
     if scored:
@@ -862,6 +1075,11 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--docs-copy", type=Path, default=None)
     parser.add_argument("--run-tests", action="store_true")
+    parser.add_argument(
+        "--rfp",
+        default=None,
+        help="initiative id for the RFP table; default is the newest live initiative",
+    )
     args = parser.parse_args()
     try:
         data_dir = args.data_dir or configured_data_dir(config.ENV_FILE)
@@ -928,6 +1146,15 @@ def main() -> int:
         "files_read": proof,
     }
     write_atomic(out_dir / "manifest.json", json.dumps(manifest, indent=2, sort_keys=True))
+    if scored:
+        newest = max(scored, key=lambda item: str(item[1].get("created_at", "")))
+        chosen = next((item for item in scored if item[0] == args.rfp), newest)
+        folder = data_dir / "initiatives" / chosen[0]
+        write_atomic(
+            out_dir / f"rfp-table-{chosen[0]}.md",
+            rfp_table(made, git_commit(), chosen[0], chosen[1], chosen[2], folder),
+        )
+        sys.stdout.write(f"RFP table for {chosen[0]} written to {out_dir}\n")
     if args.docs_copy:
         write_atomic(args.docs_copy, text)
     for ini_id, _meta, rows in scored:

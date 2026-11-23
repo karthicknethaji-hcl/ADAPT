@@ -147,7 +147,7 @@ def test_a_unit_without_a_field_is_listed_and_the_row_is_partly(
     assert "EU-0003" in row.shortfall[0] and "provenance (1)" in row.shortfall[0]
 
 
-def test_the_three_accuracy_rows_stay_not_recorded_without_a_reviewer(
+def test_the_accuracy_rows_stay_not_recorded_when_there_is_nothing_to_check(
     report: ModuleType, tmp_path: Path
 ) -> None:
     folder = _initiative(tmp_path, "ini-00000001")
@@ -160,22 +160,132 @@ def test_the_three_accuracy_rows_stay_not_recorded_without_a_reviewer(
     ]
     for row in rows:
         assert row.result == "Not recorded" and row.status == "Not recorded"
-    assert "SCRIPT CHECK, NOT ACCURACY" in rows[0].measures[-1]
+    assert "SCRIPT CHECK AT GENERATION" in rows[0].measures[-1]
     assert "3 of 4" in rows[0].measures[-1]
 
 
-def test_a_requirement_is_sourced_only_when_its_link_resolves(
+def _checked_world() -> tuple[dict[str, list[dict[str, Any]]], dict[Any, str], dict[Any, str]]:
+    """Source page S1 p1 and target page T1 p1; a safety-critical rule whose quote is on the page,
+    a rule whose quote is not, a requirement for each, and a fit-gap line citing the target."""
+    texts = {
+        ("S1", "1"): "The operator must sign the permit before work starts today.",
+        ("T1", "1"): "The tool cannot attach damage reports to a loan record.",
+    }
+    modes = {("S1", "1"): "text", ("T1", "1"): "text"}
+    quote = "must sign the permit before work starts"
+    rule_ok = _unit(
+        "BR-1",
+        "1",
+        excerpt=quote,
+        label="Sign permit",
+        unit_ids=["EU-1"],
+        actors=[],
+        must_have={"criteria": ["safety_critical"]},
+    )
+    rule_bad = _unit(
+        "BR-2",
+        "1",
+        excerpt="a sentence that is nowhere on this page",
+        unit_ids=["EU-1"],
+        actors=[],
+        must_have={"criteria": []},
+    )
+    rejected = _unit(
+        "EU-9", "1", excerpt="also nowhere on this page at all", verification="rejected"
+    )
+    fit = {
+        "disposition": "Standard Fit",
+        "gap_type": "None",
+        "target_unit_ids": ["TU-1"],
+        "trigger_words": ["damage reports"],
+        "question_to_ask": None,
+        "search_partial": False,
+    }
+    statement = "The process requires that the permit is signed before work starts."
+
+    def req(rid: str, rule: str) -> dict[str, Any]:
+        return _unit(
+            rid,
+            "1",
+            links=[{"id": rule, "kind": "rule"}],
+            needed={"text": statement},
+            fit_gap=dict(fit),
+        )
+
+    units = {
+        "evidence_unit": [_unit("EU-1", "1", excerpt=quote), rejected],
+        "rule": [rule_ok, rule_bad],
+        "target_unit": [
+            _unit(
+                "TU-1", "1", source_id="T1", excerpt="cannot attach damage reports to a loan record"
+            )
+        ],
+        "requirement": [req("REQ-1", "BR-1"), req("REQ-2", "BR-2"), req("REQ-3", "BR-MISSING")],
+    }
+    return units, texts, modes
+
+
+def test_a_quote_is_proven_only_when_it_is_on_its_cited_page(report: ModuleType) -> None:
+    units, texts, modes = _checked_world()
+    ground = report.acceptance_checks.grounding(units, texts, modes)
+    rules = ground["by_kind"]["rule"]
+    assert (rules["checked"], rules["grounded"], rules["not_found"]) == (2, 1, 1)
+    assert rules["unproven_ids"] == ["BR-2"]
+    evidence = ground["by_kind"]["evidence_unit"]
+    assert evidence["rejected_by_verifiers"] == 1 and evidence["checked"] == 1
+    assert report.acceptance_checks.safety_critical(units["rule"]) == ["BR-1"]
+
+
+def test_sample_accuracy_is_an_automated_check_and_lists_what_it_could_not_prove(
     report: ModuleType, tmp_path: Path
 ) -> None:
-    folder = _initiative(tmp_path, "ini-00000001")
-    requirements = [
-        _unit("REQ-001", "1", links=[{"id": "EU-0001", "kind": "rule"}]),
-        _unit("REQ-002", "1", links=[{"id": "NOT-THERE", "kind": "rule"}]),
-    ]
-    _write(folder / "units" / "requirement.json", requirements)
-    row = report.requirement_precision_row(report.load_units(folder), report.load_runs(folder))
-    assert row.measures[0].endswith("1 of 2 (50.0%)")
-    assert row.shortfall == ["REQ-002: no source, location or link to a stored unit"]
+    units, texts, modes = _checked_world()
+    ground = report.acceptance_checks.grounding(units, texts, modes)
+    row = report.sample_accuracy_row(units, [], ground)
+    assert "safety-critical 1 of 1" in row.result
+    assert row.status == "Partly (automated check)"
+    assert any("BR-2" in item for item in row.shortfall)
+    assert "not that it was read correctly" in row.basis
+
+
+def test_a_requirement_passes_only_when_every_stored_check_holds(report: ModuleType) -> None:
+    units, texts, modes = _checked_world()
+    ground = report.acceptance_checks.grounding(units, texts, modes)
+    chain = report.acceptance_checks.requirement_chain(units, ground)
+    assert chain["requirements"] == 3 and chain["passed_every_check"] == 1
+    assert set(chain["failed"]) == {"REQ-2", "REQ-3"}
+    assert any("quote" in why for why in chain["failed"]["REQ-2"])
+    assert any("trace" in why for why in chain["failed"]["REQ-3"])
+    row = report.requirement_precision_row(units, [], chain)
+    assert row.result == "1 of 3 (33.3%)"
+    assert row.status == "Partly (automated check)"
+
+
+def test_the_reviewer_sample_is_the_zero_failure_size(report: ModuleType) -> None:
+    assert report.reviewer_sample_size() == 29
+    assert report.reviewer_sample_size(0.95, 0.95) == 59
+
+
+def test_the_rfp_table_has_the_evidence_column_and_no_document_text(
+    report: ModuleType, tmp_path: Path, quick_spec: None
+) -> None:
+    folder = _initiative(tmp_path, "ini-00000002")
+    out = tmp_path / "out"
+    old = sys.argv
+    sys.argv = ["acceptance_report.py", "--data-dir", str(tmp_path), "--out-dir", str(out)]
+    try:
+        assert report.main() == 0
+    finally:
+        sys.argv = old
+    text = (out / "rfp-table-ini-00000002.md").read_text(encoding="utf-8")
+    assert (
+        "| Criterion | BASF target | Result | Status | How it was measured | Evidence file |"
+        in text
+    )
+    for _key, name, *_rest in report.TARGETS:
+        assert f"| {name} |" in text
+    assert PLANTED not in text
+    assert folder.name in text
 
 
 def test_the_reference_initiative_is_listed_and_not_scored(
