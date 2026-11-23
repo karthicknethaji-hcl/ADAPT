@@ -890,12 +890,12 @@ describe("D3, FND-07, REF-10: the findings screen and the reference initiative",
     const { user } = open(referenceDiscoverState(), REF_ID);
     await ready();
     await user.click(
-      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
+      within(screen.getByRole("navigation", { name: /^Main/ })).getByRole("link", {
         name: "Overview",
       }),
     );
     await user.click(
-      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
+      within(screen.getByRole("navigation", { name: /^Main/ })).getByRole("link", {
         name: "Discover",
       }),
     );

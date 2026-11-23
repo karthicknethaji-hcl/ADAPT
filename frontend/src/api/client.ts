@@ -6,6 +6,8 @@ export interface Actor {
   id: string;
   name: string;
   initials: string;
+  /** Null when none is recorded: the screen says "Not recorded". */
+  role: string | null;
 }
 
 /** What a phase is in. `supplied` is "Supplied (imported), not confirmed" (M2 change request 4.3). */
@@ -190,7 +192,8 @@ function isActor(value: unknown): value is Actor {
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.name === "string" &&
-    typeof value.initials === "string"
+    typeof value.initials === "string" &&
+    (value.role === null || typeof value.role === "string")
   );
 }
 

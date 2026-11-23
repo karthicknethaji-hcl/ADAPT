@@ -1,22 +1,19 @@
-// The top bar (spec 01 FND-01): the breadcrumb (Blueprint Studio, then the initiative name when one
-// is open), the Help button, and the account menu, on a solid navy bar as in the prototype. No
-// "Restart Prototype", no Sign Out screen.
+// The top bar (spec 01 FND-01, changed by UIR-11): the breadcrumb (Blueprint Studio, then the initiative
+// name when one is open) and the Help button, on a solid navy bar as in the prototype. The account
+// menu is the user card at the foot of the left rail, so there is no avatar here. No "Restart
+// Prototype", no Sign Out screen.
 import { Link } from "react-router";
 import { Button } from "../ui";
 import styles from "./TopBar.module.css";
-import { UserMenu } from "./UserMenu";
-import type { ActorState } from "./useActor";
 
 interface TopBarProps {
   initiativeName: string | null;
   /** The name of the page when no initiative is open and the page is not Home, for example "New
    * Initiative" (the prototype's breadcrumb on the form). An open initiative's name wins. */
   pageName?: string;
-  actor: ActorState;
   helpOpen: boolean;
   helpPanelId: string;
   onToggleHelp: () => void;
-  onRetryActor?: () => void;
   /** The breadcrumb landmark name. Previews give each a different one. */
   breadcrumbLabel?: string;
 }
@@ -24,11 +21,9 @@ interface TopBarProps {
 export function TopBar({
   initiativeName,
   pageName,
-  actor,
   helpOpen,
   helpPanelId,
   onToggleHelp,
-  onRetryActor,
   breadcrumbLabel = "Breadcrumb",
 }: TopBarProps) {
   // The second crumb is the open initiative, or else the page. Home has neither.
@@ -68,7 +63,6 @@ export function TopBar({
         >
           Help
         </Button>
-        <UserMenu actor={actor} onRetry={onRetryActor} tone="onDark" />
       </div>
     </header>
   );

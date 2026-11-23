@@ -3,6 +3,7 @@
 // (FND-23). Every component below appears in the catalogue page in every state.
 export { cx } from "./cx";
 export { AccountableBar, type AccountableNumbers } from "./AccountableBar/AccountableBar";
+export { AccountCard } from "./AccountCard/AccountCard";
 export { ActionRow } from "./ActionRow/ActionRow";
 export { ArtefactTitle } from "./ArtefactTitle/ArtefactTitle";
 export { ActivityList, type ActivityItem } from "./ActivityList/ActivityList";

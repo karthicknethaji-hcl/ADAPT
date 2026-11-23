@@ -12,11 +12,21 @@ afterEach(() => {
 
 describe("getActor", () => {
   it("U1: reads the local user from /api/actor", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(respond(200, { id: "local", name: "Local user", initials: "LU" }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      respond(200, {
+        id: "local",
+        name: "Local user",
+        initials: "LU",
+        role: "Discovery consultant",
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
-    await expect(getActor()).resolves.toEqual({ id: "local", name: "Local user", initials: "LU" });
+    await expect(getActor()).resolves.toEqual({
+      id: "local",
+      name: "Local user",
+      initials: "LU",
+      role: "Discovery consultant",
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/actor");
   });

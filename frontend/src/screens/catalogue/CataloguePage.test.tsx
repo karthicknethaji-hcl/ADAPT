@@ -124,11 +124,13 @@ const REQUIRED_STATES: Record<string, string[]> = {
     "An initiative open",
     "A page name after Blueprint Studio",
     "Help open",
-    "The local user is still loading",
   ],
+  accountcard: ["Name and role", "No role recorded", "Collapsed: the circle alone", "No user yet"],
   usermenu: [
     "Ready",
     "Open: the local user and the three disabled items",
+    "No role recorded",
+    "The user is still loading",
     "The user could not be loaded",
   ],
   rail: [

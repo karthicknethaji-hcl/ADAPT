@@ -11,10 +11,12 @@ import {
 } from "../../../shell";
 import type { ActorState } from "../../../shell/useActor";
 import {
+  AccountCard,
   ArtefactTitle,
   Button,
   Chip,
   DetailList,
+  Icon,
   SectionLabel,
   Stack,
   Text,
@@ -22,10 +24,13 @@ import {
 } from "../../../ui";
 import type { CatalogueEntry } from "../types";
 
-const READY: ActorState = {
-  status: "ready",
-  actor: { id: "local", name: "Local user", initials: "LU" },
+const READY_ACTOR = {
+  id: "local",
+  name: "Karthick Nethaji",
+  initials: "KN",
+  role: "Discovery consultant",
 };
+const READY: ActorState = { status: "ready", actor: READY_ACTOR };
 const LOADING: ActorState = { status: "loading" };
 const FAILED: ActorState = {
   status: "error",
@@ -85,14 +90,13 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
     title: "TopBar",
     covers: ["TopBar"],
     description:
-      "The breadcrumb (Blueprint Studio, then the initiative name when one is open), Help, and the account menu. There is no Restart Prototype and no Sign Out screen.",
+      "The breadcrumb (Blueprint Studio, then the initiative name when one is open) and Help. The account menu is not here: it is the user card at the foot of the Rail (UIR-11). There is no Restart Prototype and no Sign Out screen.",
     states: [
       {
         name: "No initiative open",
         render: () => (
           <TopBar
             initiativeName={null}
-            actor={READY}
             helpOpen={false}
             helpPanelId="p1"
             breadcrumbLabel="Breadcrumb, preview p1"
@@ -105,7 +109,6 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
         render: () => (
           <TopBar
             initiativeName={INITIATIVE.name}
-            actor={READY}
             helpOpen={false}
             helpPanelId="p2"
             breadcrumbLabel="Breadcrumb, preview p2"
@@ -119,7 +122,6 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
           <TopBar
             initiativeName={null}
             pageName="New Initiative"
-            actor={READY}
             helpOpen={false}
             helpPanelId="p5"
             breadcrumbLabel="Breadcrumb, preview p5"
@@ -135,7 +137,6 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
           <>
             <TopBar
               initiativeName={INITIATIVE.name}
-              actor={READY}
               helpOpen
               helpPanelId="p4"
               breadcrumbLabel="Breadcrumb, preview p4"
@@ -145,18 +146,40 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
           </>
         ),
       },
+    ],
+  },
+  {
+    id: "accountcard",
+    title: "AccountCard",
+    covers: ["AccountCard"],
+    description:
+      "The trigger of the account menu, at the foot of the Rail (UIR-09): the initials in a purple circle, the name, the role and a chevron, on a light grey rounded card. Collapsed it is the circle alone. A blank role says Not recorded; while the user loads or fails there is a user icon and no role.",
+    states: [
       {
-        name: "The local user is still loading",
+        name: "Name and role",
         render: () => (
-          <TopBar
-            initiativeName={null}
-            actor={LOADING}
-            helpOpen={false}
-            helpPanelId="p3"
-            breadcrumbLabel="Breadcrumb, preview p3"
-            onToggleHelp={noop}
+          <AccountCard initials="KN" name="Karthick Nethaji" roleLine="Discovery consultant" />
+        ),
+      },
+      {
+        name: "No role recorded",
+        render: () => <AccountCard initials="KN" name="Karthick Nethaji" roleLine="Not recorded" />,
+      },
+      {
+        name: "Collapsed: the circle alone",
+        render: () => (
+          <AccountCard
+            initials="KN"
+            name="Karthick Nethaji"
+            roleLine="Discovery consultant"
+            collapsed
+            aria-label="Account menu for Karthick Nethaji KN"
           />
         ),
+      },
+      {
+        name: "No user yet",
+        render: () => <AccountCard initials={<Icon name="user" />} name="Loading…" />,
       },
     ],
   },
@@ -165,7 +188,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
     title: "UserMenu",
     covers: ["UserMenu"],
     description:
-      "The single local user's initials and name. Profile, Preferences and Sign Out are visible, disabled, and each says Not available in this version.",
+      "The account menu: the AccountCard, and above it a menu with the single local user's name and Profile, Settings and Sign Out, visible, disabled, and each saying Not available in this version. Collapsed, the card is the circle alone and the menu opens beside it. There is no sign-in.",
     states: [
       { name: "Ready", render: () => <UserMenu actor={READY} /> },
       {
@@ -173,6 +196,13 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
         tall: true,
         render: () => <UserMenu actor={READY} initiallyOpen />,
       },
+      {
+        name: "No role recorded",
+        render: () => (
+          <UserMenu actor={{ status: "ready", actor: { ...READY_ACTOR, role: null } }} />
+        ),
+      },
+      { name: "The user is still loading", render: () => <UserMenu actor={LOADING} /> },
       { name: "The user could not be loaded", render: () => <UserMenu actor={FAILED} /> },
     ],
   },
@@ -181,7 +211,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
     title: "Rail",
     covers: ["Rail"],
     description:
-      "Home always. With an initiative open: Overview, Frame, Discover, Design and Validate, Decide, Deliver, Deliverables, in that order. Collapsed, the same items stay in the same order and keep their names.",
+      "Home and the collapse toggle in the top row, then a divider. With an initiative open: Overview, Frame, Discover, Design and Validate, Decide, Deliver, a second divider, and Deliverables, in that order. The user card is at the foot. The initiative's name is not drawn: it is in the breadcrumb and in the navigation's accessible name. Collapsed, the same items stay in the same order and keep their names, with the toggle above Home.",
     states: [
       {
         name: "No initiative, expanded",
@@ -191,6 +221,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
             collapsed={false}
             onToggle={noop}
             label="Main, preview: no initiative, expanded"
+            account={<UserMenu actor={READY} />}
           />
         ),
       },
@@ -202,6 +233,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
             collapsed={false}
             onToggle={noop}
             label="Main, preview: an initiative, expanded"
+            account={<UserMenu actor={READY} />}
           />
         ),
       },
@@ -214,6 +246,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
             onToggle={noop}
             label="Main, preview: an initiative, a page current"
             previewActivePath={`/initiatives/${INITIATIVE.id}/discover`}
+            account={<UserMenu actor={READY} />}
           />
         ),
       },
@@ -225,6 +258,7 @@ export const SHELL_ENTRIES: CatalogueEntry[] = [
             collapsed
             onToggle={noop}
             label="Main, preview: an initiative, collapsed"
+            account={<UserMenu actor={READY} collapsed />}
           />
         ),
       },

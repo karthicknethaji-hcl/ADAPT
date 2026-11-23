@@ -13,13 +13,14 @@ describe("useActor", () => {
       id: "local",
       name: "Local user",
       initials: "LU",
+      role: "Discovery consultant",
     });
     const { result } = renderHook(() => useActor());
     expect(result.current.actor).toEqual({ status: "loading" });
     await waitFor(() => expect(result.current.actor.status).toBe("ready"));
     expect(result.current.actor).toEqual({
       status: "ready",
-      actor: { id: "local", name: "Local user", initials: "LU" },
+      actor: { id: "local", name: "Local user", initials: "LU", role: "Discovery consultant" },
     });
   });
 
@@ -39,7 +40,12 @@ describe("useActor", () => {
     const spy = vi
       .spyOn(client, "getActor")
       .mockRejectedValueOnce(new client.ApiError("The backend could not be reached.", null))
-      .mockResolvedValue({ id: "local", name: "Local user", initials: "LU" });
+      .mockResolvedValue({
+        id: "local",
+        name: "Local user",
+        initials: "LU",
+        role: "Discovery consultant",
+      });
     const { result } = renderHook(() => useActor());
     await waitFor(() => expect(result.current.actor.status).toBe("error"));
     act(() => result.current.retry());
@@ -57,15 +63,15 @@ describe("useActor", () => {
     act(() => result.current.retry()); // the first request is now stale
     await waitFor(() => expect(resolvers).toHaveLength(2));
     await act(async () => {
-      resolvers[1]?.({ id: "local", name: "Newer answer", initials: "NA" });
+      resolvers[1]?.({ id: "local", name: "Newer answer", initials: "NA", role: null });
     });
     await waitFor(() => expect(result.current.actor.status).toBe("ready"));
     await act(async () => {
-      resolvers[0]?.({ id: "local", name: "Stale answer", initials: "SA" });
+      resolvers[0]?.({ id: "local", name: "Stale answer", initials: "SA", role: null });
     });
     expect(result.current.actor).toEqual({
       status: "ready",
-      actor: { id: "local", name: "Newer answer", initials: "NA" },
+      actor: { id: "local", name: "Newer answer", initials: "NA", role: null },
     });
   });
 });

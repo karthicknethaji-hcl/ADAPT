@@ -16,6 +16,7 @@ function mockActor() {
     id: "local",
     name: "Local user",
     initials: "LU",
+    role: "Discovery consultant",
   });
 }
 

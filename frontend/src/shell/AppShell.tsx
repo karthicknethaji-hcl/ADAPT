@@ -1,5 +1,5 @@
-// The shell around every screen (spec 01 FND-01 to FND-05): top bar, left rail, the screen, and the
-// one right-hand panel. It owns two pieces of state, whether the rail is collapsed and whether the
+// The shell around every screen (spec 01 FND-01 to FND-05): top bar, left rail (with the user card at its
+// foot), the screen, and the one right-hand panel. It owns two pieces of state, whether the rail is collapsed and whether the
 // panel is open, and nothing else. With an initiative open the caller passes it in; M1 has no way
 // to open one, so the app passes null and the tests and the catalogue pass a synthetic one.
 import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
@@ -15,6 +15,7 @@ import {
 } from "./SidePanelContext";
 import { TopBar } from "./TopBar";
 import type { ActorState } from "./useActor";
+import { UserMenu } from "./UserMenu";
 import { useNarrowScreen } from "./useNarrowScreen";
 
 interface AppShellProps {
@@ -75,8 +76,6 @@ export function AppShell({
           <TopBar
             initiativeName={initiative?.name ?? null}
             pageName={pageName}
-            actor={actor}
-            onRetryActor={onRetryActor}
             helpOpen={helpOpen}
             helpPanelId={helpPanelId}
             onToggleHelp={() => setPanel((current) => (current === "help" ? "closed" : "help"))}
@@ -86,6 +85,7 @@ export function AppShell({
           initiative={initiative}
           collapsed={collapsed}
           onToggle={narrow ? undefined : () => setCollapsed((c) => !c)}
+          account={<UserMenu actor={actor} onRetry={onRetryActor} collapsed={collapsed} />}
         />
         <main id="main-content" tabIndex={-1} className={styles.main}>
           {children}

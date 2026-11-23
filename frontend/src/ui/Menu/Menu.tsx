@@ -17,7 +17,7 @@ import { cx } from "../cx";
 import { Icon, type IconName } from "../Icon/Icon";
 import { Floating } from "../layout/Floating";
 import styles from "./Menu.module.css";
-import { placeMenu, type Placement } from "./placement";
+import { placeBeside, placeMenu, type Placement } from "./placement";
 import { TriggerSlot, type MenuTriggerRenderProps } from "./TriggerSlot";
 
 export interface MenuItem {
@@ -60,6 +60,11 @@ type MenuProps = MenuTriggerProps & {
   triggerLabel: string;
   items: MenuItem[];
   align?: "start" | "end";
+  /** below (the default): under the button, or above when there is no room. beside: to the right
+   * of it, for a button at the foot of a narrow rail. */
+  side?: "below" | "beside";
+  /** The menu's own box takes the full width of its place, for a trigger that is a wide card. */
+  fill?: boolean;
   /** A narrower panel, for a short list of actions on a card or row. */
   compact?: boolean;
   /** Text above the items that is not itself an action, such as the user's name. */
@@ -80,6 +85,8 @@ export function Menu({
   renderTrigger,
   items,
   align = "end",
+  side = "below",
+  fill = false,
   compact = false,
   header,
   heading,
@@ -105,17 +112,16 @@ export function Menu({
     const anchor = trigger.current?.getBoundingClientRect();
     const box = panel.current?.getBoundingClientRect();
     if (!anchor || !box) return;
+    const size = { width: box.width, height: box.height };
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const gap = tokenPixels("--space-1");
+    const edge = tokenPixels("--space-2");
     setPlacement(
-      placeMenu(
-        anchor,
-        { width: box.width, height: box.height },
-        { width: window.innerWidth, height: window.innerHeight },
-        align,
-        tokenPixels("--space-1"),
-        tokenPixels("--space-2"),
-      ),
+      side === "beside"
+        ? placeBeside(anchor, size, viewport, gap, edge)
+        : placeMenu(anchor, size, viewport, align, gap, edge),
     );
-  }, [align]);
+  }, [align, side]);
 
   useLayoutEffect(() => {
     if (open) place();
@@ -214,7 +220,7 @@ export function Menu({
   const headingId = `${base}-heading`;
 
   return (
-    <div ref={root} className={styles.root}>
+    <div ref={root} className={cx(styles.root, fill && styles.fill)}>
       {renderTrigger ? (
         <TriggerSlot
           render={renderTrigger}

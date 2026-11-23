@@ -11,6 +11,7 @@ beforeEach(() => {
     id: "local",
     name: "Local user",
     initials: "LU",
+    role: "Discovery consultant",
   });
   vi.spyOn(client, "getInitiatives").mockResolvedValue(response([]));
 });
@@ -18,13 +19,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   window.history.pushState({}, "", "/");
 });
-
-/** The first banner on the page is the real top bar; the catalogue previews come after it. */
-function realTopBar(): HTMLElement {
-  const [first] = screen.getAllByRole("banner");
-  if (!first) throw new Error("no top bar");
-  return first;
-}
 
 function open(path: string) {
   window.history.pushState({}, "", path);
@@ -50,9 +44,9 @@ describe("App", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
     expect(document.title).toBe("Component catalogue - Blueprint Studio");
-    // The catalogue previews other account menus, so ask the real top bar, the page banner.
+    // The catalogue previews other account cards, so ask the real rail, the navigation named Main.
     expect(
-      await within(realTopBar()).findByRole("button", {
+      await within(screen.getByRole("navigation", { name: "Main" })).findByRole("button", {
         name: /^Account menu for Local user/,
       }),
     ).toBeInTheDocument();

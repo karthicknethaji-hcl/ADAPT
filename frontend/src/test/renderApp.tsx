@@ -9,7 +9,12 @@ import type { InitiativesResponse } from "../api/client";
 import * as deliverablesApi from "../api/deliverables";
 import { stubDeliverables } from "./deliverablesFixtures";
 
-export const LOCAL_USER = { id: "local", name: "Local user", initials: "LU" };
+export const LOCAL_USER = {
+  id: "local",
+  name: "Local user",
+  initials: "LU",
+  role: "Discovery consultant",
+};
 
 /** Stub the backend calls. `initiatives` is what getInitiatives answers, or a function for several
  * answers in turn. Returns the spies so a test can ask what was called. */

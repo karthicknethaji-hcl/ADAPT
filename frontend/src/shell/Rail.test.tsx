@@ -49,22 +49,93 @@ describe("Rail", () => {
     expect(toggle).not.toHaveAttribute("aria-expanded");
   });
 
-  it("FND-02: expanded, the rail is headed Navigation; collapsed, only the toggle is left", () => {
-    const { rerender } = render(rail("/"));
-    expect(screen.getByText("Navigation")).toBeInTheDocument();
-    rerender(
+  it("UIR-06: the rail has no Navigation heading; Home is in the top row, on the left, with the toggle on its right", () => {
+    const { container } = render(rail("/"));
+    expect(screen.queryByText("Navigation")).toBeNull();
+    const head = container.querySelector("nav > div");
+    expect(head).not.toBeNull();
+    const kids = Array.from(head?.children ?? []);
+    expect(kids[0]).toContainElement(screen.getByRole("link", { name: "Home" }));
+    expect(kids[1]).toContainElement(screen.getByRole("button", { name: "Collapse navigation" }));
+  });
+
+  it("UIR-06: collapsed, the toggle is above Home and keeps its name and tooltip", () => {
+    const { container } = render(
       <MemoryRouter initialEntries={["/"]}>
         <Rail initiative={INITIATIVE} collapsed onToggle={() => {}} />
       </MemoryRouter>,
     );
-    expect(screen.queryByText("Navigation")).toBeNull();
+    const kids = Array.from(container.querySelector("nav > div")?.children ?? []);
+    expect(kids[0]).toContainElement(screen.getByRole("button", { name: "Expand navigation" }));
+    expect(kids[1]).toContainElement(screen.getByRole("link", { name: "Home" }));
     expect(screen.getByRole("button", { name: "Expand navigation" })).toHaveAttribute(
       "title",
       "Expand navigation",
     );
   });
 
-  it("with no toggle (a narrow screen) the rail has neither the button nor the heading", () => {
+  it("UIR-06, UIR-08: a divider under the top row and a second one before Deliverables, the phases in one list and Deliverables in another", () => {
+    const { container } = render(rail("/"));
+    expect(screen.getAllByRole("separator")).toHaveLength(2);
+    const lists = container.querySelectorAll("ul");
+    expect(lists).toHaveLength(2);
+    expect(Array.from(lists[0]?.querySelectorAll("a") ?? []).map((a) => a.textContent)).toEqual([
+      "Overview",
+      "Frame",
+      "Discover",
+      "Design and Validate",
+      "Decide",
+      "Deliver",
+    ]);
+    expect(Array.from(lists[1]?.querySelectorAll("a") ?? []).map((a) => a.textContent)).toEqual([
+      "Deliverables",
+    ]);
+    // the order in the page: the first divider, the phases, the second divider, Deliverables
+    const nav = container.querySelector("nav");
+    const order = Array.from(nav?.children ?? []).map((node) => node.tagName);
+    expect(order).toEqual(["DIV", "HR", "UL", "HR", "UL"]);
+  });
+
+  it("UIR-06: with no initiative open only the top row and one divider are drawn", () => {
+    render(
+      <MemoryRouter>
+        <Rail initiative={null} collapsed={false} onToggle={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home"]);
+  });
+
+  it("UIR-07: the initiative's name is not drawn in the rail but is in the navigation's name", () => {
+    render(rail("/"));
+    expect(screen.queryByText(/Initiative:/)).toBeNull();
+    expect(screen.queryByText("Synthetic initiative")).toBeNull();
+    expect(
+      screen.getByRole("navigation", { name: "Main, Synthetic initiative" }),
+    ).toBeInTheDocument();
+  });
+
+  it("UIR-07: with no initiative the navigation is just Main", () => {
+    render(
+      <MemoryRouter>
+        <Rail initiative={null} collapsed={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
+  });
+
+  it("UIR-09: the account card sits last in the rail, after the groups", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <Rail initiative={INITIATIVE} collapsed={false} account={<button>Card</button>} />
+      </MemoryRouter>,
+    );
+    const nav = container.querySelector("nav");
+    const last = nav?.lastElementChild;
+    expect(last).toContainElement(screen.getByRole("button", { name: "Card" }));
+  });
+
+  it("with no toggle (a narrow screen) the rail has neither the button nor a heading", () => {
     render(
       <MemoryRouter>
         <Rail initiative={INITIATIVE} collapsed />

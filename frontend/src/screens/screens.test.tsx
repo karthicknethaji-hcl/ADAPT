@@ -9,7 +9,7 @@ import { NotFound } from "./NotFound/NotFound";
 
 const READY = {
   status: "ready",
-  actor: { id: "local", name: "Local user", initials: "LU" },
+  actor: { id: "local", name: "Local user", initials: "LU", role: "Discovery consultant" },
 } as const;
 
 function inShell(screenElement: React.ReactElement) {

@@ -1,4 +1,5 @@
-// Story S-F1 (FND-01 to FND-05) and U1 (USR-01, USR-02): the shell and the account menu.
+// Story S-F1 (FND-01 to FND-05) and U1 (USR-01, USR-02): the shell and the account menu, which is the
+// user card at the foot of the rail (UIR-09 to UIR-12).
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement, ReactNode } from "react";
@@ -12,7 +13,7 @@ import type { ActorState } from "./useActor";
 
 const READY: ActorState = {
   status: "ready",
-  actor: { id: "local", name: "Local user", initials: "LU" },
+  actor: { id: "local", name: "Karthick Nethaji", initials: "KN", role: "Discovery consultant" },
 };
 const INITIATIVE = { id: "ini-00000001", name: "Synthetic initiative" };
 const PHASE_ORDER = [
@@ -48,7 +49,8 @@ function shell(
 }
 
 function railNames(): string[] {
-  const nav = screen.getByRole("navigation", { name: "Main" });
+  // With an initiative open the name of the navigation follows Main (UIR-07).
+  const nav = screen.getByRole("navigation", { name: /^Main/ });
   return within(nav)
     .getAllByRole("link")
     .map((link) => link.textContent ?? "");
@@ -63,7 +65,11 @@ describe("S-F1 navigate the shell", () => {
   it("S-F1: with an initiative open the rail shows Overview, the five phases and Deliverables in order", () => {
     render(shell({ initiative: INITIATIVE }));
     expect(railNames()).toEqual(["Home", ...PHASE_ORDER]);
-    expect(screen.getByText("Initiative: Synthetic initiative")).toBeInTheDocument();
+    // UIR-07: no caption in the rail; the name is in the navigation's accessible name
+    expect(screen.queryByText("Initiative: Synthetic initiative")).toBeNull();
+    expect(
+      screen.getByRole("navigation", { name: "Main, Synthetic initiative" }),
+    ).toBeInTheDocument();
   });
 
   it("S-F1: collapsing the rail keeps the same items in the same order, each with an accessible name", async () => {
@@ -170,31 +176,74 @@ describe("S-F1 navigate the shell", () => {
 });
 
 describe("U1 account items are honest", () => {
-  it("WCAG 2.5.3: the avatar's accessible name contains the initials it shows", () => {
+  const card = () => screen.getByRole("button", { name: /^Account menu for Karthick Nethaji/ });
+
+  it("UIR-09: the user card is in the rail, shows the initials, the name and the role", () => {
     render(shell());
-    const avatar = screen.getByRole("button", { name: /^Account menu for Local user/ });
-    expect(avatar).toHaveTextContent("LU");
-    expect(avatar.getAttribute("aria-label")).toContain("LU");
+    const rail = screen.getByRole("navigation", { name: "Main" });
+    expect(within(rail).getByRole("button", { name: /^Account menu for Karthick Nethaji/ })).toBe(
+      card(),
+    );
+    expect(card()).toHaveTextContent("KN");
+    expect(card()).toHaveTextContent("Karthick Nethaji");
+    expect(card()).toHaveTextContent("Discovery consultant");
   });
 
-  it("U1: the avatar shows the user's initials, and the menu their name", async () => {
-    const user = userEvent.setup();
+  it("UIR-11: the card is the only account control: the top bar has none", () => {
     render(shell());
-    const avatar = screen.getByRole("button", { name: /^Account menu for Local user/ });
-    expect(avatar).toHaveTextContent("LU");
-    await user.click(avatar);
-    expect(screen.getByText("Local user")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Account menu/ })).toHaveLength(1);
+    const banner = screen.getByRole("banner");
+    expect(within(banner).queryByRole("button", { name: /Account menu/ })).toBeNull();
   });
 
-  it("U1: Profile, Preferences and Sign Out are disabled and each says Not available in this version", async () => {
+  it("WCAG 2.5.3: the card's accessible name contains the initials and the name it shows", () => {
+    render(shell());
+    expect(card().getAttribute("aria-label")).toContain("KN");
+    expect(card().getAttribute("aria-label")).toContain("Karthick Nethaji");
+  });
+
+  it("UIR-10: a blank role says Not recorded", () => {
+    render(
+      shell({
+        actor: {
+          status: "ready",
+          actor: { id: "local", name: "Karthick Nethaji", initials: "KN", role: null },
+        },
+      }),
+    );
+    expect(card()).toHaveTextContent("Not recorded");
+  });
+
+  it("UIR-12: collapsed, the card is the initials alone, still named, and its menu still opens", async () => {
+    const user = userEvent.setup();
+    render(shell({ initiative: INITIATIVE }));
+    await user.click(screen.getByRole("button", { name: "Collapse navigation" }));
+    expect(card()).toHaveTextContent("KN");
+    expect(card()).not.toHaveTextContent("Discovery consultant");
+    expect(card()).toHaveAttribute("title", expect.stringContaining("Karthick Nethaji"));
+    await user.click(card());
+    expect(screen.getAllByRole("menuitem")).toHaveLength(3);
+  });
+
+  it("U1: the menu names the user and says there is no sign-in", async () => {
     const user = userEvent.setup();
     render(shell());
-    await user.click(screen.getByRole("button", { name: /^Account menu for Local user/ }));
-    for (const name of ["Profile", "Preferences", "Sign Out"]) {
+    await user.click(card());
+    const menu = screen.getByRole("menu", { name: /^Account menu for Karthick Nethaji/ });
+    expect(menu).toBeInTheDocument();
+    expect(screen.getByText("Working on this computer. There is no sign-in.")).toBeInTheDocument();
+  });
+
+  it("U1, UIR-09: Profile, Settings and Sign Out are disabled and each says Not available in this version", async () => {
+    const user = userEvent.setup();
+    render(shell());
+    await user.click(card());
+    for (const name of ["Profile", "Settings", "Sign Out"]) {
       const item = screen.getByRole("menuitem", { name: new RegExp(name) });
       expect(item).toHaveAttribute("aria-disabled", "true");
       expect(item).toHaveAccessibleDescription("Not available in this version");
     }
+    expect(screen.queryByRole("menuitem", { name: /Preferences/ })).toBeNull();
     expect(screen.getAllByText("Not available in this version")).toHaveLength(3);
     expect(screen.getAllByRole("menuitem")).toHaveLength(3); // no other account control
   });
@@ -202,7 +251,7 @@ describe("U1 account items are honest", () => {
   it("S-F1, U1: clicking Sign Out does nothing, and no Signed Out screen appears", async () => {
     const user = userEvent.setup();
     render(shell());
-    await user.click(screen.getByRole("button", { name: /^Account menu for Local user/ }));
+    await user.click(card());
     await user.click(screen.getByRole("menuitem", { name: /Sign Out/ }));
     expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(screen.queryByText(/signed out/i)).toBeNull();
@@ -223,7 +272,7 @@ describe("U1 account items are honest", () => {
   it("there is no Retry when the user loaded", async () => {
     const user = userEvent.setup();
     render(shell({ onRetry: () => {} }));
-    await user.click(screen.getByRole("button", { name: /^Account menu for Local user/ }));
+    await user.click(card());
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
@@ -239,7 +288,6 @@ describe("U1 account items are honest", () => {
     expect(screen.getByText("Not recorded")).toBeInTheDocument();
   });
 });
-
 describe("FND-04 the right-hand panel", () => {
   it("opens as Help with a label naming the mode, says there is no help yet, and closes", async () => {
     const user = userEvent.setup();

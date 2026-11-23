@@ -82,7 +82,7 @@ async function readyImport(user: User, container: HTMLElement) {
 
 /** The rail's Frame link of the open initiative: its address and whether it is the page shown. */
 const frameLink = () =>
-  within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Frame" });
+  within(screen.getByRole("navigation", { name: /^Main/ })).getByRole("link", { name: "Frame" });
 
 describe("F1 New Initiative on its own page", () => {
   it("F1, FRM-01: the page is the form with the title, the line and the choice, and nothing prefilled", async () => {

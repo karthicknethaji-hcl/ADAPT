@@ -34,16 +34,31 @@ def test_U2_the_local_actor_id_is_local() -> None:
     assert actor.LOCAL_ACTOR == "local"
 
 
-def test_U1_the_local_user_has_the_approved_name_and_initials() -> None:
-    # No spec gives these (change request item 7). Nethaji approved them for M1.
-    assert (actor.LOCAL_DISPLAY_NAME, actor.LOCAL_INITIALS) == ("Local user", "LU")
+def test_U1_the_local_user_has_the_name_initials_and_role_nethaji_asked_for() -> None:
+    # No spec gives these. "Local user" was approved for M1; on 23 Nov 2026 Nethaji asked for his
+    # own name and the role Discovery consultant (UIR-10). Dummy display values, not an identity.
+    assert (actor.LOCAL_DISPLAY_NAME, actor.LOCAL_INITIALS, actor.LOCAL_ROLE) == (
+        "Karthick Nethaji",
+        "KN",
+        "Discovery consultant",
+    )
+    assert actor.LOCAL_ACTOR == "local"  # the ID in every record does not change
 
 
 def test_U1_the_account_menu_gets_the_local_user_from_the_backend() -> None:
     client = loopback_client(create_app(make_settings()))
     response = client.get("/api/actor")
     assert response.status_code == 200
-    assert response.json() == {"id": "local", "name": "Local user", "initials": "LU"}
+    assert response.json() == {
+        "id": "local",
+        "name": "Karthick Nethaji",
+        "initials": "KN",
+        "role": "Discovery consultant",
+    }
+
+
+def test_U1_a_blank_role_is_sent_as_null_so_the_screen_says_not_recorded() -> None:
+    assert actor.Actor(id="local", name="N", initials="N").model_dump()["role"] is None
 
 
 def test_U1_the_actor_endpoint_is_for_this_computer_only() -> None:

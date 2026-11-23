@@ -1,0 +1,60 @@
+/* The user card at the foot of the rail (UIR-09): a light grey rounded card with the initials in a
+   purple circle, the name in bold, the role muted, and a chevron. It is one 44 px or taller button. */
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--size-control-min);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.card:hover {
+  color: var(--color-deep-purple);
+  background: var(--color-tint);
+}
+
+/* Collapsed: the circle alone, centred, with no card behind it. */
+.collapsed {
+  justify-content: center;
+  padding: var(--space-1);
+  color: var(--color-text);
+  background: var(--color-white);
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-avatar);
+  height: var(--size-avatar);
+  color: var(--color-white);
+  background: var(--color-purple);
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-bold);
+}
+
+.who {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.role {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}

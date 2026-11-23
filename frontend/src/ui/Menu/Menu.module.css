@@ -3,6 +3,11 @@
   display: inline-block;
 }
 
+.fill {
+  display: block;
+  width: 100%;
+}
+
 .trigger {
   display: inline-flex;
   align-items: center;

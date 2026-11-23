@@ -103,7 +103,7 @@ describe("the screens of an initiative", () => {
     stubDeliverables({ overview: overviewState({ name: "SWIFT PTW" }) });
     renderApp(`/initiatives/${REFERENCE_ID}/overview`);
     await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" });
-    const rail = screen.getByRole("navigation", { name: "Main" });
+    const rail = screen.getByRole("navigation", { name: /^Main/ });
     const links = within(rail).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual([
       "Home",
@@ -129,7 +129,7 @@ describe("the screens of an initiative", () => {
     renderApp(`/initiatives/${REFERENCE_ID}/overview`);
     await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" });
     await userEvent.setup().click(
-      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
+      within(screen.getByRole("navigation", { name: /^Main/ })).getByRole("link", {
         name: "Design and Validate",
       }),
     );
@@ -188,7 +188,7 @@ describe("addresses that lead nowhere", () => {
     expect(screen.getByRole("link", { name: "Go to Home" })).toHaveAttribute("href", "/");
     // no initiative is open, so the rail shows Home only (FND-02)
     expect(
-      within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link"),
+      within(screen.getByRole("navigation", { name: /^Main/ })).getAllByRole("link"),
     ).toHaveLength(1);
   });
 

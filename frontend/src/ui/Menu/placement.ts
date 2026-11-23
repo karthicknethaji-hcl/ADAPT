@@ -20,6 +20,26 @@ export interface Placement {
 }
 
 /**
+ * A panel beside its button instead of under it, for a button at the foot of a narrow rail (UIR-12):
+ * to the right of it with the bottoms level, or to the left when the right has no room, and kept
+ * inside the window.
+ */
+export function placeBeside(
+  trigger: Rect,
+  panel: Size,
+  viewport: Size,
+  gap: number,
+  edge: number,
+): Placement {
+  const onTheRight = trigger.right + gap;
+  const fitsRight = onTheRight + panel.width <= viewport.width - edge;
+  const left = fitsRight ? onTheRight : Math.max(edge, trigger.left - gap - panel.width);
+  const furthestDown = Math.max(edge, viewport.height - panel.height - edge);
+  const top = Math.min(Math.max(trigger.bottom - panel.height, edge), furthestDown);
+  return { top, left };
+}
+
+/**
  * `gap` is the space between the button and the panel; `edge` is the least space left between the
  * panel and the window's edge.
  */

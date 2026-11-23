@@ -608,8 +608,9 @@ describe("H6 Reference initiative", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "SWIFT PTW" })).toBeInTheDocument();
     expect(screen.getAllByText("Reference run").length).toBeGreaterThan(0);
     expect(screen.getByText("BASF-confidential working data; not hosted.")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
-      "Initiative: SWIFT PTW",
+    // UIR-07: the rail has no caption; the initiative is in the navigation's name
+    expect(screen.getByRole("navigation", { name: "Main, SWIFT PTW" })).not.toHaveTextContent(
+      "Initiative:",
     );
     expect(
       within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("SWIFT PTW"),
