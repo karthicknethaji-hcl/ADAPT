@@ -58,7 +58,7 @@ Evidence-bound discovery product: Frame, Discover, Design and validate, Decide, 
 7. Nethaji (PM) and the Designer review that comparison, the catalogue page and the milestone's screens. They review differences already found and explained, never the first look.
 
 ## Git
-- Local repository. **No remote until Nethaji says so. Never push to the shared AIPMToolKitFS repo.** Do not run `git push` or add a remote.
+- Remote: `origin` is the private repo `karthicknethaji-hcl/ADAPT`. Push to `origin` only when Nethaji asks. **Never push to the shared AIPMToolKitFS repo** and never add another remote. No force-push.
 - One branch per milestone (`m2-home-reference-data`). Small commits. Message format: `type(scope): summary` then requirement IDs on the next line.
 - Never commit `.env`, `data/`, `engagements/`, `.venv`, `node_modules` or build output.
 
