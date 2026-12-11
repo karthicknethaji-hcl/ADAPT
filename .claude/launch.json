@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "adapt-backend",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "Set-Location backend; ..\\.venv\\Scripts\\python.exe -m app"],
+      "port": 8000
+    },
+    {
+      "name": "adapt-frontend",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "Set-Location frontend; npm run dev"],
+      "port": 5173,
+      "autoPort": false
+    }
+  ]
+}

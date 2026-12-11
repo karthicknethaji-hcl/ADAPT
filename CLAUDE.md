@@ -64,3 +64,4 @@ Evidence-bound discovery product: Frame, Discover, Design and validate, Decide, 
 
 ## Detailed standards
 Loaded automatically by path from `.claude/rules/`: backend, frontend, AI and prompts, design system, data and security.
+    
